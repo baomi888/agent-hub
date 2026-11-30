@@ -65,6 +65,30 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
   const moreNav = mobileMoreNav(isAdmin);
   const moreActive = moreNav.some((it) => isCurrentNav(it.href, here));
   const current = [...primaryNav, ...moreNav].find((it) => isCurrentNav(it.href, here));
+  /* 折叠只对首页那条（dock）成立；别的页维持原样 —— 用户 2026-11-30 明确要求。 */
+  const dockCollapsed = variant === "dock" && collapsed;
+
+  /* 量一下输入区（.chat-dock）有多高，写进 --chat-dock-h。
+     折叠后的圆钮要坐在它上方，否则正好压住发送键。这个高度会随工具栏折叠、
+     字号变化而变，所以用 ResizeObserver 现量，不写死。 */
+  useEffect(() => {
+    const root = document.documentElement;
+    const dock = document.querySelector(".chat-dock");
+    if (!dock) {
+      root.style.removeProperty("--chat-dock-h");
+      return;
+    }
+    const set = () => {
+      root.style.setProperty("--chat-dock-h", `${Math.round(dock.getBoundingClientRect().height)}px`);
+    };
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(dock);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--chat-dock-h");
+    };
+  }, [pathname]);
 
   // 换页就把面板收起来：从面板里点「设置」跳过去后，面板还盖在新页面上，
   // 用户会以为没跳成功。
@@ -194,9 +218,9 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
       </nav>
 
       {/* 折叠态的入口：一个 44pt 圆钮，图标是当前所在页。
-          只给非 dock 页面（控制台 8 页、论坛、资料库）—— 首页的底栏和输入区
-          连成一块，圆钮会正好压住发送键。 */}
-      {variant !== "dock" ? (
+          只在首页（dock）出现 —— 折叠本来就是给首页那条用的，
+          别的页保持完整底栏，不需要这个钮。 */}
+      {variant === "dock" ? (
         <button
           type="button"
           className="tab-fab"
@@ -226,7 +250,7 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
           >
             <div className="tab-sheet-grab" aria-hidden="true" />
             <div className="tab-sheet-head">
-              <b>{collapsed ? "导航" : "更多"}</b>
+              <b>{dockCollapsed ? "导航" : "更多"}</b>
               <button type="button" className="icon-btn" onClick={() => setMoreOpen(false)}>
                 关闭
               </button>
@@ -235,7 +259,7 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
               {/* 折叠态下这条弹层要承担**全部**入口：底栏已经不在屏幕上，
                   只列「更多」的话，对话/论坛/打卡三个一级入口就没地方去了。
                   顺序保持「一级 → 更多」，和底栏的阅读顺序一致。 */}
-              {(collapsed ? [...primaryNav, ...moreNav] : moreNav).map((it) => (
+              {(dockCollapsed ? [...primaryNav, ...moreNav] : moreNav).map((it) => (
                 <Link
                   key={it.href}
                   href={it.href}
@@ -255,11 +279,14 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
                 </Link>
               ))}
             </div>
-            {/* 折叠 / 固定 的出口。没有它，用户一旦收起就再也回不到完整底栏，
-                只能清缓存 —— 这类"单向门"是移动端最容易招骂的设计。 */}
-            <button type="button" className="tab-sheet-pin" onClick={togglePin}>
-              {collapsed ? "固定显示底部导航" : "收起底部导航"}
-            </button>
+            {/* 折叠 / 固定 的出口。没有它，用户一旦收起就再也回不到
+                完整底栏，只能清缓存 —— 这类"单向门"是移动端最容易招骂的设计。
+                只在首页给：别的页本来就没收起来，写了反而会让人以为能收。 */}
+            {variant === "dock" ? (
+              <button type="button" className="tab-sheet-pin" onClick={togglePin}>
+                {dockCollapsed ? "固定显示底部导航" : "收起底部导航"}
+              </button>
+            ) : null}
           </div>
         </>
       ) : null}

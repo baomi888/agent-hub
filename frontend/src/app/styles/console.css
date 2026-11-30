@@ -1644,15 +1644,16 @@ textarea.input {
     font-weight: 600;
   }
 
-  /* ---------- 折叠态：底栏收成一个圆钮（2026-11-30） ----------
-     底栏 + 安全区在手机上占 84px，用户反馈「内容显示太少」。收起后只留
-     一个 44pt 的圆钮，图标是当前页；点它出「导航」弹层（弹层里同时列
-     一级入口和「更多」，见 ConsoleTabBar）。
-
-     ★ 只收非 dock 的底栏：首页那条和输入区连成一块，圆钮会正好压住发送键。
-     ★ 圆钮位置要跟着 --vv-occlusion 抬，否则 Safari 底栏一出现就被盖住。 */
-  html[data-tabbar="collapsed"] .tabbar:not(.tabbar--dock) {
+  /* ★ 只收**首页那条**（.tabbar--dock），其他页维持原样 —— 用户 2026-11-30 明确：
+     「主页面的 tab 可以收起，其他页和之前一样」。
+     首页那条本就与输入区连成一块，收起后输入区自然落到屏幕底部。 */
+  html[data-tabbar="collapsed"] .tabbar--dock {
     display: none;
+  }
+  /* 底栏没了，首页的高度计算里那 50px 要还回去（fx.css 的 main 高度、
+     chat.css 的 --chat-dock-chrome 都读这个变量）。只作用于对话外壳。 */
+  html[data-tabbar="collapsed"] .console-shell--chat {
+    --tabbar-h: 0px;
   }
 
   .tab-fab {
@@ -1662,10 +1663,10 @@ textarea.input {
     display: inline-flex;
     position: fixed;
     right: var(--space-14);
-    /* 14 + 安全区 + Safari 底栏：三层都让开，圆钮才不会被吃掉 */
-    bottom: calc(
-      var(--space-14) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)
-    );
+    /* 首页的输入区在底部，圆钮不能压住发送键 —— 所以要坐在 dock 上方。
+       --chat-dock-h 由 ConsoleTabBar 用 ResizeObserver 现量（输入框、工具栏
+       都会改变它的高度，写死一个数迟早错位）。兜底 104px 是 390 宽下的实测值。 */
+    bottom: calc(var(--chat-dock-h, 104px) + var(--space-10) + var(--vv-occlusion, 0px));
     z-index: 41;
     width: 46px;
     height: 46px;
@@ -1684,14 +1685,6 @@ textarea.input {
   .tab-fab-ico {
     width: 22px;
     height: 22px;
-  }
-
-  /* 收起后把原来让给底栏的那 50px 还给内容。只作用于非对话页：
-     对话页的输入区按 --chat-dock-chrome 排，收底栏会把它压到屏幕最边上。 */
-  html[data-tabbar="collapsed"] .console-scroll:not(.console-scroll--chat) {
-    padding-bottom: calc(
-      var(--space-24) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)
-    );
   }
 
   /* 弹层底部的「固定 / 收起」出口 */
