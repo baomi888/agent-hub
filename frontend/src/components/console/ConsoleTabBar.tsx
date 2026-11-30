@@ -54,9 +54,17 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
+  /* 折叠形态（2026-11-30）。默认折叠：底栏 + 安全区在手机上要吃掉 84px，
+     用户的原话是「内容显示太少了」。收起来之后只留一个 44pt 圆钮。
+     ★ 真源是 <html data-tabbar>，由 layout.tsx 的内联脚本在首帧前写好 ——
+       放在 useState 里会先渲染再跳变，手机上看得见闪一下。这里的 state 只
+       用于「弹层里那颗按钮该写固定还是收起」，跟着交互同步。 */
+  const [collapsed, setCollapsed] = useState(true);
+
   const primaryNav = mobileTabNav(isAdmin);
   const moreNav = mobileMoreNav(isAdmin);
   const moreActive = moreNav.some((it) => isCurrentNav(it.href, here));
+  const current = [...primaryNav, ...moreNav].find((it) => isCurrentNav(it.href, here));
 
   // 换页就把面板收起来：从面板里点「设置」跳过去后，面板还盖在新页面上，
   // 用户会以为没跳成功。
@@ -129,6 +137,23 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
     };
   }, [moreOpen]);
 
+  /* 折叠 / 固定 的切换。写 <html data-tabbar> 而不是只改 state：
+     布局要不要收，是 CSS 按这个属性算的（首帧也是），state 只负责按钮文案。
+     偏好记在 localStorage，下次进来还按上次的来。 */
+  const togglePin = () => {
+    const next =
+      document.documentElement.getAttribute("data-tabbar") === "fixed" ? "collapsed" : "fixed";
+    document.documentElement.setAttribute("data-tabbar", next);
+    try {
+      localStorage.setItem("baomi.tabbar", next);
+    } catch {
+      /* 隐私模式写不进去：只影响下次是否记住，本次照常切换 */
+    }
+    setCollapsed(next === "collapsed");
+    haptic("select");
+    if (next === "fixed") setMoreOpen(false);
+  };
+
   return (
     <>
       <nav className={variant === "dock" ? "tabbar tabbar--dock" : "tabbar"} aria-label="主导航">
@@ -154,6 +179,7 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
           className="tabbar-item"
           onClick={() => {
             haptic("select");
+            setCollapsed(document.documentElement.getAttribute("data-tabbar") !== "fixed");
             setMoreOpen((v) => !v);
           }}
           aria-expanded={moreOpen}
@@ -166,6 +192,26 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
           <span>更多</span>
         </button>
       </nav>
+
+      {/* 折叠态的入口：一个 44pt 圆钮，图标是当前所在页。
+          只给非 dock 页面（控制台 8 页、论坛、资料库）—— 首页的底栏和输入区
+          连成一块，圆钮会正好压住发送键。 */}
+      {variant !== "dock" ? (
+        <button
+          type="button"
+          className="tab-fab"
+          aria-label={current ? `打开导航，当前在${current.label}` : "打开导航"}
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+          onClick={() => {
+            haptic("select");
+            setCollapsed(document.documentElement.getAttribute("data-tabbar") !== "fixed");
+            setMoreOpen((v) => !v);
+          }}
+        >
+          <NavIcon name={current ? current.icon : "more"} className="tab-fab-ico" />
+        </button>
+      ) : null}
 
       {moreOpen ? (
         <>
@@ -180,13 +226,16 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
           >
             <div className="tab-sheet-grab" aria-hidden="true" />
             <div className="tab-sheet-head">
-              <b>更多</b>
+              <b>{collapsed ? "导航" : "更多"}</b>
               <button type="button" className="icon-btn" onClick={() => setMoreOpen(false)}>
                 关闭
               </button>
             </div>
             <div className="tab-sheet-grid">
-              {moreNav.map((it) => (
+              {/* 折叠态下这条弹层要承担**全部**入口：底栏已经不在屏幕上，
+                  只列「更多」的话，对话/论坛/打卡三个一级入口就没地方去了。
+                  顺序保持「一级 → 更多」，和底栏的阅读顺序一致。 */}
+              {(collapsed ? [...primaryNav, ...moreNav] : moreNav).map((it) => (
                 <Link
                   key={it.href}
                   href={it.href}
@@ -206,6 +255,11 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
                 </Link>
               ))}
             </div>
+            {/* 折叠 / 固定 的出口。没有它，用户一旦收起就再也回不到完整底栏，
+                只能清缓存 —— 这类"单向门"是移动端最容易招骂的设计。 */}
+            <button type="button" className="tab-sheet-pin" onClick={togglePin}>
+              {collapsed ? "固定显示底部导航" : "收起底部导航"}
+            </button>
           </div>
         </>
       ) : null}

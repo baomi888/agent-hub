@@ -1644,6 +1644,74 @@ textarea.input {
     font-weight: 600;
   }
 
+  /* ---------- 折叠态：底栏收成一个圆钮（2026-11-30） ----------
+     底栏 + 安全区在手机上占 84px，用户反馈「内容显示太少」。收起后只留
+     一个 44pt 的圆钮，图标是当前页；点它出「导航」弹层（弹层里同时列
+     一级入口和「更多」，见 ConsoleTabBar）。
+
+     ★ 只收非 dock 的底栏：首页那条和输入区连成一块，圆钮会正好压住发送键。
+     ★ 圆钮位置要跟着 --vv-occlusion 抬，否则 Safari 底栏一出现就被盖住。 */
+  html[data-tabbar="collapsed"] .tabbar:not(.tabbar--dock) {
+    display: none;
+  }
+
+  .tab-fab {
+    display: none;
+  }
+  html[data-tabbar="collapsed"] .tab-fab {
+    display: inline-flex;
+    position: fixed;
+    right: var(--space-14);
+    /* 14 + 安全区 + Safari 底栏：三层都让开，圆钮才不会被吃掉 */
+    bottom: calc(
+      var(--space-14) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)
+    );
+    z-index: 41;
+    width: 46px;
+    height: 46px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: var(--card-bg);
+    color: var(--text-1);
+    box-shadow: 0 4px 14px -4px rgba(61, 47, 26, 0.32);
+    cursor: pointer;
+  }
+  html[data-tabbar="collapsed"] .tab-fab:active {
+    transform: scale(0.94);
+  }
+  .tab-fab-ico {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* 收起后把原来让给底栏的那 50px 还给内容。只作用于非对话页：
+     对话页的输入区按 --chat-dock-chrome 排，收底栏会把它压到屏幕最边上。 */
+  html[data-tabbar="collapsed"] .console-scroll:not(.console-scroll--chat) {
+    padding-bottom: calc(
+      var(--space-24) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)
+    );
+  }
+
+  /* 弹层底部的「固定 / 收起」出口 */
+  .tab-sheet-pin {
+    display: block;
+    width: 100%;
+    margin-top: var(--space-12);
+    padding: 11px var(--space-12);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: none;
+    font: inherit;
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .tab-sheet-pin:active {
+    background: var(--fill-1);
+  }
+
   /* ---------- 「更多」面板 ---------- */
   .tab-sheet-scrim {
     display: block;
