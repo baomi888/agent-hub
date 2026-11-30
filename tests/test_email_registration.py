@@ -59,18 +59,39 @@ def verified(cli, messages, email="signup@example.com"):
     }
 
 
-@pytest.mark.parametrize(
-    "data",
-    [
-        {"username": "new_user", "password": "New_user_pass_9"},
-        {"username": "new_user", "password": "New_user_pass_9", "email": "a@b.com"},
-    ],
-)
-def test_missing_email_or_proof_is_rejected(env, data):
+def test_email_without_proof_is_rejected(env):
+    """★ 2026-11-30 改：只给邮箱不给凭证仍然必须 422。
+
+    这条不能放松 —— 放过去等于"发验证码不填也能注册成功"，
+    用户会以为自己绑上了邮箱，实际没有，白丢找回能力。
+    """
     s, cli, _, _ = env
-    assert cli.post("/api/auth/register/", json=data).status_code == 422
+    r = cli.post(
+        "/api/auth/register/",
+        json={"username": "new_user", "password": "New_user_pass_9", "email": "a@b.com"},
+    )
+    assert r.status_code == 422, r.text
     with sqlite3.connect(s.store.path) as db:
         assert db.execute("SELECT count(*) FROM users").fetchone()[0] == 0
+
+
+def test_register_without_email_is_allowed(env):
+    """★ 2026-11-30 新增：完全不带邮箱可以直接注册（先不绑邮箱）。
+
+    原用例 `{"username","password"}` 曾断言 422，那是「邮箱必填」时的契约；
+    用户明确要求改成选填，所以这里反过来断言注册成功，
+    并且**不产生邮箱绑定行**（不能凭空写一条）。
+    """
+    s, cli, _, _ = env
+    r = cli.post(
+        "/api/auth/register/",
+        json={"username": "no_mail_user", "password": "New_user_pass_9"},
+    )
+    assert r.status_code == 200, r.text
+    assert cli.get("/api/auth/me/").status_code == 200
+    with sqlite3.connect(s.store.path) as db:
+        assert db.execute("SELECT count(*) FROM users").fetchone()[0] == 1
+        assert db.execute("SELECT count(*) FROM security_emails").fetchone()[0] == 0
 
 
 def test_registration_binds_and_logs_in(env):

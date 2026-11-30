@@ -26,7 +26,9 @@ interface Props {
    */
   backHref?: string;
   onLogin: (username: string, password: string) => Promise<void>;
-  onRegister: (username: string, password: string, emailProof: RegistrationEmail) => Promise<void>;
+  // ★ 2026-11-30：emailProof 改为可选 —— 用户可以先不绑邮箱直接用起来，
+  //   之后再在设置页补绑（那里本来就有 bind_email 的 UI）。
+  onRegister: (username: string, password: string, emailProof?: RegistrationEmail) => Promise<void>;
 }
 
 export default function AuthGate({ allowSignup, checking, backHref, onLogin, onRegister }: Props) {
@@ -38,6 +40,12 @@ export default function AuthGate({ allowSignup, checking, backHref, onLogin, onR
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [emailProof, setEmailProof] = useState<RegistrationEmail | null>(null);
+  /* ★ 2026-11-30：用户是否动过注册邮箱那一栏。
+     用来区分两种情况：
+       · 压根没填邮箱 → 走「先不绑」的轻量注册，直接放行
+       · 填了邮箱但没验证成功 → 拦住并说清楚，否则他以为自己绑上了
+     RegistrationEmailFields 每次发码/改邮箱时会回调，见下方 onEmailDirty。 */
+  const [emailTouched, setEmailTouched] = useState(false);
   /* 注册前必须先读政策再勾选（2026-11-30 用户要求：和真实 App 的注册一致）。
      默认**不勾**：默认勾上的同意书在监管眼里等于没取得同意，而且用户会漏看。 */
   const [agreed, setAgreed] = useState(false);
@@ -73,8 +81,13 @@ export default function AuthGate({ allowSignup, checking, backHref, onLogin, onR
         return;
       }
     }
-    if (currentMode === "register" && !emailProof) {
-      setError("请先验证注册邮箱"); return;
+    // ★ 2026-11-30：邮箱不再必填。
+    //   只在「用户动过邮箱那一栏、却没验证成功」时拦一下 —— 那种情况说明
+    //   他以为绑上了，实际没有，放过去会让他丢掉找回能力还不自知。
+    //   完全没碰邮箱的用户直接放行，这就是"先不绑"的路径。
+    if (currentMode === "register" && emailTouched && !emailProof) {
+      setError("邮箱还没验证完成；不绑邮箱的话，请清空邮箱那一栏");
+      return;
     }
     // 同意书放在所有格式校验之后：先告诉用户"邮箱没验证"，再告诉"没勾同意"，
     // 顺序反了会让人觉得是被同意书挡住了注册，而不是自己漏填了东西。
@@ -86,7 +99,10 @@ export default function AuthGate({ allowSignup, checking, backHref, onLogin, onR
     setError(null);
     try {
       if (currentMode === "login") await onLogin(u, password);
-      else if (emailProof) await onRegister(u, password, emailProof);
+      // ★ 2026-11-30：emailProof 为空 = 用户选择「先不绑邮箱」，照样能注册。
+      //   上面那段拦截已经保证了：只有"完全没填邮箱"才会走到这里，
+      //   填了却没验证完成的早在格式校验那一步就被拦下了。
+      else await onRegister(u, password, emailProof ?? undefined);
     } catch (e) {
       setError(e instanceof Error ? e.message : "操作失败，请重试");
     } finally {
@@ -179,7 +195,9 @@ export default function AuthGate({ allowSignup, checking, backHref, onLogin, onR
             <Link href="/reset-password" className="auth-tlink">找回密码</Link>
           </div>
         )}
-          {currentMode === "register" && <RegistrationEmailFields onProof={setEmailProof} />}
+          {currentMode === "register" && (
+            <RegistrationEmailFields onProof={setEmailProof} onDirty={setEmailTouched} />
+          )}
 
           {/* 同意书：注册模式下必须勾。
               ★ 链接**不能**放进 <label> 里：实测 Chromium 下点按钮会把勾选框一起

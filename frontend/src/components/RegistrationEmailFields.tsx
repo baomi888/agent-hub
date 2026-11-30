@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { RegistrationEmail } from "@/lib/types";
 
-export default function RegistrationEmailFields({ onProof }: { onProof: (value: RegistrationEmail | null) => void }) {
+export default function RegistrationEmailFields({ onProof, onDirty }: { onProof: (value: RegistrationEmail | null) => void; onDirty?: (dirty: boolean) => void }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [requestId, setRequestId] = useState("");
@@ -41,12 +41,16 @@ export default function RegistrationEmailFields({ onProof }: { onProof: (value: 
     finally { setBusy(false); }
   }
   return <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:12}}>
-    <legend className="auth-label">注册邮箱（必填）</legend>
+    <legend className="auth-label">注册邮箱（选填）</legend>
     <label className="auth-label"><span>邮箱</span>
-      <input className="auth-input" type="email" autoComplete="email" required maxLength={254} value={email}
+      {/* ★ 2026-11-30：去掉 required —— 这一栏现在可以不填。
+          填了就必须走完验证（onDirty 让父组件知道用户动过它），
+          没填就按「先不绑邮箱」注册，之后在设置页补绑。 */}
+      <input className="auth-input" type="email" autoComplete="email" maxLength={254} value={email}
         onChange={event => {
           setEmail(event.target.value); setCode(""); setRequestId(""); setVerified(false);
           onProof(null); setError("");
+          onDirty?.(event.target.value.trim().length > 0);
         }} />
     </label>
     <button type="button" className="btn btn-ghost btn-sm" disabled={!ready || busy || remaining>0 || !email.trim()}

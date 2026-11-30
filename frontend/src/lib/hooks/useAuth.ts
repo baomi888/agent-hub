@@ -31,7 +31,8 @@ export interface AuthState {
   allowSignup: boolean;
   refresh: () => Promise<void>;
   login: (username: string, password: string) => Promise<void>;
-  register: (username: string, password: string, emailProof: RegistrationEmail) => Promise<void>;
+  // emailProof 可选：不传 = 「先不绑邮箱」注册（2026-11-30）
+  register: (username: string, password: string, emailProof?: RegistrationEmail) => Promise<void>;
   logout: () => Promise<void>;
 }
 

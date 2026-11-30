@@ -634,3 +634,100 @@
   /* 32 位 hex 在 390 宽下会顶到边：允许在任意字符处折行 */
   word-break: break-all;
 }
+
+/* ============ 建议绑邮箱的轻提示（2026-11-30） ============
+ *
+ * 注册时的邮箱由必填改选填之后，会有人先不绑；这批人忘了密码就找不回来。
+ * 这里在注册完成后提醒一次，关掉就永久不再出现。
+ *
+ * 分寸：
+ *   · 不用遮罩、不拦操作 —— 它只是角落一张卡，不是"必须处理"的弹窗
+ *   · 手机端贴在底栏上方，别压住底部导航
+ *   · 视觉跟站内一致：暖米底、墨字、金线点缀，不用大圆角不用阴影堆
+ */
+.bindhint {
+  position: fixed;
+  right: var(--space-20);
+  bottom: calc(var(--space-20) + env(safe-area-inset-bottom, 0px));
+  z-index: 90; /* 低于反馈(96)/引导(95)/公告(110)，不抢它们的位 */
+  display: flex;
+  gap: var(--space-12);
+  align-items: flex-start;
+  width: min(360px, calc(100vw - var(--space-32)));
+  padding: var(--space-14) var(--space-16);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-ctl);
+  background: var(--card-bg);
+  box-shadow: 0 10px 28px -16px rgba(80, 60, 30, 0.5);
+  animation: bindhintIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes bindhintIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.bindhint-ico {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--accent-ink);
+}
+
+.bindhint-txt { min-width: 0; flex: 1; }
+
+.bindhint-t {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-md);
+  color: var(--ink);
+}
+
+.bindhint-d {
+  margin: var(--space-4) 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+
+.bindhint-act {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-6);
+  align-items: stretch;
+}
+
+.bindhint-go {
+  padding: var(--space-4) var(--space-10);
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: var(--fs-sm);
+  text-align: center;
+  white-space: nowrap;
+}
+.bindhint-go:hover { background: var(--accent); color: var(--on-accent); }
+
+.bindhint-x {
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bindhint-x:hover { color: var(--text-1); }
+
+/* 手机端：贴到底栏上方，别压住「对话/论坛/打卡/更多」那一排 */
+@media (max-width: 900px) {
+  .bindhint {
+    right: var(--space-12);
+    left: var(--space-12);
+    width: auto;
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + var(--space-12));
+  }
+}

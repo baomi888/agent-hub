@@ -938,10 +938,14 @@ export const api = {
       return u;
     },
   },
-  register: async (username: string, password: string, emailProof: RegistrationEmail) => {
+  register: async (username: string, password: string, emailProof?: RegistrationEmail) => {
+    // ★ 2026-11-30：邮箱改为选填。
+    //   不传 emailProof 时**根本不发 email 字段** —— 后端开了 extra="forbid"，
+    //   发一个 email:undefined 会被 JSON.stringify 直接丢掉，正好等价；
+    //   但显式分支更清楚，也免得以后有人把 undefined 序列化成 null 传过去。
     const u = await request<UserOut>("/api/auth/register/", {
       method: "POST",
-      body: JSON.stringify({ username, password, ...emailProof }),
+      body: JSON.stringify(emailProof ? { username, password, ...emailProof } : { username, password }),
     });
     notifyAuthorized();
     return u;

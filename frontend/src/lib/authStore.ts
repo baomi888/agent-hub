@@ -138,7 +138,9 @@ export async function loginByEmail(requestId: string, code: string): Promise<voi
   await refreshAuth();
 }
 
-export async function register(username: string, password: string, emailProof: RegistrationEmail): Promise<void> {
+// emailProof 可选：不传 = 「先不绑邮箱」注册（2026-11-30）。
+// 没邮箱的账号之后可在设置页补绑，否则丢了密码就找不回来 —— 页面会提示这一点。
+export async function register(username: string, password: string, emailProof?: RegistrationEmail): Promise<void> {
   await api.register(username, password, emailProof);
   await refreshAuth();
 }

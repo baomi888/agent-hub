@@ -21,11 +21,12 @@ from __future__ import annotations
 """
 
 import asyncio
+import sqlite3
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from core import account, config, quota, token_store
 from core.auth import (
@@ -62,8 +63,27 @@ SignupService = Annotated[SecurityEmailService, Depends(signup_service)]
 
 class RegisterCredentials(Credentials):
     model_config = ConfigDict(extra="forbid")
-    email: str = Field(min_length=3, max_length=254)
-    email_grant: str = Field(min_length=16, max_length=128)
+    # ★ 2026-11-30：邮箱由「必填」改为「可选」。
+    #   用户反馈先用起来、以后再绑更顺；而且设置页早就有 bind_email 补绑入口，
+    #   强制在注册这一步验证邮箱，挡住的是那些只想先问一个问题的人。
+    #   不传邮箱 = 走轻量注册（等同老接口的 create_user）。
+    #   ★ 代价（已在页面上如实告知用户）：没绑邮箱的账号丢了密码找不回来。
+    email: str | None = Field(default=None, max_length=254)
+    email_grant: str | None = Field(default=None, max_length=128)
+
+    @model_validator(mode="after")
+    def _email_pair(self):
+        """邮箱和凭证必须成对出现 —— 只给一个说明前端拼错了请求。
+
+        另一种做法是「有 email 但没 grant 就当没填」，那会让验证码失效时
+        悄悄降级成免验证注册，用户在不知情的情况下失去了找回能力。
+        宁可报错让前端改，也不要静默丢字段。
+        """
+        has_email = bool((self.email or "").strip())
+        has_grant = bool((self.email_grant or "").strip())
+        if has_email != has_grant:
+            raise ValueError("邮箱与邮箱验证凭证必须同时提供")
+        return self
 
 
 class UserOut(BaseModel):
@@ -282,6 +302,21 @@ def register(body: RegisterCredentials, request: Request, response: Response, se
 
     from api.registration import nonce_from_request
     from api.security_email import call
+
+    has_email = bool((body.email or "").strip())
+    if not has_email:
+        # ★ 2026-11-30 新增：不带邮箱的轻量注册。
+        #   走 account.create_user —— 和邮箱注册写同一张 users 表，
+        #   只是不写 security_emails。之后用户可以在设置页 bind_email 补绑。
+        #   这条路径不需要 signup_nonce（没有验证码要核销），
+        #   但上面的三道限流照旧生效，脚本刷注册仍然被同一套闸拦着。
+        try:
+            user = account.create_user(body.username, body.password)
+        except sqlite3.IntegrityError:
+            # 和邮箱路径保持同一句话：不区分"注册时重名"和"绑定时邮箱占用"，
+            # 这里只可能是重名
+            _reject("该登录名已被占用", 409)
+        return _issue_session(user, request, response)
 
     nonce = nonce_from_request(request)
     user = call(service.register_signup, nonce, body.username, body.password, body.email, body.email_grant)

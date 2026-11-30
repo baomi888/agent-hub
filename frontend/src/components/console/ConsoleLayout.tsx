@@ -37,6 +37,7 @@ import UsagePanel from "../UsagePanel";
 import ConsoleTabBar from "./ConsoleTabBar";
 import GuideModal from "../guide/GuideModal";
 import AnnounceModal from "../announce/AnnounceModal";
+import BindEmailHint from "../BindEmailHint";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRailStore } from "@/components/shell/ChatProvider";
 import { getRailCollapsed, getRailCollapsedServer, subscribeRail, toggleRailCollapsed } from "@/lib/railPref";
@@ -373,6 +374,9 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
               不一定先看到首页。 */}
           <GuideModal userId={auth.me.user.id} />
           <AnnounceModal userId={auth.me.user.id} />
+          {/* 没绑邮箱的用户提醒一次补绑（2026-11-30）。挂在这里而不是登录页：
+              注册完会立刻跳进工作台，这一屏才看得到。 */}
+          <BindEmailHint />
         </div>
 
         {usageOpen && <UsagePanel onClose={() => setUsageOpen(false)} />}
