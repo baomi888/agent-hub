@@ -35,6 +35,7 @@ import { AuthLoading } from "../boot/BootSplash";
 import Sidebar from "../Sidebar";
 import UsagePanel from "../UsagePanel";
 import ConsoleTabBar from "./ConsoleTabBar";
+import ViewportOcclusion from "./ViewportOcclusion";
 import GuideModal from "../guide/GuideModal";
 import AnnounceModal from "../announce/AnnounceModal";
 import BindEmailHint from "../BindEmailHint";
@@ -364,6 +365,10 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
               贴在卡片里会跟着内容滚走，滚到第二屏就没有导航了。
               组件默认 display:none，≤900 才出现（CSS 控制，首屏不会抖）。
               对话页给 dock 变体：它的输入区紧贴在底栏上方。 */}
+          {/* 浏览器底栏遮挡补偿：把 Safari 浮动底栏压掉的高度写进 --vv-occlusion，
+              底栏与内容留白跟着它抬。PWA 里恒为 0（那里没有浏览器栏）。 */}
+          <ViewportOcclusion />
+
           <ConsoleTabBar
             isAdmin={auth.me?.is_admin}
             onOpenChange={setTabOpen}

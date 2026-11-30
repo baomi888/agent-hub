@@ -32,7 +32,7 @@
      在 default 模式下它恒为 0，加了也不会改变任何现有布局 —— 这是一条
      「不改状态栏就无害、改了状态栏就必须有」的铺垫。 */
   padding: calc(var(--space-24) + env(safe-area-inset-top, 0px)) var(--space-16)
-    calc(var(--space-24) + env(safe-area-inset-bottom, 0px));
+    calc(var(--space-24) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px));
 }
 @media (min-width: 640px) {
   .console-scroll {
@@ -1557,9 +1557,13 @@ textarea.input {
     display: none;
   }
   /* 把底部那条 tab 的高度从内容区里让出来，多留 12px 呼吸。
-     少算这一段的表现是：最后一条待办永远压在 tab 底下点不到。 */
+     少算这一段的表现是：最后一条待办永远压在 tab 底下点不到。
+     + --vv-occlusion：tab 被 Safari 底栏顶起多少，内容就要多让多少，
+     否则抬起来的 tab 会改压住最后一屏内容。 */
   .console-scroll {
-    padding-bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(
+      var(--tabbar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)
+    );
   }
   /* 「更多」面板打开时锁住底层滚动：两层都能滚的话，手指在面板上滑会把后面的页面
      一起带着走，面板本身反而纹丝不动。 */
@@ -1587,7 +1591,10 @@ textarea.input {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
+    /* 浏览器（Safari）浮动底栏会压在页面之上，且不进 env()。
+       --vv-occlusion 由 ViewportOcclusion 用 visualViewport 现算，
+       PWA 里恒为 0，所以这条在 PWA 中等于原来的 bottom: 0 */
+    bottom: var(--vv-occlusion, 0px);
     z-index: 40;
     /* 用卡片色而不是 --panel：浅色下 --panel 和页面底是同一个米色，
        整条 tab 只剩一根 1px 的线，看着像文字浮在内容上。抬一档才是"压在最上面的那一层"。 */

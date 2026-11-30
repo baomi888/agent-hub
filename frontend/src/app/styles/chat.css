@@ -35,8 +35,12 @@
        曾经为 8px 的地方，将来若改回浮动卡片，漏改这里就是"只在手机上错" */
     --app-edge-y: 0px;
     /* 这一档起底部导航出现（.tabbar 在 ≤900 才 display:grid），
-       所以 dock 要把它连同安全区一起从留白里扣掉。见 .chat-dock 的注释。 */
-    --chat-dock-chrome: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+       所以 dock 要把它连同安全区一起从留白里扣掉。见 .chat-dock 的注释。
+       + --vv-occlusion：Safari 浮动底栏的高度（PWA 里为 0），
+       不扣的话输入框会被抬起来的 tab 压住。 */
+    --chat-dock-chrome: calc(
+      var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)
+    );
   }
 }
 @media (max-width: 1023px) {
