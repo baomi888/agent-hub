@@ -16,10 +16,20 @@
    ============================================================ */
 
 .auth-stage {
+  /* ★ 2026-11-30：min-height 而不是 height —— 卡片比一屏长时（手机 + 注册表单
+     6 个字段），这一层要能跟着长高，让**文档**去滚。写成固定高度会把超出的部分
+     压在可视区外，用户在小屏上根本够不到下面的字段（用户反馈原话：
+     「点击注册的时候不能正常滑动」）。
+     padding 用 safe-area 让开刘海与 Home 条，上下各留一档呼吸。 */
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
+  /* ★ center → safe center：内容矮时仍然居中（和改版前一致），
+     内容高时**从顶部开始**而不是上下各溢出一半。
+     纯 center 在内容超屏时会把首行切到屏幕外且无法滚到（grid 居中溢出不可滚，
+     这是 CSS 的老坑）。不支持 safe 关键字的浏览器忽略整条，退回上面的 place-items。 */
   place-items: center;
+  place-items: safe center;
   padding: calc(var(--space-24) + env(safe-area-inset-top, 0px)) var(--space-16)
     calc(var(--space-24) + env(safe-area-inset-bottom, 0px));
   /* 光从左上打过来：登录页没有别的景深线索，全靠这层渐变把卡片托起来 */

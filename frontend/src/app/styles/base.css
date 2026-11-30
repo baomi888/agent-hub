@@ -7,6 +7,29 @@ html, body {
   overscroll-behavior: none;
 }
 
+/* ★ 2026-11-30 修「一堆页面滑不动」：上面那条 overflow:hidden 是**给工作台外壳
+ *   写的**（它的滚动发生在 .console-scroll 内部），但 html/body 是全局选择器，
+ *   于是连**没有外壳的独立页**也一起被禁了：
+ *     /login（注册表单比一屏长）、/library（公开知识库广场）、/forum、/templates…
+ *   这些页在手机上内容一超屏就滚不动，用户点「注册」后下面那几个字段直接看不见。
+ *
+ *   判据用 .console-scroll 而不是逐个路由打补丁：它是 ConsoleLayout 的根节点，
+ *   只有工作台那一组页面有它。其余页面（独立路由）本该是普通文档流。
+ *   —— 用 :has() 是在 **html 上**做判断，此时 DOM 已经完整，不用担心元素未挂载。
+ *   老浏览器不支持 :has() 时整条规则失效，退回原来的「全局禁滚」，
+ *   行为与修复前一致，不会更糟。
+ *
+ *   注意：不要改成「给每个独立页加一个 .page-scroll 类」——
+ *   那样每加一个新路由就得记着加一次，这类毛病迟早复发。
+ */
+html:not(:has(.console-scroll)),
+html:not(:has(.console-scroll)) body {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+
 body {
   background:
     radial-gradient(1100px 760px at 8% 4%, var(--canvas-light) 0%, rgba(255, 251, 240, 0) 52%),

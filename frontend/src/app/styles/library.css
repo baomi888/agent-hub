@@ -1225,12 +1225,15 @@
 /* ---------- 1. 滚动：这就是「整页滑不动」的根因 ----------
    原来 .lib-root 只写了 min-height: 100dvh。内容一多，元素被撑到 2700px，
    scrollHeight == clientHeight，overflow-y: auto 形同虚设；而 html / body
-   都是 overflow: hidden（App Shell 的 h-full），超出部分直接被裁掉 ——
-   于是浏览器滚不了、容器也滚不了，两页全死。
-   改成固定高度后，滚动条落在 .lib-root 自己身上，粘性顶栏也才有参照物。 */
+   ★ 2026-11-30 更正：上面那个「固定高度」的做法把问题搬到了别处 ——
+   它让 .lib-root 永远只有一屏高，配合 body 的 overflow:hidden，
+   用户滚到屏幕底就没有下文了（用户反馈「公开知识库不能正常下滑」，
+   手机上一屏只放得下一两行卡片，等于用不了）。
+   现在改成 min-height：矮内容仍铺满一屏（粘性顶栏的参照物还在），
+   高内容自然长高、由**文档**去滚。base.css 那边同时把
+   overflow:hidden 收窄到只作用于工作台外壳，两边是配套的。 */
 .lib-root {
-  height: 100dvh;
-  min-height: 0;
+  min-height: 100dvh;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
