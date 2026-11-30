@@ -242,16 +242,28 @@ export default function SettingsPage() {
             </p>
             {/* 首次进平台那张上手说明只弹一次。入口放账号下面而不是另起一块：
                 它属于"我这个账号的事"，和改密码 / 退出登录同一类。 */}
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              style={{ marginTop: 10 }}
-              onClick={openGuide}
-              title="重新打开首次进入时的四步说明"
-            >
-              <CornIcon name="bulb" />
-              再看一次上手说明
-            </button>
+            {/* ★ 2026-11-30：隐私入口这里是第二处，第一处在「资料与隐私」卡里。
+                为什么要有两处：那一段在设置页最底部（手机上大约在 2600px 处，
+                要滑三四屏），用户反馈"设置里根本看不到隐私政策"——入口找不到
+                等于没有。顶部这一处挨着账号信息，是"关于我这个账号"的第一屏。 */}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={openGuide}
+                title="重新打开首次进入时的四步说明"
+              >
+                <CornIcon name="bulb" />
+                再看一次上手说明
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setPrivacyOpen(true)}
+              >
+                隐私政策
+              </button>
+            </div>
           </section>
 
           <SecurityEmailSettings key={authedId ?? "none"} />
