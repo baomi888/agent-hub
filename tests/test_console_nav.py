@@ -248,13 +248,29 @@ def test_tabbar_only_exists_on_phone():
 
 
 def test_tabbar_height_is_a_single_token():
-    """--tabbar-h 只能定义一次。
+    """--tabbar-h 的**默认值**只能定义一次。
 
-    定义两处（比如媒体查询里再写一个 72px）时，后加载的那份说了算，
-    而"让位"的那几处还按前一份算 —— 差 12px 就够让最后一条待办点不到。
+    本意是防"媒体查询里又写一个 72px，两边各算各的"——
+    差 12px 就够让最后一条待办点不到。
+
+    ★ 2026-11-30 修：收起态那一处是**刻意的合法分支**，不算重复定义。
+    底栏收起后顶位的是引导条 .tab-handle，高度是
+    `手柄 + 安全区 + vv`，与展开态的 50px 不是同一件事；
+    而且它**已含安全区**（fx.css 收起态高度公式因此不能再减一次，
+    否则就是用户截图里那条 34px 空白）。
+    所以只钉默认值：不以 var( 开头的定义必须恰好一条且为像素。
     """
     css = _read(CONSOLE_CSS)
-    assert css.count("--tabbar-h:") == 1, "tab 高度被定义了不止一次"
+    # 收起态那处的值是多行 calc(var(--tab-handle-h) + ...)，按块判断是不是 var 派生
+    defaults = []
+    parts = css.split("--tabbar-h:")
+    for part in parts[1:]:
+        block = part[:160]
+        if "var(--tab-handle-h)" in block or block.lstrip().startswith("var("):
+            continue
+        defaults.append(block.split(";")[0].strip())
+    assert len(defaults) == 1, f"--tabbar-h 的默认值被定义了 {len(defaults)} 次：{defaults}"
+    assert re.match(r"^\d+px", defaults[0]), f"--tabbar-h 默认值不是像素值：{defaults[0]}"
 
 
 def test_every_offset_uses_that_token():

@@ -146,6 +146,23 @@
     height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
     border-radius: 0;
   }
+
+  /* ★★ 2026-11-30 修「PWA 底部留白太大」（用户截图）：
+     底栏**收起**态下 --tabbar-h 被改写成 `手柄 + 安全区 + vv`
+     （见 console.css 的 html[data-tabbar="collapsed"] 块），
+     它**已经包含** env(safe-area-inset-bottom)。
+     而上面的高度公式是按「--tabbar-h 不含安全区」写的，会再减一次：
+
+       iPhone 14 Pro：852 − 59(状态栏) − 58(手柄+安全区) − 34(安全区又一遍)
+                     = 701 → main 底边停在 760，底部凭空空出 92px，
+       表现就是用户截图里输入框下面那一大片空白。
+
+     所以收起态单独重写：安全区只在 --tabbar-h 里出现一次。
+     展开态（--tabbar-h = 50px，不含安全区）继续走上面的公式，语义不变。 */
+  html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) main.workbench-main {
+    height: calc(100vh - env(safe-area-inset-top, 0px) - var(--tabbar-h));
+    height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--tabbar-h));
+  }
   .side-left {
     position: fixed;
     top: 12px;
