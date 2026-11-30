@@ -567,6 +567,26 @@ export default function SettingsPage() {
               </div>
             </div>
           </section>
+
+          {/* 设备与显示（2026-11-30）。
+              为什么要有一个"给普通用户看的排查入口"：主屏幕 PWA 里**没有地址栏**，
+              用户根本没法自己打开 /diag —— 而这个页恰恰只有 PWA 里打开才测得准
+              （要和 Safari 里的数对比）。所以必须给一条站内路径通到它。
+              放在最底下、标题写"排查"：它是工具不是功能，不该抢视线。 */}
+          <section>
+            <p className="sec-label">排查</p>
+            <div className="card card-pad">
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: "var(--fs-md)" }}>设备与显示</div>
+                  <div className="meta">量一下浏览器底栏、安全区与窗口尺寸，用来排查显示问题。</div>
+                </div>
+                <Link href="/diag" className="btn btn-ghost btn-sm">
+                  打开
+                </Link>
+              </div>
+            </div>
+          </section>
         </div>
 
         {/* ============ 右列：只读的系统状态（仅管理员） ============
