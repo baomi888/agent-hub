@@ -192,6 +192,9 @@
      加 iPhone 安全区后总占 84px，正好与 iOS 原生 tab bar（49+34）持平。 */
 :root {
   --tabbar-h: 50px; /* 3(上内边) + 44(命中区) + 3(下内边) */
+  /* 折叠后原位那条引导条的高度（不含安全区）。比底栏矮 20px，
+     但它必须仍能一指够到，所以不再往下压。 */
+  --tab-handle-h: 30px;
 }
 
 .console-page {
@@ -1644,47 +1647,91 @@ textarea.input {
     font-weight: 600;
   }
 
-  /* ★ 只收**首页那条**（.tabbar--dock），其他页维持原样 —— 用户 2026-11-30 明确：
-     「主页面的 tab 可以收起，其他页和之前一样」。
-     首页那条本就与输入区连成一块，收起后输入区自然落到屏幕底部。 */
-  html[data-tabbar="collapsed"] .tabbar--dock {
+  /* ★ 折叠只作用于**首页那条**（.tabbar--dock），其他页维持原样 ——
+     用户 2026-11-30：「主页面的 tab 可以收起，其他页和之前一样」。
+
+     折叠后原位留一条**引导条**（.tab-handle）：中间一道抓手 + 当前页名 + 上箭头，
+     点一下或往上滑就展开完整底栏；展开后还能在弹层里「固定」或再收起。
+     不做右下角悬浮钮 —— 用户明确否掉了那个形态。 */
+  html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .tabbar--dock {
     display: none;
   }
-  /* 底栏没了，首页的高度计算里那 50px 要还回去（fx.css 的 main 高度、
-     chat.css 的 --chat-dock-chrome 都读这个变量）。只作用于对话外壳。 */
-  html[data-tabbar="collapsed"] .console-shell--chat {
-    --tabbar-h: 0px;
+  /* 引导条本身要占位：首页的高度计算（fx.css 的 main 高度、chat.css 的
+     --chat-dock-chrome）都读 --tabbar-h，这里把它换成 30px + 安全区。 */
+  html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .console-shell--chat {
+    --tabbar-h: calc(var(--tab-handle-h) + env(safe-area-inset-bottom, 0px));
   }
 
-  .tab-fab {
+  .tab-handle {
     display: none;
   }
-  html[data-tabbar="collapsed"] .tab-fab {
-    display: inline-flex;
+  html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .tab-handle {
+    display: flex;
     position: fixed;
-    right: var(--space-14);
-    /* 首页的输入区在底部，圆钮不能压住发送键 —— 所以要坐在 dock 上方。
-       --chat-dock-h 由 ConsoleTabBar 用 ResizeObserver 现量（输入框、工具栏
-       都会改变它的高度，写死一个数迟早错位）。兜底 104px 是 390 宽下的实测值。 */
-    bottom: calc(var(--chat-dock-h, 104px) + var(--space-10) + var(--vv-occlusion, 0px));
-    z-index: 41;
-    width: 46px;
-    height: 46px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    height: calc(var(--tab-handle-h) + env(safe-area-inset-bottom, 0px));
+    padding: 0 var(--space-16) env(safe-area-inset-bottom, 0px);
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--line-strong);
-    border-radius: 50%;
+    gap: 8px;
+    /* 视觉上比底栏轻：无投影、细线，像一张纸的下边缘，不像一条工具栏 */
+    border: 0;
+    border-top: 1px solid var(--line);
     background: var(--card-bg);
-    color: var(--text-1);
-    box-shadow: 0 4px 14px -4px rgba(61, 47, 26, 0.32);
+    color: var(--text-3);
+    font: inherit;
+    font-size: var(--fs-xs);
+    cursor: pointer;
+    /* 上滑手势要吃掉默认滚动，否则手指一动就变成页面滚动 */
+    touch-action: none;
+  }
+  .tab-handle-grip {
+    width: 34px;
+    height: 4px;
+    border-radius: var(--r-pill);
+    background: var(--fill-1);
+  }
+  .tab-handle-chev {
+    width: 12px;
+    height: 12px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    opacity: 0.8;
+  }
+  .tab-handle:active {
+    background: var(--fill-1);
+  }
+
+  /* 临时展开时条顶那道抓手：点它收起。做成按钮而不是装饰条 ——
+     4px 的线没人点得中，给它 48×18 的热区，中间才画 34×4 的线。 */
+  .tab-dock-grip {
+    display: none;
+  }
+  html[data-tabbar-live="1"] .tab-dock-grip {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: -1px;
+    width: 48px;
+    height: 18px;
+    margin-left: -24px;
+    padding: 0;
+    border: 0;
+    background: none;
     cursor: pointer;
   }
-  html[data-tabbar="collapsed"] .tab-fab:active {
-    transform: scale(0.94);
-  }
-  .tab-fab-ico {
-    width: 22px;
-    height: 22px;
+  html[data-tabbar-live="1"] .tab-dock-grip::after {
+    content: "";
+    display: block;
+    width: 34px;
+    height: 4px;
+    margin: 6px auto 0;
+    border-radius: var(--r-pill);
+    background: var(--fill-1);
   }
 
   /* 弹层底部的「固定 / 收起」出口 */

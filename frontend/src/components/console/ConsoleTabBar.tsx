@@ -60,35 +60,31 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
        放在 useState 里会先渲染再跳变，手机上看得见闪一下。这里的 state 只
        用于「弹层里那颗按钮该写固定还是收起」，跟着交互同步。 */
   const [collapsed, setCollapsed] = useState(true);
+  /* 临时展开：折叠状态下点/上滑引导条，底栏先露出来；"固定"才写进偏好。
+     放 state + <html data-tabbar-live>：布局要立刻跟着变，不能等 React。 */
+  const [live, setLive] = useState(false);
 
   const primaryNav = mobileTabNav(isAdmin);
   const moreNav = mobileMoreNav(isAdmin);
   const moreActive = moreNav.some((it) => isCurrentNav(it.href, here));
   const current = [...primaryNav, ...moreNav].find((it) => isCurrentNav(it.href, here));
   /* 折叠只对首页那条（dock）成立；别的页维持原样 —— 用户 2026-11-30 明确要求。 */
-  const dockCollapsed = variant === "dock" && collapsed;
+  const dockCollapsed = variant === "dock" && collapsed && !live;
 
-  /* 量一下输入区（.chat-dock）有多高，写进 --chat-dock-h。
-     折叠后的圆钮要坐在它上方，否则正好压住发送键。这个高度会随工具栏折叠、
-     字号变化而变，所以用 ResizeObserver 现量，不写死。 */
-  useEffect(() => {
-    const root = document.documentElement;
-    const dock = document.querySelector(".chat-dock");
-    if (!dock) {
-      root.style.removeProperty("--chat-dock-h");
-      return;
-    }
-    const set = () => {
-      root.style.setProperty("--chat-dock-h", `${Math.round(dock.getBoundingClientRect().height)}px`);
-    };
-    set();
-    const ro = new ResizeObserver(set);
-    ro.observe(dock);
-    return () => {
-      ro.disconnect();
-      root.style.removeProperty("--chat-dock-h");
-    };
-  }, [pathname]);
+  const expand = () => {
+    document.documentElement.setAttribute("data-tabbar-live", "1");
+    setLive(true);
+    haptic("select");
+  };
+  const collapse = () => {
+    document.documentElement.removeAttribute("data-tabbar-live");
+    setLive(false);
+    haptic("select");
+  };
+
+  /* 引导条上的上滑手势：按下记起点，抬起时位移超过 18px 就展开。
+     用 pointer 事件而不是 touch：桌面端鼠标拖也能用，且不额外引依赖。 */
+  const dragStart = useRef<number | null>(null);
 
   // 换页就把面板收起来：从面板里点「设置」跳过去后，面板还盖在新页面上，
   // 用户会以为没跳成功。
@@ -165,22 +161,47 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
      布局要不要收，是 CSS 按这个属性算的（首帧也是），state 只负责按钮文案。
      偏好记在 localStorage，下次进来还按上次的来。 */
   const togglePin = () => {
-    const next =
-      document.documentElement.getAttribute("data-tabbar") === "fixed" ? "collapsed" : "fixed";
-    document.documentElement.setAttribute("data-tabbar", next);
-    try {
-      localStorage.setItem("baomi.tabbar", next);
-    } catch {
-      /* 隐私模式写不进去：只影响下次是否记住，本次照常切换 */
+    const isFixed = document.documentElement.getAttribute("data-tabbar") === "fixed";
+    if (isFixed) {
+      // 固定 → 收起：偏好改成 collapsed，同时把临时展开标记撤掉
+      document.documentElement.setAttribute("data-tabbar", "collapsed");
+      document.documentElement.removeAttribute("data-tabbar-live");
+      setCollapsed(true);
+      setLive(false);
+      try {
+        localStorage.setItem("baomi.tabbar", "collapsed");
+      } catch {
+        /* 隐私模式写不进去：只影响下次是否记住，本次照常切换 */
+      }
+    } else {
+      // 收起 / 临时展开 → 固定下来
+      document.documentElement.setAttribute("data-tabbar", "fixed");
+      document.documentElement.removeAttribute("data-tabbar-live");
+      setCollapsed(false);
+      setLive(false);
+      try {
+        localStorage.setItem("baomi.tabbar", "fixed");
+      } catch {
+        /* 同上 */
+      }
     }
-    setCollapsed(next === "collapsed");
     haptic("select");
-    if (next === "fixed") setMoreOpen(false);
+    setMoreOpen(false);
   };
 
   return (
     <>
       <nav className={variant === "dock" ? "tabbar tabbar--dock" : "tabbar"} aria-label="主导航">
+        {/* 临时展开时，条上多一道抓手：告诉用户这条是"弹上来的"，
+            下拉/点它就能收回去。固定态不出现（固定态本来就该常驻）。 */}
+        {variant === "dock" ? (
+          <button
+            type="button"
+            className="tab-dock-grip"
+            aria-label="收起底部导航"
+            onClick={collapse}
+          />
+        ) : null}
         {primaryNav.map((it) => (
           <Link
             key={it.href}
@@ -217,23 +238,33 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
         </button>
       </nav>
 
-      {/* 折叠态的入口：一个 44pt 圆钮，图标是当前所在页。
-          只在首页（dock）出现 —— 折叠本来就是给首页那条用的，
-          别的页保持完整底栏，不需要这个钮。 */}
+      {/* 折叠态：在**原来 tab 的位置**留一条引导条（抓手 + 当前页 + 上箭头）。
+          点一下或往上滑就展开完整底栏；展开后条上有一道抓手，下拉可再收起。
+          ★ 不做右下角悬浮钮 —— 用户 2026-11-30 明确否掉了那个形态。 */}
       {variant === "dock" ? (
         <button
           type="button"
-          className="tab-fab"
-          aria-label={current ? `打开导航，当前在${current.label}` : "打开导航"}
-          aria-haspopup="dialog"
-          aria-expanded={moreOpen}
-          onClick={() => {
-            haptic("select");
-            setCollapsed(document.documentElement.getAttribute("data-tabbar") !== "fixed");
-            setMoreOpen((v) => !v);
+          className="tab-handle"
+          aria-label={current ? `显示底部导航，当前在${current.label}` : "显示底部导航"}
+          onPointerDown={(e) => {
+            dragStart.current = e.clientY;
+          }}
+          onPointerUp={(e) => {
+            const from = dragStart.current;
+            dragStart.current = null;
+            // 上滑超过 18px 也展开：手指已经在往上带了，不该要求必须点中
+            if (from !== null && from - e.clientY > 18) expand();
+            else expand();
+          }}
+          onPointerCancel={() => {
+            dragStart.current = null;
           }}
         >
-          <NavIcon name={current ? current.icon : "more"} className="tab-fab-ico" />
+          <span className="tab-handle-grip" aria-hidden="true" />
+          <span>{current ? current.label : "导航"}</span>
+          <svg className="tab-handle-chev" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 15l6-6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </button>
       ) : null}
 
@@ -284,7 +315,11 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
                 只在首页给：别的页本来就没收起来，写了反而会让人以为能收。 */}
             {variant === "dock" ? (
               <button type="button" className="tab-sheet-pin" onClick={togglePin}>
-                {dockCollapsed ? "固定显示底部导航" : "收起底部导航"}
+                {/* 文案必须和 togglePin 的动作一致：它按 data-tabbar 判断，
+                    折叠（含临时展开）时是「固定」，已固定时才是「收起」。
+                    用 dockCollapsed 写会错 —— 临时展开时 dockCollapsed=false，
+                    但那时点下去做的是「固定」。 */}
+                {collapsed ? "固定显示底部导航" : "收起底部导航"}
               </button>
             ) : null}
           </div>
