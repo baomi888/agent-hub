@@ -30,6 +30,15 @@ html:not(:has(.console-scroll)) body {
   overscroll-behavior: auto;
 }
 
+/* ★ 2026-11-30：html 也要一层实底。
+   背景原来只画在 body 上（三层渐变）；body 高度 100%、内容短的时候，
+   html 那一层是**透明**的。iPadOS 26 把 Safari / PWA 做成带玻璃材质与圆角的
+   窗口后，窗口边缘透出来的就是这层透明 —— 用户报的"PWA 边缘虚化"有它一份。
+   补一层纯色（不是渐变）：模糊对纯色的作用肉眼不可见，糊了也看不出来。 */
+html {
+  background-color: var(--bg);
+}
+
 body {
   background:
     radial-gradient(1100px 760px at 8% 4%, var(--canvas-light) 0%, rgba(255, 251, 240, 0) 52%),

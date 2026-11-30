@@ -1,0 +1,146 @@
+/* ============================================================
+   /diag 设备探针页（临时）
+   ------------------------------------------------------------
+   这一页的唯一目的：让没有开发工具的真机用户，用一张截图把
+   「浏览器栏占多高」「安全区多少」「PWA 窗口边缘长什么样」报回来。
+
+   所以它和全站其他地方相反 —— **色带必须满幅贴边**，一点内边距都不能有，
+   否则"边缘有没有雾"就看不出来了。所有留白都在文字区，不在色带上。
+   ============================================================ */
+
+.dg-stage {
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text-1);
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+.dg-head {
+  padding:
+    calc(20px + env(safe-area-inset-top, 0px))
+    20px
+    14px;
+}
+
+.dg-title {
+  margin: 0 0 6px;
+  font-family: var(--font-serif);
+  font-size: var(--fs-title);
+  font-weight: 600;
+}
+
+.dg-sub {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+/* ---------- 三条满幅色带 ----------
+   高度 120px：手机上一屏放得下三条 + 数字面板的开头，
+   用户不用为了截全而滚动（滚动会改变 innerHeight，数字就不准了）。 */
+.dg-band {
+  position: relative;
+  height: 96px;
+  display: flex;
+  align-items: flex-end;
+  padding: 8px 14px;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.02em;
+}
+
+.dg-band--paper {
+  background: #ede4c8; /* 写死纸色：这一条是"和我们底色一致"的对照组，不能跟随深色模式 */
+  color: #5a4c33;
+}
+
+.dg-band--black {
+  background: #000;
+  color: #ede4c8;
+}
+
+.dg-band--checker {
+  /* 8px 方格：用 conic-gradient 一次画四块，再 16px 平铺。
+     纯 CSS，不依赖图片，窗口缩放也不会糊。 */
+  background-image: conic-gradient(#000 25%, #fff 0 50%, #000 0 75%, #fff 0);
+  background-size: 16px 16px;
+  color: #ede4c8;
+}
+
+.dg-band--checker span {
+  /* 棋盘格上直接写字会看不清，垫一层实底 */
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72);
+}
+
+/* ---------- 数字面板 ---------- */
+.dg-panel {
+  margin: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.dg-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.dg-btn {
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.dg-btn:hover {
+  color: var(--accent-ink);
+  border-color: var(--accent-line);
+}
+
+.dg-pre {
+  margin: 0;
+  padding: 12px 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--text-1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 一行摘要：拍照截图时最靠得住的就是这行大字。
+   用等宽 + 稍大字号，缩图后仍能读 */
+.dg-key {
+  margin: 0;
+  padding: 12px 14px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--accent-ink);
+  overflow-wrap: anywhere;
+}
+
+/* UA 会折成三四行，字号再小一档，别把它顶到屏外 */
+.dg-pre--ua {
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.dg-foot {
+  margin: 14px 16px 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
