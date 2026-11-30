@@ -192,9 +192,11 @@
      加 iPhone 安全区后总占 84px，正好与 iOS 原生 tab bar（49+34）持平。 */
 :root {
   --tabbar-h: 50px; /* 3(上内边) + 44(命中区) + 3(下内边) */
-  /* 折叠后原位那条引导条的高度（不含安全区）。比底栏矮 20px，
-     但它必须仍能一指够到，所以不再往下压。 */
-  --tab-handle-h: 30px;
+  /* 折叠后引导条的高度（不含安全区与 Safari 底栏）。
+     2026-11-30 用户第二次收口：只要**一个大箭头、居中**，不要"抓手+页名+箭头"
+     那一排，也不要整条带边框的栏 —— 它读起来还是"一条工具栏"，照样挡画面。
+     所以压到 24px、透明底，视觉上只剩底部一个箭头。 */
+  --tab-handle-h: 24px;
 }
 
 .console-page {
@@ -1659,7 +1661,10 @@ textarea.input {
   /* 引导条本身要占位：首页的高度计算（fx.css 的 main 高度、chat.css 的
      --chat-dock-chrome）都读 --tabbar-h，这里把它换成 30px + 安全区。 */
   html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .console-shell--chat {
-    --tabbar-h: calc(var(--tab-handle-h) + env(safe-area-inset-bottom, 0px));
+    /* 安全区 + Safari 浮动底栏都要算进来，否则引导条会被压在栏下面点不到 */
+    --tabbar-h: calc(
+      var(--tab-handle-h) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)
+    );
   }
 
   .tab-handle {
@@ -1672,38 +1677,33 @@ textarea.input {
     right: 0;
     bottom: 0;
     z-index: 40;
-    height: calc(var(--tab-handle-h) + env(safe-area-inset-bottom, 0px));
-    padding: 0 var(--space-16) env(safe-area-inset-bottom, 0px);
+    height: calc(
+      var(--tab-handle-h) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)
+    );
+    padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px));
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    /* 视觉上比底栏轻：无投影、细线，像一张纸的下边缘，不像一条工具栏 */
+    /* 只有一支箭头：没有底、没有边框、没有页名。
+       整条仍是热区（手指点哪儿都算），但视觉上不构成"一条栏"。 */
     border: 0;
-    border-top: 1px solid var(--line);
-    background: var(--card-bg);
+    background: transparent;
     color: var(--text-3);
-    font: inherit;
-    font-size: var(--fs-xs);
     cursor: pointer;
     /* 上滑手势要吃掉默认滚动，否则手指一动就变成页面滚动 */
     touch-action: none;
   }
-  .tab-handle-grip {
-    width: 34px;
-    height: 4px;
-    border-radius: var(--r-pill);
-    background: var(--fill-1);
-  }
   .tab-handle-chev {
-    width: 12px;
-    height: 12px;
+    width: 22px;
+    height: 22px;
     stroke: currentColor;
     fill: none;
-    stroke-width: 2;
-    opacity: 0.8;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.72;
   }
-  .tab-handle:active {
-    background: var(--fill-1);
+  .tab-handle:active .tab-handle-chev {
+    opacity: 1;
   }
 
   /* 临时展开时条顶那道抓手：点它收起。做成按钮而不是装饰条 ——

@@ -260,10 +260,8 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
             dragStart.current = null;
           }}
         >
-          <span className="tab-handle-grip" aria-hidden="true" />
-          <span>{current ? current.label : "导航"}</span>
           <svg className="tab-handle-chev" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 15l6-6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M5 15l7-7 7 7" />
           </svg>
         </button>
       ) : null}
