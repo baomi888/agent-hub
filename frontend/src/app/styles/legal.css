@@ -1,0 +1,453 @@
+/* ============================================================
+   /privacy 隐私政策（以及后续同类法务页）
+   ------------------------------------------------------------
+   定位：一张平铺的纸，不是"文档阅读器"。全站基调是暖米黄纸 + 深棕墨字，
+   法务页最容易失手成一屏灰色小字 —— 这里靠衬线大标题、行距和分节标题
+   把层级撑起来，正文仍用 --fs-lg（16px），比默认正文大一档。
+
+   依赖：tokens.css 的纸色 / 墨色 / 线色 / --font-serif / --r-card。
+   必须在 landing.css 之后引入（globals.css 末尾），它盖的是同名基础类，
+   不覆盖任何落地页规则。
+   ============================================================ */
+
+.lg-stage {
+  /* 独立滚动容器：这一页不挂 ConsoleLayout，自己负责 100dvh 与滚动 */
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    radial-gradient(120% 70% at 50% -10%, var(--canvas-light) 0%, transparent 55%),
+    var(--bg);
+  padding:
+    calc(var(--space-16) + env(safe-area-inset-top, 0px))
+    var(--space-16)
+    calc(var(--space-32) + env(safe-area-inset-bottom, 0px));
+}
+
+.lg-wrap {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* ---------- 顶部返回条 ---------- */
+.lg-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-bottom: var(--space-16);
+  font-size: var(--fs-sm);
+}
+
+.lg-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  text-decoration: none;
+  transition: var(--t-color);
+}
+.lg-back:hover,
+.lg-back:focus-visible {
+  color: var(--accent-ink);
+}
+
+.lg-top-mark {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* ---------- 纸面 ---------- */
+.lg-sheet {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-1);
+  padding: 40px 44px 32px;
+}
+
+.lg-kicker {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.16em;
+  color: var(--accent-ink);
+}
+
+.lg-h1 {
+  margin: 10px 0 6px;
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-1);
+}
+
+/* 生效/更新日期：两列小字，窄屏自动堆叠 */
+.lg-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-bottom: 8px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.lg-lead {
+  margin: 18px 0 6px;
+  padding: 14px 16px;
+  border-left: 2px solid var(--accent-line);
+  background: var(--accent-soft);
+  border-radius: 0 8px 8px 0;
+  font-size: var(--fs-sm);
+  line-height: 1.85;
+  color: var(--text-2);
+}
+
+.lg-sec {
+  margin-top: 30px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+
+/* 第一节紧跟在导语后面：它上面不需要一条线，也不需要 22px 的内边距 ——
+   留着会变成导语和「01」之间一道说不清是谁的空隙（实拍量到 ~70px） */
+.lg-sec:first-of-type {
+  margin-top: 26px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.lg-h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-family: var(--font-serif);
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.lg-num {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.lg-p {
+  margin: 0 0 10px;
+  font-size: var(--fs-lg);
+  line-height: 1.9;
+  color: var(--text-2);
+}
+
+.lg-list {
+  /* Tailwind 的 preflight 把 ul 的 list-style 抹成 none 了 —— 不在这里显式写回来，
+     所有条目会看不见圆点，只剩缩进（实拍发现的第一版问题） */
+  list-style: disc;
+  margin: 0 0 12px;
+  padding-left: 1.25em;
+  font-size: var(--fs-lg);
+  line-height: 1.9;
+  color: var(--text-2);
+}
+.lg-list li {
+  margin-bottom: 4px;
+}
+.lg-list li::marker {
+  color: var(--accent);
+}
+
+.lg-p strong,
+.lg-list strong {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.lg-link {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 数据清单表 ---------- */
+.lg-scroll {
+  margin: 4px 0 14px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.lg-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.lg-table th,
+.lg-table td {
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.7;
+}
+
+.lg-table th {
+  font-weight: 600;
+  color: var(--text-1);
+  background: var(--accent-soft);
+  white-space: nowrap;
+}
+
+/* 列宽：表头不换行时，浏览器会把剩下的宽度平均分给内容列，结果是「用途」被挤成
+   两行，而「接收的信息」却空着半列。两张表的列数不同（3 列 / 4 列），
+   分开给下限；最后一列（什么时候产生 / 地域）收紧到刚好够放内容。 */
+.lg-t3 th:nth-child(1),
+.lg-t3 td:nth-child(1) {
+  width: 16%;
+}
+.lg-t3 th:nth-child(3),
+.lg-t3 td:nth-child(3) {
+  width: 22%;
+}
+.lg-t4 th:nth-child(1),
+.lg-t4 td:nth-child(1) {
+  width: 28%;
+}
+.lg-table th:last-child,
+.lg-table td:last-child {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.lg-table td {
+  color: var(--text-2);
+}
+
+.lg-table tr:last-child td {
+  border-bottom: 0;
+}
+
+/* 境外标记：只做颜色区分，不加图标 —— 这页不放任何装饰图形 */
+.lg-abroad {
+  color: var(--red-ink, #8C3B2E);
+  font-weight: 600;
+}
+
+/* ---------- 页脚（备案号） ---------- */
+.lg-foot {
+  margin-top: 26px;
+  text-align: center;
+  font-size: var(--fs-xs);
+  line-height: 2;
+  color: var(--text-3);
+}
+
+.lg-foot a {
+  color: inherit;
+  text-decoration: none;
+  transition: var(--t-color);
+}
+.lg-foot a:hover,
+.lg-foot:focus-visible a:focus-visible {
+  color: var(--accent-ink);
+}
+
+.lg-foot-beian {
+  color: var(--text-3);
+}
+
+/* ---------- 登录卡里的告知 / 同意 ----------
+   放在 legal.css 而不是 auth.css：它打开的是这一页的弹窗，两处一起改不容易漏。
+   globals.css 里 legal.css 排在 auth.css 之后，这里能盖住 auth-* 的默认值。 */
+.auth-legal {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+  color: var(--text-3);
+}
+
+/* 政策链接：注册与登录两处共用。做成 button 而不是 a —— 它开的是弹窗，
+   用 <a href="/privacy"> 会跳走并把注册表单（含已验证的邮箱）全部丢掉。 */
+.auth-agree-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent-ink);
+  cursor: pointer;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+.auth-agree-link:hover,
+.auth-agree-link:focus-visible {
+  text-decoration: underline;
+}
+
+/* 注册同意书：复选框 + 文字 + 政策入口一行排开。
+   ★ 三者是兄弟节点，不是"link 套在 label 里"：套在 label 里点链接会顺带勾上
+     （Chromium 实测），等于替用户做了同意。 */
+.auth-agree {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.auth-agree input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.auth-agree label {
+  cursor: pointer;
+}
+.auth-agree .auth-agree-link {
+  margin-left: -4px;
+}
+
+/* ---------- 弹窗形态（复用 .pv-mask / .pv-card 骨架） ---------- */
+.lg-card {
+  width: min(720px, 100%);
+  /* 比阅读页矮一点：弹窗背后还有表单，让人一眼知道"读完就能回来"，
+     铺满整屏会像是跳走了一个页面 */
+  max-height: min(86vh, 820px);
+  max-height: min(86dvh, 820px);
+}
+
+.lg-body {
+  /* .pv-body 默认 14/16 内边距，正文是 16px 的长文，要再放松一点 */
+  padding: 12px 22px 22px;
+}
+
+/* .pv-head 没有给标题那一格 flex:1，关闭按钮会紧贴着标题文字停在中段（实拍看到）。
+   弹窗里必须让它靠右：右侧是"关闭"的固定位置，肌肉记忆都在那儿。 */
+.lg-card .pv-head {
+  align-items: center;
+}
+.lg-card .pv-head > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 弹窗里第一节紧贴导语，不需要阅读页那么大的段间距 */
+.lg-body .lg-lead {
+  margin: 10px 0 4px;
+}
+.lg-body .lg-sec {
+  margin-top: 22px;
+  padding-top: 16px;
+}
+.lg-body .lg-sec:first-of-type {
+  margin-top: 18px;
+}
+
+.lg-dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.lg-dialog-foot a {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  text-decoration: none;
+}
+.lg-dialog-foot a:hover,
+.lg-dialog-foot a:focus-visible {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- 窄屏：表格改成一条一卡 ----------
+   520px 的表格塞进 390 宽的纸面，第三列会被推到屏幕外 —— 用户只看到两列，
+   还以为那列不存在（实拍验证时正是这样）。与其让人左右滑，不如整行竖排：
+   第一列当标题，其余各列用 data-label 生成"用途 → xxx"的键值行。 */
+@media (max-width: 700px) {
+  .lg-scroll {
+    border: 0;
+    overflow: visible;
+  }
+  .lg-table {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .lg-table thead {
+    display: none;
+  }
+  .lg-table tbody,
+  .lg-table tr,
+  .lg-table td {
+    display: block;
+  }
+  .lg-table tr {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .lg-table tr:last-child {
+    border-bottom: 0;
+  }
+  .lg-table td {
+    /* 桌面那几条列宽在这里全部失效，必须显式收回 */
+    width: auto !important;
+    padding: 0 0 3px;
+    border: 0;
+    display: flex;
+    gap: 10px;
+  }
+  .lg-table td::before {
+    content: attr(data-label);
+    flex: 0 0 5.4em;
+    font-size: var(--fs-xs);
+    line-height: 1.9;
+    color: var(--text-3);
+  }
+  /* 第一列已经是这一条的标题，不再重复"类别：" */
+  .lg-table td:first-child {
+    padding-bottom: 5px;
+    font-size: var(--fs-md);
+    font-weight: 600;
+    color: var(--text-1);
+  }
+  .lg-table td:first-child::before {
+    display: none;
+  }
+  .lg-table td.lg-abroad::before {
+    color: var(--red-ink, #8C3B2E);
+  }
+}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 640px) {
+  .lg-stage {
+    padding-left: var(--space-12);
+    padding-right: var(--space-12);
+  }
+  .lg-sheet {
+    padding: 26px 18px 24px;
+  }
+  .lg-h1 {
+    font-size: 1.4rem;
+  }
+  .lg-p,
+  .lg-list {
+    /* 手机上 16px 行距收紧半档：再松就变成一屏一屏地翻 */
+    line-height: 1.85;
+  }
+}

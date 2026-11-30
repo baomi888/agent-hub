@@ -418,6 +418,7 @@ export default function Landing() {
           <nav aria-label="页脚">
             <Link href="/install">装到桌面</Link>
             <Link href="/reminder">设置提醒</Link>
+            <Link href="/privacy">隐私政策</Link>
             <Link href="/login">登录</Link>
           </nav>
           {/* 联系方式贴在最底下、独占一行：这是外部访客唯一能直接找到人的
@@ -427,6 +428,14 @@ export default function Landing() {
             <span>联系我</span>
             <strong>3059591171@qq.com</strong>
           </a>
+          {/* 备案号：工信部要求网站首页底部标注完整备案号并链接到 beian.miit.gov.cn。
+              这一页就是未登录访客看到的"首页"，所以必须在这里，不能只放在登录后的页面。
+              「-2」是同一主体下的第 2 个网站，整串不能省。 */}
+          <p className="lp-beian">
+            <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
+              皖ICP备2026021366号-2
+            </a>
+          </p>
         </footer>
       </div>
     </div>

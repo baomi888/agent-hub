@@ -12,6 +12,7 @@ import EmailCodeLoginFields from "./EmailCodeLoginFields";
 import RegistrationEmailFields from "./RegistrationEmailFields";
 import PasswordInput from "./PasswordInput";
 import OAuthLoginButtons from "./OAuthLoginButtons";
+import PrivacyDialog from "./legal/PrivacyDialog";
 import type { RegistrationEmail } from "@/lib/types";
 
 interface Props {
@@ -37,6 +38,10 @@ export default function AuthGate({ allowSignup, checking, backHref, onLogin, onR
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [emailProof, setEmailProof] = useState<RegistrationEmail | null>(null);
+  /* 注册前必须先读政策再勾选（2026-11-30 用户要求：和真实 App 的注册一致）。
+     默认**不勾**：默认勾上的同意书在监管眼里等于没取得同意，而且用户会漏看。 */
+  const [agreed, setAgreed] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   // 注册被关闭时（ALLOW_SIGNUP=0）强制退回登录态。
   // 用派生值而不是 useEffect + setState：后者是"在 effect 里同步改状态"，
@@ -70,6 +75,12 @@ export default function AuthGate({ allowSignup, checking, backHref, onLogin, onR
     }
     if (currentMode === "register" && !emailProof) {
       setError("请先验证注册邮箱"); return;
+    }
+    // 同意书放在所有格式校验之后：先告诉用户"邮箱没验证"，再告诉"没勾同意"，
+    // 顺序反了会让人觉得是被同意书挡住了注册，而不是自己漏填了东西。
+    if (currentMode === "register" && !agreed) {
+      setError("请先阅读并勾选同意《隐私政策》");
+      return;
     }
     setBusy(true);
     setError(null);
@@ -170,13 +181,41 @@ export default function AuthGate({ allowSignup, checking, backHref, onLogin, onR
         )}
           {currentMode === "register" && <RegistrationEmailFields onProof={setEmailProof} />}
 
+          {/* 同意书：注册模式下必须勾。
+              ★ 链接**不能**放进 <label> 里：实测 Chromium 下点按钮会把勾选框一起
+                切上（label 的激活行为），等于"看一眼政策就自动同意了"，
+                这种同意在监管眼里无效，而且用户会以为自己没同意过。
+                所以 label 只包文字，政策入口是它的兄弟节点。 */}
+          {currentMode === "register" && (
+            <div className="auth-agree">
+              <input
+                id="auth-agree-box"
+                type="checkbox"
+                checked={agreed}
+                onChange={(e) => setAgreed(e.target.checked)}
+              />
+              <label htmlFor="auth-agree-box">我已阅读并同意</label>
+              <button
+                type="button"
+                className="auth-agree-link"
+                onClick={() => setPrivacyOpen(true)}
+              >
+                《隐私政策》
+              </button>
+            </div>
+          )}
+
           {error && (
             <p className="text-fs-sm text-red-ink" role="alert">
               {error}
             </p>
           )}
 
-          <button type="submit" disabled={busy || checking} className="btn-new auth-submit disabled:opacity-60">
+          <button
+            type="submit"
+            disabled={busy || checking || (currentMode === "register" && !agreed)}
+            className="btn-new auth-submit disabled:opacity-60"
+          >
             {busy ? "请稍候..." : currentMode === "login" ? "登录" : "注册并登录"}
           </button>
         </form>
@@ -207,12 +246,25 @@ export default function AuthGate({ allowSignup, checking, backHref, onLogin, onR
           <span className="auth-install-go">看怎么装 ›</span>
         </Link>
 
+        {/* 登录模式的告知行：登录不新收集信息，用一行告知即可，不再加勾选框。
+            注册模式的同意在表单里（必须勾），这里不重复，否则同一屏出现两次同意。 */}
+        {currentMode === "login" && (
+          <p className="auth-legal">
+            登录即表示你已阅读并同意
+            <button type="button" className="auth-agree-link" onClick={() => setPrivacyOpen(true)}>
+              《隐私政策》
+            </button>
+          </p>
+        )}
+
         {backHref && (
           <p className="auth-back">
             <Link href={backHref}>‹ 回到介绍页</Link>
           </p>
         )}
       </div>
+
+      <PrivacyDialog open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }

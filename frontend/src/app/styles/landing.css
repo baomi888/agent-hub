@@ -646,6 +646,28 @@
   text-underline-offset: 3px;
 }
 
+/* 备案号：页脚真正的最后一行，比联系方式再弱一档。
+   只做低对比的文字，不做徽章、不加边框 —— 它的作用是"可查"，不是"好看"。
+   字号不能小于 12px：管局抽查时要在手机截图上认得出来。 */
+.lp-beian {
+  flex: 1 0 100%;
+  margin: 2px 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--text-3);
+}
+.lp-beian a {
+  color: inherit;
+  text-decoration: none;
+  transition: var(--t-color);
+}
+.lp-beian a:hover,
+.lp-beian a:focus-visible {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ---------- 窄屏 ---------- */
 /* 1160 以下文字块和照片挤不进一行了：照片从"贴上去"退回"排在下面"。
    此时它不再斜着放 —— 斜置在窄屏会顶出右边，而且没有留白托着就像放歪了 */

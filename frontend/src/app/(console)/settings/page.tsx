@@ -28,6 +28,7 @@ import UsernameDialog from "@/components/settings/UsernameDialog";
 import UserAvatar from "@/components/settings/UserAvatar";
 import TagPicker from "@/components/profile/TagPicker";
 import { Callout, NotReady, Seg, SkeletonLines, Switch } from "@/components/console/ui";
+import PrivacyDialog from "@/components/legal/PrivacyDialog";
 import { api } from "@/lib/api";
 import { logout as storeLogout } from "@/lib/authStore";
 import { openGuide } from "@/lib/guide";
@@ -83,6 +84,10 @@ export default function SettingsPage() {
   const [usage, setUsage] = useState<ProbeState<UsageSummary>>({ state: "loading" });
   const [kbs, setKbs] = useState<KbInfo[]>([]);
   const [kbsLoading, setKbsLoading] = useState(true);
+  /* 隐私政策弹窗：设置页里那个「查看」按钮打开它。
+     不放 <Link href="/privacy">：从控制台跳去一张静态页再回来，侧栏状态、
+     滚动位置、正在填的表单全丢，读政策这么轻的一件事不该付这个代价。 */
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [tools, setTools] = useState<ProbeState<AgentTool[]>>({ state: "loading" });
   const [health, setHealth] = useState<ProbeState<ScheduleHealth>>({ state: "loading" });
   const [jobs, setJobs] = useState<ProbeState<ScheduleJob[]>>({ state: "loading" });
@@ -489,6 +494,23 @@ export default function SettingsPage() {
               {/* 置灰的按钮必须有一句解释，否则用户以为坏了 —— 但只需说结果，
                   不用把「放了开关却不生效比不放更糟」这种设计理由写给用户看。 */}
               <p className="hint">「清空我的数据」还没开放。</p>
+              {/* 隐私政策入口：注销目前只能走邮件人工处理（没有自助入口），
+                  用户找不到政策页就找不到注销办法。入口必须在设置里，
+                  只在落地页页脚是不够的 —— 登录之后没人再回头看落地页。 */}
+              <div className="divide" />
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: "var(--fs-md)" }}>隐私政策</div>
+                  <div className="meta">收集哪些数据、交给谁、怎么申请注销，都写在这页。</div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setPrivacyOpen(true)}
+                >
+                  查看
+                </button>
+              </div>
             </div>
           </section>
 
@@ -595,6 +617,10 @@ export default function SettingsPage() {
         </div>
         )}
       </div>
+
+      {/* 隐私政策弹窗挂在 PageShell 内部：它用 createPortal 渲染到 body，
+          放在这里只是为了让它跟着本页生命周期一起卸载 */}
+      <PrivacyDialog open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </PageShell>
   );
 }
