@@ -313,9 +313,11 @@ def main() -> int:
         code, _ = _http(admin, "PATCH", f"{base}/api/admin/feedback/{fid}", {"status": "done"})
         rep.check("状态流转 open→done", code == 200, str(code))
         code, _ = _http(admin, "PATCH", f"{base}/api/admin/feedback/{fid}", {"status": "doing"})
-        rep.check("回退 done→doing 被 409 拦住", code == 409, str(code))
-        code, body = _http(admin, "GET", f"{base}/api/admin/feedback?status=done")
+        rep.check("回退 done→doing 可更正误操作", code == 200, str(code))
+        code, body = _http(admin, "GET", f"{base}/api/admin/feedback?status=doing")
         rep.check("按状态筛选生效", json.loads(body).get("total") == 1, "")
+        code, body = _http(admin, "GET", f"{base}/api/admin/feedback?status=done")
+        rep.check("旧状态不再包含已回退反馈", code == 200 and json.loads(body).get("total") == 0, str(code))
 
         # ---------- 服务端日志必须干净 ----------
         proc.terminate()

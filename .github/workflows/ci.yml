@@ -114,7 +114,9 @@ jobs:
                  tests/test_embed_guard.py \
                  tests/test_metrics.py \
                  tests/test_jwt_header_check.py \
-                 tests/test_tool_playbook.py -q
+                 tests/test_tool_playbook.py \
+                 tests/test_signup_service_availability.py \
+                 tests/test_email_registration.py -q
 
       - name: Practice HTTP, persistence and model contracts (offline)
         env:
