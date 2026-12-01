@@ -1300,7 +1300,26 @@ async def chat_stream(
     （与下面「限流放在 event_generator 外面」是同一个理由）。且必须抢在
     `quota.consume` 之前 —— 排队失败的人不该被白扣一次每日额度。
     """
-    wants_practice = req.practice or (not req.attachments and detect_practice_intent(req.question))
+    # ★ 2026-12-02：练习链路**下线**（用户反馈"根据刚才的对话生成练习"点了就报
+    # 「练习模型必须配置为 deepseekv4.1flash-1017」）。
+    #
+    # 根因不是模型编借口 —— 是后端**真实**抛的：
+    #   service/practice_deepseek.py 里 MODEL 硬编码成 "deepseekv4.1flash-1017"
+    #   （DeepSeek 根本没有这个模型），DeepSeekPracticeAdapter.__init__ 校验
+    #   config.DEEPSEEK_MODEL == MODEL，而线上是 deepseek-chat → 直接 ValueError
+    #   → stream_practice 回 422。
+    #
+    # 也就是说这条链路**从来就没跑通过**，而且 `detect_practice_intent` 会让
+    # 用户随口一句"生成练习/出题"就自动切进来，等于把一句正常提问变成必然失败。
+    #
+    # 用户指示：功能没开发完就不要放在当前页面。
+    # 所以**先摘掉自动识别**，让这类问题回到普通问答（模型现场出题就行，
+    # 本来也做得出来）。`req.practice`（显式请求）暂时保留，留给后续真正
+    # 修好模型配置后再放开 —— 那时把下面这行的 `and False` 去掉即可。
+    _PRACTICE_AUTO_ROUTE = False  # ← 练习模型配好、链路跑通后再置 True
+    wants_practice = req.practice or (
+        _PRACTICE_AUTO_ROUTE and not req.attachments and detect_practice_intent(req.question)
+    )
     if req.practice_review is not None or wants_practice:
         from api.practice_review import stream_practice
 
