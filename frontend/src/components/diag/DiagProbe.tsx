@@ -118,6 +118,35 @@ export default function DiagProbe() {
     });
   }, []);
 
+  /* 环境判断（应用端排障用）：壳标记、display-mode、几个布局变量。
+     全部是只读量，读不到就显示 (无)，不要编默认值。 */
+  const [env, setEnv] = useState({
+    shell: "(读中)",
+    inApp: "-",
+    standalone: "-",
+    webview: "-",
+    occlusion: "(无)",
+    tabbarH: "(无)",
+    chrome: "(无)",
+    tabbarState: "(无)",
+  });
+
+  useEffect(() => {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (n: string) => cs.getPropertyValue(n).trim() || "(无)";
+    setEnv({
+      shell: (window as unknown as { __zhisuiApp?: boolean }).__zhisuiApp === true ? "true" : "false/未注入",
+      inApp: document.documentElement.classList.contains("in-app") ? "有" : "无",
+      standalone: window.matchMedia("(display-mode: standalone)").matches ? "是" : "否",
+      // 安卓 WebView 的 UA 会带 "; wv)"，浏览器不会
+      webview: /\bwv\b/.test(navigator.userAgent) ? "是" : "否",
+      occlusion: v("--vv-occlusion"),
+      tabbarH: v("--tabbar-h"),
+      chrome: v("--chat-dock-chrome"),
+      tabbarState: document.documentElement.dataset.tabbar || "(无)",
+    });
+  }, []);
+
   useEffect(() => {
     measure();
     let raf = 0;
@@ -204,6 +233,23 @@ safe-area-inset 上/右/下/左 : ${s.insetTop} / ${s.insetRight} / ${s.insetBot
       </section>
 
       <p className="dg-foot">这一页不需要登录，也不写任何数据。看完可以直接关掉。</p>
+
+      {/* ★ 2026-12-01：应用端（Expo WebView）反馈「底部还有问题」时加的。
+          判断壳/浏览器靠的是 window.__zhisuiApp，判断底部让位靠的是
+          env(safe-area-inset-bottom) 与 --vv-occlusion。这三者只要有一项
+          和真实情况不符，底部就会留白或被压 —— 与其猜，不如让这页自己报。 */}
+      <section className="dg-panel">
+        <div className="dg-panel-head"><span>环境判断（应用端问题先用这页定位）</span></div>
+        <pre className="dg-pre">{`原生壳 __zhisuiApp : ${env.shell}
+html.in-app          : ${env.inApp}
+display-mode stand   : ${env.standalone}
+UA 含 wv（安卓壳）    : ${env.webview}
+
+--vv-occlusion       : ${env.occlusion}
+--tabbar-h           : ${env.tabbarH}
+--chat-dock-chrome   : ${env.chrome}
+data-tabbar          : ${env.tabbarState}`}</pre>
+      </section>
     </main>
   );
 }
