@@ -1073,3 +1073,59 @@
 }
 
 
+
+/* ============================================================
+   手机档：功能胶囊「编辑时才浮出」（2026-12-01 用户要求）
+   ------------------------------------------------------------
+   之前那排「检索 / 智能联网 / 反馈 / 工具集」常驻在输入框上方，
+   白白吃掉约 40px。手机竖屏本就窄，键盘一弹正文本只剩一条缝
+   （用户截图里正文被切在「3.3 文件」）。
+
+   现在的行为：
+     · 未编辑 → 收起（高度归零，把那 40px 还给正文）
+     · 点进输入框 → 浮在输入框正上方，盖一层毛玻璃，不推正文
+     · 再点一下输入框以外 → 收回
+
+   定位不另算高度：这一组仍然在 .chat-dock 这个已经 fixed 的容器里，
+   「浮起来」只是给它加个负 margin 拉回输入框上沿，
+   所以键盘弹起、安全区变化时它自然跟着走 —— 不再往已经叠了
+   --vv-occlusion / --chat-dock-chrome / env(safe-area) 的账上再加一笔。
+   ============================================================ */
+@media (max-width: 900px) {
+  .composer-bar {
+    /* 收起：不占位、不响应点击。用 grid 高度动画会牵动整条 dock 重排，
+       手机上那是每帧都掉帧的活儿，直接 display 切换。 */
+    display: none;
+  }
+
+  .composer-bar--live {
+    display: flex;
+    /* 这组在 DOM 里排在输入框**之前**，正常流里本来就在它上方，
+       不需要负 margin。早先这里写过一个不存在的 --chat-dock-pt（fallback 0），
+       等于白写一条，还会让人以为浮层位置另有玄机。 */
+    margin: 0 0 8px;
+    padding: 8px 0 4px;
+    /* 浮层观感：与纸面同色系的一层薄底，避免胶囊直接压在正文上读不清 */
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--bg-canvas) 92%, transparent) 0%,
+      var(--bg-canvas) 72%
+    );
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: var(--radius-md);
+    /* 只在低于输入框的地方投影，别把整条 dock 弄脏 */
+    box-shadow: 0 -6px 16px -12px rgba(61, 47, 26, 0.35);
+    animation: composerBarIn 0.16s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  @keyframes composerBarIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  /* 减少动效：去掉位移，只保留显隐 */
+  @media (prefers-reduced-motion: reduce) {
+    .composer-bar--live { animation: none; }
+  }
+}

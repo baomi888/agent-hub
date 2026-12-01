@@ -266,6 +266,11 @@ export default function ChatArea({
   onResumeSession,
 }: Props) {
   const [input, setInput] = useState("");
+  /* ★ 2026-12-01：输入框是否处于编辑态。
+     手机档要靠它决定那排功能胶囊（检索/智能联网/反馈/工具集）显示还是收起 ——
+     常驻会白占一行，键盘一弹正文本就只剩一条缝。
+     桌面档不看这个值（宽屏够放，永远常驻），见 chat.css 的 media query。 */
+  const [composerFocused, setComposerFocused] = useState(false);
   const [showParams, setShowParams] = useState(false);
   // 「自己填」展开：想直接敲数字的少数人才会点
   const [advancedTopK, setAdvancedTopK] = useState(false);
@@ -1670,7 +1675,14 @@ export default function ChatArea({
         {/* ★ gap 只留一档（8px）：四颗胶囊是同一权重的开关，原来桌面档是
             gap-2 组内 8 + sm:gap-3 组间 12，「检索·智能联网」与「反馈·工具集」
             两对之间的节奏不一致，同一行出现两种间距。2026-11-15 第 18 批去掉 sm:gap-3。 */}
-        <div className="composer-bar chat-bar-gap flex flex-wrap items-center gap-2">
+        <div
+          className={
+            "composer-bar chat-bar-gap flex flex-wrap items-center gap-2" +
+            /* 手机档：未编辑时收起，把这一行高度还给正文；桌面档 CSS 里恒显，
+               这个类只是给选择器一个钩子，不改变桌面表现。 */
+            (composerFocused ? " composer-bar--live" : "")
+          }
+        >
           {/* 2026-10-31 批 B：四档模式条下架，两枚能力开关常驻。
               原因：模式条把「检索 / 联网 / 走流程」混在一个字段里，用户选「检索」
               其实还想不想联网、允不允许调工具都说不清；后端新契约只有两个开关，
@@ -2014,6 +2026,13 @@ export default function ChatArea({
           <textarea
             ref={inputRef}
             value={input}
+            /* 编辑态驱动手机档那排胶囊的显隐。blur 延迟一帧再收起：
+               手指点「智能联网」时序列是 blur → click，立刻收起会让那一行
+               在 touchend 前消失，点了个寂寞。setTimeout(0) 足够让 click 先跑完。 */
+            onFocus={() => setComposerFocused(true)}
+            onBlur={() => {
+              window.setTimeout(() => setComposerFocused(false), 0);
+            }}
             onChange={(e) => setInput(e.target.value)}
             onPaste={(e) => {
               const items = e.clipboardData?.items;

@@ -722,12 +722,22 @@
 }
 .bindhint-x:hover { color: var(--text-1); }
 
-/* 手机端：贴到底栏上方，别压住「对话/论坛/打卡/更多」那一排 */
+/* 手机端：停在输入区**上方**，既别压底栏，也别压打字的地方。
+   ★ 2026-12-01 修：原来只让出 --tabbar-h，算下来正好落在输入框范围内，
+     手指点输入框会点到这张卡上（CDP 里 elementFromPoint 打中的就是 .bindhint），
+     直接导致「点输入框没反应」。现在再多让出输入区高度 + 间距：
+     手机档单行输入框约 56px、dock 上下内边距约 32px，按 88px 保守留。
+
+     ★ 不再单独加 env(safe-area-inset-bottom)：--tabbar-h 在收起态
+       （引导条）已经包含安全区，展开态是 50px 不含。两种口径混着加，
+       就会重演 2026-11-30 那次「安全区减两次」的空白 bug。
+       这里统一按「--tabbar-h 已含安全区」算，缺的那点由 88px 的余量吸收。 */
 @media (max-width: 900px) {
   .bindhint {
     right: var(--space-12);
     left: var(--space-12);
     width: auto;
-    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + var(--space-12));
+    /* 展开态 --tabbar-h = 50 不含安全区，补上；收起态由 88px 余量兜住 */
+    bottom: calc(var(--tabbar-h) + var(--space-12) + 88px);
   }
 }
