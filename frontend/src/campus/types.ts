@@ -477,6 +477,63 @@ export interface EventsState {
 /** 年历表三种看法 */
 export type EventView = "calendar" | "timeline" | "mine";
 
+/* ==================== 群抽签（0.9.0） ==================== */
+
+/**
+ * 一张签条的设置。
+ *
+ * `count` 是份数：抽组长时「否 ×9」是一次设置，不是九次输入。
+ * 抽奖场景里所有人都填 1，签池就是「一人一根签」，行为与旧版一致。
+ */
+export interface DrawEntry {
+  /** 稳定 id，用作 React key；不用 label 是因为改名后 key 会跳 */
+  id: string;
+  label: string;
+  count: number;
+}
+
+/** 抽中的一根签。`entryId` 指回条目，用于把多根同名签合并成「否 ×3」 */
+export interface Ticket {
+  entryId: string;
+  label: string;
+}
+
+/** 结果里的一条：同一条目抽中多根签时合并显示 */
+export interface TallyLine {
+  entryId: string;
+  label: string;
+  count: number;
+}
+
+/**
+ * 抽签玩法。
+ *
+ * 四种都要，是因为它们各自适合不同人数：
+ *  - `wheel`  转盘，人少事大（抽 1 个）最有仪式感；
+ *  - `card`   翻卡，2–5 个时一张张翻开最清楚；
+ *  - `roller` 滚动，人数多、只关心结果时最快；
+ *  - `tube`   签筒，抽「是/否」这类签条最贴切。
+ */
+export type DrawStage = "wheel" | "card" | "roller" | "tube";
+
+/**
+ * 抽签存储快照。
+ *
+ * 抽签本来是「抽完就完事」的临时工具，旧版刻意不落盘。
+ * 加了份数之后这条就站不住了 —— 「否 ×9」重配一次成本太高，
+ * 所以改成**默认记住、可一键清空**，是否记住由用户自己那个开关决定。
+ */
+export interface DrawState {
+  v: 1;
+  title: string;
+  entries: DrawEntry[];
+  /** 抽取数量（人 / 根签） */
+  need: number;
+  stage: DrawStage;
+  /** 是否把这份名单存在本机；关掉时立刻清掉已存内容 */
+  remember: boolean;
+}
+
 /** 工具元信息（导航与状态展示用） */
 export interface ToolMeta {
   id: ToolId;
