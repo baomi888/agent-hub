@@ -206,7 +206,9 @@ def test_ipad_pwa_raises_safe_top_to_status_bar():
     block = _block(css, 'html[data-safe-top="ipad"]')
     assert "env(safe-area-inset-top" in block, "iPad 覆盖里丢了 env() 系统真值"
     # 必须是 max + 补偿的形状；单独一个 max 就是旧版那个无效补丁
-    assert re.search(r"calc\(max\(env\(safe-area-inset-top,\s*0px\),\s*\d+px\)\s*\+\s*var\(--ipad-glass-extra\)\)", block), (
+    assert re.search(
+        r"calc\(max\(env\(safe-area-inset-top,\s*0px\),\s*\d+px\)\s*\+\s*var\(--ipad-glass-extra\)\)", block
+    ), (
         "iPad 覆盖不是「系统真值 + 玻璃补偿」的形状 —— "
         "只写 max() 的话在真机 32px 上完全不生效（这正是上一版翻车的原因）: " + block
     )

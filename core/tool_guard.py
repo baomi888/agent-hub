@@ -69,24 +69,6 @@ def current_state() -> _GuardState | None:
     return _state_var.get()
 
 
-@contextlib.contextmanager
-def guard_scope():
-    """在一次 Agent 执行外面包一层，隔离封禁/待确认状态。
-
-    用法（api/chat.py 的 agent 路径）：
-        with tool_guard.guard_scope():
-            async for chunk in agent.astream(...): ...
-
-    不加也能工作（退化为进程级共享），但并发会话间会互相影响，
-    所以调用方应尽量加上。
-    """
-    token = _state_var.set(_GuardState())
-    try:
-        yield _state_var.get()
-    finally:
-        _state_var.reset(token)
-
-
 def _state() -> _GuardState:
     st = _state_var.get()
     if st is None:
