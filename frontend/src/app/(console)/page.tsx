@@ -1079,7 +1079,6 @@ export default function Home() {
           capValue={capValue}
           onCapChange={onCapChange}
           onSend={sendMessage}
-          onGeneratePractice={() => void sendMessage("根据刚才的对话生成练习", undefined, undefined, false, undefined, { practice: true })}
           practiceKbs={kbs}
           onPracticeAttempt={(artifactId, attempt) => setMessages((prev) => prev.map((m) => m.parts ? {
             ...m, parts: applyPracticeAttempt(m.parts, artifactId, attempt),

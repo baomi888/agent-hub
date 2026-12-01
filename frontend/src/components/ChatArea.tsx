@@ -252,7 +252,10 @@ export default function ChatArea({
   capValue,
   onCapChange,
   onSend,
-  onGeneratePractice,
+  // ★ 2026-12-02：练习按钮已下架（模型名不存在 + 窄屏竖排成柱子），
+  // 这个 prop 暂时没人用。用下划线前缀显式标记"故意未使用"，
+  // 免得被 lint 判成漏接；将来链路修好再在 composer-bar 里放回去。
+  onGeneratePractice: _onGeneratePractice,
   practiceKbs,
   onPracticeAttempt,
   onPracticeReview,
@@ -1917,9 +1920,19 @@ export default function ChatArea({
               其实还想不想联网、允不允许调工具都说不清；后端新契约只有两个开关，
               与其做四档→两开关的翻译，不如直接让用户回答这两个问题。 */}
           <CapToggles value={capValue} onChange={onCapChange ?? (() => {})} />
-          {onGeneratePractice && messages.length > 0 && <button type="button"
-            className="rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:bg-fill-2 disabled:opacity-50"
-            disabled={sending || playing} onClick={onGeneratePractice}>根据对话生成练习</button>}
+          {/* ★ 2026-12-02：这里原有「根据对话生成练习」按钮，已下架。
+              两个原因，都要记下：
+              ① 它点下去必然失败 —— 走的是 service/practice_deepseek.py 那条
+                 练习链路，MODEL 硬编码成 deepseekv4.1flash-1017（DeepSeek 没有
+                 这个模型），后端直接抛「练习模型必须配置为…」→ 422。
+                 功能没做完，按用户要求不放在页面上。
+              ② 它在窄屏上是个**视觉灾难**：360px 时被 flex 压到 39px 宽，
+                 中文整句竖排成一根 170px 高的柱子，横在消息正文上面
+                 （用户截图里那串一字一行的字就是它，不是输入框）。
+                 之前误判成"输入框被挤窄"，改了 .composer-input 的 min-width，
+                 那是另一个真问题，但没碰到这根柱子。
+              `onGeneratePractice` 这个 prop 先保留但不渲染，等练习链路真正修好
+              （模型名对上、能跑通）再按设计重新放回来，届时要连窄屏折行一起验。 */}
           {/* 「反馈」和「工具集」编成一组（.composer-acts）：两颗都是"发消息前后
               顺手要做的一件事"，所以并排。工具集 11-07 从独占的那一行挪过来 ——
               之前它右对齐浮在一行空白上，跟下面这排按钮没有关系，看着像个孤儿标签。
