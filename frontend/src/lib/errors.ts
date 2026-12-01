@@ -45,3 +45,33 @@ export function detailToMessage(detail: unknown, fallback: string): string {
   }
   return fallback;
 }
+
+/**
+ * 把 fetch / SSE 连接层抛出的异常翻成用户能看懂、能行动的中文。
+ *
+ * 为什么必须做：浏览器在长连接被掐断时给的错误 message 是各家自己的英文黑话
+ * —— `network error`（2026-12-01 安卓用户实测的原文）、`Failed to fetch`、
+ * `Load failed`、`Network request failed`。原样塞进气泡就是那句光秃秃的英文，
+ * 用户既不知道发生了什么也不知道该怎么办。
+ *
+ * 只翻连接层的固定几种；业务错误（后端 SSE error 帧的 detail）走
+ * detailToMessage，不在此处处理，避免把正常中文提示误伤成网络提示。
+ */
+export function describeFetchError(e: unknown): string {
+  const raw = e instanceof Error ? e.message : String(e);
+  const msg = raw.trim().toLowerCase();
+  // 用 includes 不用 ===：异常 message 常带 "TypeError: " 前缀
+  // （Chrome 真身是 `TypeError: Failed to fetch`），精确匹配会漏掉。
+  if (
+    msg.includes("network error") ||
+    msg.includes("failed to fetch") ||
+    msg.includes("load failed") ||
+    msg.includes("networkrequestfailed") ||
+    msg.includes("network request failed")
+  ) {
+    return "连接中断了，可能是网络波动或手机切了后台。请检查网络后重试。";
+  }
+  // AbortError 由调用方单独处理（视为用户主动停止，不算错误），
+  // 这里兜底保留原文，别把别的原因错认成网络问题。
+  return raw;
+}

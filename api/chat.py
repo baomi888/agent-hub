@@ -310,6 +310,13 @@ def _augment_plan(question: str, plan: bool, topic: dict | None = None) -> str:
 # 上传件保留时长：图片理解完就不需要了，超时自动清，避免目录无限增长
 UPLOAD_TTL_HOURS = 24
 
+# SSE 心跳间隔（秒）。手机端 Agent 长任务里 build_agent / 联网预检索 / 模型首 token
+# 之前可能几十秒没有任何帧，移动 NAT（30~60s 空闲回收）和手机省电策略会直接掐断
+# 连接，浏览器只抛一句 `network error`（2026-12-01 安卓用户实测）。15s 一帧注释保活。
+# 注释帧 `: keepalive\n\n` 前端 parseFrame 不认识（只认 event:/data:），会被自动忽略。
+SSE_HEARTBEAT_SEC = 15
+SSE_HEARTBEAT_FRAME = ": keepalive\n\n"
+
 SSE_HEADERS = {
     # no-transform：禁止中间层（Next 的 compression 中间件 / nginx / CDN）对这个响应做
     # gzip 之类的内容编码。一旦被压，压缩流要攒够 16KB 或等连接结束才 flush，浏览器就
@@ -2320,7 +2327,7 @@ async def _chat_stream_impl(
         """
         try:
             async with contextlib.aclosing(_body()) as gen:
-                async for frame in gen:
+                async for frame in _pump_with_heartbeat(gen):
                     yield frame
         finally:
             # 断连被取消 / 抛异常 / 用户停止：任务可能已处于取消状态，
@@ -2339,6 +2346,48 @@ async def _chat_stream_impl(
 
 
 # ==================== 辅助 ====================
+
+
+async def _pump_with_heartbeat(gen) -> object:
+    """逐帧转发 `gen`，静默超过 SSE_HEARTBEAT_SEC 就补一帧 SSE 注释保活。
+
+    为什么不用 `asyncio.wait_for(gen.__anext__(), timeout=...)`：wait_for 超时会
+    **取消**那个 task，而 `gen.__anext__()` 里可能正卡着工具调用 / 上游模型流，
+    一取消整轮回答就没了。这里让 next/beat 各自跑，`asyncio.wait` 只观察谁先完成
+    （FIRST_COMPLETED 不 cancel 任何一方），心跳到期只补帧、不碰 next_task。
+
+    断连时本协程被 cancel，`asyncio.wait` 抛 CancelledError → finally 里 cancel
+    两个 task；`contextlib.aclosing` 关闭 gen，`_Upstreams` 在 background 里收尾。
+    """
+    next_task = asyncio.ensure_future(gen.__anext__())
+    beat_task = asyncio.ensure_future(asyncio.sleep(SSE_HEARTBEAT_SEC))
+    try:
+        while True:
+            done, _pending = await asyncio.wait(
+                {next_task, beat_task},
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            if beat_task in done:
+                yield SSE_HEARTBEAT_FRAME
+                # 只在下一帧还没到时重置计时器；两者同时完成时下面会 break，
+                # 不必再起一个无人消费的定时器。
+                if next_task not in done:
+                    beat_task = asyncio.ensure_future(
+                        asyncio.sleep(SSE_HEARTBEAT_SEC)
+                    )
+            if next_task in done:
+                try:
+                    frame = next_task.result()
+                except StopAsyncIteration:
+                    break
+                yield frame
+                next_task = asyncio.ensure_future(gen.__anext__())
+    finally:
+        # 断连/取消时本协程可能已处于 cancelled 状态，await 会立刻再抛，
+        # 所以只 cancel 不 await —— task 的清理交给事件循环。
+        for task in (next_task, beat_task):
+            if not task.done():
+                task.cancel()
 
 
 def _references_text(docs_scores) -> str:

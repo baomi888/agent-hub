@@ -17,7 +17,7 @@ import { getSendGeo, getCachedGeo, isGeoEnabled, acquireGeo, reverseGeocodePlace
 import { usePrefs } from "@/lib/hooks/usePrefs";
 import { useKnowledge } from "@/lib/hooks/useKnowledge";
 import { useAuth } from "@/lib/hooks/useAuth";
-import { detailToMessage } from "@/lib/errors";
+import { describeFetchError, detailToMessage } from "@/lib/errors";
 import InstallBanner from "@/components/InstallBanner";
 // 「你的反馈有回音了」提示条（2026-11-20）。挂在这里而不是根布局：
 // 根布局拿不到稳定登录态，会在登录前后各渲染一次。
@@ -656,7 +656,9 @@ export default function Home() {
     } catch (e) {
       // 用户主动停止（AbortError）不视为错误
       if ((e as Error)?.name !== "AbortError") {
-        const detail = e instanceof Error ? e.message : String(e);
+        // sse.ts 已在 fetch/read 层翻过一次；这里再兜底一次，覆盖 player 等
+        // 其它来源的异常。describeFetchError 对非网络错误原样返回，不会误伤。
+        const detail = describeFetchError(e);
         player.flush();
         setMessages((prev) =>
           prev.map((m) =>
