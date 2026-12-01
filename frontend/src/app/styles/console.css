@@ -1664,8 +1664,14 @@ textarea.input {
     display: none;
   }
   /* 引导条本身要占位：首页的高度计算（fx.css 的 main 高度、chat.css 的
-     --chat-dock-chrome）都读 --tabbar-h，这里把它换成 30px + 安全区。 */
-  html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .console-shell--chat {
+     --chat-dock-chrome）都读 --tabbar-h，这里把它换成「手柄 + 安全区」。
+
+     ★ 2026-12-01 修：原来挂在 .console-shell--chat 上，**应用端（Expo 安卓壳）
+       没命中** —— 实测壳里 data-tabbar=collapsed 但 --tabbar-h 仍是 50px，
+       于是输入区按 50+42=92 让位，而底部实际只占 24+42=66，多让 26px。
+       改挂在 html 上：它本来就带着 data-tabbar 属性，且一定存在，
+       壳与浏览器的 DOM 差异跨不过这一层。变量向下继承，消费方照样读得到。 */
+  html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) {
     /* 安全区 + Safari 浮动底栏都要算进来，否则引导条会被压在栏下面点不到 */
     --tabbar-h: calc(
       var(--tab-handle-h) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)

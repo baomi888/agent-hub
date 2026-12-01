@@ -39,7 +39,7 @@
        + --vv-occlusion：Safari 浮动底栏的高度（PWA 里为 0），
        不扣的话输入框会被抬起来的 tab 压住。 */
     --chat-dock-chrome: calc(
-      var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)
+      var(--tabbar-h) + var(--vv-occlusion, 0px)
     );
   }
 }

@@ -1052,3 +1052,24 @@ def test_nav_has_public_library_entry():
     icon = _strip_comments(_read(SRC / "components" / "NavIcon.tsx"))
     assert '"store"' in icon, "NavIcon 没有 store 这个名字"
     assert "StoreNav" in icon, "NavIcon 没有挂 store 的实现"
+
+
+def test_dock_chrome_does_not_double_count_safe_area():
+    """--chat-dock-chrome 不许在 --tabbar-h 之后再叠一次底部安全区。
+
+    ★ 2026-12-01 实测（安卓壳，安全区 42）：收起态 --tabbar-h 已经是
+      「手柄 24 + 安全区 42」，chat.css 又加一次 42，
+      --chat-dock-chrome 变成 24+42+42 —— 输入区被多抬 42px。
+      同一件事在 11-30 已经踩过一次（当时是 fx.css 的高度公式），
+      所以这条钉死：底部让位只能有一处引用 env(safe-area-inset-bottom)，
+      就是 --tabbar-h 的定义本身。
+    """
+    chat = _read(SRC / "app" / "styles" / "chat.css")
+    seg = chat.split("--chat-dock-chrome:", 1)
+    assert len(seg) == 2, "找不到 --chat-dock-chrome 定义"
+    block = seg[1][:200]
+    assert "env(safe-area-inset-bottom" not in block, (
+        "--chat-dock-chrome 又加了一次底部安全区；"
+        "--tabbar-h 已含安全区，加了就是重复计量（多抬 42px）"
+    )
+    assert "var(--tabbar-h)" in block, "--chat-dock-chrome 应该由 --tabbar-h 派生"
