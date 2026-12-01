@@ -60,7 +60,7 @@ class TestReserveAddressDimension(unittest.TestCase):
         sent = 0
         for i in range(12):
             try:
-                store.reserve(_ctx("flow-%d" % i), "1.1.1.1", charge_address=False)
+                store.reserve(_ctx(f"flow-{i}"), "1.1.1.1", charge_address=False)
                 sent += 1
             except verification.VerificationError:
                 pass
@@ -80,7 +80,7 @@ class TestReserveAddressDimension(unittest.TestCase):
         for i in range(daily + 4):
             try:
                 store.reserve(
-                    _ctx("flow-%d" % i, address="real@example.com", subject="uid-1"),
+                    _ctx(f"flow-{i}", address="real@example.com", subject="uid-1"),
                     "2.2.2.2",
                     charge_address=True,
                 )

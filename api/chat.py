@@ -515,6 +515,25 @@ async def _plan_route(
     if source == "mode:agent":
         return PlannedRoute("agent", "agent", use_kb, use_web, source)
 
+    # ② 路由 Fast Path：下面两种情况路由模型的结论是**必然**的，调它纯属浪费一次
+    #   网络往返（首 token 延迟 + 一次失败重试窗口）。注意这里只判"开关状态"和
+    #   "有没有显式工作流"，**不做任何中文关键词/子串判意图**——router.py 早期
+    #   就是靠词表猜意图，把"了解一下"误判成"了解"，这类教训不能重演。
+    if getattr(config, "ROUTER_FASTPATH_ENABLED", True):
+        # a) 用户/模板已经指定了工作流：工作流本身就是明确选择，直接起跑。
+        #    此前这种情况仍先调路由，若模型判成 agent，workflow_id 会被静默忽略。
+        if req.workflow_id:
+            if config.HYBRID_MODE_ENABLED:
+                return PlannedRoute(
+                    "hybrid", "workflow", use_kb, use_web, f"{source}:fastpath:workflow_id"
+                )
+            mode = "agent" if (use_kb or use_web) else "llm"
+            return PlannedRoute(mode, "workflow", use_kb, use_web, f"{source}:fastpath:workflow_id")
+        # b) 两个能力开关都关：没有工具可绑、也没有库可检索，路由判 workflow 也进不去
+        #    （进 hybrid 需要工具），判 agent 也会被降级成 llm。结论唯一，跳过模型。
+        if not use_kb and not use_web:
+            return PlannedRoute("llm", "agent", use_kb, use_web, f"{source}:fastpath:no_tools")
+
     # ②③ 判 workflow / agent
     decision = await route_engine.decide(question, has_kb=has_kb, use_web=use_web)
     if decision.route == "workflow" and config.HYBRID_MODE_ENABLED:
@@ -1295,11 +1314,47 @@ async def _history_before(uid: str, sid: str, user_msg_id: int) -> list[dict]:
     )
 
 
+async def _context_notes(uid: str) -> str:
+    """本轮要追加的「画像 + 任务」注释（两个开关各自独立，默认关闭）。
+
+    为什么走 `asyncio.to_thread`：两张表都是 SQLite 同步读，直接在事件循环里
+    读会阻塞几百微秒到毫秒级——单次看着不多，200 并发时就是实打实的排队。
+    读失败一律返回空串：画像/任务只是偏好辅助，不能让它成为 500 的来源。
+    """
+    if not (
+        getattr(config, "PROFILE_INJECT_ENABLED", False)
+        or getattr(config, "TASK_INJECT_ENABLED", False)
+    ):
+        return ""
+
+    def _load() -> str:
+        parts = [store.profile_note(uid), store.task_note(uid)]
+        return "\n\n".join(p for p in parts if p)
+
+    try:
+        return await asyncio.to_thread(_load)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _with_note(text: str, note: str) -> str:
+    """把注释追加到一条 user message 的末尾（带空行分隔，避免和正文粘连）。
+
+    L0：画像 / 任务摘要不是资料，先中和其中的资料边界标签，
+    防止它们伪造/提前闭合资料区，混进【参考资料】。
+    """
+    if not note:
+        return text
+    note = data_boundary.sanitize_markers(note)
+    return f"{text}\n\n{note}" if text else note
+
+
 async def _plain_llm_messages(
     uid: str,
     sid: str,
     question: str,
     scenario: str | None,
+    note: str = "",
     before_id: int | None = None,
 ) -> list:
     """纯对话口径的 messages：system + 压缩后的历史 + 本轮问题。
@@ -1330,7 +1385,7 @@ async def _plain_llm_messages(
             messages.append(HumanMessage(content=m["content"]))
         elif m["role"] == "assistant":
             messages.append(AIMessage(content=m["content"]))
-    messages.append(HumanMessage(content=question))
+    messages.append(HumanMessage(content=_with_note(question, note)))
     return messages
 
 
@@ -1374,6 +1429,10 @@ async def _chat_stream_impl(
     if req.plan:
         plan_topic = await _resolve_plan_topic(uid, req.sid, req.question)
         prompt_question = _augment_plan(req.question, True, plan_topic)
+
+    # 画像 / 任务注记（两个开关默认关闭）。只拼进本轮喂给模型的文本，
+    # 落库仍是用户原话；读取失败返回空串，不影响主链路。
+    ctx_note = await _context_notes(uid)
 
     # 解析用户地理定位，两种来源都要接住（天气/本地问答免手输城市）：
     #   ① 浏览器定位（HTTPS / localhost 才可用）→ 带 lat/lon，精度最高
@@ -1696,7 +1755,7 @@ async def _chat_stream_impl(
                     )
                 ctx = TaskContext(
                     owner_id=uid,
-                    goal=hybrid_goal,
+                    goal=_with_note(hybrid_goal, ctx_note),
                     current_mode=start_mode,
                     workflow_id=wf_id,
                 )
@@ -1823,6 +1882,7 @@ async def _chat_stream_impl(
                             req.sid,
                             prompt_question,
                             req.scenario,
+                            note=ctx_note,
                             before_id=user_msg_id,
                         )
                         async for frame in _stream_llm(
@@ -1946,6 +2006,7 @@ async def _chat_stream_impl(
                     _loc_note = location_note(location_ctx)
                     if _loc_note:
                         user_content = user_content + "\n\n" + _loc_note.strip()
+                user_content = _with_note(user_content, ctx_note)
                 messages.append(HumanMessage(content=user_content))
 
                 # LangGraph checkpoint thread_id = 会话 id，天然多轮记忆。
@@ -2173,6 +2234,7 @@ async def _chat_stream_impl(
                 req.scenario,
                 # 查询改写用原文（改写要看逐轮字面），喂模型用压缩后的上下文
                 ctxcompress.assemble_history(uid, req.sid, history),
+                note=ctx_note,
             )
 
             acc = _Acc()
@@ -2203,7 +2265,12 @@ async def _chat_stream_impl(
             yield _sse("status", {"text": "纯 LLM 模式..."})
             # 与 hybrid 兜底共用一份拼装口径（system + 压缩块 + 最近 K 轮原文）
             messages = await _plain_llm_messages(
-                uid, req.sid, prompt_question, req.scenario, before_id=user_msg_id
+                uid,
+                req.sid,
+                prompt_question,
+                req.scenario,
+                note=ctx_note,
+                before_id=user_msg_id,
             )
 
             acc = _Acc()
@@ -2415,6 +2482,7 @@ async def _build_messages(
     scenario: str | None = None,
     history=None,
     before_id: int | None = None,
+    note: str = "",
 ) -> list:
     """组装 LLM 输入：历史 + 已检索到的参考资料。
 
@@ -2484,7 +2552,7 @@ async def _build_messages(
     user_prompt = (
         f"【参考资料】\n{references}\n\n【用户问题】\n{question}" if references else question
     )
-    messages.append(HumanMessage(content=user_prompt))
+    messages.append(HumanMessage(content=_with_note(user_prompt, note)))
     return messages
 
 

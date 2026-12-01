@@ -133,6 +133,13 @@ _AGENT_CACHE: OrderedDict[tuple, object] = OrderedDict()
 _AGENT_CACHE_MAX = 32
 _AGENT_LOCK = threading.Lock()
 
+# 缓存 miss 的哨兵。**不要改回 `if cached is not None`**。
+# 值域现在只有 CompiledStateGraph（create_agent 不会返回 None），但那是**外部事实**，
+# 不是类型保证。一旦将来工厂改成"编译失败返回 None"，`is not None` 会把有效缓存
+# 当成 miss：表现为缓存静默失效（每轮重新编译）、不报错、不打日志，
+# 只能靠"怎么突然变慢了"察觉 —— 和 `_cache_key` 漏维度是同一类静默故障。
+_MISSING = object()
+
 
 def _cache_key(
     *,
@@ -249,8 +256,10 @@ def build_agent(
     )
 
     with _AGENT_LOCK:
-        cached = _AGENT_CACHE.get(key)
-        if cached is not None:
+        # 命中判定用哨兵、不用 `is not None`（原因见模块级 _MISSING）。
+        # get(key, default) 只做一次哈希查找，比 `key in d` 再取值省一次。
+        cached = _AGENT_CACHE.get(key, _MISSING)
+        if cached is not _MISSING:
             _AGENT_CACHE.move_to_end(key)
             return cached
 
@@ -320,6 +329,15 @@ def build_agent(
             and ((not tool_registry.TOOL_META[t.name].defer) or (t.name in activated))
         ]
         tools_to_bind = build_guarded_tools(enabled)
+        # 把**最终** system prompt（可能是 prompt_store 里的 active 版本）与每个
+        # 工具的 description 登记进泄露指纹库：静态常量覆盖不到进化后的文本，
+        # 而 24 字指纹不要求模型原样整段输出，插 markdown/换行也能命中。
+        prompt_security.register_protected_text(system_prompt, label="system_prompt")
+        for _t in tools_to_bind:
+            prompt_security.register_protected_text(
+                getattr(_t, "description", "") or "",
+                label=f"tool:{getattr(_t, 'name', '') or 'unknown'}",
+            )
         agent = create_agent(
             model=llm,
             tools=tools_to_bind,
