@@ -153,17 +153,40 @@ def test_app_safe_top_defaults_to_env():
 
 
 def test_ipad_pwa_raises_safe_top_to_status_bar():
-    """iPad 主屏 PWA：兜一条状态栏高度，且用 max() 不与真值叠加。"""
+    """iPad 主屏 PWA：必须在系统真值之上**再叠加**一段玻璃补偿。
+
+    2026-12-01 真机更正：iPadOS 26 的 env(safe-area-inset-top) 是 32px 真值，
+    不是 0。旧版写 max(env,24) 在真机上等于没补（用户截图里 logo 仍被糊）。
+    玻璃条是系统安全区之外的覆盖，必须是加法；只留 max() 就算回归。
+    """
     css = _read(STYLES / "tokens.css")
     block = _block(css, 'html[data-safe-top="ipad"]')
-    assert "max(" in block, (
-        "iPad 覆盖没有用 max() —— 将来 WebKit 开始给 iPad 报真值时，"
-        "加法会叠成两条状态栏那么高"
+    assert "env(safe-area-inset-top" in block, "iPad 覆盖里丢了 env() 系统真值"
+    # 必须是 max + 补偿的形状；单独一个 max 就是旧版那个无效补丁
+    assert re.search(r"calc\(max\(env\(safe-area-inset-top,\s*0px\),\s*\d+px\)\s*\+\s*var\(--ipad-glass-extra\)\)", block), (
+        "iPad 覆盖不是「系统真值 + 玻璃补偿」的形状 —— "
+        "只写 max() 的话在真机 32px 上完全不生效（这正是上一版翻车的原因）: " + block
     )
-    assert "env(safe-area-inset-top" in block, "iPad 覆盖里丢了 env() 兜底"
-    assert re.search(r"\b2[0-9]px\b", block), (
-        "iPad 覆盖里没有状态栏高度（20-29px 区间），看不出它到底补了多少"
+    extra = re.search(r"--ipad-glass-extra:\s*(\d+)px", block)
+    assert extra, "没有可调的 --ipad-glass-extra 旋钮"
+    assert 8 <= int(extra.group(1)) <= 64, (
+        f"玻璃补偿 {extra.group(1)}px 不在合理区间（8-64px）"
     )
+
+
+def test_both_ipad_channels_share_the_same_compensation():
+    """JS 标记通道与 CSS display-mode 通道必须补偿同值，否则真机命中哪条不确定。"""
+    css = _read(STYLES / "tokens.css")
+    js_block = _block(css, 'html[data-safe-top="ipad"]')
+    media = re.search(r"@media \(display-mode: standalone\)\s*\{(.*)\}\s*\}", css, re.S)
+    assert media, "CSS 的 display-mode 兜底通道没了"
+    css_block = media.group(1)
+    for name, block in (("JS 标记通道", js_block), ("CSS 媒体通道", css_block)):
+        assert "--ipad-glass-extra" in block, f"{name} 没有玻璃补偿变量"
+        assert "calc(max(env(safe-area-inset-top, 0px)" in block, f"{name} 丢了系统真值"
+    a = re.search(r"--ipad-glass-extra:\s*(\d+)px", js_block).group(1)
+    b = re.search(r"--ipad-glass-extra:\s*(\d+)px", css_block).group(1)
+    assert a == b, f"两条通道的补偿量不一致：{a}px vs {b}px"
 
 
 def test_layout_flags_ipad_standalone_before_first_paint():
