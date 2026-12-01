@@ -71,6 +71,30 @@ export function clearDraft(sid: string | null): void {
   }
 }
 
+/**
+ * 清掉这台浏览器上的**全部**草稿，退出登录时调用。
+ *
+ * 草稿是明文存在 localStorage 的，而 localStorage 是「按浏览器」不是「按账号」：
+ * A 退出、B 在同一台机器登录，B 打开新对话就会看到 A 写了一半的问题。
+ * `_new` 槽位更严重 —— 它不属于任何会话 id，换账号也不会自然失效。
+ *
+ * 和 authStore.logout 里的 resetCampusLocal() 同一条理由：换账号不能把上一个人的
+ * 东西留给下一个人。
+ */
+export function clearAllDrafts(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith(PREFIX)) keys.push(k);
+    }
+    keys.forEach((k) => window.localStorage.removeItem(k));
+  } catch {
+    /* 存储被禁用时本来也没有草稿可清 */
+  }
+}
+
 /** 只保留最近 MAX_KEYS 份草稿；解析失败的条目顺手清掉。 */
 function pruneDrafts(): void {
   try {

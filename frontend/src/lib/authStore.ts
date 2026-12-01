@@ -21,6 +21,7 @@
 //   · 主动退出 → 置空并作废在飞的探活（否则慢回来的那次会把身份写回去）
 import { AUTHORIZED_EVENT, UNAUTHORIZED_EVENT, api } from "@/lib/api";
 import { resetCampusLocal } from "@/campus/sync";
+import { clearAllDrafts } from "@/lib/hooks/useDraft";
 import type { MeOut, RegistrationEmail } from "@/lib/types";
 
 export interface AuthSnapshot {
@@ -152,6 +153,9 @@ export async function logout(): Promise<void> {
     /* 退出失败也要清本地：Cookie 可能已经过期了 */
   }
   gen++; // 在飞的探活带回来的会是"还登录着"，作废掉
+  // 输入框草稿（useDraft 存在 localStorage）也要清：storage 按浏览器不按账号，
+  // 不清的话下一个人打开新对话会看到上一个人写了一半的问题。
+  clearAllDrafts();
   // 同一台浏览器换账号时不能把上一个人的课表 / DDL / 单词进度留给下一个人，
   // 更不能让「云端为空 + 本地有」把 A 的数据自动上传进 B 的账号。
   resetCampusLocal();
