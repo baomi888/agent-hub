@@ -83,7 +83,7 @@ def client():
 def test_txt_preview_returns_real_text(client):
     r = client.post(
         "/api/capture/preview",
-        files={"file": ("笔记.txt", "知识就是力量".encode("utf-8"))},
+        files={"file": ("笔记.txt", "知识就是力量".encode())},
     )
     assert r.status_code == 200, r.text
     data = r.json()

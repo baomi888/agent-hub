@@ -6,7 +6,7 @@ import secrets
 from pathlib import Path
 
 import main
-from api.auth import signup_service
+from api.auth import registration_signup_service, signup_service
 from core import account, config, session
 from core.auth import _secret
 from core.security_email import SecurityEmailService
@@ -45,8 +45,10 @@ def register_verified(client, username, password):
         return {"ok": True}
 
     service = SecurityEmailService(store, sender=sender, ready=lambda: True)
-    old = main.app.dependency_overrides.get(signup_service)
-    main.app.dependency_overrides[signup_service] = lambda: service
+    dependencies = (signup_service, registration_signup_service)
+    old = {dep: main.app.dependency_overrides.get(dep) for dep in dependencies}
+    for dep in dependencies:
+        main.app.dependency_overrides[dep] = lambda: service
     try:
         if not config.ALLOW_SIGNUP:
             return client.post(
@@ -71,7 +73,8 @@ def register_verified(client, username, password):
             json={"username": username, "password": password, "email": email, "email_grant": result.json()["grant"]},
         )
     finally:
-        if old is None:
-            main.app.dependency_overrides.pop(signup_service, None)
-        else:
-            main.app.dependency_overrides[signup_service] = old
+        for dep, override in old.items():
+            if override is None:
+                main.app.dependency_overrides.pop(dep, None)
+            else:
+                main.app.dependency_overrides[dep] = override

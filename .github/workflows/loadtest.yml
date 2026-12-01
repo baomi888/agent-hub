@@ -113,6 +113,17 @@ jobs:
             "commit: ${{ github.sha }}" \
             > loadtest-spec.txt
 
+      # 单进程先建临时库和普通压测账号，避免多个 worker 同时迁移空库。
+      # 压测只验鉴权/SQLite 承载，账号准备不依赖邮箱服务或开放注册。
+      - name: 准备独立压测数据库
+        run: |
+          mkdir -p "$RUNNER_TEMP/loadtest-data"
+          echo "AGENT_HUB_DB=$RUNNER_TEMP/loadtest-data/sessions.db" >> "$GITHUB_ENV"
+          echo "DATA_DIR=$RUNNER_TEMP/loadtest-data" >> "$GITHUB_ENV"
+          DATA_DIR="$RUNNER_TEMP/loadtest-data" \
+          AGENT_HUB_DB="$RUNNER_TEMP/loadtest-data/sessions.db" \
+            python -c "import main; from core import account; account.create_user('loadtest_ci', 'loadtest-pass-123')"
+
       - name: 启动后端
         run: |
           mkdir -p "$RUNNER_TEMP/loadtest-data"
@@ -139,6 +150,7 @@ jobs:
           python tools/loadtest_concurrency.py \
             --base-url http://127.0.0.1:8123 \
             --mode "${{ steps.cfg.outputs.mode }}" \
+            --user loadtest_ci \
             --concurrency "${{ steps.cfg.outputs.concurrency }}" \
             --processes "${{ steps.cfg.outputs.processes }}" \
             --duration "${{ steps.cfg.outputs.duration }}" \

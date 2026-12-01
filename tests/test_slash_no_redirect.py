@@ -10,7 +10,7 @@ http://localhost:8000/...（代理把 Host 改成了 localhost:8000），浏览�
 
 修法（见 main.py）：redirect_slashes=False + 中间件 normalize_api_slash。
 本测试守住两条底线：
-  1) 任何 /api/* 请求都不允许返回 3xx（否则又会把浏览器带偏）
+  1) /api/* 不允许斜杠重定向；微信 OAuth 回调只允许预期的站内 303
   2) 带尾斜杠与不带尾斜杠两种写法都要能命中已注册的路由
 """
 
@@ -79,7 +79,7 @@ src = open(
 check("redirect_slashes=False" in src, "已设置 redirect_slashes=False")
 check("normalize_api_slash" in src, "已挂上 normalize_api_slash 中间件")
 
-print("\n=== 2. 全量扫：任何 /api/* 都不许 3xx ===")
+print("\n=== 2. 全量扫：不允许斜杠重定向，OAuth 回调只允许站内 303 ===")
 routes = sorted(p for p in m._collect_api_paths(m.app.routes) if p.startswith("/api"))
 print(f"  已注册 /api 路由 {len(routes)} 条")
 probes = 0
@@ -91,7 +91,13 @@ with TestClient(m.app) as c:
             for meth in ("GET", "POST"):
                 probes += 1
                 r = c.request(meth, form, follow_redirects=False)
-                if r.status_code in REDIRECTS:
+                if meth == "GET" and real.rstrip("/") == "/api/auth/wechat/callback":
+                    check(
+                        r.status_code == 303
+                        and r.headers.get("location", "").startswith("/login?wechat_result="),
+                        f"OAuth 回调 {form} 仅允许站内登录结果跳转",
+                    )
+                elif r.status_code in REDIRECTS:
                     bad.append((meth, form, r.status_code, r.headers.get("location")))
 check(not bad, f"{probes} 次探测中 0 次重定向（实际 {len(bad)} 次）")
 for b in bad[:10]:
