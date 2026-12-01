@@ -90,9 +90,57 @@ def guard_scope():
 def _state() -> _GuardState:
     st = _state_var.get()
     if st is None:
+        # 兜底：没套 guard_scope 时自建一个，供本次执行累积封禁/重复计数。
+        #
+        # ★ 2026-12-01 线上事故：这里的 set() 一旦执行，就给「当前上下文」留了一个
+        #   Token；而 LangGraph 的 ToolNode 是在事件循环里**直接调用**同步工具的
+        #   （context=config 透传），工具跑在 request 的 context 里，于是外层
+        #   guard_scope() 的 reset(token) 发生在**另一个 Context**，抛
+        #   `ValueError: <Token var='tool_guard_state'> was created in a different Context`。
+        #   该异常从工具里冒出去会打断整条 astream，用户看到的就是
+        #   「暂时无法完成请求 / 服务暂时不可用」。
+        #   只 set 不 reset 是安全的：同一次 request 内复用同一个 _GuardState（正是想要
+        #   的累积语义），请求结束随上下文丢弃，不会跨请求泄漏。
+        #   配套：guard_scope()/aguard_scope() 的 finally 改成「归属再 reset」。
         st = _GuardState()
         _state_var.set(st)
     return st
+
+
+def _reset_if_owned(token) -> None:
+    """只在 token 属于**当前上下文**时才 reset。
+
+    contextvars 的 reset() 要求 token 由本 Context 的 set() 产生；跨 Context reset
+    会抛 ValueError（2026-12-01 线上就是这个异常把整条 SSE 打断的）。工具在
+    request 的 context 里发现「没人开作用域」后会自己 set 一份，等外层 finally
+    回来 reset 时，那个 token 已经不是这份上下文产生的了 —— 这类情况下**跳过
+    即可**，那份状态会随上下文一起被回收，不需要也不应该由这里回收。
+    """
+    if token is None:
+        return
+    try:
+        _state_var.reset(token)
+    except ValueError:
+        # 已在别的 Context 生效过（或被消费过）：本上下文无需回滚
+        pass
+
+
+@contextlib.contextmanager
+def guard_scope():
+    """在一次 Agent 执行外面包一层，隔离封禁/待确认状态。
+
+    用法（api/chat.py 的 agent 路径）：
+        with tool_guard.guard_scope():
+            async for chunk in agent.astream(...): ...
+
+    不加也能工作（退化为进程级共享），但并发会话间会互相影响，
+    所以调用方应尽量加上。
+    """
+    token = _state_var.set(_GuardState())
+    try:
+        yield _state_var.get()
+    finally:
+        _reset_if_owned(token)
 
 
 # ==================== 确认串 ====================
@@ -399,7 +447,7 @@ class guard_scope_async:
 
     async def __aexit__(self, exc_type, exc, tb) -> bool:
         if self._token is not None:
-            _state_var.reset(self._token)
+            _reset_if_owned(self._token)
             self._token = None
         return False
 
@@ -411,4 +459,4 @@ async def aguard_scope():
     try:
         yield _state_var.get()
     finally:
-        _state_var.reset(token)
+        _reset_if_owned(token)

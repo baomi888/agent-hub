@@ -42,6 +42,7 @@ SSE 事件协议：
 import asyncio
 import contextlib
 import json
+import logging
 import os
 import re
 import time
@@ -89,6 +90,8 @@ from service import enhance as enhance_svc
 
 # 默认要登录：整组路由统一挂鉴权，新增端点时不会漏
 router = APIRouter(dependencies=[Depends(get_current_user)])
+
+log = logging.getLogger(__name__)
 
 # 聊天附件上传目录（多模态理解用）
 CHAT_UPLOAD_DIR = os.path.join(config.DATA_DIR, "chat_uploads")
@@ -760,6 +763,27 @@ def _has_attachments(attachments: list[dict]) -> bool:
     return bool(attachments)
 
 
+def _any_image_usable(attachments: list[dict]) -> bool:
+    """附件里是否至少有一张图能真正解码。
+
+    2026-12-01：用户从相册上传的 jpg 可能被截断，解码即失败。以前这种图照样
+    被 base64 发上去，DeepSeek 回 400 `corrupted or truncated`，整轮变成
+    「服务暂时不可用」。现在先探一遍：能解码才算数，全坏就走"请重新上传"的
+    明确提示，而不是把坏字节送上游。
+    """
+    for a in attachments:
+        t = (a.get("type") or "").lower()
+        if not t.startswith("image/"):
+            continue
+        path = a.get("path")
+        resolved = _resolve_upload_path(path) if isinstance(path, str) else None
+        if not resolved or not os.path.exists(resolved):
+            continue
+        if _image_to_data_url(resolved):
+            return True
+    return False
+
+
 def _resolve_upload_path(path: str) -> str | None:
     """只允许读取聊天上传目录内的文件。
 
@@ -812,10 +836,16 @@ def _build_vision_user_message(
             resolved = _resolve_upload_path(path) if isinstance(path, str) else None
             if not resolved or not os.path.exists(resolved):
                 continue
+            # 解码失败就跳过这张，而不是把坏字节发上去换一个 400。
+            # 一张坏图不该让整轮对话变成「服务暂时不可用」——其余能读的图照常送。
+            url = _image_to_data_url(resolved)
+            if not url:
+                log.warning("跳过无法解码的图片附件：%s", os.path.basename(resolved))
+                continue
             content.append(
                 {
                     "type": "image_url",
-                    "image_url": {"url": _image_to_data_url(resolved)},
+                    "image_url": {"url": url},
                 }
             )
     else:
@@ -1502,7 +1532,22 @@ async def _chat_stream_impl(
                 req.attachments, resolver=_resolve_upload_path
             )
             attachment_text = doc_extract.format_text_for_prompt(extracted)
-            label = "图片" if _has_image(req.attachments) else "附件"
+            has_img = _has_image(req.attachments)
+            # 2026-12-01：图片上传后被截断/损坏时，_build_vision_user_message 会跳过
+            # 坏图。若**一张都没剩**，就别再进视觉链路（会把纯文本发给视觉模型，
+            # 既浪费又答非所问），直接告诉用户图没读上、请重新上传。
+            if has_img and not _any_image_usable(req.attachments) and not extracted.any_content:
+                yield _sse("status", {"text": "图片无法读取"})
+                yield _sse(
+                    "token",
+                    {
+                        "text": "这张图片没能读取，可能是上传过程中损坏或没有传输完整。"
+                        "请重新上传一次，或先在相册里重新保存/截图后再发给我。"
+                    },
+                )
+                yield _sse("done", {"finish_reason": "image_unreadable"})
+                return
+            label = "图片" if has_img else "附件"
             yield _sse("status", {"text": f"{label}理解模式，正在分析{label}..."})
             history = await _history_before(uid, req.sid, user_msg_id)
             # RAG 模式下顺带检索知识库，拼入文本

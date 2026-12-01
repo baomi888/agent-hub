@@ -17,11 +17,22 @@ from __future__ import annotations
 
 import base64
 import io
+import logging
 import mimetypes
 import os
 import re
 import zipfile
 from dataclasses import dataclass, field
+
+log = logging.getLogger(__name__)
+
+
+class ImageDecodeError(Exception):
+    """图片字节无法解码（多为传输/相册导出导致的截断或损坏）。
+
+    单独一个类型，是为了让调用方能把它转换成**用户看得懂**的提示，
+    而不是当成通用异常报「服务暂时不可用」。
+    """
 
 # 文本/图片硬上限（防打爆内存与 token）
 MAX_FILE_TEXT_CHARS = 12000
@@ -100,25 +111,47 @@ def _rtf_text(path: str) -> str:
 
 
 def load_image_bytes(path: str) -> tuple[bytes, str]:
-    """读取图片；Pillow 可用时压到长边 1024、JPEG q85，不可用则原样读。
+    """读取图片；Pillow 可用时压到长边 1024、JPEG q85。
 
-    与 `api.chat` 原有逻辑一致，移到这里供图片附件与文档内嵌图片共用。
+    ★ 2026-12-01 线上事故：用户从相册选图上传后提示「服务暂时不可用」。
+      落盘的 jpg 本身是**截断的**（Pillow: `image file is truncated
+      (8 bytes not processed)`），但旧代码 `except Exception: pass` 把解码失败
+      静默吞掉、退回原始字节直接发给模型；DeepSeek 解不开就回 400
+      `invalid image / corrupted or truncated`，整轮回答失败，用户只看到通用错误。
+    现在分三种情况，全部留痕，不再静默：
+        1. 正常解码 → 压缩后返回 JPEG；
+        2. **截断但能容错解码**（LOAD_TRUNCATED_IMAGES）→ 仍然返回压缩结果（能救就救）；
+        3. 真解不开 → 抛 `ImageDecodeError`，由调用方转成用户能看懂的话，
+           而不是把坏数据送上游换一个 400。
     """
     try:
-        from PIL import Image
+        from PIL import Image, ImageFile
+    except Exception:  # noqa: BLE001 -- 没装 Pillow：只能原样读
+        mime, _ = mimetypes.guess_type(path)
+        with open(path, "rb") as f:
+            return f.read(), mime or "image/png"
 
+    try:
         with Image.open(path) as im:
+            try:
+                im.load()
+            except OSError:
+                # 截断图：先尝试容错解码（尾部少几字节、主体像素完整的很常见）
+                prev = ImageFile.LOAD_TRUNCATED_IMAGES
+                ImageFile.LOAD_TRUNCATED_IMAGES = True
+                try:
+                    im.load()
+                finally:
+                    ImageFile.LOAD_TRUNCATED_IMAGES = prev
             if im.mode in ("RGBA", "P", "LA"):
                 im = im.convert("RGB")
             im.thumbnail((1024, 1024))
             buf = io.BytesIO()
             im.save(buf, format="JPEG", quality=85)
             return buf.getvalue(), "image/jpeg"
-    except Exception:
-        pass
-    mime, _ = mimetypes.guess_type(path)
-    with open(path, "rb") as f:
-        return f.read(), mime or "image/png"
+    except Exception as e:  # noqa: BLE001
+        log.warning("图片无法解码 [%s] %s：%s", type(e).__name__, os.path.basename(path), str(e)[:120])
+        raise ImageDecodeError(str(e)) from e
 
 
 def bytes_to_data_url(data: bytes, mime: str) -> str | None:
@@ -144,8 +177,24 @@ def bytes_to_data_url(data: bytes, mime: str) -> str | None:
     return f"data:{out_mime};base64,{base64.b64encode(out).decode()}"
 
 
-def image_to_data_url(path: str) -> str:
-    data, mime = load_image_bytes(path)
+def image_to_data_url(path: str) -> str | None:
+    """图片 → data URL；**救不回来**才返回 None。
+
+    关键点：截断但能容错解码的图（`LOAD_TRUNCATED_IMAGES`）在这里是**成功**路径，
+    返回的是 Pillow 重新编码过的干净 JPEG——实测 DeepSeek 完全接受，读出的内容
+    与原始截图一致。只有连容错都解不开的才返回 None，避免把坏字节发上去换 400。
+
+    返回 None 而不是抛异常：内嵌图片（PDF 页、文档里的插图）坏一张不该让整批
+    失败；聊天附件的"全坏"语义由 `api/chat._any_image_usable` 另行判断。
+    """
+    try:
+        data, mime = load_image_bytes(path)
+    except ImageDecodeError:
+        return None
+    if not data:
+        return None
+    if len(data) > _MAX_IMAGE_BYTES:
+        return None
     return f"data:{mime};base64,{base64.b64encode(data).decode()}"
 
 
