@@ -11,8 +11,8 @@
     不把参考图里的 DeepSeek 文案当成我们的产品文案。
 """
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "frontend" / "src"
 

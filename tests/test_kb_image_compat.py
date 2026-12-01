@@ -13,7 +13,6 @@
 4. /api/config/defaults 返回的扩展名与 SUPPORTED_EXT 一致（含图片）
 """
 
-import io
 import os
 import struct
 import tempfile
