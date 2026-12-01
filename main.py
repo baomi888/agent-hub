@@ -66,7 +66,7 @@ from api.today import router as today_router
 from api.usage import router as usage_router
 from api.user_feedback import router as user_feedback_router
 from api.wechat_login import router as wechat_login_router
-from core import account, apilog, config, llm_gate, quota, reminder_core, verify_tag
+from core import account, apilog, config, llm_gate, maintenance, quota, reminder_core, verify_tag
 from core import router as route_engine
 from kb import pipelines
 from kb.rag_core import SUPPORTED_EXT as KB_SUPPORTED_EXT
@@ -570,6 +570,19 @@ async def get_defaults() -> dict:
         # 免得"接口说支持、上传又被拒"（rag_core.SUPPORTED_EXT）。
         "supported_extensions": list(KB_SUPPORTED_EXT),
     }
+
+
+@app.get("/api/maintenance")
+async def get_maintenance() -> dict:
+    """全站维护开关：给前端弹窗轮询用。
+
+    刻意**不加登录鉴权**：维护窗口里连登录页都要能看到提示，未登录用户
+    同样需要知道"不是我的网坏了，是系统在更新"。响应里没有任何敏感信息。
+
+    读标记文件是同步 IO，包进 to_thread 避免阻塞事件循环（这个项目的高并发
+    约定见上面 /api/config/defaults 的注释）。
+    """
+    return await asyncio.to_thread(maintenance.status)
 
 
 @app.get("/health")

@@ -187,6 +187,7 @@ _LABELS: dict[tuple[str, str], str] = {
     ("GET", "/api/user-feedback/dict"): "意见反馈 · 分类字典",
     ("GET", "/api/usage/summary"): "用量 · 今日额度",
     ("GET", "/api/config/defaults"): "设置 · 默认配置",
+    ("GET", "/api/maintenance"): "设置 · 维护状态",
     ("GET", "/api/geo/locate"): "定位 · 自动识别城市",
     ("GET", "/api/metrics"): "监控 · 指标页",
     ("GET", "/api/metrics/json"): "监控 · 指标数据",

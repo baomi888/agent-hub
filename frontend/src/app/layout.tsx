@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import BootSplash from "@/components/boot/BootSplash";
 import PwaRegister from "@/components/PwaRegister";
 import OAuthDeepLinkBridge from "@/components/OAuthDeepLinkBridge";
+import MaintenanceModal from "@/components/maintenance/MaintenanceModal";
 // KaTeX 的字体与排版样式必须在 globals.css 之前：globals 里我们对
 // .math-inline / .math-block 的微调要能盖住它的默认值。
 import "katex/dist/katex.min.css";
@@ -140,6 +141,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="min-h-full">
         {children}
+        {/* 维护窗挂根布局：论坛 / 资料库 / 登录页都不在 (console) 组里，
+            挂 ConsoleLayout 会在切路由时随 ChatProvider 一起卸载。 */}
+        <MaintenanceModal />
         <BootSplash />
         <PwaRegister />
         {/* APK 深链回跳的全局接收端：冷启动时引导卡不在，靠它把授权结果领回来。 */}
