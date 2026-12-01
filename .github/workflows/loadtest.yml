@@ -119,8 +119,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/loadtest-data"
           echo "AGENT_HUB_DB=$RUNNER_TEMP/loadtest-data/sessions.db" >> "$GITHUB_ENV"
+          echo "DATA_DIR=$RUNNER_TEMP/loadtest-data" >> "$GITHUB_ENV"
+          DATA_DIR="$RUNNER_TEMP/loadtest-data" \
           AGENT_HUB_DB="$RUNNER_TEMP/loadtest-data/sessions.db" \
-            python -c "from core import account; account.create_user('loadtest_ci', 'loadtest-pass-123')"
+            python -c "import main; from core import account; account.create_user('loadtest_ci', 'loadtest-pass-123')"
 
       - name: 启动后端
         run: |
