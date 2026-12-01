@@ -104,6 +104,36 @@ def test_every_fullscreen_shell_reserves_top_safe_area():
     )
 
 
+def test_chat_variant_does_not_erase_top_safe_area():
+    """对话页的三条例外不能把顶部让位抹成 0。
+
+    2026-12-01 真机上抓到的漏网之鱼：22 处让位全做对了，唯独
+    `.console-scroll--chat` 用 `padding: 0` 覆盖了通用外壳的
+    `calc(24 + safe-top)`，结果只有聊天页侧栏 logo 贴顶被玻璃糊住。
+    「通用规则 + 变体覆盖」的结构里，只扫通用规则会绿着守空气。
+    """
+    css = _read(FE / "src" / "app" / "styles" / "console.css")
+
+    scroll = _block(css, ".console-scroll--chat")
+    assert "var(--app-safe-top)" in scroll, (
+        ".console-scroll--chat 丢了顶部安全区 —— 聊天页侧栏 logo 会顶进玻璃条"
+    )
+    assert not re.search(r"padding:\s*0\s*;", scroll), (
+        ".console-scroll--chat 又用裸 padding:0 把顶部让位抹掉了"
+    )
+
+    shell = _block(css, ".console-shell--chat")
+    assert "100dvh - var(--app-safe-top)" in shell, (
+        ".console-shell--chat 高度没扣顶部安全区 —— 输入框会沉到屏幕外"
+    )
+
+    # 剥注释再扫：注释里会写"原来写死 100dvh"这种历史，直接 in 会误红（坑 53）
+    rail = re.sub(r"/\*.*?\*/", "", _block(css, ".console-shell--chat > .side-left"), flags=re.S)
+    assert "100dvh" not in rail, (
+        "聊天页侧栏写死 100dvh，会高出扣过安全区的外壳，logo 又顶回玻璃带"
+    )
+
+
 def test_console_scroll_keeps_bottom_safe_area():
     """顶部安全区不能把底部的挤掉 —— 改 padding 简写最容易犯这个错。"""
     block = _block(_read(FE / "src" / "app" / "styles" / "console.css"), ".console-scroll")

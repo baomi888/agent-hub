@@ -96,8 +96,10 @@
     overflow: hidden;
   }
   .console-shell--chat > .side-left {
-    height: 100dvh;
-    max-height: 100dvh;
+    /* 原来写死 100dvh：外壳扣了顶部安全区之后，侧栏会比父级高出一段，
+       logo 又顶回玻璃带里。改成 100% 跟着父级走，安全区只让一次。 */
+    height: 100%;
+    max-height: 100%;
   }
 }
 .console-nav {
@@ -6404,7 +6406,14 @@ textarea.input {
       层叠上下文里比大小 —— 底栏现在挂在外壳层（不再在 main 里），
       没有它就会被 main 的层级关系挡在外面（见 base.css 的 z-index 注释）。 */
 .console-scroll--chat {
-  padding: 0;
+  /* ★ 2026-12-01（iPad PWA 玻璃条）：这里不能写 padding: 0！
+     通用 .console-scroll 已经用 calc(24 + var(--app-safe-top)) 让出顶部，
+     过去这条覆盖把安全区整个抹成 0 —— 于是 22 处让位全做对了，
+     唯独聊天页的侧栏 logo 从 y=0 起排，卡进玻璃模糊带里糊成一团。
+     右侧顶栏自带 --chat-topbar-y=12px 侥幸落在安全区下方，所以看起来
+     "左边糊、右边清楚"，极容易误判成侧栏自己的问题。
+     只补顶部，左右和底部仍是 0（底部让位由 .chat-dock 自己算）。 */
+  padding: var(--app-safe-top) 0 0;
   overflow: hidden;
   isolation: isolate;
 }
@@ -6413,7 +6422,9 @@ textarea.input {
       min-height 归零 —— 父级已经给足高度，再叠一份 min-height 会把底栏顶出去。 */
 .console-shell--chat {
   display: flex;
-  height: 100dvh;
+  /* 外壳高度要扣掉滚动容器补出来的顶部安全区，否则整块被 body 的
+     overflow:hidden 裁掉底边 —— 输入框会沉到屏幕外（不是多留白，是看不见）。 */
+  height: calc(100dvh - var(--app-safe-top));
   min-height: 0;
   border: 0;
   border-radius: 0;
