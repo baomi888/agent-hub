@@ -114,7 +114,9 @@ jobs:
                  tests/test_embed_guard.py \
                  tests/test_metrics.py \
                  tests/test_jwt_header_check.py \
-                 tests/test_tool_playbook.py -q
+                 tests/test_tool_playbook.py \
+                 tests/test_signup_service_availability.py \
+                 tests/test_email_registration.py -q
 
       # 数据看板对账：看板数字 vs 裸 SQL、路径归一化、采集范围、不重复计数。
       # 空库也应该全过（0 == 0），所以不需要预置数据。

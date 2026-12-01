@@ -10,8 +10,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from api.auth import registration_signup_service, signup_service
 from api.auth import router as auth_router
-from api.auth import signup_service
 from api.email_login import router as email_login_router
 from api.password_reset import router as reset_router
 from api.registration import router as registration_router
@@ -55,6 +55,7 @@ def wxenv(tmp_path, monkeypatch):
     monkeypatch.setattr(security_mail, "status", lambda: {"ready": True})
     app.dependency_overrides[get_service] = lambda: service
     app.dependency_overrides[signup_service] = lambda: service
+    app.dependency_overrides[registration_signup_service] = lambda: service
     external_accounts.ensure_tables()
     calls = []
     profile = {"openid": "person_A", "nickname": "小明"}
@@ -72,6 +73,7 @@ def wxenv(tmp_path, monkeypatch):
     yield service, cli, messages, clock, calls, profile
     app.dependency_overrides.pop(get_service, None)
     app.dependency_overrides.pop(signup_service, None)
+    app.dependency_overrides.pop(registration_signup_service, None)
 
 
 def begin(cli, action="login"):
@@ -281,10 +283,12 @@ def test_configuration_disabled_and_httpx_logs_do_not_leak_credentials(wxenv, mo
     assert cli.post("/api/auth/wechat/start", json={}).status_code == 503
 
 
-def test_plain_registration_still_requires_verified_email_and_password_login_works(wxenv):
+def test_registration_with_email_requires_proof_and_password_login_works(wxenv):
     _, cli, messages, _, _, _ = wxenv
     body = {"username": "plain_user", "password": "Ordinary_pass_9"}
-    assert cli.post("/api/auth/register/", json=body).status_code == 422
+    assert cli.post(
+        "/api/auth/register/", json={**body, "email": "ordinary@example.com"}
+    ).status_code == 422
     send = cli.post("/api/auth/register/email/send", json={"address": "ordinary@example.com"}).json()
     proof = cli.post(
         "/api/auth/register/email/verify",

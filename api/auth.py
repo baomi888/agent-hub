@@ -86,6 +86,17 @@ class RegisterCredentials(Credentials):
         return self
 
 
+def registration_signup_service(body: RegisterCredentials) -> SecurityEmailService | None:
+    # 邮箱服务只在提交了邮箱/凭证时才是依赖；轻量注册仍由端点统一检查
+    # 开放注册、保留名和限流。验证码发送/核验继续使用严格的 SignupService。
+    if (body.email or "").strip():
+        return signup_service()
+    return None
+
+
+RegistrationSignupService = Annotated[SecurityEmailService | None, Depends(registration_signup_service)]
+
+
 class UserOut(BaseModel):
     id: str
     username: str
@@ -268,14 +279,14 @@ def auth_config() -> dict:
     from core import alipay, security_mail, wechat
 
     return {
-        "allow_signup": config.ALLOW_SIGNUP, "require_email": True,
+        "allow_signup": config.ALLOW_SIGNUP, "require_email": False,
         "email_ready": security_mail.status()["ready"], "wechat_enabled": wechat.enabled(),
         "alipay_enabled": alipay.enabled(),
     }
 
 
 @router.post("/register/", response_model=UserOut)
-def register(body: RegisterCredentials, request: Request, response: Response, service: SignupService):
+def register(body: RegisterCredentials, request: Request, response: Response, service: RegistrationSignupService):
     if not config.ALLOW_SIGNUP:
         _reject("本站已关闭自助注册，请联系管理员开通账号", 403)
 

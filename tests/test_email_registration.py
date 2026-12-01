@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main
-from api.auth import signup_service
+from api.auth import registration_signup_service, signup_service
 from core import account, config, quota, session
 from core.security_email import SecurityEmailService
 from core.verification import VerificationStore
@@ -34,9 +34,11 @@ def env(tmp_path, monkeypatch):
 
     service = SecurityEmailService(store, sender=sender, ready=lambda: True)
     main.app.dependency_overrides[signup_service] = lambda: service
+    main.app.dependency_overrides[registration_signup_service] = lambda: service
     cli = TestClient(main.app, client=("127.0.0.1", 60000))
     yield service, cli, messages, clock
     main.app.dependency_overrides.pop(signup_service, None)
+    main.app.dependency_overrides.pop(registration_signup_service, None)
 
 
 def verified(cli, messages, email="signup@example.com"):
@@ -167,11 +169,12 @@ def test_closed_signup_blocks_send_verify_and_register(env, monkeypatch):
     assert cli.post("/api/auth/register/", json=data).status_code == 403
 
 
-def test_disabled_email_never_restores_legacy_registration(env, monkeypatch):
+def test_disabled_email_allows_no_email_signup_but_blocks_email_send(env, monkeypatch):
     _, cli, _, _ = env
     main.app.dependency_overrides.pop(signup_service)
+    main.app.dependency_overrides.pop(registration_signup_service)
     monkeypatch.setattr(config, "SECURITY_EMAIL_ENABLED", False)
-    assert cli.post("/api/auth/register/", json={"username": "legacy", "password": "Legacy_pass_9"}).status_code != 200
+    assert cli.post("/api/auth/register/", json={"username": "legacy", "password": "Legacy_pass_9"}).status_code == 200
     assert cli.post("/api/auth/register/email/send", json={"address": "a@b.com"}).status_code == 503
 
 
@@ -225,6 +228,7 @@ def test_default_dependency_uses_real_fake_smtp(env, monkeypatch):
 
     _, cli, _, _ = env
     main.app.dependency_overrides.pop(signup_service)
+    main.app.dependency_overrides.pop(registration_signup_service)
     with FakeSMTP() as server:
         for key, value in {
             "SECURITY_EMAIL_ENABLED": True,
