@@ -1,3 +1,192 @@
+/* ---------- 对话区版心与间距（三端一套令牌） ----------
+   ★ 2026-11-14 第七批：手机上「能看到的字太少」。
+     390×844 实测（改前）：正文 268px / 16px = **每行 16.8 字**，
+     而 768 与 1440 都是 38.5 字 —— 差的不是字号，是三处横向占用叠加：
+       左右各 24px 内边距 + 44px 头像 + 12px 间距 = 56px 全从正文里扣。
+     改后（≤560）：内边距 14 + 头像 26 + 间距 8 → 正文 310px = **19.4 字/行**。
+     ★ 为什么不再往下抠：390 的物理满宽只有 24 字（390/16），头像少于 26px
+       就只剩一个黄点（44px 时能看清眨眼 / 腮红 / 思考态嘴变○，26px 只剩轮廓）。
+       要满宽就得摘掉头像 —— 用户明确要「保留吉祥物」，所以这是有意的取舍。
+     ★ 平板（561–1023）刻意**不动横向**：768 下正文 616px、38.5 字/行本来就在
+       中文舒服区（30–40），为了"三端一致"去改它只会把它推出舒服区。
+       平板只收顶栏与底部留白，并让头像降到 34（比手机大、比桌面小）。 */
+:root {
+  --chat-px: 24px;
+  --chat-topbar-y: 12px;
+  --chat-msg-pt: 24px;
+  --chat-msg-pb: 16px;
+  --chat-dock-pb: 20px;
+  --chat-bar-gap: 8px;
+  --chat-msgs-gap: 24px;
+  --ai-mark: 44px;
+  --ai-mark-top: 8px;
+  /* 右缘「目录页签」在版面里长期占住的一条宽度（页签屏内可见 26px + 2px 间隙）。
+     它不是内边距，故与 --chat-px 分开记；用法见下方 .chat-msgpad 的槽位规则。 */
+  --chat-fab-slot: 28px;
+  /* 工作台卡片自身距屏幕边缘的距离。**第九批起纸张贴边 → 0**。
+     它只用于「把安全区里已经被卡片外边距占掉的那一段扣掉」，见 .chat-dock：
+     值为 0 时公式退化成 max(留白, 安全区)，即底部整份让给 home 指示条。
+     若将来又把纸改回浮动卡片，这里必须跟着 base.css / fx.css 的 margin 一起改。 */
+  --app-edge-y: 0px;
+}
+@media (max-width: 899px) {
+  :root {
+    /* 与根同值：显式写出是为了让两档都看得见 —— 这一档才是卡片外边距
+       曾经为 8px 的地方，将来若改回浮动卡片，漏改这里就是"只在手机上错" */
+    --app-edge-y: 0px;
+    /* 这一档起底部导航出现（.tabbar 在 ≤900 才 display:grid），
+       所以 dock 要把它连同安全区一起从留白里扣掉。见 .chat-dock 的注释。
+       + --vv-occlusion：Safari 浮动底栏的高度（PWA 里为 0），
+       不扣的话输入框会被抬起来的 tab 压住。 */
+    --chat-dock-chrome: calc(
+      var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)
+    );
+  }
+}
+@media (max-width: 1023px) {
+  :root {
+    --chat-topbar-y: 10px;
+    --chat-msg-pt: 20px;
+    --chat-dock-pb: 16px;
+    --ai-mark: 34px;
+  }
+}
+@media (max-width: 560px) {
+  :root {
+    --chat-px: 14px;
+    --chat-topbar-y: 8px;
+    --chat-msg-pt: 16px;
+    --chat-msg-pb: 12px;
+    /* 12 → 16（2026-11-16）：首页挂回底部导航后，输入框正上方多了导航的
+       上边线。贴着 12 走的时候，胶囊底边离那条线太近，看着像被线切了一下；
+       16 是"同一块底部区域里两件东西"的最低呼吸量。 */
+    --chat-dock-pb: 16px;
+    --chat-bar-gap: 6px;
+    --chat-msgs-gap: 18px;
+    --ai-mark: 26px;
+    --ai-mark-top: 6px;
+  }
+}
+@media (max-width: 340px) {
+  :root {
+    --chat-px: 12px;
+    --ai-mark: 22px;
+  }
+}
+
+/* 三处容器共用同一条左右竖线（顶栏 / 消息区 / 输入区）。
+   过去各写各的（px-5 / px-6 / px-6），手机上标题比正文还靠外几像素。 */
+.chat-px {
+  padding-left: var(--chat-px);
+  padding-right: var(--chat-px);
+}
+.chat-topbar {
+  padding-top: var(--chat-topbar-y);
+  padding-bottom: var(--chat-topbar-y);
+  /* ★ 2026-11-18（合并外壳）：这一条带要和控制台的 .pg-head 对得上 ——
+     两个高度差在 2px 以内，从对话点进打卡时正文的起始线就不跳。
+     50 = 手机档「28px 标题 × 1.4 + 16 内边距」；62 = 桌面档 32px 那个。
+     写 min-height 而不是 padding：里面有 17px 图标和 34px 按钮，
+     内容自己撑得比这高时不该被压缩。 */
+  min-height: 50px;
+}
+@media (min-width: 900px) {
+  .chat-topbar {
+    min-height: 62px;
+  }
+}
+/* 标题：图标 + 会话名。图标与「底栏 · 对话」、功能页页头是同一个图案 ——
+   合并外壳之后，左边那一竖列不会忽有忽无，它是「在同一本书里」的锚点。 */
+.chat-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.chat-title-ic {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--accent-ink);
+}
+.chat-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-serif);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.chat-msgpad {
+  padding-top: var(--chat-msg-pt);
+  padding-bottom: var(--chat-msg-pb);
+}
+/* ---------- 右缘「目录页签」的槽位 ----------
+   ★ 2026-11-16：页签是 position:fixed 常驻在屏幕边上的，它**不在流里**，
+     但它能看见的那一条宽度是从正文字宽里借的。
+     390×844 实测（改前）：手机档 --chat-px 只有 14px，正文满载行右端到 x=376，
+     而页签屏内左界落在 x=368 —— 每行最后 8px 一直被压着。短行看不出来
+     （所以只量"段落最后一行"会得到假绿），满载行才会啃字。
+     现在正文右界退到 362，页签 364 起、可见 26px，中间留 2px。
+   ★ 为什么写成"按侧位让一侧"而不是两侧常驻：左右都给槽会把正文从 328 压到
+     300（每行少近 2 字）。页签拖到另一侧时把槽换过去，正文字宽不变。
+   ★ 为什么不写死 .chat-msgpad：页签是条件渲染的（问答不足 3 轮不出现），
+     它不在时这 28px 就是凭空白边 —— 所以槽位跟着 data-fab-side 走，
+     那个属性由 TurnOutline 按 show && side 同步。
+     899 是页签的存在区间（≥900 换成页边刻度）。 */
+@media (max-width: 899px) {
+  .chat-msgpad {
+    transition: padding-left 0.2s ease, padding-right 0.2s ease;
+  }
+  html[data-fab-side="right"] .chat-msgpad {
+    padding-right: var(--chat-fab-slot);
+  }
+  html[data-fab-side="left"] .chat-msgpad {
+    padding-left: var(--chat-fab-slot);
+  }
+}
+/* 底部留白 + iOS 安全区。
+   ★ 2026-11-14 第八批（用户真机反馈「底部留白有点多」）：
+     上一版写的是 calc(12px + env(safe-area-inset-bottom))，iPhone 上
+     12 + 34 = 46，再叠卡片自己的 8px 外边距 → 输入框底离屏幕底 54px。
+     问题在于**安全区被整份叠了一遍**：main.workbench-main 的底边距本身
+     只有 8px，那 8px 已经在 34px 安全区里面了，卡片内只需要再让出
+     34 − 8 = 26px 就能完全避开 home 指示条。
+     所以改成 max(留白, 安全区 − 卡片外边距)：
+       · iPhone（安全区 34，卡片 8）→ max(12, 26) = 26 → 离屏幕底 34px
+       · Android / 桌面（安全区 0）  → max(12, −8) = 12，与改前逐像素相同
+       · iPad（安全区 20，卡片 8）   → max(12, 12) = 12（原来 12+20=32）
+     横屏时安全区为 0，max 自然落回 12，不会多出一条空白。 */
+.chat-dock {
+  /* ★ --chat-dock-chrome：底部常驻导航（首页的 tab）已经占掉的高度。
+     安全区是被导航让掉的，dock 再让一次就会在输入框和导航之间凭空多出
+     34px（iPhone home 条那一截）—— 表现是"输入框飘在导航上面一截"，
+     而且键盘弹起时更明显。默认 0，只有挂了 tab 的页面档位才置非 0。 */
+  padding-bottom: max(
+    var(--chat-dock-pb),
+    calc(env(safe-area-inset-bottom, 0px) - var(--app-edge-y) - var(--chat-dock-chrome, 0px))
+  );
+}
+.chat-bar-gap {
+  margin-bottom: var(--chat-bar-gap);
+}
+/* 消息之间的节奏。原来用 Tailwind 的 space-y-6（24px），手机上一屏
+   只能放两条 —— 改由令牌控制，手机 18px。 */
+.chat-msgs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chat-msgs-gap);
+}
+/* AI 消息左侧的吉祥物头像。宽高同源，改一处即可整端缩放 */
+.ai-mark {
+  width: var(--ai-mark);
+  height: var(--ai-mark);
+  flex: none;
+  margin-top: var(--ai-mark-top);
+}
+
 /* ---------- 能力开关：检索 / 智能联网（DeepSeek 式双药丸） ----------
    替代原四档模式条（2026-10-31 批 B 起常驻，不再是 ?caps=1 的预览）。
    ★ 第一版是"文字 + 拨动轨道"，10-30 晚推翻重做，理由见 CapToggles.tsx 头注释。
@@ -19,12 +208,17 @@
   align-items: center;
   gap: 6px;
   height: 30px;
-  padding: 0 12px 0 10px;
+  /* ★ 2026-11-15 第 18 批：这一行四颗胶囊统一成一套规格（高 30 / fs 14 / 内边距 11 / gap 6）。
+     改前同一行里「检索·智能联网」是 30 高 15px 字，「反馈」是 28 高 14px 字，
+     「工具集」28 高 14px 且内边距 12 —— 同一个权重的四个开关，四种长相。
+     字号取 --fs-sm（14，工具条/按钮那一档）而不是 15：胶囊是工具、不是正文，
+     --fs-md 是列表项与卡片正文的档位。 */
+  padding: 0 11px;
   border: 1px solid var(--input-border);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--text-2);
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   letter-spacing: var(--ls-tight);
   white-space: nowrap;
   cursor: pointer;
@@ -125,21 +319,6 @@
   }
 }
 
-/* 窄屏：这一行还要塞下「反馈」胶囊和齿轮。
-   两颗 chip 只有 ~176px，比原来 4 个模式按钮省得多；
-   390px 下让内边距和字号各退一步（12px 是这一行的下限，不再往下缩） */
-@media (max-width: 420px) {
-  .cap-chips {
-    gap: 6px;
-  }
-  .cap-chip {
-    height: 28px;
-    padding: 0 9px 0 8px;
-    gap: 5px;
-    font-size: var(--fs-sm);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .cap-chip.seq {
     transition-delay: 0s;
@@ -150,22 +329,29 @@
   }
 }
 
-/* 校园工具集入口（原先在侧栏，10-14 搬到对话栏；10-14 晚场景 chips 撤出后，
-   这一行只剩它一个）。描边 + 全圆角 + 靠右的胶囊观感；字号降一档、只在 hover
-   点亮金描边 —— 它是跳出去的外链，不是当前会话的属性，别跟主操作抢视线。 */
+/* 工具集入口（10-14 从侧栏搬到对话栏；11-07 再挪到「反馈」右边、同一行）。
+   它是跳出去的外链，不是当前会话的属性 —— 所以描边 + 灰字，金只留给 hover，
+   不跟「反馈」（金底金边，是行动）抢强度。
+   ★ 高度跟上面两颗胶囊同一套（30 / fs 14 / 内边距 11）：原先这里锁的是 28 + 12，
+   与「反馈」28 对齐了，却比左边的能力开关（30）矮 2px —— 只对齐了半行。 */
 .tools-link {
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--space-6);
-  padding: 4px 12px;
+  height: 30px;
+  padding: 0 11px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--fill-3);
   font-size: var(--fs-sm);
   color: var(--text-2);
   white-space: nowrap;
+  flex: none;
   transition: var(--t-color);
+}
+.tools-link .tools-ico {
+  display: inline-flex;
+  flex: none;
 }
 .tools-link svg {
   flex: none;
@@ -177,6 +363,87 @@
 }
 .tools-link:hover svg {
   color: var(--accent-ink);
+}
+
+/* 窄屏：这一行还要塞下「反馈」胶囊和齿轮。
+   ★ 2026-11-15 第 18 批：这一档的胶囊统一成一组数值，不再各退各的 ——
+     四颗是同一权重的开关，任何一颗单独落后都会在并排时露出来。
+     「反馈」（.fb-mode-cta）的对应两条在 feedback.css 里：那个文件的 @import
+     排在 chat.css 之后，写在这里会被它的基类规则盖掉（实测过，见那边的注释）。 */
+@media (max-width: 560px) {
+  .cap-chip,
+  .tools-link {
+    padding: 0 9px;
+    gap: 5px;
+  }
+}
+/* 390px 一档：高度也退一格（30 → 28），但仍是两颗一起退 */
+@media (max-width: 420px) {
+  .cap-chips {
+    gap: 6px;
+  }
+  .cap-chip,
+  .tools-link {
+    height: 28px;
+    padding: 0 8px;
+    gap: 5px;
+  }
+}
+
+/* 反馈 + 工具集这一组：整体不参与收缩（宁可折行也不把字挤扁），
+   窄屏时整组一起折到第二行，见下面 .composer-bar 的规则。 */
+.composer-acts {
+  flex: none;
+}
+
+/* 手机：**一行放完**（2026-11-07 晚二改，推翻 10-30 的两行方案）。
+   两行方案的来由：390px 内容区只有 ~324px，四颗药丸 + 齿轮要 340px 上下，
+   硬挤会横向溢出，自然折行又会把某颗单独甩下去，所以当时显式排成
+   「检索 智能联网 ⚙ / 反馈 工具集」两行。
+   为什么改回去：两行把输入区顶得很高，手机上要占掉两排按钮的高度才够到
+   输入框，用户反馈"不要占两层"。
+   一行能成立靠三件事（数字都是在 360/390 实测过的）：
+     · 齿轮下架（.composer-bar .gear 隐藏）：它是「检索参数 / 精确段数」这种
+       调试向的微调，桌面端留着；手机上少这颗正好省出 24px + 间距。
+       ★ 不是删功能，是从手机界面里撤掉入口；桌面端行为完全不变。
+     · 组不再独占一行（flex: 0 1 auto），间距统一收到 6px。
+     · 四颗药丸的内边距各退一步（见本文件 ≤420 与 ≤380 两档）。
+   ★ 仍然守住一条：宁可再收内边距，也不让文字换行或截断 ——
+     药丸里的字被切成「智能联…」比多占一行更难看。 */
+@media (max-width: 560px) {
+  .composer-bar {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .composer-acts {
+    flex: 0 1 auto;
+    gap: 6px;
+  }
+  .composer-bar .gear {
+    display: none;
+  }
+  /* 四颗胶囊的内边距/高度统一在上面那条「胶囊一档」里，这里不再单独退 ——
+     原来这里给工具集写 9、给反馈写 8，和上面那条各写各的，就是"同排不同规格"的来源。 */
+}
+/* 360px 一档（多数安卓机）：实测这一行要 302px，而内容区只有 294px ——
+   差 8px 就会横向溢出（数字来自 .workbuddy/pp/measure_composer.js，不是估的）。
+   摘掉「工具集」的图标换这 20px：它还是能点开工具集，只是从"图标 + 字"
+   变成纯字药丸，和旁边的「反馈」同一形态，不显突兀。
+   为什么不摘「反馈」的呼吸点：那个点是"这里能说话"的唯一暗示。
+   ★ 隐藏的是包图标的那层 span，不是 svg —— CornIcon 的 svg 带内联 display:block。 */
+@media (max-width: 380px) {
+  .tools-link .tools-ico {
+    display: none;
+  }
+}
+/* 320px（iPhone SE 一代那类老机器）：四颗药丸怎么收都放不下（要 302px，
+   可用只有 254px）。这里**整颗工具集撤掉** —— 320px 上优先保住输入框宽度和
+   两颗能力开关；工具集在左栏抽屉里仍有入口，不是功能没了。
+   不改成"只留图标"：15px 的图标单独站着会被读成一个装饰点。 */
+@media (max-width: 340px) {
+  .tools-link {
+    display: none;
+  }
 }
 
 /* 参数齿轮 */
@@ -219,6 +486,11 @@
    本质是浏览器默认焦点环的彩色翻版，在纸上很突兀 */
 .input-row:focus-within {
   border-color: var(--accent);
+}
+/* 输入框里的文本域：内边距从工具类搬到这里 —— 手机上要单独收一档，
+   写在 JSX 里就得写两份 className（还容易漏 base 那份）。 */
+.composer-input {
+  padding: 10px 8px;
 }
 .dark .input-row {
   box-shadow: var(--shadow-1);
@@ -295,7 +567,7 @@
   max-width: 100%;
   margin-bottom: 8px;
   padding: 3px 10px 3px 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--fill-2);
   color: var(--accent-ink);
   font-size: var(--fs-xs);
@@ -373,7 +645,7 @@
   flex: 1 1 120px;
   min-width: 0;
   padding: 4px 8px;
-  border-radius: var(--radius-xs, 4px);
+  border-radius: var(--radius-xs);
   border: 1px solid var(--fill-3);
   background: var(--panel);
   color: var(--ink);
@@ -385,7 +657,7 @@
 .geo-edit-cancel {
   flex: none;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   font-size: var(--fs-xs);
   line-height: 1.4;
   cursor: pointer;
@@ -447,6 +719,58 @@
   opacity: 0.3;
   cursor: default;
   transform: none;
+}
+
+/* ---------- 手机档：把输入框整体收小一档（72px → 60px） ----------
+   ★ 2026-11-14 第七批。用户的诉求是「对话框小一点 + 能看到的字多一点」，
+     这两个其实是同一件事：底部占多少高度，滚动区就少多少。
+     实测 390×844：改前 composer 128px（能力条 28 + 间距 8 + 输入框 72 + 底 20），
+     改后 104px（28 + 6 + 60 + 12）—— 让出 24px 给消息区。
+   ★ 高度怎么算的：文本域 8 + 26(行高) + 8 = 42，加内边距 8×2 与上下边框 = 60。
+     发送键 32 比文本域矮，align-items:flex-end 让它贴底，不会把框顶高。
+   ★ 2026-11-15 第 18 批：56 → 60。审计指出「输入框是这一屏最矮的主要控件
+     （56 比卡片还矮），触控目标偏小」—— 这是真的，但上一批 56 是照用户
+     「对话框小一点」压出来的，所以只回补 4px，不做审计建议的 clamp(60px,7vh,72px)：
+     那条在 900 高的桌面上会把框压到 63（72 → 63），而输入框的高度该由手指和视线定，
+     不该跟着窗口高度缩。手机补到 60、桌面留 72，差距从 29% 收到 20%。
+   ★ 为什么字号一格都不退：--msg-fs 是用户的字号档位，动它等于改用户设置；
+     而且 iOS 聚焦放大那条线就是 16px（见 a11y.css），退下去会触发聚焦缩放。 */
+@media (max-width: 560px) {
+  .input-row {
+    padding: 8px 10px;
+    border-radius: var(--r-card);
+    gap: 8px;
+  }
+  .composer-input {
+    /* min-height 而不是给 .input-row 加：行是 flex + align-items:flex-end，
+       给行加最小高度只会让文字沉到底部、上方多出一块空白；
+       撑高文本域则上下内边距对称。42 = 26 行高 + 8×2。 */
+    min-height: 42px;
+    padding: 8px 6px;
+  }
+  .send {
+    width: 32px;
+    height: 32px;
+  }
+  .send svg {
+    width: 14px;
+    height: 14px;
+  }
+  /* 定位针与加号：20px 的图标在 56px 高的框里显得过大，降到 18；
+     padding 上下收到 4px，让图标的视觉中线对齐 32px 发送键 */
+  .attach,
+  .geo-btn {
+    padding: 4px 1px;
+  }
+  .attach svg,
+  .geo-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+  /* 头像与正文的间距：26 + 8 = 34px 的左侧占用（桌面是 44 + 12 = 56） */
+  .ai-msg {
+    gap: 8px;
+  }
 }
 
 /* 资料库行：玻璃态便签 */
@@ -597,6 +921,120 @@
   padding: 0 5px;
   /* 行高即高度：这枚徽章的高度就由它定，不进三档 */
   line-height: 15px;
+}
+/* 站内公开标记：这个库别人也能挂进对话检索 */
+.tag.pub {
+  color: var(--accent-ink);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-sm);
+  padding: 0 5px;
+  line-height: 15px;
+}
+/* 公开库分组的小标题：与面板里 .eyebrow 同级，但不需要上边距（自带 mt-3 容器） */
+.kb-pub-head {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  letter-spacing: 0.05em;
+  margin: 0 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.kb-pub-head::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line, var(--border));
+}
+/* 可折叠的组标题：整行可点，所以要把浏览器默认按钮外观清掉，
+   同时保留 44px 触控友好的热区（靠 padding 撑，不额外占布局高度） */
+.kb-pub-toggle {
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 4px 2px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  letter-spacing: 0.05em;
+}
+.kb-pub-toggle:hover {
+  color: var(--text-2, var(--text-3));
+}
+.kb-pub-toggle:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+/* 组名后面那个数字：一眼看出"收起时里面有几个"，
+   没有它收起就等于把一个分组藏成了看不见的状态 */
+.kb-pub-n {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  background: var(--chip, var(--surface-2));
+  border-radius: var(--r-pill);
+  padding: 0 5px;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+}
+/* 箭头的旋转角度就是展开状态本身（aria-expanded 之外的第二重提示） */
+.kb-pub-chev {
+  width: 12px;
+  height: 12px;
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+.kb-pub-toggle[aria-expanded="true"] .kb-pub-chev {
+  transform: rotate(270deg);
+}
+/* 收藏星标：未收藏是描边，收藏后填满 + 金色。
+   常显（不用 hover 才出现）—— "这个我收过没有" 是每一行都要看的信息 */
+.kb-fav {
+  border: none;
+  background: none;
+  padding: 4px;
+  cursor: pointer;
+  color: var(--text-3);
+  opacity: 0.6;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: opacity 0.12s ease, color 0.12s ease, transform 0.12s ease;
+}
+.kb-fav:hover {
+  opacity: 1;
+  color: var(--accent-ink);
+}
+.kb-fav.on {
+  opacity: 1;
+  color: var(--accent-ink);
+}
+.kb-fav:active {
+  transform: scale(0.9);
+}
+/* 空心 / 实心按 path 收口：Star 的 path 自带 fill="#F5B840"（属性优先级最低），
+   写成 `.on svg { fill }` 只会落在 <svg> 上，被 path 自己的 fill 挡掉 ——
+   那条规则从来没生效过，未收藏时也显示成金色实心星。 */
+.kb-fav svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+.kb-fav.on svg path {
+  fill: #f5b840;
+  stroke: #dc9f28;
+  stroke-width: 2;
+}
+/* 收藏行的来源署名：比标签更弱一档，但必须看得见 ——
+   用户要求"收藏的卡片要带上来源以及作者" */
+.kb-src {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .kb-del {
   border: none;

@@ -5,30 +5,67 @@
 //
 // 2026-09 重构：消息类型/常量/正文渲染/计划卡片/Bubble/Field 拆到 ./chat/*，
 // 本文件只保留主组件（顶栏 + 欢迎页 + 消息区 + 输入区）。
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import MascotLogo from "./chat/MascotLogo";
 import CornIcon from "./CornIcon";
+import NavIcon from "./NavIcon";
 import { api } from "@/lib/api";
-import type { RefSource, QuotaInfo } from "@/lib/types";
-import { EXAMPLES, PRIMARY_ENTRIES, SECONDARY_ENTRIES, TOOLS_URL } from "./chat/constants";
-import { isPlanRequest, stripPlanHint } from "./chat/plan";
+import type { IssuedApproval, ToolApprovalRequest } from "@/lib/types";
+import { HOME_GROUPS, TOOLS_URL } from "./chat/constants";
+import TodayStrip from "./chat/TodayStrip";
+import PushNudge from "./chat/PushNudge";
+import ResumeStrip from "./chat/ResumeStrip";
+import { isPlanRequest } from "./chat/plan";
 import CapToggles, { type CapValue } from "./chat/CapToggles";
 import Bubble from "./chat/Bubble";
 import BubbleErrorBoundary from "./chat/BubbleErrorBoundary";
 import TurnOutline from "./chat/TurnOutline";
 import QueryEnhance from "./chat/QueryEnhance";
-import GuideModal from "./guide/GuideModal";
-import AnnounceModal from "./announce/AnnounceModal";
 import FeedbackModal from "./feedback/FeedbackModal";
 import type { ChatAttachment, UiMessage } from "./chat/types";
+import ScreenshotCropper, { type CropRect } from "./chat/ScreenshotCropper";
 import FilePreviewModal from "./FilePreviewModal";
+import AttachmentPreviewModal from "./chat/AttachmentPreviewModal";
+import { useVoiceInput } from "./reminders/useVoiceInput";
+import {
+  clearRecentImages,
+  loadRecentImages,
+  saveRecentImages,
+  type RecentImage,
+} from "@/lib/recentImages";
 
 // 兼容导出：page.tsx 仍从 "@/components/ChatArea" 引入这些符号
 export type { UiMessage, ChatAttachment } from "./chat/types";
 export { stripPlanHint } from "./chat/plan";
 
 const aid = () => Math.random().toString(36).slice(2, 10);
+
+const stopMediaStream = (stream: MediaStream | null) => {
+  stream?.getTracks().forEach((track) => track.stop());
+};
+
+const canvasToBlob = (
+  canvas: HTMLCanvasElement,
+  type: string,
+  quality?: number
+): Promise<Blob> =>
+  new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error("canvas_to_blob_failed"))),
+      type,
+      quality
+    );
+  });
+
+const captureFileName = (prefix: string, ext: string) => {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const stamp =
+    `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}` +
+    `-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `${prefix}-${stamp}.${ext}`;
+};
 
 /**
  * 回答顶边与视口顶部之间留的空隙。
@@ -65,6 +102,24 @@ const ANCHOR_HOLD_MS = 1400;
 const SCROLL_DURATION_MS = 280;
 
 /**
+ * 「一屏以上」的落差直接落位，不播动画（2026-11-18）。
+ *
+ * 上面的匀速追平是为**流式跟随**调的：一行 33px、0.28 秒走完，每帧 1~2px，
+ * 眼睛看到的是内容自己往上淌。可它被复用到了「进会话」那条路上 ——
+ * 从别的页面回到对话时，`messages` 从空变成整段历史，`scrollHeight` 一口气
+ * 多出几千像素，`programScroll` 照样按 280ms 匀速走完：5000px / 280ms ≈ 18px/ms，
+ * 一屏内容在一瞬间刷过去。用户的原话是「返回对话框时会出现极强的滑动效果」。
+ *
+ * 落差的语义本来就分两种：
+ *   · 小落差 = 内容长了，视野跟着走 → 该有动画（否则一顿一顿）；
+ *   · 大落差 = 换了一个视野（进会话 / 切会话 / 回到最新）→ 动画只会让人晕。
+ * 所以用一屏当界：超过 0.9 屏就 `scrollTop = target`，一帧到位、零位移感。
+ * 为什么是 0.9 而不是 1：留一点提前量，键盘收起/地址栏伸缩导致可视区变高时
+ * 那点差额不该被判成"大落差"。
+ */
+const JUMP_SCREENS = 0.9;
+
+/**
  * 检索条数也换成白话档位。
  * 「topK = 5」没人看得懂，「参考 5 段资料」一看就明白，
  * 顺带把「多参考 = 更全但更慢」的取舍讲清楚。
@@ -75,19 +130,17 @@ const TOP_K_MODES = [
   { value: 8, hint: "更全" },
 ] as const;
 
-/** 顶栏胶囊文案：管理员显示「无限额」，否则「问答 x/y · 向量化 a/b」 */
-function quotaLine(q: Record<string, QuotaInfo>): string {
-  if (Object.values(q).some((x) => x.unlimited)) return "无限额 · 管理员";
-  const fmt = (n: number) => (n === 0 ? "∞" : String(n));
-  const parts: string[] = [];
-  if (q["ask"]) parts.push(`问答 ${q["ask"].used}/${fmt(q["ask"].limit)}`);
-  if (q["embed"]) parts.push(`向量化 ${q["embed"].used}/${fmt(q["embed"].limit)}`);
-  return parts.join(" · ") || "用量";
-}
-
 interface Props {
   messages: UiMessage[];
   sending: boolean;
+  /**
+   * 回答是否还在**逐字播放**（网络已结束，打字机还在按 18~50 字/秒往外放）。
+   *
+   * ★ 为什么要单独传：`sending` 只跟网络请求的生死。1300 字的回答模型 2 秒推完，
+   *   播放器还要放 30 秒 —— 这 30 秒里 `sending` 已经是 false，停止键就变回了发送键，
+   *   而字还在一个个往外冒。用户点"截断"根本找不到按钮，这就是「截断不可用」的真身。
+   */
+  playing?: boolean;
   /**
    * 两枚能力开关的当前值（受控）。2026-10-31 批 B：四档模式条下架后，
    * 它成了输入区上方**唯一**的能力入口，所以是必填 —— 它要进请求体
@@ -106,10 +159,18 @@ interface Props {
   /** 检索条数变化。资料怎么切片是「建库时」的事，在右侧资料库面板按库设置 */
   onTopKChange: (v: number) => void;
   sessionTitle?: string | null;
+  /**
+   * 首屏「继续上次」要显示的那一次对话。传 null / 不传 = 整块不渲染。
+   *
+   * 由页面层从会话列表里挑（最近的、且标题不为空的），不在本组件里取数：
+   * 本组件是纯展示，会话列表归 useSessions 管 —— 在这里再拉一次列表，
+   * 首屏就会多一个请求，而它和外壳的加载时序还不同步（闪烁的来源）。
+   */
+  resumeSession?: { id: string; title: string; updated_at: number } | null;
+  onResumeSession?: (sid: string) => void;
   boundKb?: string | null;
   /** 该用户拥有的资料库总数：>0 且当前未绑定时，顶栏给「未绑定」引导提示 */
-  kbCount?: number;
-  kbNameMap?: Record<string, string>;
+  kbCount?: number;  kbNameMap?: Record<string, string>;
   onUnbindKb?: () => void;
   kbPanelOpen?: boolean;
   onToggleKbPanel?: () => void;
@@ -127,6 +188,20 @@ interface Props {
    * 的那一刻，而那一刻用户的视线就在自己那条消息下面。
    */
   onSediment?: (msgDbId: number, text: string, role: "user" | "assistant") => void;
+  /**
+   * 建库建议卡点了「建库并存入」之后要做什么。
+   *
+   * 必须由上层刷新资料库列表：卡片只知道「我建成了」，右侧面板和顶部「资料库 N」
+   * 各自持有一份早先拉到的列表，不刷新就会出现「卡片说已存进，面板说还没有资料库」
+   * —— 用户会以为没成功，又点一遍。
+   */
+  onKbSaved?: () => void;
+  /**
+   * 高风险工具确认卡点了「允许执行」并拿到 token（L4）。
+   * 透传到 Bubble → ApprovalCard；重发这件事只有页面层能做（会话 / 播放器 /
+   * 中止句柄都在那儿），所以这一层只负责往下递，不实现任何逻辑。
+   */
+  onApproveTool?: (issued: IssuedApproval, req: ToolApprovalRequest) => void;
   /** 地理定位开关状态（开启后发送消息自动带坐标） */
   geoEnabled?: boolean;
   /** 当前定位城市（角标展示用，可能为 null） */
@@ -142,17 +217,20 @@ interface Props {
   onSaveCity?: (name: string) => void;
   /** 当前会话 id：赞踩要按「会话 + 消息 id」落库，否则后端无从归档 */
   sessionId?: string | null;
-  /** 当前账号配额概览：顶栏常驻胶囊用它显示今日用量 */
-  quota?: Record<string, QuotaInfo>;
-  /** 打开「用量与反馈」看板；不传则不显示顶栏胶囊 */
-  onOpenUsage?: () => void;
+  /** ★ 2026-11-18：额度不再进对话区 —— 顶栏胶囊已拆，见设置页的「今日额度」。
   /** 当前用户 id：新手引导条的「已关闭」状态按人存，换人登录要重新看到 */
   userId?: string | null;
+  /**
+   * 单次附件份数上限；undefined = 不限（管理员）。
+   * 选文件时就在前端拦，避免用户挑完一堆才吃后端 400。
+   */
+  maxAttachments?: number;
 }
 
 export default function ChatArea({
   messages,
   sending,
+  playing = false,
   capValue,
   onCapChange,
   onSend,
@@ -172,6 +250,8 @@ export default function ChatArea({
   prefill,
   onDeleteTurn,
   onSediment,
+  onKbSaved,
+  onApproveTool,
   geoEnabled = false,
   geoCity = null,
   geoPending = false,
@@ -180,18 +260,90 @@ export default function ChatArea({
   onCityEditOpenChange,
   onSaveCity,
   sessionId = null,
-  quota,
-  onOpenUsage,
   userId = null,
+  maxAttachments,
+  resumeSession = null,
+  onResumeSession,
 }: Props) {
   const [input, setInput] = useState("");
   const [showParams, setShowParams] = useState(false);
   // 「自己填」展开：想直接敲数字的少数人才会点
   const [advancedTopK, setAdvancedTopK] = useState(false);
   const [pending, setPending] = useState<ChatAttachment[]>([]);
+  /**
+   * pending 的同步镜像。setPending 的 updater 里不能做副作用（StrictMode 会跑两遍，
+   * toast 会弹两次），所以把「改列表」收敛到 applyPending：先改 ref，再给 React 拷贝。
+   */
+  const pendingRef = useRef<ChatAttachment[]>([]);
+  const applyPending = (next: ChatAttachment[]) => {
+    pendingRef.current = next;
+    setPending(next);
+  };
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const attachRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const cameraPickerRef = useRef<HTMLInputElement>(null);
+  const attachButtonRef = useRef<HTMLButtonElement>(null);
+  const desktopAttachRef = useRef<HTMLDivElement>(null);
+  const mobileAttachRef = useRef<HTMLDivElement>(null);
+  const cameraVideoRef = useRef<HTMLVideoElement>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  /**
+   * 截图框选。getDisplayMedia 只能拿到整帧，所以先把整帧存在 ref 里，
+   * 把 dataURL 交给框选层；确认时从同一张 canvas 裁，不再解码第二遍。
+   */
+  const [shotSource, setShotSource] = useState<{ url: string; width: number; height: number } | null>(null);
+  const shotCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  /**
+   * 语音输入。后端没配密钥就不渲染麦克风 —— 按钮摆着点下去说「还没做」
+   * 比根本没有更糟。stream 只是「边说边出字」的增强，缺 APPID 时自动降级。
+   */
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [streamOn, setStreamOn] = useState(false);
+  const [voiceLive, setVoiceLive] = useState("");
+  useEffect(() => {
+    let alive = true;
+    api.capture
+      .capabilities()
+      .then((c) => {
+        if (!alive) return;
+        setVoiceOn(Boolean(c.voice));
+        setStreamOn(Boolean(c.stream));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const voice = useVoiceInput({
+    streaming: streamOn,
+    onText: (said) => {
+      const text = said.trim();
+      if (!text) return;
+      // 追加而不是覆盖：先打了一半再用说的，不该把打过的字吞掉
+      setInput((prev) => (prev.trim() ? `${prev.replace(/\s+$/, "")} ${text}` : text));
+      setVoiceLive("");
+    },
+    onError: (msg) => {
+      setVoiceLive("");
+      onNotice?.("error", msg);
+    },
+    onFrame: (frame) => {
+      if (frame.type === "partial" || frame.type === "segment") setVoiceLive(frame.text);
+      if (frame.type === "done") setVoiceLive("");
+    },
+  });
+  /**
+   * 「最近使用」图片（方案 A）：用户选过的图片存本地 IndexedDB，
+   * 点「+」第一屏直接铺出来勾选，不用每次都走系统弹窗。
+   * recentUrlMap 管理 objectURL 生命周期，面板关闭/卸载时统一 revoke。
+   */
+  const [recentImages, setRecentImages] = useState<Array<RecentImage & { url: string }>>([]);
+  const recentUrlMap = useRef<Map<string, string>>(new Map());
   // 输入历史：↑/↓ 在历史里前后翻，Esc 清空输入框
   // 本地历史用惰性初始值读，不在 effect 里 setState（会触发 react-hooks/set-state-in-effect）
   const [history, setHistory] = useState<string[]>(() => {
@@ -223,10 +375,21 @@ export default function ChatArea({
   /** 我们最后一次把 scrollTop 设成的值。onScroll 用它认领"这是我们自己滚的" ——
    *  比时间窗可靠：手机上 rAF 慢、scroll 事件有延迟，时间窗经常开错。 */
   const appliedTopRef = useRef<number | null>(null);
+  /** 本轮正在流式的消息 id。留下它才能分辨"内容自己长高"和"历史加载完" */
+  const streamIdRef = useRef<string | null>(null);
+  /** 本会话里出现过流式消息。之后的内容长高不许再被"贴底 RO"接管 */
+  const everStreamedRef = useRef(false);
+  /** 回答顶边的绝对文档坐标：留白/字体/状态条变化时用它把顶边放回原处 */
+  const anchorAbsRef = useRef<number | null>(null);
   /** 消息末尾的留白元素：让"回答不足一屏"时也滚得到顶部（详见下方 effect） */
   const tailRef = useRef<HTMLDivElement | null>(null);
   // 从引用角标打开的全文预览（文件名来自 RefSource，kb 用当前会话绑定的）
   const [previewFile, setPreviewFile] = useState<string | null>(null);
+  /** 待发送 / 已发消息里的附件：点开走本地图片放大或后端临时抽正文 */
+  const [previewAttachment, setPreviewAttachment] = useState<ChatAttachment | null>(null);
+  // 今天条到底有没有出现（由 TodayStrip 回填）。推送入口靠它决定要不要渲染 ——
+  // 详见 chat/PushNudge.tsx 顶部：两个东西的人群是同一批，位置也就该在一起。
+  const [todayHasAny, setTodayHasAny] = useState(false);
   // 顶栏「反馈」弹窗。**必须是 useCallback**：FeedbackModal 的 Esc / 焦点 effect
   // 依赖 onClose，每次渲染都换引用会让 effect 反复重跑、把焦点从文本框里抢回来。
   const [fbOpen, setFbOpen] = useState(false);
@@ -258,10 +421,67 @@ export default function ChatArea({
     inputRef.current?.focus();
   }, [prefill]);
 
+  // 面板打开时才读本地缓存（点「+」的瞬间铺出最近图片）；关闭即释放 objectURL。
+  // 用 cancelled 守卫异步回填，避免打开→关闭→再打开时旧请求覆盖新结果。
+  useEffect(() => {
+    if (!attachMenuOpen) {
+      recentUrlMap.current.forEach((url) => URL.revokeObjectURL(url));
+      recentUrlMap.current.clear();
+      return;
+    }
+    let cancelled = false;
+    void loadRecentImages().then((rows) => {
+      if (cancelled) return;
+      setRecentImages(
+        rows.map((r) => {
+          const url = URL.createObjectURL(r.blob);
+          recentUrlMap.current.set(r.id, url);
+          return { ...r, url };
+        }),
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [attachMenuOpen]);
+
+  // 卸载兜底：组件销毁时把还活着的 objectURL 全放掉
+  useEffect(
+    () => () => {
+      recentUrlMap.current.forEach((url) => URL.revokeObjectURL(url));
+      recentUrlMap.current.clear();
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!attachMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setAttachMenuOpen(false);
+      requestAnimationFrame(() => attachButtonRef.current?.focus());
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (desktopAttachRef.current?.contains(target)) return;
+      if (mobileAttachRef.current?.contains(target)) return;
+      setAttachMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [attachMenuOpen]);
+
   // 按时段问候：SSR 与水合各算一次可能跨过整点，首帧用安全默认值，挂载后再校准
   const [greeting, setGreeting] = useState("你好呀");
   useEffect(() => {
+    // 挂载后校准问候语：SSR 与水合各算一次时间可能跨过整点，首帧用安全默认值。
+    // 这是「客户端才知道的外部状态」的一次性同步，不是派生状态（React 认可的场景）。
     const h = new Date().getHours();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setGreeting(
       h < 6 ? "夜深了" : h < 11 ? "早上好" : h < 13 ? "中午好" : h < 18 ? "下午好" : "晚上好"
     );
@@ -269,6 +489,14 @@ export default function ChatArea({
 
   const pendingImageCount = pending.filter((a) => a.type.startsWith("image/")).length;
   const pendingOtherCount = pending.length - pendingImageCount;
+  // 有上限时显示 "3/9"，管理员不限则只显示张数
+  const attachCap = maxAttachments ? `/${maxAttachments}` : "";
+  const attachNote =
+    pendingImageCount > 0 && pendingOtherCount > 0
+      ? `${pendingImageCount}${attachCap} 张图片 + ${pendingOtherCount} 个文档将一起解析`
+      : pendingImageCount > 0
+        ? `${pendingImageCount}${attachCap} 张图片将上传，由视觉模型结合问题一起分析`
+        : `${pendingOtherCount} 个文件将提取文字和图片内容`;
 
   // capValue 是受控 props（页面层持有）：它要进请求体，住在这里就发不出去。
   // 输入框下面那行提示跟着它变 —— 这是四档模式条下架后用户唯一能看到的
@@ -307,6 +535,17 @@ export default function ChatArea({
     const max = Math.max(0, el.scrollHeight - el.clientHeight);
     const target = Math.max(0, Math.min(top, max));
     progTopRef.current = target;
+    // 一屏以上的落差直接落位（见 JUMP_SCREENS 的注释）。
+    // 必须先撤掉还在跑的动画：否则它下一帧读到新的 progTopRef 会从半路接着走。
+    if (Math.abs(target - el.scrollTop) > el.clientHeight * JUMP_SCREENS) {
+      if (scrollRafRef.current != null) {
+        cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+      el.scrollTop = target;
+      appliedTopRef.current = el.scrollTop;
+      return;
+    }
     // 已经在追赶：让循环自己读最新的 progTopRef，不要重排（重排会把
     // 走了一半的位移丢掉，反而更抖）
     if (scrollRafRef.current != null) return;
@@ -340,6 +579,24 @@ export default function ChatArea({
       scrollRafRef.current = requestAnimationFrame(tick);
     };
     scrollRafRef.current = requestAnimationFrame(tick);
+  }, []);
+
+  // 直接落位：不播动画、不等下一帧（2026-11-18）。
+  //
+  // 和 programScroll 的分工：programScroll 回答「内容长了，视野怎么跟」，
+  // 这里回答「换了一个视野」（进会话 / 切会话 / 从别的页面回来）。
+  // 后者不能有动画 —— 落差几千像素时，任何"走完"的过程都是一次白光。
+  // 顺手把 appliedTopRef 写上，onScroll 才不会把这一下当成用户接管。
+  const settleScroll = useCallback((el: HTMLDivElement, top: number) => {
+    const max = Math.max(0, el.scrollHeight - el.clientHeight);
+    const target = Math.max(0, Math.min(top, max));
+    if (scrollRafRef.current != null) {
+      cancelAnimationFrame(scrollRafRef.current);
+      scrollRafRef.current = null;
+    }
+    progTopRef.current = target;
+    el.scrollTop = target;
+    appliedTopRef.current = el.scrollTop;
   }, []);
 
   // 尾部留白：让「回答不足一屏」时也滚得到顶部（2026-11-02 重做版）
@@ -379,6 +636,24 @@ export default function ChatArea({
       if (Math.abs((parseFloat(tail.style.height) || 0) - h) > 1) {
         tail.style.height = `${h}px`;
       }
+      // ★ 11-21 第五次修正：tail 一改，scrollHeight 立刻变，浏览器会把贴着底的
+      // scrollTop 夹回去。线上探针实测：气泡从「思考中」换成第一个字时高度少 100px，
+      // top 82389 → 82332（新 max），onScroll 拿它和上一次写入值一比就判成"用户接管"，
+      // stick 关掉，后面 12 秒的流式内容再也不跟 —— 这正是"只在拆解任务时跳一下，
+      // 之后停在原处 + 一直上下跳"的真身。留白是我们改的，这一下必须当场认领：
+      // 把视野放回锚点（保护期内）或至少把当前值登记成"我们设的"。
+      if (stickRef.current && streamIdRef.current === lastId) {
+        const target =
+          performance.now() < anchorUntilRef.current && anchorAbsRef.current != null
+            ? Math.max(
+                0,
+                Math.min(anchorAbsRef.current - ANCHOR_GAP, el.scrollHeight - el.clientHeight)
+              )
+            : null;
+        if (target != null) el.scrollTop = target;
+        appliedTopRef.current = el.scrollTop;
+        progTopRef.current = el.scrollTop;
+      }
     };
     apply();
     const ro = new ResizeObserver(apply);
@@ -413,16 +688,30 @@ export default function ChatArea({
       programScroll(el, 0);
       return;
     }
+    const last = messages[messages.length - 1];
+    // ★ 只有「本轮正在流式」的那条才锚定（2026-11-02 第四次修正，11-21 第五次补强）。
+    //   历史消息落库后 streaming=false，切会话的落点由下面那条 effect 负责 ——
+    //   所以只看 streaming 就能把历史排除掉，不必再额外要求 content 有字。
+    //   ★ 关键（11-21）：去掉 content.length>0。
+    //   空回答刚插入时是 thinking-loader（content 还是 ""），此刻就该锚到顶部；
+    //   原来的判定要等第一个字才锚，实测那几秒视野停在上一轮底部，
+    //   用户第一眼看到的是「思考中 + 大片留白」，正是"流式结束后才跳转"的真身。
+    const isNewStream =
+      last?.role === "assistant" && last.streaming && anchoredRef.current !== last.id;
+    if (isNewStream) {
+      streamIdRef.current = last.id;
+      everStreamedRef.current = true;
+    }
+    // 新一轮开始就重新接管视野：正常提问的 submit() 已经设了 stickRef，
+    // 但「重新生成」「L4 允许重发」直接走页面层 sendMessage，绕过 submit ——
+    // 这里兜住它们，否则用户上滚看历史后重试，锚定会被 stickRef 门控挡掉。
+    if (isNewStream && !stickRef.current) {
+      stickRef.current = true;
+      setAtBottom(true);
+    }
     if (!stickRef.current) return;
 
-    const last = messages[messages.length - 1];
-    // ★ 只有「正在流式」的那条才锚定（2026-11-02 第四次修正）。
-    //   之前只看"有文字"，打开会话时会对**最后一条历史回答**也锚一次，
-    //   scrollTop 从 0 直接甩到 25231 —— 用户看到的就是"一打开就跳到底部"。
-    //   历史消息的落点由下面的"切会话回到底部"逻辑负责，不该走锚定。
-    const hasText =
-      last?.role === "assistant" && last.streaming && (last.content ?? "").length > 0;
-    if (hasText && anchoredRef.current !== last.id) {
+    if (isNewStream) {
       const node = el.querySelector<HTMLElement>(`[data-mid="${last.id}"]`);
       if (node) {
         // ★ 标记必须放在"确认拿到节点"之后（2026-11-02）：
@@ -445,6 +734,8 @@ export default function ChatArea({
         }
         const rect = node.getBoundingClientRect();
         const elRect = el.getBoundingClientRect();
+        // 绝对坐标先记下来：后面 tail / 字体 / 状态条改高度时，靠它把顶边放回来。
+        anchorAbsRef.current = rect.top - elRect.top + el.scrollTop;
         const max = Math.max(0, el.scrollHeight - el.clientHeight);
         // ★ 用「相对当前位置的增量」而不是「绝对 scrollTop」（2026-11-02 第三次修正）。
         //   绝对值的算法依赖 rel 与 max 的精确对齐，tail 是异步写入的，
@@ -487,38 +778,124 @@ export default function ChatArea({
     // 还没到跟随时间：让开头留在视口里
     if (performance.now() < anchorUntilRef.current) return;
 
-    // 跟随：目标是让这条回答的**底边**贴住视口底部，而不是无脑滚到 scrollHeight。
+    // ★★ 11-21 第六次修正：跟随目标从「底边贴视口底」改成「顶边钉在 ANCHOR_GAP」。
     //
-    // ★ 为什么不能用 scrollHeight：内容末尾还有父容器 padding，滚到 scrollHeight 等于
-    //   比锚定位还往下多走十几像素 —— 实测锚定刚落地的 y=14，两个采样点后就变成
-    //   -40，看着还是"从半截开始读"。改用"气泡底边对齐视口底"后，回答不足一屏时
-    //   这个值小于锚定位，被 Math.max 挡住，开头就钉在视口顶部不动。
+    //   为什么必须改：全程探针实测（390×633，回答从 6 字涨到 499 字）——
+    //     顶边 lastTop: 14 →(7s)45 →(16s)-26 →(25s)-544
+    //   旧目标 want = 气泡底边 - 视口高 + TAIL_PAD。气泡一旦长过一屏，底边贴底
+    //   就意味着顶边必然被顶出视口。用户看到的正是「开头一闪而过、视野钉在回答
+    //   末尾、文字还在往上跑」——和"只在完成后才跳 / 定位到错误位置"是同一个病。
+    //   锚定 effect 把顶边钉到 14，跟随 effect 又按底边把它拽走：两个目标打架。
+    //
+    //   新做法：每帧量当前气泡顶边的绝对文档坐标，滚动到让它停在 ANCHOR_GAP。
+    //   顶边坐标 = 视口内相对位置 + scrollTop，和 el.scrollTop 无关，稳定可复现。
+    //   tail 撑出的余量保证短回答也滚得到这个位置（见上方 tail effect）。
+    //   气泡已经整条装进视口（底边 < 视口底 - TAIL_PAD）时不再滚，避免空转。
     const node = last ? el.querySelector<HTMLElement>(`[data-mid="${last.id}"]`) : null;
     if (node) {
       const box = node.getBoundingClientRect();
       const elBox = el.getBoundingClientRect();
-      const bottom = box.bottom - elBox.top + el.scrollTop;
-      const want = bottom - el.clientHeight + TAIL_PAD;
-      const floor = anchoredPosRef.current ?? 0;
-      programScroll(el, Math.max(floor, want));
+      // ★ 顶边锚定只用于「本会话流过的那条」。历史消息进入 / 切会话时本会话没流过，
+      //   anchorAbsRef 是 null —— 这时必须沿用底边贴底，否则历史最后一条被锚到视口
+      //   顶部 14px，长会话一进来就停在半截（实测 70 条会话 top=0、离底部 68632px）。
+      if (anchorAbsRef.current != null && streamIdRef.current === last.id) {
+        const topAbs = box.top - elBox.top + el.scrollTop; // 气泡顶边的绝对文档坐标
+        const want = topAbs - ANCHOR_GAP;
+        const floor = anchoredPosRef.current ?? 0;
+        // 气泡底边还在视口内、留白够：说明整条已可见，不必再动滚动条。
+        const bottomInView = box.bottom - elBox.top <= el.clientHeight - TAIL_PAD;
+        if (bottomInView) {
+          programScroll(el, Math.max(0, Math.min(want, floor)));
+        } else {
+          programScroll(el, Math.max(floor, want));
+        }
+      } else {
+        // 历史消息 / 无锚点：底边贴视口底，和切会话贴底 effect 一致。
+        const bottom = box.bottom - elBox.top + el.scrollTop;
+        programScroll(el, Math.max(0, bottom - el.clientHeight + TAIL_PAD));
+      }
       return;
     }
     programScroll(el, el.scrollHeight);
   }, [messages, programScroll]);
 
-  // 切换会话（首条消息换了）时强制回到底部，否则会停在上一会话的滚动位置
+  // 切换会话 / 再次进入对话时强制回到底部，否则会停在上一会话的滚动位置。
+  // ★ 11-21：主键改用页面层传进来的 sessionId，而不是只认首条消息 id ——
+  //   「新建会话 → 第一条消息 + 回答占位同一帧到达」时，锚定 effect（在前面）刚
+  //   把视野放到回答顶部，首条消息 id 的变化又让这里贴回底部；两条 effect 抢同一个
+  //   scrollTop，表现就是"只在思考阶段跳一下，后面钉在底部"。sessionId 是换会话的
+  //   事实来源，firstId 只作为「同一会话历史从空回填」的兜底。
   const firstId = messages[0]?.id ?? "";
   const prevFirstRef = useRef(firstId);
+  const prevSessionRef = useRef(sessionId);
   useEffect(() => {
-    if (firstId === prevFirstRef.current) return;
+    const sessionChanged = sessionId !== prevSessionRef.current;
+    const firstChanged = firstId !== prevFirstRef.current;
+    if (!sessionChanged && !firstChanged) return;
+    prevSessionRef.current = sessionId;
     prevFirstRef.current = firstId;
+    const tailMsg = messages[messages.length - 1];
+    const streamActive = tailMsg?.role === "assistant" && tailMsg.streaming;
     stickRef.current = true;
     anchoredRef.current = null;
     anchoredPosRef.current = null;
+    everStreamedRef.current = !!streamActive;
+    if (streamActive) {
+      // 新一轮已经由上面的 effect 锚好了；这里再贴底会把锚点冲掉。
+      // 锚定坐标也留着 —— 下一帧 tail 改高度时靠它把回答顶边放回去。
+      streamIdRef.current = tailMsg.id;
+      return;
+    }
+    anchorAbsRef.current = null;
+    streamIdRef.current = null;
+    anchorUntilRef.current = 0;
+    // 换视野是外部事件（会话 id 变了），不是派生状态；这里同步收起按钮不会级联。
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setAtBottom(true);
     const el = scrollRef.current;
-    if (el) programScroll(el, el.scrollHeight);
-  }, [firstId, programScroll]);
+    // ★ 2026-11-18：这里必须直接落位，不能走 programScroll。
+    //   它是「从别的页面回到对话」时唯一会滚的一次 —— 历史从空到满，
+    //   落差常常几千像素，交给 280ms 匀速动画就是用户说的"极强的滑动效果"。
+    if (el) settleScroll(el, el.scrollHeight);
+  }, [sessionId, firstId, messages, settleScroll]);
+
+  // 内容**自己**长高之后继续贴底（2026-11-18）
+  //
+  // 上面那条 effect 只在「首条消息换了」那一刻落一次位，可那一刻的 scrollHeight
+  // 并不是最终的：自托管字体是 swap 的，先用回退字体排一遍版，字体到位后整段重排。
+  // 实测（390×844，线上 164 条的会话）：落位时 scrollHeight=79952、scrollTop=79319
+  // 正好贴底；260ms 后 scrollHeight 变成 82405 —— scrollTop 一动不动，
+  // 于是视野停在离末尾 1802px 的地方。用户的原话是「强制刷新后停在中间某条
+  // 历史对话上」，看到的就是这几屏。
+  //
+  // 谁来收这个尾：ResizeObserver 盯内容容器（不是滚动容器 —— 后者的盒子尺寸
+  // 不随内容变）。只在三种情况下按住不动：
+  //   ① 用户自己上滚过（stickRef=false）→ 视野归他，不许拽回来；
+  //   ② 还在流式 → 锚定/跟随那套有自己的节奏，这里插手会和它打架；
+  //   ③ 空态欢迎页（没有 [data-mid]）→ 它比一屏高，拽到底会把标题顶出视口。
+  // `data-streaming` 是 DOM 里"这一条正在流式"的唯一事实来源（见 chat/Bubble.tsx），
+  // 用它而不是 React state：Observer 回调可能赶在 effect 之前跑，读 state 会拿到旧值。
+  useEffect(() => {
+    const el = scrollRef.current;
+    const inner = el?.firstElementChild as HTMLElement | null;
+    if (!el || !inner) return;
+    const ro = new ResizeObserver(() => {
+      if (!stickRef.current) return;
+      if (!el.querySelector("[data-mid]")) return;
+      if (el.querySelector('[data-streaming="true"]')) return;
+      // ★ 11-21：本会话流过一次之后，回答末尾的工具条 / 操作按钮 / 来源卡还会
+      // 陆续落地，RO 每一下都贴 scrollHeight 就会把刚锚好的视野反复拽到底 ——
+      // 用户说的"输出时一直上下跳"。这个 RO 只负责「进入会话时历史加载完」那一截。
+      if (everStreamedRef.current) return;
+      settleScroll(el, el.scrollHeight);
+      // 贴回去了就把「回到最新」收掉：它只在 onScroll 里更新，而这一下是程序滚的
+      // （onScroll 认领之后直接 return），不补这一句就会出现"已经在最底下，
+      // 按钮还挂着说回到最新"—— 实测截图里就是这样。
+      setAtBottom(true);
+    });
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, [settleScroll]);
 
   const onScroll = useCallback(() => {
     const el = scrollRef.current;
@@ -543,18 +920,40 @@ export default function ChatArea({
       return;
     }
 
-    // ② 落点和我们设的对不上 = 用户真的动了。把还排着的程序滚动撤掉，
-    //    否则它会在 16ms 后把人按回原处（上滚 300px 被拽回去就是这么来的）。
+    // ★ 11-21：这里**不再**用位置去猜"用户在滚"。
+    //   流式时 tail / 气泡 / 字体每帧都在改 scrollHeight，浏览器夹一次 scrollTop
+    //   就会和 appliedTopRef 差几十像素；在位置层面无从分辨"用户上滚"和"被夹了一下"。
+    //   线上实测就是后者把 stick 关掉，导致整轮回答不再跟随。用户接管改由滚轮 /
+    //   触摸 / 方向键这些**输入事件**显式判定（见 takeOver），scroll 事件只更新按钮。
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    setAtBottom((prev) => (prev === near ? prev : near));
+  }, []);
+
+  // 用户主动接管视野：只有真实输入才走到这里，程序改高度导致的 clamp 不会误伤。
+  const takeOver = useCallback(() => {
+    if (!stickRef.current) return;
+    stickRef.current = false;
+    anchorUntilRef.current = 0;
     appliedTopRef.current = null;
     progTopRef.current = null;
     if (scrollRafRef.current != null) {
       cancelAnimationFrame(scrollRafRef.current);
       scrollRafRef.current = null;
     }
-    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    stickRef.current = near;
-    setAtBottom((prev) => (prev === near ? prev : near));
   }, []);
+
+  // 键盘翻页也算用户接管（输入框里打字不算 —— 那是发问题，不是看历史）。
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input,textarea,[contenteditable='true']")) return;
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key)) {
+        takeOver();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [takeOver]);
 
   const scrollToBottom = useCallback(() => {
     const el = scrollRef.current;
@@ -605,30 +1004,208 @@ export default function ChatArea({
     el.scrollTo({ top: target, behavior: "smooth" });
   }, []);
 
-  const addFiles = (files: FileList | File[]) => {    const arr = Array.from(files);
+  const addFiles = (files: FileList | File[]) => {
+    const arr = Array.from(files);
     if (arr.length === 0) return;
-    setPending((prev) => {
-      const next = [...prev];
-      for (const f of arr) {
-        if (next.some((a) => a.name === f.name && a.size === f.size)) continue;
-        next.push({
-          id: aid(),
-          name: f.name,
-          type: f.type || "application/octet-stream",
-          size: f.size,
-          url: URL.createObjectURL(f),
-          file: f,
+    const next = [...pendingRef.current];
+    let overflow = 0;
+    for (const f of arr) {
+      // 先去重再看上限：满额时重选同一批不该被算成「多出来的」
+      if (next.some((a) => a.name === f.name && a.size === f.size)) continue;
+      if (maxAttachments !== undefined && next.length >= maxAttachments) {
+        overflow += 1;
+        continue;
+      }
+      next.push({
+        id: aid(),
+        name: f.name,
+        type: f.type || "application/octet-stream",
+        size: f.size,
+        url: URL.createObjectURL(f),
+        file: f,
+      });
+    }
+    if (overflow > 0) {
+      onNotice?.("info", `一次最多上传 ${maxAttachments} 个附件，多出来的 ${overflow} 个没有加上`);
+    }
+    applyPending(next);
+    // 图片存进「最近使用」缓存（非阻塞、失败静默），下次点「+」可直接勾选。
+    // 只对真正加进去的图片做缓存：被去重/超限挡掉的不该占据最近列表。
+    const addedImages = arr.filter(
+      (f) => f.type.startsWith("image/") && next.some((a) => a.name === f.name && a.size === f.size),
+    );
+    if (addedImages.length > 0) void saveRecentImages(addedImages);
+  };
+
+  const chooseAttachments = (ref: RefObject<HTMLInputElement | null>) => {
+    setAttachMenuOpen(false);
+    ref.current?.click();
+  };
+
+  const openCamera = () => {
+    setAttachMenuOpen(false);
+    if (window.matchMedia("(max-width: 899px)").matches) {
+      cameraPickerRef.current?.click();
+      return;
+    }
+    setCameraOpen(true);
+  };
+
+  const captureScreenshot = async () => {
+    setAttachMenuOpen(false);
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      onNotice?.("info", "当前浏览器不支持截图提问，请改用上传图片");
+      return;
+    }
+    let stream: MediaStream | null = null;
+    try {
+      // ★ 不传 preferCurrentTab：传了会把浏览器选择器锁死在当前标签页，
+      // 别的软件窗口和整个屏幕都选不到（用户反馈「只能截平台自己的内容」）。
+      // 留空约束，让 Edge/Chrome 自己列出「标签页 / 窗口 / 整个屏幕」三种。
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const video = document.createElement("video");
+      video.srcObject = stream;
+      video.muted = true;
+      video.playsInline = true;
+      await video.play();
+      if (video.videoWidth === 0 || video.videoHeight === 0) {
+        await new Promise<void>((resolve) => {
+          video.addEventListener("loadedmetadata", () => resolve(), { once: true });
         });
       }
-      return next;
-    });
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const longest = Math.max(video.videoWidth, video.videoHeight);
+      const scale = longest > 2400 ? 2400 / longest : 1;
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("canvas_context_failed");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      // 先停共享再弹框选层：否则浏览器顶部的「正在共享」条会压在框选层上面。
+      shotCanvasRef.current = canvas;
+      setShotSource({
+        url: canvas.toDataURL("image/png"),
+        width: canvas.width,
+        height: canvas.height,
+      });
+    } catch (error) {
+      const name = error instanceof DOMException ? error.name : "";
+      if (name !== "NotAllowedError" && name !== "AbortError") {
+        onNotice?.("error", "截取画面失败，请重试或改用上传图片");
+      }
+    } finally {
+      stopMediaStream(stream);
+    }
+  };
+
+  const closeScreenshot = () => {
+    shotCanvasRef.current = null;
+    setShotSource(null);
+  };
+
+  const confirmScreenshot = async (rect: CropRect) => {
+    const source = shotCanvasRef.current;
+    if (!source) return;
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.min(rect.w, source.width - rect.x));
+    out.height = Math.max(1, Math.min(rect.h, source.height - rect.y));
+    const ctx = out.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(source, rect.x, rect.y, out.width, out.height, 0, 0, out.width, out.height);
+    try {
+      const blob = await canvasToBlob(out, "image/png");
+      const file = new File([blob], captureFileName("截图", "png"), { type: "image/png" });
+      addFiles([file]);
+      onNotice?.("success", "截图已添加，可继续补充问题后发送");
+    } catch {
+      onNotice?.("error", "截取画面失败，请重试或改用上传图片");
+    } finally {
+      closeScreenshot();
+    }
+  };
+
+  useEffect(() => {
+    if (!cameraOpen) return;
+    let cancelled = false;
+    const open = async () => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraOpen(false);
+        onNotice?.("info", "当前浏览器无法打开相机，请改为上传图片");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user" },
+          audio: false,
+        });
+        if (cancelled) {
+          stopMediaStream(stream);
+          return;
+        }
+        cameraStreamRef.current = stream;
+        if (cameraVideoRef.current) {
+          cameraVideoRef.current.srcObject = stream;
+          await cameraVideoRef.current.play();
+        }
+      } catch {
+        if (cancelled) return;
+        setCameraOpen(false);
+        onNotice?.("info", "无法打开相机，请检查浏览器权限或直接上传图片");
+      }
+    };
+    void open();
+    return () => {
+      cancelled = true;
+      stopMediaStream(cameraStreamRef.current);
+      cameraStreamRef.current = null;
+    };
+  }, [cameraOpen, onNotice]);
+
+  const captureCameraPhoto = async () => {
+    const video = cameraVideoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+      onNotice?.("info", "相机画面还没准备好，请稍等再拍");
+      return;
+    }
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("canvas_context_failed");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await canvasToBlob(canvas, "image/jpeg", 0.9);
+      const file = new File([blob], captureFileName("拍照", "jpg"), { type: "image/jpeg" });
+      addFiles([file]);
+      setCameraOpen(false);
+      onNotice?.("success", "照片已添加，可继续补充问题后发送");
+    } catch {
+      onNotice?.("error", "拍照失败，请重试或改为上传图片");
+    }
   };
 
   const removeAttachment = (id: string) => {
-    setPending((prev) => {
-      const t = prev.find((a) => a.id === id);
-      if (t) URL.revokeObjectURL(t.url);
-      return prev.filter((a) => a.id !== id);
+    const t = pendingRef.current.find((a) => a.id === id);
+    if (t) URL.revokeObjectURL(t.url);
+    applyPending(pendingRef.current.filter((a) => a.id !== id));
+  };
+
+  // 点「最近使用」里的图：把缓存的 blob 还原成 File 走同一条 addFiles 链路
+  // （复用去重 + 上限 + 提示逻辑），避免另起一套状态导致行为分叉。
+  const pickRecentImage = (r: RecentImage & { url: string }) => {
+    const file = new File([r.blob], r.name, { type: r.type });
+    addFiles([file]);
+    URL.revokeObjectURL(r.url);
+    recentUrlMap.current.delete(r.id);
+  };
+
+  const clearRecent = () => {
+    void clearRecentImages().then(() => {
+      recentUrlMap.current.forEach((url) => URL.revokeObjectURL(url));
+      recentUrlMap.current.clear();
+      setRecentImages([]);
+      onNotice?.("info", "最近使用已清空");
     });
   };
 
@@ -677,7 +1254,7 @@ export default function ChatArea({
     if ((!q && pending.length === 0) || sending) return;
     const atts = pending;
     setInput("");
-    setPending([]);
+    applyPending([]);
     pushHistory(q);
     histIdxRef.current = -1;
     draftRef.current = "";
@@ -687,46 +1264,6 @@ export default function ChatArea({
     // 计划类请求：只传标志位，格式要求由后端在拼好对话历史之后注入。
     // （前端改写 question 文本会让当前轮丢上下文，并把格式块写进历史污染后续轮次。）
     onSend(q, atts, undefined, isPlanRequest(q));
-  };
-
-  const fillExample = (q: string) => {
-    setInput(q);
-    inputRef.current?.focus();
-  };
-
-  // 进料路径②：让它带着题目去联网研究——光标留在末尾，等用户补上题目
-  const startResearch = () => {
-    setInput("帮我研究一下：");
-    requestAnimationFrame(() => {
-      const el = inputRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(el.value.length, el.value.length);
-    });
-  };
-
-  // 进料路径③：用户自己给资料——把资料库面板推到他面前
-  const openUpload = () => {
-    if (kbPanelOpen) return;
-    onToggleKbPanel?.();
-  };
-
-  // 首屏功能入口：模板广场 / 校园工具集 / 上传建库 / 让它研究
-  const handleIntroEntry = (key: string) => {
-    switch (key) {
-      case "template":
-        window.location.href = "/templates";
-        break;
-      case "tools":
-        window.open(TOOLS_URL, "_blank", "noopener,noreferrer");
-        break;
-      case "upload":
-        openUpload();
-        break;
-      case "research":
-        startResearch();
-        break;
-    }
   };
 
   const handleForward = useCallback((text: string) => {
@@ -760,7 +1297,7 @@ export default function ChatArea({
     [sessionId, onNotice]
   );
   // 从引用角标跳到全文预览：引用块只给文件名，kb 用当前会话绑定的那个
-  const openPreviewFile = useCallback((source: string) => setPreviewFile(source), []);
+  const openPreviewFile = useCallback((source: string) => setPreviewFile(source), [setPreviewFile]);
 
   /**
    * 只有真会走检索的模式才提示"检索词会被怎么理解"。
@@ -775,8 +1312,11 @@ export default function ChatArea({
 
   return (
     <section className="book-spine flex h-full min-w-0 flex-1 flex-col">
-      {/* 顶栏 */}
-      <div className="flex items-center gap-2 border-b border-line px-5 py-3">
+      {/* 顶栏。
+          ★ 2026-11-14 第七批：左右内边距改走 --chat-px，和下面消息区、输入区
+            同一条竖线。三处原来各自写 px-5 / px-6 / px-6，手机上标题比正文
+            还靠外 1px，看着像两套栅格。 */}
+      <div className="chat-px chat-topbar flex items-center gap-2 border-b border-line">
         {onOpenSidebar && (
           <button
             onClick={onOpenSidebar}
@@ -789,12 +1329,19 @@ export default function ChatArea({
             </svg>
           </button>
         )}
-        <span className="truncate font-serif text-sm font-medium text-ink">
-          {sessionTitle ?? "新对话"}
+        {/* 标题：图标 + 会话名（2026-11-18）。
+            图标与「底栏 · 对话」和功能页页头是同一个图案（NavIcon 的 chat），
+            合并外壳之后，从对话点到打卡再回来，左边那一竖列（图标位）
+            不会忽有忽无。会话名本身可长可短，所以用 truncate 而不是放大字号 ——
+            它替代不了功能页那种 28px 的版块标题，那是"这是哪一页"，
+            这里回答的是"这是哪一段对话"。 */}
+        <span className="chat-title min-w-0">
+          <NavIcon name="chat" className="chat-title-ic" />
+          <span className="chat-title-text">{sessionTitle ?? "新对话"}</span>
         </span>
         {boundKb ? (
           <span
-            className="kb-chip min-w-0 max-w-[44vw]"
+            className="kb-chip min-w-0 max-w-[38vw] sm:max-w-[44vw]"
             title={kbNameMap?.[boundKb] ?? boundKb}
           >
             <span className="dot" />
@@ -804,8 +1351,8 @@ export default function ChatArea({
             {onUnbindKb && (
               <button
                 onClick={onUnbindKb}
-                title="解绑知识库"
-                aria-label="解绑知识库"
+                title="解绑资料库"
+                aria-label="解绑资料库"
                 className="kb-unbind ml-0.5 text-faint transition hover:text-red"
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className="h-3 w-3" aria-hidden="true">
@@ -821,7 +1368,7 @@ export default function ChatArea({
           <button
             type="button"
             onClick={onToggleKbPanel}
-            className="kb-chip kb-chip-unbound min-w-0 max-w-[44vw]"
+            className="kb-chip kb-chip-unbound min-w-0 max-w-[38vw] sm:max-w-[44vw]"
             title="当前会话未绑定资料库，点此从右侧选择"
             aria-label="当前会话未绑定资料库，点此选择"
           >
@@ -831,20 +1378,12 @@ export default function ChatArea({
           </button>
         ) : null}
         <div className="flex-1" />
-        {/* 顶栏用量入口：常驻显示今日额度，点开看板。
-            侧栏那个入口太折叠，用户找不到——这里给一个一眼可见的。 */}
-        {onOpenUsage && (
-          <button
-            type="button"
-            onClick={onOpenUsage}
-            className="usage-chip"
-            title="查看用量与反馈"
-            aria-label="查看用量与反馈"
-          >
-            <CornIcon name="target" className="h-3.5 w-3.5 shrink-0" title="用量" />
-            <span className="usage-chip-text">{quota ? quotaLine(quota) : "用量"}</span>
-          </button>
-        )}
+        {/* ★ 2026-11-18：「今天还能问 N 次」从对话区搬进设置页。
+            用户的原话是「不应出现在对话框内，建议移至系统设置中」，
+            而且它确实带来一处滑动干扰：额度是个会变的数字，胶囊宽度跟着变，
+            顶栏右侧那几个按钮每刷新一次就平移一次。
+            现在它住在 设置 → 今日额度（components/settings/QuotaCard.tsx），
+            要看就去看，不在聊天时飘在眼前。 */}
         {/* 顶栏「能力」快捷弹层与它的触发按钮已在 2026-10-31 批 B 删除：
             它提供的是「切模式 + 预填示例」，而模式条已下架、能力由两枚开关表达。
             留着它等于教用户点一个已经不存在的概念（还带着"算数"这种已删工具）。 */}
@@ -886,16 +1425,24 @@ export default function ChatArea({
         <div
           ref={scrollRef}
           onScroll={onScroll}
-          className="h-full overflow-y-auto overflow-x-hidden [overflow-anchor:none]"
+          onWheel={takeOver}
+          onPointerDown={(e) => {
+            // 点气泡里的按钮不是"接管视野"：复制 / 重试 / 赞踩都会发 pointerdown。
+            if (!(e.target as HTMLElement).closest("button,a,input,textarea,summary")) takeOver();
+          }}
+          className="chat-scroll h-full overflow-y-auto overflow-x-hidden [overflow-anchor:none]"
         >
-          <div className="chat-measure mx-auto flex min-h-full flex-col px-6 pb-4 pt-6">
+          <div className="chat-measure chat-px chat-msgpad mx-auto flex min-h-full flex-col">
           {messages.length === 0 ? (
             // 欢迎页：主路径是「直接问」，首屏摆两块——
             // ① 功能入口（持续陪伴三卡 + 一次性动作小胶囊）② 三句示例
             // （场景快选已撤出主界面：场景化入口统一走模板广场，10-14 晚）
             <div className="welcome">
+              {/* 首屏吉祥物：尺寸由 --hero-mark 决定（宽档 / 矮窗档各一档），
+                  不再在这里写死 h-[52px] —— 写死了就和 welcome.css 的
+                  两个高度档打架，改一处忘一处。 */}
               <MascotLogo
-                className="hero-logo mx-auto mb-2 h-[52px] w-[52px] object-contain"
+                className="hero-logo mx-auto mb-2"
                 mood={messages.some((m) => m.streaming) ? "thinking" : "idle"}
                 tiltKey={`${capValue.kb ? 1 : 0}${capValue.web ? 1 : 0}`}
               />
@@ -915,73 +1462,78 @@ export default function ChatArea({
                   而老用户早就不需要它。删掉后 390×844 上首页不再需要滚动，
                   三张主线卡和输入框能同屏。 */}
 
-              {/* ② 主线：三个持续陪伴功能。原来这里是四宫格，四件平级，
-                  结果「模板广场」这种一次性动作和「每日委托」这种天天用的能力
-                  一样醒目 —— 而知穗的差别恰恰在后面那类。改成两层之后，
-                  主线是大卡 + 有标题栏，辅路缩成一行小胶囊。 */}
-              <div className="welcome-daily mt-4 w-full">
-                <div className="welcome-section-head">
-                  <span className="eyebrow">让知穗每天做点什么</span>
-                  <span className="rule" />
-                </div>
-                <div className="mt-2.5 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  {PRIMARY_ENTRIES.map((e) => (
-                    <Link
-                      key={e.href}
-                      href={e.href}
-                      className="entry-card"
-                      aria-label={`${e.label}：${e.hint}`}
-                    >
-                      <span className="ec-icon">
-                        <CornIcon name={e.icon} className="h-6 w-6" title={e.label} />
-                      </span>
-                      {/* 横排：图标在左、文字在右。label 与 hint 必须包成一列，
-                          否则三个 span 会并排站成三栏（横排改造时踩过）。 */}
-                      <span className="ec-text">
-                        <span className="ec-label">{e.label}</span>
-                        <span className="ec-hint">{e.hint}</span>
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
+              {/* 「今天」条：打卡 / 六级 / 委托收成一条，放在日更大卡上面。
+                  没数据时组件自己返回 null（不占位）—— 所以从没建过计划的人
+                  看到的首屏和改动前完全一致，不会多一条空卡。 */}
+              <TodayStrip enabled={!!userId} onData={setTodayHasAny} />
 
-              {/* ③ 辅路：一次性动作，收成一行小入口 */}
-              <div className="welcome-mini mt-2.5 flex w-full flex-wrap justify-center gap-2">
-                {SECONDARY_ENTRIES.map((e) => (
-                  <button
-                    key={e.key}
-                    type="button"
-                    onClick={() => handleIntroEntry(e.key)}
-                    className="entry-mini"
-                    title={e.label}
-                  >
-                    <CornIcon name={e.icon} className="h-4 w-4" />
-                    {e.label}
-                  </button>
-                ))}
-              </div>
+              {/* 「每天提醒」的入口紧跟在今天条下面：今天条只在有事要做时出现，
+                  而那正好就是推送有意义的人群（没任务可做的人，提醒内容是空的）。
+                  今天条不出现时它也不出现，所以新用户首屏仍然干净。 */}
+              {todayHasAny && <PushNudge enabled={!!userId} />}
 
-              {/* ③ 次级示例：三句能立刻点的话，三列等宽便签；min-w-0 让长句在卡内截断不溢出
-                  矮屏（≤700px 高）整行让位：一屏放得下「品牌 + 三张日更大卡」比多摆三句示例更值 */}
-              <div className="welcome-egs mt-3 grid w-full grid-cols-1 gap-2 sm:grid-cols-3">
-                {EXAMPLES.map((e) => (
-                  <button
-                    key={e.q}
-                    onClick={() => fillExample(e.q)}
-                    className="welcome-eg"
-                    title={e.q}
-                  >
-                    <span className="welcome-eg-hint">{e.hint}</span>
-                    <span className="q">{e.q}</span>
-                  </button>
-                ))}
-              </div>
+              {/* ② 主操作区：两组、六项，全部是「真去一个地方」的入口。
+                  ★ 2026-11-15 重排（用户要求）：撤掉原来那行四个小胶囊和三张示例卡，
+                    主线从 3 项扩到 6 项，补上论坛 / 公开知识库 / 待办。
+                  两组各 3 项是**排版前提**：三端都正好 3 列 × 2 行，没有空格子。
+                  组二用 .is-soft 降一档（无投影、图标底衬换成中性色）——
+                    「知穗替你做」和「你自己去翻」不该一样重。 */}
+              {HOME_GROUPS.map((g, gi) => (
+                <div
+                  key={g.key}
+                  className={`welcome-daily w-full ${gi === 0 ? "mt-4" : "mt-3.5 is-soft"}`}
+                >
+                  <div className="welcome-section-head">
+                    <span className="eyebrow">{g.title}</span>
+                    <span className="rule" />
+                  </div>
+                  <div className="mt-2 grid w-full grid-cols-3 gap-2">
+                    {g.items.map((e) => (
+                      <Link
+                        key={e.href}
+                        href={e.href}
+                        className="entry-card"
+                        aria-label={`${e.label}：${e.hint}`}
+                      >
+                        <span className="ec-icon">
+                          <CornIcon name={e.icon} className="h-6 w-6" title={e.label} />
+                        </span>
+                        {/* 横排：图标在左、文字在右。label 与 hint 必须包成一列，
+                            否则三个 span 会并排站成三栏（横排改造时踩过）。
+                            ★ 手机（≤639）这一格改成竖排且隐去 hint —— 见 welcome.css 对应档。 */}
+                        <span className="ec-text">
+                          <span className="ec-label">{e.label}</span>
+                          <span className="ec-hint">{e.hint}</span>
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
+
+              {/* ③ 继续上次：把「刚才做到哪儿了」放回首屏。
+                  为什么在六格之后 —— 见 ResumeStrip 顶部注释（含 118px 的实测账）。
+                  只在有历史对话时渲染，新用户看到的首屏与改动前一致。
+
+                  ★ 有「今天」条时**不渲染**（2026-11-16 线上实测后加的闸）。
+                    原因是算错了一次空间：本地测试号没有今天条，欢迎页 529px、
+                    可用 537px，看着还有 118px 空白可以填；但真实老用户的欢迎页
+                    有「今天」条（54）+ 提醒条（40）= 577px，本来就超出 40px ——
+                    再加这 71px 会让它整块被输入区压住 34px（1388 线上实测：
+                    visible:false / gapToDock:-34），要滑 52px 才看得见。
+                    也就是说"空白"只对没今天条的人存在；对有今天条的人，
+                    这块只会让页面多滑一截。填空白就该只填真的空着的地方。 */}
+              {!todayHasAny && (
+                <ResumeStrip
+                  session={resumeSession}
+                  onResume={(sid) => onResumeSession?.(sid)}
+                />
+              )}
 
               <p className="welcome-foot">问完的每一句，都能翻回原文。</p>
             </div>
           ) : (
-            <div className="space-y-6">
+            <div className="chat-msgs">
               {messages.map((m, idx) => {
                 let userQ: string | undefined;
                 if (m.role === "assistant") {
@@ -1005,8 +1557,11 @@ export default function ChatArea({
                         onFeedback={handleFeedback}
                         onRetry={onRetry}
                         onPreviewFile={boundKb ? openPreviewFile : undefined}
+                        onPreviewAttachment={setPreviewAttachment}
                         onDeleteTurn={onDeleteTurn}
                         onSediment={onSediment}
+                        onKbSaved={onKbSaved}
+                        onApproveTool={onApproveTool}
                       />
                     </BubbleErrorBoundary>
                   </div>
@@ -1044,7 +1599,7 @@ export default function ChatArea({
       {/* 检索设置：只留「参考几段资料」。
           切片参数是建库时的事，已经移到右侧资料库面板按库单独设置 */}
       {showParams && (
-        <div className="chat-measure mx-auto px-6 pb-2">
+        <div className="chat-measure chat-px mx-auto pb-2">
           <div className="fade-up rounded-xl border border-line-strong bg-panel p-4">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-sm font-medium text-ink">每次回答参考几段资料？</span>
@@ -1108,46 +1663,63 @@ export default function ChatArea({
         </div>
       )}
 
-      {/* 底部：外链入口 + 模式切换 + 输入框 */}
-      <div className="chat-measure mx-auto px-6 pb-5">
-        {/* 校园工具集：从侧栏搬来（10-14）。它是「发消息之前顺手用一下」的入口，
-            挂在对话栏这一行才够得着；放侧栏等于让它跟会话列表抢同一条视线。
-            场景 chips 撤出后（10-14 晚）这一行只剩它一个，保持靠右的胶囊观感。 */}
-        <div className="mb-2 flex items-center gap-2 flex-wrap">
-          <a
-            href={TOOLS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="tools-link"
-            title="校园工具集：GPA 计算 · 番茄钟 · 课表……（免登录，独立页）"
-          >
-            <CornIcon name="tools" className="h-[15px] w-[15px]" />
-            校园工具集
-          </a>
-        </div>
-        <div className="mb-2 flex items-center gap-2 sm:gap-3">
+      {/* 底部：能力开关 + 反馈 / 工具集 + 输入框。
+          ★ 内边距走 --chat-px / --chat-dock-pb：手机档的底部留白要叠 iOS
+            安全区（home 指示条），写死 pb-5 的话输入框会被压在横条上。 */}
+      <div className="chat-measure chat-px chat-dock mx-auto">
+        {/* ★ gap 只留一档（8px）：四颗胶囊是同一权重的开关，原来桌面档是
+            gap-2 组内 8 + sm:gap-3 组间 12，「检索·智能联网」与「反馈·工具集」
+            两对之间的节奏不一致，同一行出现两种间距。2026-11-15 第 18 批去掉 sm:gap-3。 */}
+        <div className="composer-bar chat-bar-gap flex flex-wrap items-center gap-2">
           {/* 2026-10-31 批 B：四档模式条下架，两枚能力开关常驻。
               原因：模式条把「检索 / 联网 / 走流程」混在一个字段里，用户选「检索」
               其实还想不想联网、允不允许调工具都说不清；后端新契约只有两个开关，
               与其做四档→两开关的翻译，不如直接让用户回答这两个问题。 */}
           <CapToggles value={capValue} onChange={onCapChange ?? (() => {})} />
-          {/* 反馈：紧贴能力开关右侧，不塞回顶栏那排灰图标里。
-              理由：想说话的那一刻人正在输入框这儿（刚被答错、刚发现按钮不好用），
-              顶栏右上的小图标太不显眼，内测第一批人的意见最容易在这里丢掉。
-              内容和设置页共用 FeedbackCard，只是装在弹窗里。 */}
-          <button
-            type="button"
-            onClick={() => setFbOpen(true)}
-            title="每条意见开发者都会看"
-            aria-label="提交反馈"
-            aria-haspopup="dialog"
-            className="fb-mode-cta"
-          >
-            <span className="fb-mode-dot" aria-hidden="true" />
-            {/* 只写「反馈」：原来 30px 宽的「内测反馈」在窄屏要缩成另一份文案，
-                现在两个宽度都放得下，就不必再留一份 .fb-mode-text-sm 的影子副本。 */}
-            <span className="fb-mode-text">反馈</span>
-          </button>
+          {/* 「反馈」和「工具集」编成一组（.composer-acts）：两颗都是"发消息前后
+              顺手要做的一件事"，所以并排。工具集 11-07 从独占的那一行挪过来 ——
+              之前它右对齐浮在一行空白上，跟下面这排按钮没有关系，看着像个孤儿标签。
+              ★ 成组还有第二个原因：窄屏放不下时两颗**一起**折行，
+              不会出现"反馈留在第一行、工具集掉到第二行"的散架样子。 */}
+          <div className="composer-acts flex items-center gap-2">
+            {/* 反馈：紧贴能力开关右侧，不塞回顶栏那排灰图标里。
+                理由：想说话的那一刻人正在输入框这儿（刚被答错、刚发现按钮不好用），
+                顶栏右上的小图标太不显眼，内测第一批人的意见最容易在这里丢掉。
+                内容和设置页共用 FeedbackCard，只是装在弹窗里。 */}
+            <button
+              type="button"
+              onClick={() => setFbOpen(true)}
+              title="每条意见开发者都会看"
+              aria-label="提交反馈"
+              aria-haspopup="dialog"
+              className="fb-mode-cta"
+            >
+              <span className="fb-mode-dot" aria-hidden="true" />
+              {/* 只写「反馈」：原来 30px 宽的「内测反馈」在窄屏要缩成另一份文案，
+                  现在两个宽度都放得下，就不必再留一份 .fb-mode-text-sm 的影子副本。 */}
+              <span className="fb-mode-text">反馈</span>
+            </button>
+            {/* 工具集：GPA / 番茄钟 / 课程表 / 单词卡 / 倒计时 / 抽签，独立单页且免登录。
+                title 里保留全名 —— 胶囊上只写「工具集」（和左边导航同一个名字），
+                完整的「校园工具集」留给落地页和那一页自己的标题。
+                ★ 图标和文字各包一层 span：360px 上四颗药丸并排放不下，要单独摘掉图标
+                  （见 chat.css 的 ≤380 一档）。直接对 svg 写 display:none 不管用 ——
+                  CornIcon 的 svg 自带内联 style="display:block"，内联样式优先于样式表，
+                  这个坑 10-31 在「只留圆点」那版上踩过一次。 */}
+            <a
+              href={TOOLS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="tools-link"
+              aria-label="工具集：GPA 计算、番茄钟、课程表（免登录，独立页，新开标签）"
+              title="工具集：GPA 计算 · 番茄钟 · 课表……（免登录，独立页）"
+            >
+              <span className="tools-ico">
+                <CornIcon name="tools" className="h-[15px] w-[15px]" />
+              </span>
+              <span className="tools-txt">工具集</span>
+            </a>
+          </div>
           <button
             onClick={() => setShowParams((s) => !s)}
             title="检索参数设置"
@@ -1164,20 +1736,34 @@ export default function ChatArea({
 
         {pending.length > 0 && (
           <div className="attach-strip">
+            {/* 豆包式：附件自己内部滚动，输入行和发送键永远留在视口里 */}
+            <div className="attach-items">
             {pending.map((a) => (
               <div key={a.id} className="attach-item">
-                {a.type.startsWith("image/") ? (
-                  <img src={a.url} alt={a.name} />
-                ) : (
-                  <span className="attach-file-badge">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                      <path d="M14 2v6h6" />
-                      <path d="M8 13h8M8 17h5" />
-                    </svg>
-                  </span>
-                )}
-                <span className="max-w-[150px] truncate">{a.name}</span>
+                {/* 豆包/DeepSeek 式：点缩略图或文件名就预览，删除是独立按钮，不嵌套 button */}
+                <button
+                  type="button"
+                  className="attach-preview-trigger"
+                  title={`预览：${a.name}`}
+                  aria-label={`预览附件：${a.name}`}
+                  onClick={() => setPreviewAttachment(a)}
+                >
+                  {a.type.startsWith("image/") ? (
+                    // 用户上传图的动态 URL（blob / 上传地址）：next/image 要配
+                    // remotePatterns + 已知宽高，聊天缩略图场景改了反而布局跳动。
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={a.url} alt="" />
+                  ) : (
+                    <span className="attach-file-badge">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <path d="M14 2v6h6" />
+                        <path d="M8 13h8M8 17h5" />
+                      </svg>
+                    </span>
+                  )}
+                  <span className="max-w-[150px] truncate">{a.name}</span>
+                </button>
                 <button
                   onClick={() => removeAttachment(a.id)}
                   title="移除附件"
@@ -1190,14 +1776,13 @@ export default function ChatArea({
                 </button>
               </div>
             ))}
+            </div>
             <p className="attach-note">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />
                 <path d="M12 16v-4M12 8h.01" />
               </svg>
-              {pendingOtherCount > 0
-                ? `仅图片会参与回答（${pendingImageCount} 张）；其余 ${pendingOtherCount} 个文件暂不支持解析`
-                : `${pendingImageCount} 张图片将上传，由视觉模型结合问题一起分析`}
+              {attachNote}
             </p>
           </div>
         )}
@@ -1275,6 +1860,21 @@ export default function ChatArea({
           </div>
         )}
 
+        {(voice.phase !== "idle" || voiceLive) && (
+          <div className="voice-live-strip" role="status" aria-live="polite">
+            <span className="voice-live-dot" aria-hidden="true" />
+            <span className="voice-live-text">
+              {voiceLive
+                ? voiceLive
+                : voice.phase === "recording"
+                  ? `正在听… ${voice.seconds} 秒，说完点旁边的方块`
+                  : voice.phase === "finishing"
+                    ? "正在收尾…"
+                    : "正在转成文字…"}
+            </span>
+          </div>
+        )}
+
         <div className="input-row">
           <button
             onClick={onToggleGeo}
@@ -1297,29 +1897,118 @@ export default function ChatArea({
               <circle cx="12" cy="10" r="2.6" />
             </svg>
           </button>
-          <button
-            onClick={() => attachRef.current?.click()}
-            title="上传附件（图片会由视觉模型分析）"
-            aria-label="上传附件，图片会由视觉模型分析"
-            className="attach"
-          >
-            {/* 加号：与「+ 新建对话 / + 我的文件」同一套进料语义，替代原回形针 */}
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </button>
+          <div className="attach-anchor" ref={desktopAttachRef}>
+            <button
+              ref={attachButtonRef}
+              type="button"
+              onClick={() => setAttachMenuOpen((open) => !open)}
+              title="添加图片、文件或截图"
+              aria-label="添加图片、文件或截图"
+              aria-haspopup="menu"
+              aria-expanded={attachMenuOpen}
+              className={`attach ${attachMenuOpen ? "open" : ""}`}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+            {attachMenuOpen && (
+              <div className="attach-popover" role="menu" aria-label="添加内容">
+                <p className="attach-menu-label">添加</p>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => chooseAttachments(attachRef)}
+                  className="attach-menu-item"
+                >
+                  <span className="attach-menu-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 16V4M7 9l5-5 5 5" />
+                      <path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+                    </svg>
+                  </span>
+                  <span>
+                    <strong>上传文件或图片</strong>
+                    <small>PDF、Word、表格和图片</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={openCamera}
+                  className="attach-menu-item"
+                >
+                  <span className="attach-menu-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 7h3l1.5-2h7L17 7h3v12H4z" />
+                      <circle cx="12" cy="13" r="3.5" />
+                    </svg>
+                  </span>
+                  <span>
+                    <strong>拍照</strong>
+                    <small>用当前设备的相机</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void captureScreenshot()}
+                  className="attach-menu-item"
+                >
+                  <span className="attach-menu-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M8 4H4v4M16 4h4v4M20 16v4h-4M8 20H4v-4" />
+                      <path d="M7 12h10" />
+                    </svg>
+                  </span>
+                  <span>
+                    <strong>截图提问</strong>
+                    <small>选窗口或整屏，再框选一块</small>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
           <input
             ref={attachRef}
             type="file"
             multiple
-            // 后端只有视觉模型会消费附件，非图片格式上传了也不会参与回答，
-            // 与其让用户选完才发现没用，不如在选择器层面就只放行图片
-            accept="image/*"
+            // 与后端 api/chat.py 的支持格式对齐：图片 + 常见文档。
+            // 内容由后端抽取文字/图片后交给 DeepSeek 视觉模型分析。
+            accept="image/*,.pdf,.doc,.docx,.md,.txt,.csv,.json,.jsonl,.xls,.xlsx,.ppt,.pptx,.rtf"
             className="hidden"
             onChange={(e) => {
               const fs = e.target.files;
               if (fs && fs.length > 0) addFiles(fs);
               if (attachRef.current) attachRef.current.value = "";
+            }}
+          />
+          <input
+            ref={galleryRef}
+            type="file"
+            accept="image/*"
+            multiple
+            aria-hidden="true"
+            tabIndex={-1}
+            className="hidden"
+            onChange={(e) => {
+              const fs = e.target.files;
+              if (fs && fs.length > 0) addFiles(fs);
+              if (galleryRef.current) galleryRef.current.value = "";
+            }}
+          />
+          <input
+            ref={cameraPickerRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            aria-hidden="true"
+            tabIndex={-1}
+            className="hidden"
+            onChange={(e) => {
+              const fs = e.target.files;
+              if (fs && fs.length > 0) addFiles(fs);
+              if (cameraPickerRef.current) cameraPickerRef.current.value = "";
             }}
           />
           <textarea
@@ -1357,10 +2046,8 @@ export default function ChatArea({
                   setInput("");
                 } else if (pending.length > 0) {
                   e.preventDefault();
-                  setPending((prev) => {
-                    prev.forEach((a) => URL.revokeObjectURL(a.url));
-                    return [];
-                  });
+                  pendingRef.current.forEach((a) => URL.revokeObjectURL(a.url));
+                  applyPending([]);
                 }
                 return;
               }
@@ -1382,13 +2069,59 @@ export default function ChatArea({
             rows={1}
             placeholder="随便问点什么…"
             aria-label="输入问题"
-            className="max-h-40 flex-1 resize-none bg-transparent px-2 py-2.5 text-msg leading-relaxed text-text outline-none placeholder:text-faint"
+            className="composer-input max-h-40 flex-1 resize-none bg-transparent text-msg leading-relaxed text-text outline-none placeholder:text-faint"
           />
-          {sending ? (
+          {voiceOn ? (
+            <button
+              type="button"
+              className={`voice-mic ${voice.phase === "recording" ? "recording" : ""}`}
+              data-rec={voice.phase === "recording" ? "1" : undefined}
+              title={
+                voice.phase === "recording"
+                  ? "停止录音并转成文字"
+                  : voice.phase === "transcribing" || voice.phase === "finishing"
+                    ? "正在听写"
+                    : "用说的代替打字"
+              }
+              aria-label={
+                voice.phase === "recording"
+                  ? "停止录音"
+                  : voice.phase === "transcribing" || voice.phase === "finishing"
+                    ? "正在听写"
+                    : "用说的代替打字"
+              }
+              aria-busy={voice.phase === "transcribing" || voice.phase === "finishing"}
+              disabled={voice.phase === "transcribing" || voice.phase === "finishing"}
+              onClick={() => {
+                if (voice.phase === "recording") {
+                  void voice.stop();
+                  return;
+                }
+                // 手机键盘会盖住「正在听」那条提示，申请麦克风前先收起
+                inputRef.current?.blur();
+                setVoiceLive("");
+                void voice.start();
+              }}
+            >
+              {voice.phase === "recording" ? (
+                <span className="voice-mic-stop" aria-hidden="true" />
+              ) : (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="11" rx="3" />
+                  <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" />
+                </svg>
+              )}
+            </button>
+          ) : null}
+          {sending || playing ? (
             <button
               onClick={onStop}
-              title="停止生成（截断当前输出，保留已生成内容）"
-              aria-label="停止生成，截断当前输出"
+              title={
+                sending
+                  ? "停止生成（截断当前输出，保留已生成内容）"
+                  : "立即全部显示（不再逐字播放）"
+              }
+              aria-label={sending ? "停止生成，截断当前输出" : "立即全部显示"}
               className="send stop"
             >
               <svg viewBox="0 0 24 24" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true">
@@ -1414,13 +2147,201 @@ export default function ChatArea({
         {/* 键盘提示从 placeholder 里挪出来：placeholder 要短，才像"随便问点什么" */}
         <div className="input-hint">
           <span className="truncate">{capHint}</span>
-          {/* 生成中把快捷键提示换成截断提示：停止键只有生成时才出现，
+          {/* 生成中把快捷键提示换成截断提示：停止键只有生成/播放时才出现，
               不写一句"点右侧按钮截断"，用户很容易把它当成另一个发送键。 */}
           <span className="ml-1 shrink-0 whitespace-nowrap">
-            {sending ? "生成中 · 点右侧按钮截断输出" : "Enter 发送 · ↑ 上一条 · Esc 清空"}
+            {sending
+              ? "生成中 · 点右侧按钮截断输出"
+              : playing
+                ? "仍在逐字显示 · 点右侧按钮立刻全显"
+                : "Enter 发送 · ↑ 上一条 · Esc 清空"}
           </span>
         </div>
       </div>
+
+      {attachMenuOpen && (
+        <>
+          <button
+            type="button"
+            className="attach-sheet-backdrop"
+            aria-label="关闭添加内容"
+            onClick={() => setAttachMenuOpen(false)}
+          />
+          <section
+            ref={mobileAttachRef}
+            className="attach-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="attach-sheet-title"
+          >
+            <span className="attach-sheet-grab" aria-hidden="true" />
+            <header className="attach-sheet-head">
+              <div>
+                <h2 id="attach-sheet-title">添加到对话</h2>
+                <p>
+                  {pending.length > 0
+                    ? `已选择 ${pending.length}${attachCap} 个附件`
+                    : recentImages.length > 0
+                      ? "点最近图片直接添加，或选新图片"
+                      : "图片会先预览，可左右滑动查看"}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="attach-sheet-close"
+                aria-label="关闭"
+                onClick={() => setAttachMenuOpen(false)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </header>
+
+            {recentImages.length > 0 && (
+              <div className="attach-sheet-recent" aria-label="最近使用的图片">
+                <div className="attach-sheet-recent-head">
+                  <b>最近使用</b>
+                  <button type="button" onClick={clearRecent}>清空</button>
+                </div>
+                <div className="attach-sheet-recent-row">
+                  {recentImages.map((r) => (
+                    <button
+                      type="button"
+                      className="attach-sheet-recent-item"
+                      key={r.id}
+                      aria-label={`选用最近图片：${r.name}`}
+                      onClick={() => pickRecentImage(r)}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={r.url} alt="" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {pending.length > 0 ? (
+              <div className="attach-sheet-preview-row" aria-label="待发送附件">
+                {pending.map((a) => (
+                  <div className="attach-sheet-preview" key={a.id}>
+                    <button
+                      type="button"
+                      className="attach-sheet-preview-open"
+                      title={`预览：${a.name}`}
+                      aria-label={`预览附件：${a.name}`}
+                      onClick={() => setPreviewAttachment(a)}
+                    >
+                      {a.type.startsWith("image/") ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={a.url} alt="" />
+                      ) : (
+                        <span className="attach-sheet-file">
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <path d="M14 2v6h6M8 13h8M8 17h5" />
+                          </svg>
+                          <b>{a.name}</b>
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="attach-sheet-remove"
+                      aria-label={`移除附件：${a.name}`}
+                      onClick={() => removeAttachment(a.id)}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18" />
+                      </svg>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="attach-sheet-empty">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <circle cx="8.5" cy="10" r="1.5" />
+                  <path d="M5 17l5-5 3.5 3.5 2-2L19 17" />
+                </svg>
+                <span>选一张图片或文件开始</span>
+              </div>
+            )}
+
+            <div className="attach-sheet-actions">
+              <button type="button" onClick={openCamera}>
+                <span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7h3l1.5-2h7L17 7h3v12H4z" />
+                    <circle cx="12" cy="13" r="3.5" />
+                  </svg>
+                </span>
+                <b>拍照</b>
+              </button>
+              <button type="button" onClick={() => chooseAttachments(galleryRef)}>
+                <span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                    <circle cx="8.5" cy="10" r="1.5" />
+                    <path d="M5 17l5-5 3.5 3.5 2-2L19 17" />
+                  </svg>
+                </span>
+                <b>相册</b>
+              </button>
+              <button type="button" onClick={() => chooseAttachments(attachRef)}>
+                <span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 2v6h6" />
+                  </svg>
+                </span>
+                <b>文件</b>
+              </button>
+            </div>
+          </section>
+        </>
+      )}
+
+      {cameraOpen && (
+        <div className="camera-capture-mask" role="dialog" aria-modal="true" aria-labelledby="camera-capture-title">
+          <div className="camera-capture-card">
+            <header>
+              <div>
+                <h2 id="camera-capture-title">拍照添加</h2>
+                <p>调整好画面后拍下这一帧</p>
+              </div>
+              <button type="button" aria-label="关闭拍照" onClick={() => setCameraOpen(false)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </header>
+            <div className="camera-capture-view">
+              <video ref={cameraVideoRef} muted playsInline />
+            </div>
+            <footer>
+              <button type="button" className="camera-capture-cancel" onClick={() => setCameraOpen(false)}>
+                取消
+              </button>
+              <button type="button" className="camera-capture-shutter" onClick={() => void captureCameraPhoto()}>
+                <span aria-hidden="true" />
+                拍下
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
+
+      {shotSource && (
+        <ScreenshotCropper
+          imageUrl={shotSource.url}
+          width={shotSource.width}
+          height={shotSource.height}
+          onCancel={closeScreenshot}
+          onConfirm={(rect) => void confirmScreenshot(rect)}
+        />
+      )}
 
       {previewFile && boundKb && (
         <FilePreviewModal
@@ -1430,13 +2351,18 @@ export default function ChatArea({
         />
       )}
 
-      {/* 首次进平台的上手说明：portal 到 body，和有没有对话无关；
-          未登录（userId 为空）时它自己不渲染 */}
-      <GuideModal userId={userId} />
+      {previewAttachment && (
+        <AttachmentPreviewModal
+          attachment={previewAttachment}
+          onClose={() => setPreviewAttachment(null)}
+        />
+      )}
 
-      {/* 更新公告：同一处挂载。它自己判断「引导还没读完就先不弹」，
-          所以两者不会叠在一起；并且它比 GuideModal 高一层（z 96 / 95） */}
-      <AnnounceModal userId={userId} />
+      {/* ★ 2026-11-18（合并外壳）：上手说明与更新公告不再挂在这里。
+          对话页进了 (console) 路由组，两者由外壳统一挂载
+          （components/console/ConsoleLayout.tsx）—— 两个渲染点会让弹窗
+          有机会叠两次，而它们的"已读"标记是同一个 localStorage key，
+          将来改成"每次更新都弹"就是真的两条。 */}
 
       {/* 顶栏「反馈」打开的弹窗：内容与设置页是同一个 FeedbackCard，
           区别只是这里没有外层卡片（chrome=false） */}

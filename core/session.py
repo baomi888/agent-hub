@@ -24,6 +24,7 @@ from __future__ import annotations
 由 tools/migrate_owner.py 明确指派后才归某个真人所有。
 """
 
+import json
 import os
 import sqlite3
 import threading
@@ -35,6 +36,11 @@ from typing import Literal
 from core import config, tag_taxonomy
 
 MAX_HISTORY_TURNS = 30  # 每个会话最多保留的对话轮数（1 轮 = user + assistant 两条）
+
+# messages.status 的三个取值（见 _init_db 里 status 列的迁移注释）
+MSG_STATUS_DONE = "done"
+MSG_STATUS_STREAMING = "streaming"
+MSG_STATUS_INTERRUPTED = "interrupted"
 
 
 # ---------- 数据库路径 ----------
@@ -98,6 +104,64 @@ def _get_conn() -> None:
         raise
 
 
+def _add_missing_columns(conn, table: str, columns: dict[str, str]) -> None:
+    """给已存在的表补列（幂等）。
+
+    为什么需要：`CREATE TABLE IF NOT EXISTS` 对老库一行都不生效，新加的列
+    在老库上根本不存在 —— 之后任何一条用到它的查询都会在运行期报
+    `no such column`，而且是"本地新库全绿、线上老库全崩"这种最难查的形态。
+
+    键是列名、值是列定义（`"INTEGER NOT NULL DEFAULT 0"`）。以后加字段往调用方的
+    字典里加一行就行，不用写迁移脚本、也不用记住上线时要手动 ALTER。
+    """
+    have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+    for col, ddl in columns.items():
+        if col not in have:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+
+
+# kb_posts 的增量列。放模块级是为了让 kb_board 也能直接用同一份定义
+# —— 两处各抄一份，迟早抄漏一个。
+#
+#   root_id / reply_to_id  2026-11-13 楼中楼
+#   title / cat / solved / tags   2026-11-14 论坛中心
+#     · cat 非空才进论坛列表。库内留言（cat 为空）仍然只出现在库详情页的留言板里
+#       —— 自动把「说一句」的留言搬进论坛，标题只能靠截正文猜，板块也只能靠猜，
+#       那是把垃圾往首页搬，不是聚合。
+#     · solved 只对顶层帖有意义，回复上永远是 0。
+#   status 系列              2026-11-14 先发后审
+#     · status 空串 = 正常，'removed' = 已下架。**不回填历史行**：
+#       NOT NULL DEFAULT '' 让老数据天然就是正常态，回填反而多一次全表写。
+#     · 用空串而不是 'live'：判断点只有一处（是不是 removed），
+#       多一个值就多一个"忘了它也等于正常"的机会。
+#     · reviewed_* 记"管理员看过了"。不记的话待审队列永远翻出同一条，
+#       管理员每次打开都要重新判一遍已经判过的东西。
+#     · appeal_* 是作者申诉。有它才谈得上"下架可以争一句"，
+#       否则下架就是单向的，作者只会觉得东西被吞了。
+_KB_POST_ADD_COLUMNS: dict[str, str] = {
+    "root_id": "INTEGER NOT NULL DEFAULT 0",
+    "reply_to_id": "INTEGER NOT NULL DEFAULT 0",
+    "title": "TEXT NOT NULL DEFAULT ''",
+    "cat": "TEXT NOT NULL DEFAULT ''",
+    "solved": "INTEGER NOT NULL DEFAULT 0",
+    "tags": "TEXT NOT NULL DEFAULT ''",
+    "status": "TEXT NOT NULL DEFAULT ''",
+    "removed_reason": "TEXT NOT NULL DEFAULT ''",
+    "removed_by": "TEXT NOT NULL DEFAULT ''",
+    "removed_at": "INTEGER NOT NULL DEFAULT 0",
+    "reviewed_at": "INTEGER NOT NULL DEFAULT 0",
+    "reviewed_by": "TEXT NOT NULL DEFAULT ''",
+    "appeal_at": "INTEGER NOT NULL DEFAULT 0",
+    "appeal_note": "TEXT NOT NULL DEFAULT ''",
+    "report_n": "INTEGER NOT NULL DEFAULT 0",
+    # 配图：逗号分隔的 16 位内容哈希（空串 = 没有图）。存哈希而不是路径，
+    # 因为文件按内容命名 —— 同一张课本照片被 20 个人发，磁盘上只留一份。
+    # 不用 JSON 存数组：分隔符是 ASCII、hash 里不会出现，parse 永远有结果，
+    # 而且空串天然就是"无图"，不用区分 "[]" 和 "" 两种空。
+    "images": "TEXT NOT NULL DEFAULT ''",
+}
+
+
 def _init_db() -> None:
     """首次运行时创建表（幂等）。
 
@@ -114,7 +178,77 @@ def _init_db() -> None:
                 exp INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_revoked_exp ON revoked_tokens(exp);
+
+            -- 已删除账号的墓碑。
+            -- 为什么光删 users 行不够：current_user_id 里查不到人时按「代数 0」处理
+            -- （为兼容测试里的临时 uid），旧 cookie 照样能过鉴权、继续建会话写 usage。
+            -- 2026-11-13 实测就是这个后果：删了 8 个测试号，留下的旧令牌还在活动，
+            -- 产生 7 个孤儿会话 + 60 条孤儿 usage。
+            -- 所以删号必须留痕，鉴权入口看到墓碑直接 401。
+            -- 顺带当审计用：看板要解释「注册用户为什么掉了」，靠的就是这张表。
+            CREATE TABLE IF NOT EXISTS deleted_users (
+                uid        TEXT PRIMARY KEY,
+                username   TEXT NOT NULL DEFAULT '',
+                deleted_at INTEGER NOT NULL,
+                reason     TEXT NOT NULL DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_deleted_at ON deleted_users(deleted_at);
+
+            -- 公开知识库留言板（论坛式留言）。
+            -- 只跟 kb_id 关联，不参与检索：删库/重建索引不该顺手抹掉别人说过的话，
+            -- 所以它既不进 kb_files.json，也不在 Chroma 里。
+            -- 软删（deleted_at 非空）而不是 DELETE：删帖这件事要能回溯
+            -- —— 用户投诉"我的留言被删了"时，得说得清是谁、什么时候删的。
+            -- root_id / reply_to_id 支撑「楼中楼」（2026-11-13）：
+            --   root_id = 0        → 这条是楼主帖（顶层）
+            --   root_id = 顶层帖 id → 这条是挂在某楼下的回复，**只有两级**
+            --   reply_to_id        → 具体回复的是谁（楼中楼里回复别人时 != root_id，
+            --                        前端据此显示「回复 @某某」）
+            -- 为什么封两级而不是无限树：Discuz 的楼中楼、微博、YouTube 都是两级。
+            -- 手机屏幕缩进三次就没宽度了，而"回复某条回复"的真实需求只是点名，
+            -- 一句 @ 就能表达，不需要再缩一层。
+            CREATE TABLE IF NOT EXISTS kb_posts (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                kb_id       TEXT NOT NULL,
+                user_id     TEXT NOT NULL,
+                body        TEXT NOT NULL,
+                created_at  INTEGER NOT NULL,
+                deleted_at  INTEGER,
+                deleted_by  TEXT,
+                root_id     INTEGER NOT NULL DEFAULT 0,
+                reply_to_id INTEGER NOT NULL DEFAULT 0,
+                title       TEXT NOT NULL DEFAULT '',
+                cat         TEXT NOT NULL DEFAULT '',
+                solved      INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE INDEX IF NOT EXISTS idx_kbpost_kb ON kb_posts(kb_id, id DESC);
+            CREATE INDEX IF NOT EXISTS idx_kbpost_user ON kb_posts(user_id, created_at);
         """)
+        # 老库补列要**在建索引之前**：`CREATE TABLE IF NOT EXISTS` 对已存在的
+        # kb_posts 一行都不生效，先建 `root_id` 上的索引会报 no such column。
+        _add_missing_columns(conn, "kb_posts", _KB_POST_ADD_COLUMNS)
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_kbpost_root ON kb_posts(kb_id, root_id, id)"
+        )
+        # 论坛列表：按板块取顶层帖。同样必须等 `cat` 补完列再建，否则老库上
+        # 这条语句会先于 ALTER 执行、报 no such column。
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_kbpost_forum ON kb_posts(root_id, cat, id DESC)"
+        )
+        # 知识库浏览量：一个人对同一个库只留一行（口径是"多少人看过"，
+        # 不是"被打开过多少次"，理由见 core/kb_views.py 顶部）
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS kb_views ("
+            " kb_id TEXT NOT NULL, uid TEXT NOT NULL, at INTEGER NOT NULL,"
+            " PRIMARY KEY (kb_id, uid))"
+        )
+        # 收藏：一个人一个库一条。与浏览分表 —— 浏览是无意识的（点进去就算），
+        # 收藏是有意识的清单，读法完全不同（见 core/kb_favs.py）
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS kb_favorites ("
+            " kb_id TEXT NOT NULL, uid TEXT NOT NULL, at INTEGER NOT NULL,"
+            " PRIMARY KEY (kb_id, uid))"
+        )
     with _get_conn() as conn:
         conn.executescript("""
             CREATE TABLE IF NOT EXISTS conversations (
@@ -133,6 +267,7 @@ def _init_db() -> None:
                 role            TEXT NOT NULL CHECK(role IN ('system','user','assistant')),
                 content         TEXT NOT NULL,
                 refs            TEXT,
+                web_sources     TEXT NOT NULL DEFAULT '[]',
                 created_at      INTEGER NOT NULL,
                 FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
             );
@@ -280,6 +415,45 @@ def _init_db() -> None:
         except Exception:
             pass
 
+        # 迁移：联网来源随 assistant 消息落库。只存在 SSE/前端内存时，刷新会话后
+        # 正文 [Wn] 会失去目标，来源卡也整块消失。
+        try:
+            conn.execute(
+                "ALTER TABLE messages ADD COLUMN web_sources TEXT NOT NULL DEFAULT '[]'"
+            )
+        except Exception:
+            pass
+
+        # 迁移（2026-11-19 回答被吞修复）：老库补 status 列。
+        #   done        正常结束（老数据全是 done）
+        #   streaming   流式进行中：正文还在写，历史组装必须跳过它（半截话不是上下文）
+        #   interrupted 生成到一半断了（断连 / 用户停止 / 进程重启），正文是半截
+        # 为什么需要它：assistant 消息原来是**流结束后才 INSERT**，客户端一断开
+        # event_generator 就被取消，那句 add_message 永远走不到——回答凭空消失，
+        # 刷新也没有。改成"流开始就 INSERT 空壳、边流边 UPDATE"之后，必须有一列
+        # 告诉下游"这条不全"，否则半截回答会被当成完整答案喂给下一轮。
+        try:
+            conn.execute("ALTER TABLE messages ADD COLUMN status TEXT NOT NULL DEFAULT 'done'")
+        except Exception:
+            pass
+
+        # 进程重启会把内存里的流式连接一起带走，那些 status='streaming' 的行
+        # 再也不会有人来 UPDATE，会永远卡在"生成中"。启动时统一改判为 interrupted。
+        #
+        # 为什么不加"只动足够老的行"的时间窗（我第一版就是这么写的，是个洞）：
+        # 前端会**整条跳过** streaming 行（另一台设备正在写的那条不能拿来渲染）。
+        # 于是"进程 5 分钟前死了 → 重启 → created_at 不够老 → 没收割 → 前端永远跳过"
+        # 这一串下来，那条回答就是永久消失——正是这次要消灭的现象，只是换了条路。
+        # 现在启动即收割：本进程刚起来，还没写任何一行，库里所有 streaming 都是死行。
+        #
+        # 代价（仅多 worker 滚动重启时）：另一个 worker 正在写的行会被提前标成
+        # interrupted，直到它下一次 flush（≤4 秒）覆盖回 streaming。单进程部署无此问题；
+        # 真要多 worker，判据应改成"行上记 pid + 检查该 pid 是否还活着"，而不是时间窗。
+        try:
+            conn.execute("UPDATE messages SET status='interrupted' WHERE status='streaming'")
+        except Exception:
+            pass
+
         # 迁移：老库补 owner_id 列。旧行留 NULL = 谁都不属于，默认不可见
         try:
             conn.execute("ALTER TABLE conversations ADD COLUMN owner_id TEXT")
@@ -287,6 +461,15 @@ def _init_db() -> None:
             pass
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_conv_owner ON conversations(owner_id, updated_at DESC)"
+        )
+
+        # 迁移（2026-11-26 会话置顶）：老库补 pinned 列，默认 0 = 未置顶。
+        # 用统一助手而不是裸 ALTER：`CREATE TABLE IF NOT EXISTS` 对老库不生效，
+        # 新库又已经在建表时带列，两条路径都会走到这里，必须幂等。
+        _add_missing_columns(conn, "conversations", {"pinned": "INTEGER NOT NULL DEFAULT 0"})
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_conv_pin "
+            "ON conversations(owner_id, pinned DESC, updated_at DESC)"
         )
 
         # 迁移（P0-2 上下文压缩）：老库补三个字段。
@@ -347,22 +530,30 @@ def get_conversation(owner: str, sid: str) -> dict | None:
     """
     with _get_conn() as conn:
         row = conn.execute(
-            "SELECT id, title, kb_id, created_at, updated_at FROM conversations "
+            "SELECT id, title, kb_id, created_at, updated_at, pinned FROM conversations "
             "WHERE id = ? AND owner_id = ?",
             (sid, owner),
         ).fetchone()
-        return dict(row) if row else None
+        # SQLite 没有布尔类型，取出来是 0/1。API 契约必须是真布尔值，
+        # 否则前端 `c.pinned ? ...` 虽然 1 也能用，但 JSON 契约会漂。
+        return {**dict(row), "pinned": bool(row["pinned"])} if row else None
 
 
 def list_conversations(owner: str) -> list[dict]:
-    """列出该用户的会话（按 updated_at 倒序）。老数据 owner_id 为 NULL，不会混进来。"""
+    """列出该用户的会话（置顶优先，其次按 updated_at 倒序）。
+
+    老数据 owner_id 为 NULL，不会混进来。SQL 的排序口径就是前端分组的唯一依据
+    —— 前端只做「置顶 / 今天 / 昨天 / 近 7 天 / 更早」的分桶，不再二次排序。
+    """
     with _get_conn() as conn:
         rows = conn.execute(
-            "SELECT id, title, kb_id, created_at, updated_at FROM conversations "
-            "WHERE owner_id = ? ORDER BY updated_at DESC",
+            "SELECT id, title, kb_id, created_at, updated_at, pinned FROM conversations "
+            # 同一秒内连建两条会话时 updated_at 相同，SQLite 不保证并列顺序，
+            # 实测会按插入顺序返回 —— 新会话反而排在旧会话下面。rowid 兜底。
+            "WHERE owner_id = ? ORDER BY pinned DESC, updated_at DESC, rowid DESC",
             (owner,),
         ).fetchall()
-        return [dict(r) for r in rows]
+        return [{**dict(r), "pinned": bool(r["pinned"])} for r in rows]
 
 
 def rename_conversation(owner: str, sid: str, title: str) -> bool:
@@ -372,6 +563,21 @@ def rename_conversation(owner: str, sid: str, title: str) -> bool:
         cur = conn.execute(
             "UPDATE conversations SET title = ?, updated_at = ? WHERE id = ? AND owner_id = ?",
             (title, now, sid, owner),
+        )
+        return cur.rowcount > 0
+
+
+def set_pinned(owner: str, sid: str, pinned: bool) -> bool:
+    """置顶 / 取消置顶，返回是否命中该用户的会话。
+
+    刻意**不更新 updated_at**：置顶是"我把它钉在墙上"，不是"我刚聊过它"。
+    那样会同时污染「今天」分组和最近聊天的排序，置顶一取消就跳回顶部，
+    比没有置顶还乱。
+    """
+    with _get_conn() as conn:
+        cur = conn.execute(
+            "UPDATE conversations SET pinned = ? WHERE id = ? AND owner_id = ?",
+            (1 if pinned else 0, sid, owner),
         )
         return cur.rowcount > 0
 
@@ -427,20 +633,40 @@ def add_message(
     content: str,
     refs: str = "",
     truncated: bool = False,
+    web_sources: list[dict] | None = None,
+    status: str = MSG_STATUS_DONE,
 ) -> int:
     """追加一条消息，返回 message id。同时更新会话的 updated_at。
 
     truncated=True 表示这条回答被长度上限截断了（见 core/session.py 的迁移注释与
     审计报告 A1）。默认 False，所有既有调用方不需要改。
+
+    status: 流式回答的"空壳先行"用它。开始时 `status="streaming"` + 空内容 INSERT，
+    边流边用 `update_message_content` 填充；断连时把状态改成 interrupted，
+    半截回答留在库里（以前是整条丢弃，用户以为回答被吞了）。
+    默认 "done" = 这一行从落库起就是终态，老的调用方语义完全不变。
     """
     if not _owned(owner, sid):
         raise NotOwned(sid)
     now = int(time.time())
+    web_sources_json = json.dumps(
+        web_sources or [], ensure_ascii=False, separators=(",", ":")
+    )
     with _get_conn() as conn:
         conn.execute(
-            "INSERT INTO messages (conversation_id, role, content, refs, truncated, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (sid, role, content, refs, 1 if truncated else 0, now),
+            "INSERT INTO messages "
+            "(conversation_id, role, content, refs, truncated, web_sources, status, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                sid,
+                role,
+                content,
+                refs,
+                1 if truncated else 0,
+                web_sources_json,
+                status,
+                now,
+            ),
         )
         conn.execute(
             "UPDATE conversations SET updated_at = ? WHERE id = ?",
@@ -449,6 +675,54 @@ def add_message(
         # 取自增 id
         row = conn.execute("SELECT last_insert_rowid() AS id").fetchone()
         return row["id"]
+
+
+def update_message_content(
+    owner: str,
+    sid: str,
+    msg_id: int,
+    content: str,
+    status: str = MSG_STATUS_DONE,
+    refs: str | None = None,
+    truncated: bool = False,
+    web_sources: list[dict] | None = None,
+) -> bool:
+    """改写一条已有消息的正文与状态，返回是否命中（流式回答的边流边存）。
+
+    为什么要这条 UPDATE 而不是"流结束后再 INSERT"：SSE 断开（锁屏 / 切网 /
+    标签页被丢 / 服务重启）时 event_generator 直接被取消，收尾那句 add_message
+    永远走不到，已经生成的一大段回答连带消失。改成先插空壳、再反复 UPDATE，
+    断在任何位置都留得住，最多丢最后一次 flush 之后的几个字。
+
+    refs=None 表示"来源引用不变"——refs 只在流结束时才有值，中途 flush 不该清掉它。
+
+    为什么不在一个事务里包住整轮：流式生成几十秒，SQLite 的写锁会堵死其他所有
+    写入（包括另一台设备的 user 消息），得不偿失。每次 flush 是独立短事务，
+    busy_timeout=5000 足够覆盖冲突窗口。
+    """
+    if status not in (MSG_STATUS_DONE, MSG_STATUS_STREAMING, MSG_STATUS_INTERRUPTED):
+        raise ValueError(f"非法消息状态：{status!r}")
+    if not _owned(owner, sid):
+        return False
+    now = int(time.time())
+    sets = ["content=?", "status=?", "truncated=?"]
+    vals: list = [content, status, 1 if truncated else 0]
+    if refs is not None:
+        sets.append("refs=?")
+        vals.append(refs)
+    if web_sources is not None:
+        # web_sources=None 表示"联网来源不变"——中途 flush 不碰它；定稿时整列覆写
+        # （cherry-pick 适配 2026-11-19：main 在分支基点后新增了联网来源列）
+        sets.append("web_sources=?")
+        vals.append(json.dumps(web_sources or [], ensure_ascii=False, separators=(",", ":")))
+    with _get_conn() as conn:
+        cur = conn.execute(
+            f"UPDATE messages SET {', '.join(sets)} WHERE conversation_id=? AND id=?",
+            (*vals, sid, int(msg_id)),
+        )
+        if cur.rowcount > 0:
+            conn.execute("UPDATE conversations SET updated_at=? WHERE id=?", (now, sid))
+        return cur.rowcount > 0
 
 
 # ==================== 用户画像标签（方案 C · B 块）====================
@@ -746,6 +1020,7 @@ def get_messages(
     sid: str,
     limit_turns: int = MAX_HISTORY_TURNS,
     include_system: bool = True,
+    before_id: int | None = None,
 ) -> list[dict]:
     """取会话消息历史（按时间正序）。不是自己的会话直接返回空列表。
 
@@ -757,15 +1032,28 @@ def get_messages(
         sid: 会话 id
         limit_turns: 最多保留的对话轮数（每轮 = user + assistant），None 表示不限
         include_system: 是否包含 system 消息
+        before_id: 只读 `id < before_id` 的消息（不含该条）。用来把"本轮提问
+            之后才落库的消息"挡在历史之外 —— 调用方拿本轮 user 消息的 id
+            当硬边界，比 `get_messages()[:-1]` 可靠：并发时最后一条可能是
+            另一台设备刚发的问题，`[:-1]` 猜不准（见 api/chat.py `_history_before`）
 
     Returns:
-        [{role, content, created_at}, ...]
+        [{id, role, content, refs, status, created_at}, ...]
+
+        status: done / streaming / interrupted。调用方（历史组装）必须区分：
+        streaming 是另一台设备正在生成的行，内容还不完整，不能进上下文；
+        interrupted 是断连留下的半截回答，进上下文时要标注，不能装作完整答案。
     """
-    cols = "m.id, m.role, m.content, m.refs, m.created_at"
+    cols = "m.id, m.role, m.content, m.refs, m.web_sources, m.status, m.created_at"
     join = (
         "FROM messages m JOIN conversations c ON m.conversation_id = c.id "
         "WHERE m.conversation_id = ? AND c.owner_id = ?"
     )
+    if before_id is not None:
+        join += " AND m.id < ?"
+        params_tail: tuple = (int(before_id),)
+    else:
+        params_tail = ()
     with _get_conn() as conn:
         if limit_turns and limit_turns > 0:
             # 只取尾部：长会话全量载入既慢又占内存，而窗口截断只要最近
@@ -774,15 +1062,22 @@ def get_messages(
             cap = limit_turns * 2 + 10
             rows = conn.execute(
                 f"SELECT * FROM (SELECT {cols} {join} ORDER BY m.id DESC LIMIT ?) ORDER BY id ASC",
-                (sid, owner, cap),
+                (sid, owner, *params_tail, cap),
             ).fetchall()
         else:
             rows = conn.execute(
                 f"SELECT {cols} {join} ORDER BY m.id ASC",
-                (sid, owner),
+                (sid, owner, *params_tail),
             ).fetchall()
 
     msgs = [dict(r) for r in rows]
+    for m in msgs:
+        raw = m.get("web_sources")
+        try:
+            parsed = json.loads(raw or "[]")
+        except (TypeError, ValueError):
+            parsed = []
+        m["web_sources"] = parsed if isinstance(parsed, list) else []
     if not msgs:
         return []
 
@@ -822,11 +1117,19 @@ def get_message(owner: str, sid: str, msg_id: int) -> dict | None:
         return None
     with _get_conn() as conn:
         row = conn.execute(
-            "SELECT id, role, content, refs, created_at FROM messages "
+            "SELECT id, role, content, refs, web_sources, status, created_at FROM messages "
             "WHERE conversation_id = ? AND id = ?",
             (sid, msg_id),
         ).fetchone()
-        return dict(row) if row else None
+        if not row:
+            return None
+        out = dict(row)
+        try:
+            parsed = json.loads(out.get("web_sources") or "[]")
+        except (TypeError, ValueError):
+            parsed = []
+        out["web_sources"] = parsed if isinstance(parsed, list) else []
+        return out
 
 
 def get_messages_by_ids(owner: str, sid: str, ids: list[int]) -> list[dict]:
@@ -852,13 +1155,23 @@ def get_messages_by_ids(owner: str, sid: str, ids: list[int]) -> list[dict]:
     placeholders = ",".join("?" * len(clean))
     with _get_conn() as conn:
         rows = conn.execute(
-            "SELECT m.id, m.role, m.content, m.created_at "
+            "SELECT m.id, m.role, m.content, m.web_sources, m.status, m.created_at "
             "FROM messages m JOIN conversations c ON m.conversation_id = c.id "
             f"WHERE m.conversation_id = ? AND c.owner_id = ? AND m.id IN ({placeholders}) "
             "ORDER BY m.id ASC",
             (sid, owner, *clean),
         ).fetchall()
-    return [dict(r) for r in rows]
+    msgs = [dict(r) for r in rows]
+    for m in msgs:
+        raw = m.get("web_sources")
+        try:
+            parsed = json.loads(raw or "[]")
+        except (TypeError, ValueError):
+            parsed = []
+        m["web_sources"] = parsed if isinstance(parsed, list) else []
+    return msgs
+
+
 
 
 def find_turn_ids(owner: str, sid: str, msg_id: int) -> list[int]:

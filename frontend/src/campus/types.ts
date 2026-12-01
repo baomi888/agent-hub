@@ -31,7 +31,14 @@ export interface LegacyGpaRow {
 }
 
 /** 工具标识 */
-export type ToolId = "gpa" | "pomodoro" | "schedule" | "words" | "deadline" | "draw";
+export type ToolId =
+  | "gpa"
+  | "pomodoro"
+  | "schedule"
+  | "words"
+  | "deadline"
+  | "draw"
+  | "events";
 
 /**
  * 课表课程（新结构）。
@@ -61,6 +68,22 @@ export interface TermSetting {
   weeks: number;
 }
 
+/**
+ * 一天的作息（B2 · 2026-11-06，需求 4.1 + A03）。
+ *
+ * 只存「每节几点开始」，不存结束时间 —— 结束时间由下一节推、最后一节按 `duration` 算。
+ * 存两套时间一定会出现「第 1 节 08:00–09:40，第 2 节 09:30 开始」这种自相矛盾的存档，
+ * 而用户真正要改的只有开始时间。
+ */
+export interface PeriodPlan {
+  /** 每天几节（8–14）。这是「手机一屏看全」能否成立的关键变量 */
+  count: number;
+  /** 每节开始时间 `HH:MM`，长度恒等于 count */
+  starts: string[];
+  /** 每节课上多少分钟；算结束时间与「一键重排」用 */
+  duration: number;
+}
+
 /** 课表存储快照 */
 export interface ScheduleSnapshot {
   courses: Course[];
@@ -71,6 +94,11 @@ export interface ScheduleSnapshot {
   term: TermSetting | null;
   /** 上次看的周次 */
   week: number;
+  /**
+   * 作息。0.6.1 之前没有这个字段，读取时由 `normalizePeriodPlan()` 补默认值
+   * （需求 A07：缺字段不能报错，也不能让整张表的行高突然变成 0）。
+   */
+  periods: PeriodPlan;
 }
 
 /** 词库级别（来自 data/words/index.json） */
@@ -95,6 +123,55 @@ export interface WordsProgress {
   last: Record<string, number>;
   /** 每个级别已练完的组号 */
   done: Record<string, number[]>;
+}
+
+/**
+ * 复习本条目上的两档标记。
+ *
+ * 负责人 2026-11-08 定的口径：「翻看 ≥5 次」标**可能不熟悉**，「点过不认识」标**确定不熟悉** ——
+ * 这是两个独立条件，任一成立就进复习本，但轻重必须看得出来：
+ * 前者只是"看太多次了，八成没记住"，后者是用户自己承认记不住。
+ * 两条都中时按「确定不熟悉」算（一个词只需要一个结论）。
+ */
+export type ReviewMark = "unsure" | "sure";
+
+/**
+ * 复习本条目。
+ *
+ * 为什么不直接存 WordItem：复习本要能把「这个词来自哪个级别、什么时候进的、
+ * 当时翻了几次才收进来」一起显示出来，元组塞不下这些；而且词库换版本后
+ * 复习本不能跟着失效，所以释义与例句在入本时**复制一份**留底。
+ */
+export interface ReviewEntry {
+  /** 单词，作为唯一键 */
+  w: string;
+  def: string;
+  egEn?: string;
+  egZh?: string;
+  /** 来自哪个级别（CET4 / CET6 / FALLBACK） */
+  lvl: string;
+  /** 入本时间戳（ms） */
+  at: number;
+  /** 入本时累计翻看次数，列表里显示「翻了 7 次」 */
+  flips: number;
+  /** 可能不熟悉 / 确定不熟悉 */
+  mark: ReviewMark;
+  /** 已掌握时间戳（ms）；只在 mastered 分区里有 */
+  okAt?: number;
+}
+
+/**
+ * 单词熟记档案（复习本的唯一数据源）。
+ *
+ * `watch` 是**入本前的计数表**：每次翻面 f+1、每次点「不认识」u+1。
+ * 两条线各自独立判定（f ≥ 5 → 可能不熟悉；u ≥ 1 → 确定不熟悉），
+ * 任一达标就转进 `items` 并从 watch 删掉 —— 所以 watch 里只有"还没资格进本"的词。
+ */
+export interface WordsMemory {
+  v: 1;
+  watch: Record<string, { f: number; u: number; t: number }>;
+  items: ReviewEntry[];
+  mastered: ReviewEntry[];
 }
 
 /** 倒计时事项 */
@@ -273,6 +350,132 @@ export interface CategoryDrilldown {
   /** 该大类下的任务，已按秒数降序 */
   tasks: DrilldownTask[];
 }
+
+/* ==================== 大学年历表（0.8.0） ==================== */
+
+/**
+ * 年历表分类。
+ *
+ * 归的是**参赛作品形态**，不是主办单位 —— 学生按「我手上有什么」找比赛，
+ * 比按「谁办的」找快得多。8 个学科类之外单开一个 `career`（升学就业），
+ * 因为考研、国考、省考不属于「比赛」，混进证书组会让人以为它们也要交作品。
+ */
+export type EventCategoryId =
+  | "startup"
+  | "csai"
+  | "ee"
+  | "science"
+  | "language"
+  | "business"
+  | "design"
+  | "general"
+  | "career";
+
+/**
+ * 举办周期。
+ *
+ * 不存「哪一年办」而存规则，是因为年历表要能看任意年份：
+ * 大挑奇数年、小挑偶数年，写死年份到 2027 年就整张表作废。
+ */
+export type EventCycle = "annual" | "odd" | "even" | "biennial-odd" | "biennial-even";
+
+/** 条目种类：赛事 / 证书考试 / 升学就业考试 */
+export type EventKind = "contest" | "cert" | "exam";
+
+/**
+ * 月份窗口。
+ *
+ * `from > to` 表示跨年（如 10 月报到次年 3 月）。**不存具体日期** ——
+ * 各校院赛、校赛时间年年不同，存了也是一条会过期的假精确。
+ * 只有 `exact` 放已核实的当年确切日期（如数学建模 2026-09-10）。
+ */
+export interface EventWindow {
+  /** 起始月 1–12 */
+  from: number;
+  /** 结束月 1–12；小于 from 表示跨年 */
+  to: number;
+  /** 窗口内的一句补充，如「校赛 4–5 月」 */
+  note?: string;
+  /** 已核实的确切日期 YYYY-MM-DD，仅比赛窗口有 */
+  exact?: string;
+}
+
+/** 一条赛事 / 考试 */
+export interface EventItem {
+  id: string;
+  name: string;
+  /** 日历格与色条上用的短名，2–6 字 */
+  short: string;
+  kind: EventKind;
+  category: EventCategoryId;
+  /** 副标签，如 ["AI"]、["英语"]、["广东"] */
+  tags?: string[];
+  cycle: EventCycle;
+  /**
+   * 报名窗口，可多段。
+   * 四六级上半年 3 月、下半年 9–10 月各报一次，用单值装不下，
+   * 装不下就只能丢掉一次 —— 而「错过报名」恰恰是信息差最贵的地方。
+   */
+  signup?: EventWindow[];
+  /**
+   * 发生窗口，至少一段。
+   * 考证的一年两考（6 月 / 12 月）、赛事的校赛—省赛—国赛，
+   * 都是同一件事在不同月份发生多次，用数组表达，日历上就都能看到。
+   */
+  runs: EventWindow[];
+  /** 一句话性质：这是什么、含金量在哪 */
+  intro: string;
+  /** 适合哪类学生 */
+  fitFor: string;
+  /** 组队与门槛 */
+  require?: string;
+  officialUrl?: string;
+  /** 广东赛区的补充说明（不单列成条目，挂在国赛下） */
+  gdNote?: string;
+  /**
+   * 适合的年级（1–4）。**不填 = 全年级适合**。
+   *
+   * 只给「明显有年级门槛」的标：教资要大三才能报、考研是大四的事、专四在大二。
+   * 其余赛事大一就能打，硬编一个范围反而是假精确 —— 大二拿 ACM 金牌的人不需要被劝退。
+   */
+  grades?: number[];
+  /** 已核实的当年确切时间，标来源年份 */
+  verified?: { year: number; text: string };
+}
+
+/**
+ * 用户对某条目的处置。
+ *
+ * 三态而不是一个「已完成」：赛事只有「参加过」，证书才有「已通过」，
+ * 合成一个词会让清单分不清「我比过」和「我考过」。
+ */
+export type EventMark = "attended" | "passed" | "skip";
+
+/** 年历表存储快照 */
+export interface EventsState {
+  v: 1;
+  /** 已处置条目：id → 状态 */
+  marks: Record<string, EventMark>;
+  /** 用户自己加的置顶提醒；note 为空时显示条目名 */
+  pins: { id: string; note?: string }[];
+  /** 年级；null 表示未设置（不猜、不标「适合你」） */
+  grade: 1 | 2 | 3 | 4 | null;
+  /** 大四的「只看升学就业」开关，默认关 */
+  careerOnly: boolean;
+  view: EventView;
+  /** 上次看的月份，YYYY-MM */
+  month: string;
+  /**
+   * 是否已看过使用说明。
+   *
+   * 不另存一个 storage 键：这份状态本来就是「这个人在这个工具里的处境」，
+   * 拆成两个键会多出一处「清了一个没清另一个」的隐患。
+   */
+  introSeen: boolean;
+}
+
+/** 年历表三种看法 */
+export type EventView = "calendar" | "timeline" | "mine";
 
 /** 工具元信息（导航与状态展示用） */
 export interface ToolMeta {

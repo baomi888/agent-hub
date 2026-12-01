@@ -3,19 +3,33 @@
 // 知识库域：库列表、名称映射、上传建库 / 联网建库进度 / 删库删文件 / 重建 / 搜索预览
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
-import type { KbInfo, SearchResult } from "@/lib/types";
+import type { KbInfo, PublicKbInfo, SearchResult, FavoriteKbInfo } from "@/lib/types";
 import { describeParams, type ChunkParams } from "@/lib/chunkProfiles";
 import { forgetKbChunk, loadKbChunks, saveKbChunks, type KbChunkMap } from "@/lib/kbChunkPrefs";
 import type { ShowToast } from "./useToast";
 
 export function useKnowledge(showToast: ShowToast, chunkSize: number, chunkOverlap: number) {
   const [kbs, setKbs] = useState<KbInfo[]>([]);
+  // 全站公开库（别人的）：挂进对话当检索源用。不是核心功能，
+  // 拉取失败静默降级成空列表——不能因为它挡住自己的库列表。
+  const [publicKbs, setPublicKbs] = useState<PublicKbInfo[]>([]);
+  /**
+   * 我收藏的公开库。
+   *
+   * 为什么单开一份而不是从 publicKbs 里筛：广场是"全站有什么"，收藏是
+   * "我选了哪些"。用户明确要求一开始不把全站公开库都铺在资料库里 ——
+   * 面板上默认只看收藏，想看全部再去广场挑。所以收藏必须独立成组。
+   */
+  const [favKbs, setFavKbs] = useState<FavoriteKbInfo[]>([]);
   // 首屏库列表还没回来：右栏渲染骨架
   const [loading, setLoading] = useState(true);
   // 每个库各自的处理方式（浏览器本地）。用 effect 读，避免 SSR 期访问 localStorage
   const [kbChunks, setKbChunks] = useState<KbChunkMap>({});
 
   useEffect(() => {
+    // 从 localStorage 恢复「每库处理方式」：渲染期读浏览器存储在 SSR 下必炸，
+    // effect 里读完同步 setState 是恢复外部状态的认可姿势（hook 头部注释同）。
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setKbChunks(loadKbChunks());
   }, []);
 
@@ -45,23 +59,67 @@ export function useKnowledge(showToast: ShowToast, chunkSize: number, chunkOverl
       console.error(e);
       // 同文件里 deleteKb / rebuildKb / deleteKbFile 失败都会 toast，只有这里静默：
       // 删完库再刷新失败的话，右栏还挂着已经删掉的库，用户会以为没删掉、再点一次。
-      showToast("error", "知识库列表刷新失败，请稍后重试");
+      showToast("error", "资料库列表刷新失败，请稍后重试");
     }
+    // 公开库顺带刷一份：自己的库变了，别人公开的库也可能增减。
+    // 失败不 toast——它是辅助列表，空着只是少几个可挂载的库。
+    api
+      .listPublicKbs()
+      .then((r) => setPublicKbs(r.kbs))
+      .catch(() => {});
+    // 收藏同理：库被收回 / 删掉后收藏也会消失，跟着一起刷新才是真相
+    api
+      .listFavoriteKbs()
+      .then((r) => setFavKbs(r.kbs))
+      .catch(() => {});
   }, [showToast]);
 
   // 初始化：拉知识库列表（与 sessions/defaults 的请求并发）
   useEffect(() => {
     let alive = true;
     (async () => {
-      const k = await api.listKbs().catch(() => null);
+      const [k, pub, fav] = await Promise.all([
+        api.listKbs().catch(() => null),
+        api.listPublicKbs().catch(() => null),
+        api.listFavoriteKbs().catch(() => null),
+      ]);
       if (!alive) return;
       if (k) setKbs(k.kbs);
+      if (pub) setPublicKbs(pub.kbs);
+      if (fav) setFavKbs(fav.kbs);
       setLoading(false);
     })();
     return () => {
       alive = false;
     };
   }, []);
+
+  /**
+   * 收藏 / 取消收藏。乐观更新列表，失败再回滚 ——
+   * 星标是"点一下就该亮"的东西，等一个来回的网络会让人以为没点上、再点一次。
+   */
+  const toggleFavorite = useCallback(
+    async (kbId: string, on: boolean) => {
+      const before = favKbs;
+      if (!on) {
+        setFavKbs((list) => list.filter((x) => x.kb_id !== kbId));
+      }
+      try {
+        if (on) {
+          await api.addFavorite(kbId);
+        } else {
+          await api.removeFavorite(kbId);
+        }
+        // 加收藏要把来源、作者、日期一起拿到手，本地拼不出来 → 重拉
+        const r = await api.listFavoriteKbs();
+        setFavKbs(r.kbs);
+      } catch (e) {
+        setFavKbs(before);
+        showToast("error", e instanceof Error ? e.message : "操作失败，请稍后重试");
+      }
+    },
+    [favKbs, showToast]
+  );
 
   // kb_id → 中文显示名映射（侧栏/顶栏展示用）
   const kbNameMap = useMemo(() => {
@@ -96,10 +154,16 @@ export function useKnowledge(showToast: ShowToast, chunkSize: number, chunkOverl
         kb_id = (await api.createKb(kbName)).kb_id;
         createdId = kb_id;
       }
-      const r = await api.uploadFiles(kb_id, files, params.size, params.overlap);
+      // P2：提交即返回 job_id，建库在 worker 后台做；这里轮询到终态。
+      // 失败信息由 job.error 带回（worker 侧记录真实异常），不再是一句泛化文案。
+      const submitted = await api.startUpload(kb_id, files, params.size, params.overlap);
+      const result = await api.pollUploadJob(submitted.job_id);
+      if (result.error) {
+        throw new Error(result.error);
+      }
       // 建库/追加成功才记档位：失败回滚的库不该留下记录
       rememberChunk(kb_id, params);
-      showToast("success", `已导入 ${r.chunks} 个片段到「${kbName}」`);
+      showToast("success", `已导入 ${result.chunks} 个片段到「${kbName}」`);
       return kb_id;
     } catch (e) {
       // 回滚空壳库（复用已有库时不删，那里面可能有别的文件）
@@ -109,7 +173,10 @@ export function useKnowledge(showToast: ShowToast, chunkSize: number, chunkOverl
       }
       const msg = e instanceof Error ? e.message : "上传失败，请稍后重试";
       showToast("error", msg);
-      return null;
+      // 必须 rethrow：调用方 KnowledgePanel.doUpload 靠异常判断成败，
+      // 之前吞成 return null 会让它在失败后照样清空文件、弹「已就绪」——
+      // 用户同时看到「上传失败」和「已就绪」两条矛盾提示（2026-11-18 用户反馈根因之一）。
+      throw e;
     } finally {
       refreshKbs();
     }
@@ -154,15 +221,18 @@ export function useKnowledge(showToast: ShowToast, chunkSize: number, chunkOverl
         delete next[kbId];
         return next;
       });
-      showToast("info", "知识库已删除");
+      showToast("info", "资料库已删除");
       refreshKbs();
-    } catch (e) {
+    } catch {
       showToast("error", "删除失败，请稍后重试");
     }
   };
 
   return {
     kbs,
+    publicKbs,
+    favKbs,
+    toggleFavorite,
     kbNameMap,
     loading,
     refreshKbs,

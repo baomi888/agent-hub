@@ -45,11 +45,74 @@ EMBEDDING_API_KEY = os.getenv("EMBEDDING_API_KEY", "")
 EMBEDDING_BASE_URL = os.getenv("EMBEDDING_BASE_URL", "")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-v3")
 
-# ---------- 视觉模型（图片理解，复用阿里百炼 DashScope）----------
-# DashScope 兼容 OpenAI 接口，qwen-vl-plus 支持图片理解
-VISION_API_KEY = os.getenv("VISION_API_KEY", EMBEDDING_API_KEY)
-VISION_BASE_URL = os.getenv("VISION_BASE_URL", EMBEDDING_BASE_URL)
-VISION_MODEL = os.getenv("VISION_MODEL", "qwen-vl-plus")
+# ---------- 视觉模型（图片理解 / 讲题 / 描述图片）----------
+# 2026-11-21 起统一走 DeepSeek：你只想在 DeepSeek 一家充 token，所以视觉也接这里。
+#   DeepSeek 官方文档：`deepseek-flash` 支持图片（guides/vision），格式是标准 OpenAI
+#   `image_url` + base64 data URL，和原来的视觉调用方式完全兼容，代码不用改结构。
+# 三个环境变量全部留空时，自动回落到 DEEPSEEK_* 这三个（下面的默认值就是这条回落）。
+# 想切回百炼 qwen3-vl-plus，只要在 .env 里补上 VISION_API_KEY / VISION_BASE_URL /
+# VISION_MODEL 三行即可，代码不用动。
+#
+# ⚠️ 两个实测出来的坑（2026-11-21，用真图在服务器上跑过）：
+#   1. DeepSeek 默认开思考模式，`max_tokens=800` 会被全部烧成 reasoning_tokens，
+#      content 回来是空字符串。视觉调用必须显式关掉思考（见 llm.get_vision_llm）。
+#   2. 只换模型名不改数据来源的话，百炼的 key 填在 VISION_API_KEY 里会带着
+#      dashscope 的 base_url 打到 DeepSeek 上，报 401 —— 所以键和地址必须成对改。
+VISION_API_KEY = os.getenv("VISION_API_KEY", DEEPSEEK_API_KEY)
+VISION_BASE_URL = os.getenv("VISION_BASE_URL", DEEPSEEK_BASE_URL)
+VISION_MODEL = os.getenv("VISION_MODEL", "deepseek-flash")
+# DeepSeek 视觉关思考：留空 = 不传该参数（用回百炼等不认这个字段的后端时保持原样）
+VISION_THINKING = os.getenv("VISION_THINKING", "disabled").strip().lower()
+
+# ---------- 语音转写（腾讯云）----------
+# 两个都填了才算接上。只填一个的症状是调用 401 —— 界面上看起来像"语音坏了"，
+# 实际是密钥少了一半，所以用 ASR_ENABLED 把这种情况挡在渲染之前。
+ASR_SECRET_ID = os.getenv("TENCENT_ASR_SECRET_ID", "")
+ASR_SECRET_KEY = os.getenv("TENCENT_ASR_SECRET_KEY", "")
+# 实时语音识别（WebSocket）的路径里带 appid：`wss://asr.cloud.tencent.com/asr/v2/<appid>`。
+# 它和 SecretId/SecretKey 是**三种不同的东西**，在控制台不同页面拿：
+#   APPID   → 账号中心（cloud.tencent.com/developer）
+#   SecretId/SecretKey → API 密钥管理（console.cloud.tencent.com/cam/capi）
+# 只填了后两个时流式连不上（握手 4001），此时自动退回一句话识别，功能不降级只掉"边说边出字"。
+ASR_APPID = os.getenv("TENCENT_ASR_APPID", "")
+ASR_REGION = os.getenv("TENCENT_ASR_REGION", "ap-shanghai")
+# 16k_zh = 中文通用。别写成 8k：手机录音是 16k 采的，降采样只会掉准确率。
+ASR_ENGINE = os.getenv("TENCENT_ASR_ENGINE", "16k_zh")
+ASR_ENABLED = bool(ASR_SECRET_ID and ASR_SECRET_KEY)
+# 腾讯云一句话识别单次上限：60 秒 / 3MB。这里按字节卡，时长由前端录满 60s 就停。
+ASR_MAX_BYTES = 3 * 1024 * 1024
+ASR_MAX_SECONDS = 60
+# 临时热词表（腾讯云 HotwordList），格式 `词|权重,词|权重`。
+# 留空 = 只用 core/asr.py 里的校园内置词表；填了就**追加**在内置表后面，
+# 同名的以这里为准（运营可以不改代码补词）。
+# 权重 1-11，11 是"超级热词"且设多了会拉低整体字准率，所以内置表最高只到 9。
+ASR_HOTWORDS = os.getenv("TENCENT_ASR_HOTWORDS", "")
+# 语气词过滤强度：0 不过滤 / 1 部分 / 2 严格。
+# 一句话整理最怕"嗯、那个、就是"混进正文（模型会照着这些词拆出噪音条目），
+# 但严格过滤会把"那个作业"里的"那个"也吃掉，所以默认只开部分过滤。
+ASR_FILTER_MODAL = int(os.getenv("TENCENT_ASR_FILTER_MODAL", "1"))
+
+# ---------- 实时语音识别（WebSocket 流式）----------
+# 能不能走流式，取决于 APPID 有没有填。**没填不是错误**：前端会自动退回
+# 一句话识别，用户只是看不到"边说边出字"，功能本身还在。
+ASR_STREAM_ENABLED = bool(ASR_SECRET_ID and ASR_SECRET_KEY and ASR_APPID)
+# 流式引擎。注意它和一句话识别的 `ASR_ENGINE` 是**两套可选值**：
+# 实时接口没有 `16k_zh_dialect` 这个值，方言要换成 `16k_zh_en`（31 种方言）
+# 或大模型版 `Hy-ASR-3.0-preview`。共用同一个配置项会静默降级成默认引擎。
+ASR_STREAM_ENGINE = os.getenv("TENCENT_ASR_STREAM_ENGINE", "16k_zh")
+# 静音多久算一句话说完（VAD 断句）。官方建议 500-2000，默认 1000。
+#
+# 这里取 1300 而不是更短，理由是**误切的代价不对称**：
+#   · 设短了（800）：「明天下午三点…交高数作业」中间那个自然停顿会被切开，
+#     变成「明天下午三点。」+「交高数作业。」两段稳态结果，句号一拼，
+#     整理时就成了两条待办 —— 用户得手动删掉一条。
+#   · 设长了（1300）：每句话晚 300ms 定型，而这一屏本来就是"说完才整理"，
+#     用户感知不到。
+# 上限是 2000，再长就会让"说了两句只等到一句"的感觉出现。
+ASR_VAD_SILENCE_MS = int(os.getenv("TENCENT_ASR_VAD_SILENCE_MS", "1300"))
+# 单次流式会话的硬上限（秒）。腾讯云侧最长 5 分钟，这里卡 60 秒是因为
+# 再长就不是"一句话"了，而且手机端连续录音 60 秒耗电已经能感觉到。
+ASR_STREAM_MAX_SECONDS = int(os.getenv("TENCENT_ASR_STREAM_MAX_SECONDS", "60"))
 
 # ---------- 路径 ----------
 DATA_DIR = os.getenv("DATA_DIR", os.path.join(PROJECT_ROOT, "data"))
@@ -152,6 +215,20 @@ _AUTH_SECRET_FILE = os.path.join(DATA_DIR, ".auth_secret")
 AUTH_TTL_DAYS = int(os.getenv("AUTH_TTL_DAYS", "7"))
 # 是否开放自助注册。演示期默认开着；正式用建议关掉并改成邀请码
 ALLOW_SIGNUP = os.getenv("ALLOW_SIGNUP", "1").strip().lower() in ("1", "true", "yes")
+
+# PC 网站微信登录；普通注册仍沿用邮箱验证，不放宽现有入口。
+WECHAT_LOGIN_ENABLED = os.getenv("WECHAT_LOGIN_ENABLED", "0").strip().lower() in ("1", "true", "yes")
+WECHAT_APP_ID = os.getenv("WECHAT_APP_ID", "").strip()
+WECHAT_APP_SECRET = os.getenv("WECHAT_APP_SECRET", "").strip()
+WECHAT_REDIRECT_URI = os.getenv("WECHAT_REDIRECT_URI", "").strip()
+# 支付宝网站登录；密钥只配置本地文件路径，默认关闭。
+ALIPAY_LOGIN_ENABLED = os.getenv("ALIPAY_LOGIN_ENABLED", "0").strip().lower() in ("1", "true", "yes")
+ALIPAY_APP_ID = os.getenv("ALIPAY_APP_ID", "").strip()
+ALIPAY_APP_PRIVATE_KEY_FILE = os.getenv("ALIPAY_APP_PRIVATE_KEY_FILE", "").strip()
+ALIPAY_PUBLIC_KEY_FILE = os.getenv("ALIPAY_PUBLIC_KEY_FILE", "").strip()
+ALIPAY_REDIRECT_URI = os.getenv("ALIPAY_REDIRECT_URI", "https://myzhisui.cn/api/auth/alipay/callback").strip()
+# 固定使用应用实际开放的字段，禁止在登录时自动回退另一种身份标识。
+ALIPAY_SUBJECT_FIELD = os.getenv("ALIPAY_SUBJECT_FIELD", "open_id").strip()
 # 口令散列轮数（PBKDF2-SHA256）。机器好可以调高，反之别低于 10 万
 AUTH_PBKDF2_ROUNDS = int(os.getenv("AUTH_PBKDF2_ROUNDS", "200000"))
 
@@ -173,6 +250,10 @@ LEGACY_OWNER = "legacy"
 # ---------- 配额（防止别人用你的界面烧你的额度）----------
 # 每个用户每分钟最多多少次问答 / 建库类写操作；0 = 不限
 RATE_PER_MINUTE = int(os.getenv("RATE_PER_MINUTE", "10"))
+# 每个用户每分钟最多几次「一句话整理」（/api/capture/parse）。
+# 单次要跑一轮 LLM（约 1–3 秒、几毛钱），比聊天贵也比聊天慢：
+# 聊天卡住用户自己会停，整理卡住用户会连按发送。所以单独一档、默认比聊天更紧。
+CAPTURE_PARSE_PER_MINUTE = int(os.getenv("CAPTURE_PARSE_PER_MINUTE", "8"))
 # 每个用户每日 slices（embedding 条数）上限；0 = 不限
 DAILY_EMBED_LIMIT = int(os.getenv("DAILY_EMBED_LIMIT", "1000"))
 # 每个用户每日问答次数上限；0 = 不限
@@ -326,6 +407,17 @@ TOOL_APPROVAL_ENABLED = os.getenv("TOOL_APPROVAL_ENABLED", "1") not in ("0", "fa
 # 这里只在元数据缺失时兜底使用。
 TOOL_OUTPUT_HARD_LIMIT = int(os.getenv("TOOL_OUTPUT_HARD_LIMIT", "8000"))
 
+# ④ 重复调用看门狗：同一工具 + 同一参数第 3 次调用直接拦下。置 0 一键关闭。
+# 2026-11-14 从 dev 并入 main。生效前提是 api/chat.py 的 agent 循环外
+# 套了 tool_guard.guard_scope()（C-001：不套的话 ContextVar 在
+# run_in_executor 的副本里各建一份，计数永远是 1）。
+TOOL_REPEAT_GUARD_ENABLED = os.getenv("TOOL_REPEAT_GUARD_ENABLED", "1") not in (
+    "0",
+    "false",
+    "False",
+)
+
+
 # 混合模式注入对话历史的消息条数上限（跨轮记忆；0=关闭历史注入，退回旧的无记忆行为）。
 # 修复"混合模式每轮失忆"：hybrid 会把最近 N 条历史塞进 ctx.shared["history"]，
 # Agent/Workflow 引擎在拼 prompt 时前置，从而获得多轮上下文。
@@ -471,6 +563,21 @@ ROUTER_FASTPATH_ENABLED = os.getenv("ROUTER_FASTPATH_ENABLED", "1") not in (
     "false",
     "False",
 )
+# ---------- 知识库沉淀与按主题建库（板块 D）----------
+# 总开关：置 0 后 maybe_compress 不再排沉淀任务、「检索无库」也不再提议建库。
+#   与用户偏好（/api/prefs 的 auto_sediment）是**两把锁并联**：任一为关就是关。
+#   线上出问题时的回滚开关，不改代码。
+SEDIMENT_ENABLED = os.getenv("SEDIMENT_ENABLED", "1") not in ("0", "false", "False")
+# 候选的最低 salience：低于它的不进库。默认 0 = 不筛
+#   （extract_candidates 的七类判据已经筛过一轮，再筛容易把"短但是关键"的句子丢掉）。
+SEDIMENT_MIN_SALIENCE = float(os.getenv("SEDIMENT_MIN_SALIENCE", "0"))
+# 每用户「对话沉淀·<主题>」库的数量上限：超了复用最近用过的那个库，
+#   避免长年累月攒出几百个空壳库把 /knowledge 撑爆。
+SEDIMENT_MAX_TOPIC_KBS = int(os.getenv("SEDIMENT_MAX_TOPIC_KBS", "50"))
+# 建库建议的有效期（小时）：过期后 confirm 返回 410。
+PROPOSAL_TTL_HOURS = int(os.getenv("PROPOSAL_TTL_HOURS", "72"))
+# 同会话同来源的建库建议最短间隔（分钟）：否则每问一句都弹一次卡。
+PROPOSAL_COOLDOWN_MIN = int(os.getenv("PROPOSAL_COOLDOWN_MIN", "10"))
 
 # ---------- Prompt 自进化（GEPA 式 · issue #12）----------
 # 总开关：置 0 后 prompt_store.resolve 一律返回内置基线，进化产物不生效
@@ -560,6 +667,85 @@ METRICS_ENABLED = os.getenv("METRICS_ENABLED", "1") not in ("0", "false", "False
 #   当前实现不可利用（验签是硬编码 HS256，不按 alg 分派），这个开关修的是
 #   "将来换成 PyJWT" 那天的迁移风险。置 0 退回不校验 header。
 JWT_HEADER_CHECK = os.getenv("JWT_HEADER_CHECK", "1") not in ("0", "false", "False")
+
+
+# ---------------- Web Push（VAPID） ----------------
+# 公钥下发给前端做 pushManager.subscribe 的 applicationServerKey；私钥只在服务端签名。
+# ★ 换掉这对密钥 = 所有已订阅设备立刻失效（浏览器把订阅绑在 applicationServerKey 上），
+#   而且旧订阅 service worker 里还留着，只能等用户重新授权，别轻易换。
+VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
+VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
+# VAPID 规范要求一个联系方式（mailto: 或 https:），推送服务方出问题时用来找你。
+VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:noreply@myzhisui.cn")
+
+# 总开关。置 0 后 service/push.py 的发送全部空转、/api/push/status 报 unsupported，
+# 但订阅表照常保留——重开时用户不用再授权一次。
+PUSH_ENABLED = os.getenv("PUSH_ENABLED", "1").strip().lower() not in ("0", "false", "no")
+
+# 每日提醒的时刻（北京时间）。选 20:00 的理由：六级任务与打卡都还来得及做完，
+# 再晚（23:30 生成总结时）就只剩「今天没做」的挫败感了。
+PUSH_HOUR = int(os.getenv("PUSH_HOUR", "20"))
+PUSH_MINUTE = int(os.getenv("PUSH_MINUTE", "0"))
+
+# 每人每天最多收几条。现在是 1（一个 job_key 一天一轮），留着是为了
+# 将来加「委托到点提醒」时有个硬闸门，别让人一天被叫三次。
+PUSH_MAX_PER_DAY = int(os.getenv("PUSH_MAX_PER_DAY", "1"))
+
+# 通知的存活时间（秒）。
+# ★★ 必须 > 0，否则 Edge/Windows 上的推送服务（WNS）会直接回 400：
+#    X-WNS-ERROR-DESCRIPTION: Ttl value conflicts with X-WNS-Cache-Policy.
+#    ——它把 TTL=0 解释成"要求 no-cache"，而 VAPID 请求走的是 cache 策略。
+#    这个错误体是空的，只有一个自定义响应头写着原因，非常难查（第一次接必踩）。
+# 取 8 小时：20:00 发的提醒当夜还有效，第二天上午自动作废——
+# 让用户早上看到"六级还剩 2 个任务（昨天）"比不发更糟。
+PUSH_TTL = int(os.getenv("PUSH_TTL", str(8 * 3600)))
+
+
+def push_ready() -> bool:
+    """Web Push 是否具备发送条件（开关 + 密钥齐全）。"""
+    return bool(PUSH_ENABLED and VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY)
+
+
+# ---------------- 邮件通道（SMTP） ----------------
+# 为什么需要它：安卓的 Web Push 底层一律走 Google 的 FCM，国内连不通，
+# 换浏览器不解决（见 `frontend/src/lib/push.ts` 顶部）。日历订阅又在
+# 2026-11-11 删掉了，所以安卓上「提醒」等于只能打开 App 才看得见。
+# 邮件是唯一在「没有 App、没有 GMS、不必点授权」的前提下还能把人叫回来的通道。
+#
+# 语义是**兜底**不是并行：`service/reminder_tick.py` 只在 push 一条都没送出去时
+# 才发信。已经能收到通知的人再收一封邮件只是打扰。
+#
+# 默认值按 QQ 邮箱（smtp.qq.com:465）给 —— 这个项目的使用者最可能有的是它。
+# ★ QQ/163 的「SMTP 密码」是**授权码**，不是登录密码，要去邮箱设置里单独生成。
+#   拿登录密码填进去会得到 535 Authentication failed，而且错误里不会说是这个原因。
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.qq.com").strip()
+SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
+SMTP_USER = os.getenv("SMTP_USER", "").strip()
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
+# 发件人显示名与地址。留空时用 SMTP_USER 自己 —— 多数邮件服务要求
+# From 与登录账号同域，随便写别人的地址会被判成伪造直接退信。
+SMTP_FROM = os.getenv("SMTP_FROM", "").strip() or SMTP_USER
+SMTP_FROM_NAME = os.getenv("SMTP_FROM_NAME", "苞米").strip()
+# ssl = 465 那种一上来就加密；starttls = 587 那种先明文问候再升；none 只给内网自建。
+SMTP_SECURITY = os.getenv("SMTP_SECURITY", "ssl").strip().lower()
+# ★ 必须有超时。smtplib 默认不设超时 = 阻塞到 TCP 自己放弃（最长可达十几分钟），
+#   而 worker 是单线程串行跑 job 的，一个卡住的 SMTP 会把后面所有提醒一起拖死。
+SMTP_TIMEOUT = int(os.getenv("SMTP_TIMEOUT", "12"))
+
+MAIL_ENABLED = os.getenv("MAIL_ENABLED", "1").strip().lower() not in ("0", "false", "no")
+
+# 邮件正文里要带一个能点开的链接，所以需要一个不带尾斜杠的站点地址。
+# 不从请求头推：worker 里没有请求上下文，而且 Host 头是客户端给的，不能信。
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "https://myzhisui.cn").strip().rstrip("/")
+
+# 账号安全验证码邮件（注册验证 / 安全邮箱绑定 / 密码找回），复用上面的 SMTP 配置。
+# 默认关闭；发布时需显式迁移验证码表（见 docs/email-verification-feature.md）并配置环境后再启用。
+SECURITY_EMAIL_ENABLED = os.getenv("SECURITY_EMAIL_ENABLED", "0").strip().lower() in ("1", "true", "yes")
+
+
+def mail_ready() -> bool:
+    """邮件通道是否具备发送条件。缺一项就当没配，界面上直说而不是让人白填地址。"""
+    return bool(MAIL_ENABLED and SMTP_HOST and SMTP_USER and SMTP_PASSWORD and SMTP_FROM)
 
 
 def validate() -> list[str]:

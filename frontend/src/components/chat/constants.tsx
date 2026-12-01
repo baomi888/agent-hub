@@ -7,12 +7,64 @@ import type { CornIconName } from "@/components/CornIcon";
 // 输入区上方的两枚开关（检索 / 智能联网）直接表达。留在这里只会让
 // 「哪些地方还在讲四档」变得看不出来。
 
-// 首屏示例：三条都是「现在就能点、点了就有结果」的问题，
-// 反映当前主力能力（资料库 / 场景化写作 / 出题），不再强调旧的四类工具
-export const EXAMPLES: { hint: string; q: string }[] = [
-  { hint: "理资料", q: "帮我把这份笔记整理成知识卡片" },
-  { hint: "写论文", q: "给我搭一个论文的三级提纲" },
-  { hint: "出题目", q: "根据课程笔记，给我出 3 道自测题" },
+// 单次对话附件上限，与 api/chat.py 的 MAX_CHAT_FILES 对齐。
+// 管理员不受这个数约束：页面层按 me.is_admin 传 undefined 表示不限。
+export const MAX_ATTACHMENTS = 9;
+
+// ============ 首屏主操作区：两组、六个「真去一个地方」的入口 ============
+//
+// ★ 2026-11-15 重排（用户要求）。删掉的是两样东西：
+//   ① 一行的四个小胶囊（公开知识库 / 上传资料建库 / 让它去研究 / 工具集）
+//   ② 三张示例卡（理资料 / 写论文 / 出题目）
+//   主线从 3 项扩到 6 项：每日委托 / 每日总结 / 打卡记录 + 论坛 / 公开知识库 / 待办。
+//
+// 为什么删示例卡：那三张卡把「一句话就能问」演示了一遍，但点下去是**填进输入框**，
+// 不是去一个地方 —— 和另外六项是两种东西，摆在一起会让人以为它们同级。
+// 想演示"能问什么"，用户直接打字比点一张卡更省事。
+//
+// 分组：组一「每天」= 知穗替你做（这是知穗区别于通用助手的地方）；
+//       组二「常去」= 你自己去翻（待办是自己排的，另两个是别人的内容）。
+// ★ 两组各 3 项，是**排版前提**：三端都正好 3 列 × 2 行，没有空格子。
+//   加第 7 项之前先想清楚它落在哪一组、那一组还剩几格 —— 否则又会出现
+//   「最后一行孤零零一个」的老问题（侧栏这次刚修过同一个毛病）。
+export type HomeAction = {
+  href: string;
+  label: string;
+  /** 说明只写用途、不超过 9 字（约 108px）；超了桌面三列时会被截断 */
+  hint: string;
+  /** CornIcon 的双色插画名（不是 NavIcon 的线性名） */
+  icon: CornIconName;
+};
+
+export const HOME_GROUPS: {
+  key: "daily" | "visit";
+  title: string;
+  items: HomeAction[];
+}[] = [
+  {
+    key: "daily",
+    title: "让知穗每天做点什么",
+    items: [
+      { href: "/delegate", label: "每日委托", hint: "定好时间，知穗去做", icon: "clock" },
+      { href: "/report", label: "每日总结", hint: "把今日问答压成结论", icon: "calendar" },
+      { href: "/checkin", label: "打卡记录", hint: "把学到的分享出去", icon: "star" },
+    ],
+  },
+  {
+    key: "visit",
+    title: "常去的地方",
+    items: [
+      // 待办原本只在侧栏/「更多」里，用户要它进主操作区 —— 它确实是每天要看的。
+      { href: "/reminders", label: "待办", hint: "今天要做什么", icon: "task" },
+      // 「公开知识库」= /library 那个广场（用户 2026-11-15 定的名，第 14 批改）：
+      // 上一批我按内部命名纪律落了「公开资料库」，用户明确要求改回「公开知识库」，
+      // 于是纪律本身改成"私人的叫资料库、广场叫公开知识库"，两词指两个东西，
+      // 不再互相顶（见 `tests/test_naming_consistency.py` 的 `_ALLOWED_LIBRARY`）。
+      // 左栏按钮、广场 h1、面包屑、右侧资料库面板的绑定提示同步改成同一个词。
+      { href: "/library", label: "公开知识库", hint: "挑一个库，直接问", icon: "store" },
+      { href: "/forum", label: "论坛", hint: "看看别人在问什么", icon: "forum" },
+    ],
+  },
 ];
 
 // 校园工具集入口（新版 React 实现，路由 /tools，免登录）。
@@ -23,48 +75,13 @@ export const EXAMPLES: { hint: string; q: string }[] = [
 // 见 campus/logic/gpa.ts 的算法对照注释；next.config.ts 里 /tools.html 已 301 到 /tools。
 export const TOOLS_URL = "/tools";
 
-// 首屏入口（10-14 重排为「主次两层」）。
-//
-// 为什么拆两层：原来是一个四宫格（模板广场 / 校园工具集 / 上传建库 / 让它去研究），
-// 四件平级 —— 但其中三件是**一次性动作**，而「每日委托 / 每日总结 / 打卡」才是
-// 知穗区别于通用助手的部分（持续陪着你，而不是答完就走）。平级摆在一起，
-// 差异化功能反而没有存在感。所以：
-//   主线 = 三个持续陪伴功能（各自是独立页面，用 Link 跳）
-//   辅路 = 三个一次性动作（留在首屏，但缩小成一行）
-export const PRIMARY_ENTRIES: {
-  href: string;
-  label: string;
-  hint: string;
-  icon: CornIconName;
-}[] = [
-  // ★ 说明文字控制在 9 字以内（约 108px）。桌面三列时单卡 217px，
-  //   44px 图标 + 两侧 13px 内边距 + 箭头之后只剩约 118px 给文字，
-  //   10 字（120px）就会折行并把「知穗」「问答」这类词拆到两行。
-  { href: "/delegate", label: "每日委托", hint: "定好时间，知穗去做", icon: "clock" },
-  { href: "/report", label: "每日总结", hint: "把今日问答压成结论", icon: "calendar" },
-  { href: "/checkin", label: "打卡记录", hint: "把学到的分享出去", icon: "star" },
-];
-
-// 辅路动作。tools → 开校园工具集静态页、upload → 开资料库上传、
-// research → 预填研究引导（由 ChatArea 的 handleIntroEntry 接管）
-export const SECONDARY_ENTRIES: {
-  key: "template" | "tools" | "upload" | "research";
-  label: string;
-  icon: CornIconName;
-}[] = [
-  { key: "template", label: "模板广场", icon: "store" },
-  { key: "upload", label: "上传资料建库", icon: "notes" },
-  { key: "research", label: "让它去研究", icon: "bulb" },
-  { key: "tools", label: "校园工具集", icon: "tools" },
-];
-
 // 场景快选（SCENARIO_STARTERS）已随「场景选择撤出主界面」删除（10-14 晚）：
-// 场景化入口统一走模板广场，工作台不再摆场景选择器。
+// 场景化入口统一走公开知识库广场，工作台不再摆场景选择器。
 
 // ============ 工具调用：名称 → 中文标签 + 图标 ============
 export const TOOL_META: Record<string, { label: string; icon: ReactNode }> = {
   kb_search: {
-    label: "知识库检索",
+    label: "资料库检索",
     icon: (
       <svg viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <circle cx="11" cy="11" r="7" />

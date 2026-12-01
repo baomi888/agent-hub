@@ -132,10 +132,36 @@
 /* 窄屏：左栏也变浮层抽屉，主区几乎占满 */
 @media (max-width: 899px) {
   main.workbench-main {
-    margin: 8px;
-    height: calc(100vh - 16px);
-    height: calc(100dvh - 16px);
-    border-radius: var(--radius-md);
+    /* 与 base.css 同一套：只让安全区，不再留卡片外边距（第九批起纸贴边） */
+    margin: var(--app-safe-top) 0 0;
+    /* ★ 2026-11-16：首页恢复底部 tab，高度必须**减掉它**。
+       不减的表现是底部空出一条 50px 的白边（比被压住还难看），
+       这是 11-13 撤 tab 那轮踩过的同一个坑，方向反过来而已。
+       ★ 减两项：--tabbar-h（3+44+3 的条身）与 env(safe-area-inset-bottom)
+         （导航自己让出的 home 条）。只减一项的话，iPhone 上会多出 34px。
+       ★ 高度写在 fx.css 而不是 base.css —— fx.css 加载在后，整条覆盖。
+       ★ tests/test_console_nav.py 钉住「挂组件」与「扣高度」这一对，
+         只改一处会直接变红。 */
+    height: calc(100vh - var(--app-safe-top) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
+    height: calc(100dvh - var(--app-safe-top) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+  }
+
+  /* ★★ 2026-11-30 修「PWA 底部留白太大」（用户截图）：
+     底栏**收起**态下 --tabbar-h 被改写成 `手柄 + 安全区 + vv`
+     （见 console.css 的 html[data-tabbar="collapsed"] 块），
+     它**已经包含** env(safe-area-inset-bottom)。
+     而上面的高度公式是按「--tabbar-h 不含安全区」写的，会再减一次：
+
+       iPhone 14 Pro：852 − 59(状态栏) − 58(手柄+安全区) − 34(安全区又一遍)
+                     = 701 → main 底边停在 760，底部凭空空出 92px，
+       表现就是用户截图里输入框下面那一大片空白。
+
+     所以收起态单独重写：安全区只在 --tabbar-h 里出现一次。
+     展开态（--tabbar-h = 50px，不含安全区）继续走上面的公式，语义不变。 */
+  html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) main.workbench-main {
+    height: calc(100vh - var(--app-safe-top) - var(--tabbar-h));
+    height: calc(100dvh - var(--app-safe-top) - var(--tabbar-h));
   }
   .side-left {
     position: fixed;
@@ -146,12 +172,20 @@
     z-index: 70;
     width: 264px;
     max-width: 84vw;
+    /* z-index 70 vs 底栏的 40：抽屉必须压住底栏（2026-11-16）。
+       注意这一条只有在**同一个层叠上下文**里才成立 —— main.workbench-main
+       自己就是上下文（z-index:1），所以底栏也得挂在 main 里面，否则 70 会被
+       整棵树一起压在底栏之下。改动前实测：抽屉底部 elementFromPoint 命中
+       .tabbar-item，抽屉最下面 73px 被切。守卫见 tests/test_console_nav.py。 */
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-lg);
     transform: translateX(calc(-100% - 24px));
     transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     box-shadow: 12px 0 32px rgba(0, 0, 0, 0.3);
     overscroll-behavior: contain;
+    /* ★ 左滑关抽屉（2026-11-23）：把横向手势留给 JS。
+       不写这条，浏览器可能把斜向拖动当滚动消费掉，抽屉拖不动。 */
+    touch-action: pan-y;
   }
   .side-left.open {
     transform: translateX(0);
@@ -159,10 +193,40 @@
   .side-left::after {
     border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
   }
-  /* 窄屏收紧版面留白，避免内容被挤成一条 */
-  .book-spine {
-    background-image: var(--noise);
-    background-size: 180px 180px;
+  /* ★ 放不下时不许把按钮压扁（2026-11-16）。
+     侧栏是 flex 列，子项默认 flex-shrink:1 —— 实测 320×640 时「公开知识库」
+     被压成 2px（只剩一条金边）、会话列表 0 高；360×780 也只到 29px。
+     改成：固定块保持原高，会话列表吃剩余空间（最少 96px、自己滚），
+     再不够就让整条抽屉滚 —— 这与底栏无关，是侧栏自己的 flex 账。 */
+  .side-left {
+    overflow-y: auto;
+  }
+  .side-left > * {
+    flex-shrink: 0;
+  }
+  .side-left > nav[aria-label="会话列表"] {
+    flex: 1 1 auto;
+    min-height: 96px;
+  }
+  /* ★ 第九批删掉了这里原有的
+       .book-spine { background-image: var(--noise); background-size: 180px 180px; }
+     它是历史遗留：纸面已经由 main.workbench-main 铺满整屏，窄屏再给书脊叠一层
+     噪点就成了"两层纹理"，密度翻倍、显脏，而且只在 ≤899 出现 —— 桌面永远看不出来。
+     线上探针就是在这儿抓到 390/768 的 .book-spine 仍有 background-image，
+     而 1440 是 none。 */
+}
+
+/* ★ 2026-11-16：底栏的断点是 ≤900（console.css 的整块手机外壳，含 tab-sheet、
+   页面留白那一整套），而窄屏布局切换是 ≤899 —— 两者差 1px。正好 900 宽时
+   （桌面窗口拖到 900，或 900 宽的 webview）底栏出现、高度却没让：
+   实测 main 底边 900 / 底栏顶边 849，输入区被压住 51px。
+   这里只补高度，**不动布局切换**：把上面那个 899 块改成 900 会让侧栏在 900
+   变成抽屉，而 JS 的 viewport 判据（page.tsx getViewport）仍算 medium、
+   不渲染汉堡键 —— 抽屉永远打不开，比压住更糟。 */
+@media (min-width: 900px) and (max-width: 900px) {
+  main.workbench-main {
+    height: calc(100vh - var(--app-safe-top) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
+    height: calc(100dvh - var(--app-safe-top) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -179,7 +243,7 @@
 .skel-line {
   display: block;
   height: 9px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--bg-subtle);
   animation: skelPulse 1.4s ease-in-out infinite;
 }
@@ -204,7 +268,7 @@
   display: inline-block;
   margin-left: 8px;
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--line-strong);
   background: var(--bg-subtle);
   color: var(--text-3);
@@ -224,7 +288,7 @@
   align-items: center;
   gap: var(--space-6);
   padding: 6px 14px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--line-strong);
   background: var(--panel);
   color: var(--text-1);

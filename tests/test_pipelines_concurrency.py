@@ -13,16 +13,19 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import pytest  # noqa: E402
+
 from core import config  # noqa: E402
 from kb import pipelines  # noqa: E402
 
 _TMP = tempfile.mkdtemp(prefix="kb_conc_")
 _OLD_ROOT = config.PROJECT_ROOT
-
-# 把落盘位置挪到临时目录，别污染真实的 data/kb_files.json
-config.PROJECT_ROOT = _TMP
 os.makedirs(os.path.join(_TMP, "data"), exist_ok=True)
 
+# ★ 落盘位置**不能**在导入时就改掉：pytest 会把整个 tests/ 收进同一个进程，
+#   导入期的全局改动没有还原点，后面所有用例都在临时目录里跑，
+#   而那些用例自己并不知道。改成 fixture 里逐条改（见文件末尾 `_pytest_isolate`）；
+#   从本文件直接 python 运行时由 main() 负责。
 FAILED: list[str] = []
 
 
@@ -166,18 +169,33 @@ def test_4_old_file_survives() -> None:
     """一直写不进去时，旧文件必须原样保留——不能变成截断的 JSON。
 
     这是原子写最关键的兜底：宁可丢一次登记，也不能让整个清单读不出来。
+
+    ★ 制造"写不进去"不能靠"开一个读句柄占住目标文件"：那只有 Windows 成立
+      （CPython 在 Windows 上不含 FILE_SHARE_DELETE，os.replace 撞见被打开的
+      目标就 PermissionError），Linux 上 replace 照样成功 —— 断言于是变成
+      "我以为它写失败了，其实写成功了"，本地绿、CI（ubuntu）红。
+      这里改成把**替换那一步**打成抛错，两边测的是同一件事：
+      `_atomic_write_json` 的后半段失败时，旧文件是否原封不动。
     """
     print("\n[4] 持续占用下旧文件完好")
     kb = _own("blocked_kb")
     p = pipelines._files_path()
     pipelines.add_file_records(OWNER, kb, [{"name": "keep.txt", "chunks": 1, "added_at": 0}])
-    good = open(p, encoding="utf-8").read()
+    with open(p, encoding="utf-8") as f:
+        good = f.read()
 
-    blocker = open(p, encoding="utf-8")
+    real_replace = pipelines._replace_with_retry
+
+    def _always_busy(tmp: str, path: str) -> None:
+        raise PermissionError("目标文件被占用（测试注入）")
+
+    # 直接改模块属性而不是 monkeypatch fixture：本文件同时是脚本式自测
+    # （main() 里无参直调），fixture 只在 pytest 下生效。
+    pipelines._replace_with_retry = _always_busy
     try:
         pipelines.add_file_records(OWNER, kb, [{"name": "lost.txt", "chunks": 1, "added_at": 0}])
     finally:
-        blocker.close()
+        pipelines._replace_with_retry = real_replace
 
     with open(p, encoding="utf-8") as f:
         after = f.read()
@@ -242,8 +260,26 @@ def test_6_reentrant() -> None:
     check(done.is_set(), "持 _REGISTRY_LOCK 时再调 add_file_records 未死锁")
 
 
+@pytest.fixture(autouse=True)
+def _pytest_isolate(monkeypatch):
+    """pytest 下补两件 main() 本来会做的事。
+
+    1. 把落盘位置指到临时目录（导入期不再改全局）；
+    2. **把 check() 记下的失败转成断言**。`check()` 只 print 不抛异常，
+       于是这 6 条用例在 pytest 里从来没红过 —— 全量跑"全绿"里有一部分是假的。
+       断言失败不阻断其它用例：每条各查自己的增量。
+    """
+    monkeypatch.setattr(config, "PROJECT_ROOT", _TMP)
+    before = len(FAILED)
+    yield
+    new = FAILED[before:]
+    if new:
+        raise AssertionError("；".join(new))
+
+
 def main() -> int:
     print(f"临时目录：{_TMP}")
+    config.PROJECT_ROOT = _TMP  # 直接 python 运行时由这里负责隔离
     try:
         test_1_concurrent_records()
         test_2_never_read_partial()

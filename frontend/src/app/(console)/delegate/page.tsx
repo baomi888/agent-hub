@@ -3,7 +3,10 @@
 // P4 · 每日委托
 //
 // 页面任务：让「知穗主动来找你」这件事**可配置、可预期、可追溯**。
-//   · 可配置 —— 右侧表单常驻（不弹窗、不遮挡列表），左宽右窄
+//   · 可配置 —— 点「新建委托」弹窗出表单（2026-11-19 改：原来表单常驻页面，
+//     手机上一进视口就在屏幕底钉一条 fixed 动作条，深色+阴影看着像坏了的黑条；
+//     表单约 1000px 高，常驻还把「我的委托」挤到一屏之外）。弹窗用 DialogShell，
+//     关掉后页面只剩列表，干净。
 //   · 可预期 —— 每条都写清「什么时候触发」和「下次什么时候」
 //   · 可追溯 —— 执行历史按 trigger 区分定时 / 手动，排查「今天为什么没收到」看这一列
 //
@@ -13,6 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageShell from "@/components/console/PageShell";
 import CornIcon from "@/components/CornIcon";
+import DialogShell from "@/components/settings/DialogShell";
 import { Callout, Field, NotReady, Seg, SkeletonLines, Switch, ToastHost } from "@/components/console/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -32,6 +36,8 @@ import type {
 
 /** 启用中的委托上限。写在页面上，别让用户撞到 400 才知道 */
 const MAX_ACTIVE = 5;
+/** 执行历史默认露几条：再多的收进「查看全部」（2026-11-17） */
+const HIST_PEEK = 3;
 const TZ = "Asia/Shanghai";
 
 const KIND_OPTIONS: { value: DelegateKind; label: string }[] = [
@@ -150,31 +156,21 @@ export default function DelegatePage() {
   const [sessions, setSessions] = useState<Conversation[]>([]);
   const [kbs, setKbs] = useState<KbInfo[]>([]);
   const [form, setForm] = useState<FormState>(BLANK_FORM);
+  /** 表单弹窗是否打开。form 本身不能当开关：编辑和新建都用同一个 form 对象，
+   *  关掉弹窗后 form 里还留着上次的值（下次新建会 setForm(BLANK_FORM) 覆盖），
+   *  但「是否显示」必须是独立的一位状态。 */
+  const [formOpen, setFormOpen] = useState(false);
   const [preview, setPreview] = useState<{ name: string; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const formRef = useRef<HTMLDivElement>(null);
+  /** 执行历史是否展开成全量（默认只看最近 HIST_PEEK 条） */
+  const [histOpen, setHistOpen] = useState(false);
 
-  /* 「创建/保存」条：手机端表单约 1000px 高，提交按钮要一直挂在屏幕底部。
-     但只在**表单进入视口时**挂 —— 否则用户在看委托列表，屏幕底下永远压着一个
-     「创建」按钮，既突兀又挡住列表最后一条。
-
-     ★ 这里不能用 position: sticky 代替。sticky 只对「已经滚过视口底边」的元素生效，
-       元素还在视口下方时不会被提前拉上来（10-30 实测：滚到「生成指令」那一屏，
-       动作条 bottom 仍停在 736，视口 844）。 */
-  const [formInView, setFormInView] = useState(false);
-  useEffect(() => {
-    const el = formRef.current;
-    const root = document.querySelector(".console-scroll");
-    if (!el || !root || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(
-      ([entry]) => setFormInView(entry.isIntersecting),
-      // root 必须是真正的滚动容器（.console-scroll），默认 viewport 在这里永远为真
-      { root, threshold: 0.05 }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-    // list.state：表单要等列表加载完才渲染，首帧 formRef 还是 null
-  }, [list.state]);
+  /** 打开表单：新建传 BLANK_FORM、编辑传 toForm(d)、示例预填传算好的对象。
+   *  统一走这里，避免某处只 setForm 忘了 setFormOpen（点了没反应的老毛病）。 */
+  const openForm = useCallback((next: FormState) => {
+    setForm(next);
+    setFormOpen(true);
+  }, []);
 
   /* ---- 首次进委托页的一次性提示 ----
      用户 B 的原话：「创建委托需要先创建一个对话，我找了一分钟左右才知道这个创建对话
@@ -186,6 +182,11 @@ export default function DelegatePage() {
   useEffect(() => {
     if (!tipKey) return;
     try {
+      // 从 localStorage 恢复状态：渲染期读浏览器存储在 SSR 下必炸，
+      // 「effect 里读完同步 setState」是 React 认可的恢复姿势（见 React 文档
+      // You Might Not Need an Effect · 初值来自外部存储的例外）。规则这条拦的是
+      // 误用，这里不是。
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (!localStorage.getItem(tipKey)) setTip(true);
     } catch {
       /* 隐私模式：读不到就当没看过，提示多出现几次不算问题 */
@@ -275,14 +276,13 @@ export default function DelegatePage() {
     const from = preset.from ?? "模板";
     const instruction = preset.instruction;
     window.setTimeout(() => {
-      setForm((f) => ({ ...f, name: from.slice(0, 32), instruction }));
+      openForm({ ...BLANK_FORM, name: from.slice(0, 32), instruction });
       // URL 上的 ?new=1 用完就清：刷新页面不该再预填一次
       window.history.replaceState(null, "", "/delegate");
-      // 表单在右侧常驻但位置靠下，不滚过去用户会以为"点了没反应"
-      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      // 表单改弹窗后不用滚页面 —— openForm 已经把弹窗打开了
       showToast("info", `已按「${from}」填好指令，确认频率后保存`);
     }, 0);
-  }, [showToast]);
+  }, [openForm, showToast]);
 
   // 预览浮层的 Esc 关闭 + 焦点归还。
   //
@@ -311,10 +311,25 @@ export default function DelegatePage() {
 
   // 后端没上线时用演示数据顶住版面，但界面上会挂「演示数据」标记
   const isDemo = list.state === "absent";
-  const items = list.state === "ready" ? list.data : isDemo ? DEMO_DELEGATES : [];
-  const runItems = runs.state === "ready" ? runs.data : isDemo ? DEMO_RUNS : [];
+  // useMemo 包住：条件分支会换数组引用，不包的话下面四个 useMemo 的依赖
+  // 每次渲染都在变，缓存等于没有（lint: exhaustive-deps「conditional」警告）。
+  const items = useMemo(
+    () => (list.state === "ready" ? list.data : isDemo ? DEMO_DELEGATES : []),
+    // 依赖整个 state 对象（useState 持有、引用稳定）：ProbeState 是判别联合，
+    // 在 deps 里无条件取 .data 过不了类型检查（data 只在 ready 分支存在）。
+    [list, isDemo]
+  );
+  const runItems = useMemo(
+    () => (runs.state === "ready" ? runs.data : isDemo ? DEMO_RUNS : []),
+    [runs, isDemo]
+  );
 
   const activeCount = useMemo(() => items.filter((d) => d.enabled).length, [items]);
+
+  /* 执行历史的一行汇总。原来这块只列时间，用户得自己数有多少次失败；
+     改成「近 N 次 · 成功 X · 失败 Y」之后，那 50 行可以放心折叠。 */
+  const runOk = runItems.filter((r) => r.status === "succeeded").length;
+  const runBad = runItems.filter((r) => r.status === "failed").length;
 
   /* 执行历史只对管理员整块展开：普通用户要的不是「第 37 次执行的 tokens_out」，
      而是「它上次到底跑没跑成」—— 那一句已经并进每条委托的行内（见 .dele-last）。
@@ -440,6 +455,7 @@ export default function DelegatePage() {
         showToast("success", `已创建「${form.name.trim()}」`);
       }
       setForm(BLANK_FORM);
+      setFormOpen(false);
       // 能成功建成一条，说明他早就过了"要不要先建对话"这道坎，这条提示不用再出现
       dismissTip();
       loadList();
@@ -474,7 +490,10 @@ export default function DelegatePage() {
     try {
       await api.delegate.remove(d.id);
       showToast("info", "已删除");
-      if (form.id === d.id) setForm(BLANK_FORM);
+      if (form.id === d.id) {
+        setForm(BLANK_FORM);
+        setFormOpen(false);
+      }
       loadList();
     } catch (e) {
       showToast("error", e instanceof Error ? e.message : "删除失败");
@@ -485,6 +504,11 @@ export default function DelegatePage() {
 
   /** dryRun=true 只生成不投递；false 才是真的发到会话里 */
   const doRun = async (d: Delegate, dryRun: boolean) => {
+    if (dryRun) {
+      // 预览浮层 z60，DialogShell 的遮罩 portal 到 body、z97 —— 两个同时开会把
+      // 预览压在弹窗底下。预览时先关表单弹窗，看完再点编辑继续改。
+      setFormOpen(false);
+    }
     if (demoGuard(dryRun ? "预览" : "立即执行")) {
       setPreview({
         name: d.name,
@@ -513,26 +537,17 @@ export default function DelegatePage() {
 
   return (
     <PageShell
-      eyebrow="自动替你干活"
       title="每日委托"
-      sub={
-        <>
-          {/* ★ 这里必须手动分两行：原来是一整句「…打招呼。触发后内容会替你存下来…」，
-              浏览器把它断成了「触 / 发后内容」—— 凭空造出一个不存在的词「发后」，
-              读起来像病句（1440 和 390 宽下都断在同一个地方）。
-              中文断行位置由宽度决定，写文案无法规避，只能把断点搬到句号上。
-              两行各 21 字，360px 容器里都放得下，窄屏也不会再拆到词中间。 */}
-          让知穗在固定时间替你复盘、提醒、打招呼。
-          <br />
-          写下的内容<b>会替你存下来</b>，你随时能翻回去看。
-        </>
-      }
+      // 页头说明整句退场（2026-11-17）：「让知穗在固定时间替你复盘…」原来占两行。
+      // 说的是这一页能干什么，而列表里每条委托自己就写着"每天 21:00 · 下次 …"。
+      // 宽度：单列页面，980 是「两列表单 + 一行委托卡」都还读得下去的上限。
+      width={980}
       actions={
         <>
           <span className="ctag">
             启用中 <b style={{ fontWeight: 700, marginLeft: 3 }}>{activeCount}</b> / {MAX_ACTIVE}
           </span>
-          <button type="button" className="btn btn-primary" onClick={() => setForm(BLANK_FORM)}>
+          <button type="button" className="btn btn-primary" onClick={() => openForm(BLANK_FORM)}>
             <CornIcon name="plus" />
             新建委托
           </button>
@@ -581,8 +596,9 @@ export default function DelegatePage() {
             </div>
           )}
 
-          <div className="grid2">
-            {/* ============ 左：委托列表 + 执行历史 ============ */}
+          {/* 2026-11-17：两栏收成一条纵列 —— 我的委托 → 新建委托 → 执行历史。
+              手机上原来执行历史（最多 50 行）夹在中间，把新建表单推到了三四屏之外。 */}
+          <div className="del-page">
             <div>
               <p className="sec-label">
                 我的委托{isDemo && <span className="ctag warn" style={{ marginLeft: 6 }}>演示数据</span>}
@@ -605,7 +621,7 @@ export default function DelegatePage() {
                       className="btn btn-ghost btn-sm"
                       style={{ marginTop: 12 }}
                       onClick={() =>
-                        setForm({
+                        openForm({
                           ...BLANK_FORM,
                           name: "每日学习复盘",
                           kind: "review",
@@ -737,7 +753,7 @@ export default function DelegatePage() {
                             className="icon-btn"
                             title="编辑"
                             aria-label={`编辑 ${d.name}`}
-                            onClick={() => setForm(toForm(d))}
+                            onClick={() => openForm(toForm(d))}
                           >
                             <CornIcon name="pencil" />
                           </button>
@@ -749,269 +765,305 @@ export default function DelegatePage() {
                 )}
               </div>
 
+              {/* ============ 新建 / 编辑表单：弹窗（2026-11-19）============
+                  表单不再常驻页面：原来 1000px 的字段把列表挤出首屏，还在手机底部
+                  钉一条 fixed 动作条（就是用户看到的"黑条+按钮"）。现在点「新建委托」
+                  或列表里的「编辑」才弹出来，关掉后页面只剩列表和历史。 */}
+              {formOpen && (
+                <DialogShell
+                  open={formOpen}
+                  wide
+                  title={editing ? "编辑委托" : "新建委托"}
+                  desc="写清楚知穗每次要做什么、什么时候做。名字建好后不能改。"
+                  busy={busy === "submit"}
+                  onClose={() => setFormOpen(false)}
+                  footer={
+                    <div className="del-dlg-foot">
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        disabled={busy === "submit"}
+                        onClick={() => setFormOpen(false)}
+                      >
+                        取消
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={busy === "submit"}
+                        onClick={() => void submit()}
+                      >
+                        <CornIcon name="check" />
+                        {editing ? "保存" : "创建"}
+                      </button>
+                    </div>
+                  }
+                >
+                <div className="del-form-grid">
+                  <Field className="wide" label="名称（3–32 字，建后不可改）">
+                    <input
+                      className="input"
+                      value={form.name}
+                      maxLength={32}
+                      disabled={editing}
+                      placeholder="例如：每日学习复盘"
+                      onChange={(e) => patch({ name: e.target.value })}
+                    />
+                  </Field>
+
+                  <div className="field">
+                    <span className="f">类型</span>
+                    <Seg
+                      ariaLabel="委托类型"
+                      options={KIND_OPTIONS}
+                      value={form.kind}
+                      onChange={(v) => patch({ kind: v })}
+                    />
+                  </div>
+
+                  <div className="field">
+                    <span className="f">频率</span>
+                    <Seg
+                      ariaLabel="触发频率"
+                      options={FREQ_OPTIONS}
+                      value={form.freq}
+                      onChange={(v) => patch({ freq: v })}
+                      stretch
+                    />
+                  </div>
+
+                  {form.freq === "interval" ? (
+                    <Field label="每多少分钟一次" hint="最小 60 分钟（1 小时），最多 1440">
+                      <input
+                        className="input"
+                        type="number"
+                        min={60}
+                        max={1440}
+                        value={form.everyMinutes}
+                        onChange={(e) => patch({ everyMinutes: Number(e.target.value) || 60 })}
+                      />
+                    </Field>
+                  ) : (
+                    <div className="row field wide">
+                      <div style={{ flex: 1 }}>
+                        <Field label="触发时间">
+                          <input
+                            className="input"
+                            type="time"
+                            value={form.at}
+                            onChange={(e) => patch({ at: e.target.value })}
+                          />
+                        </Field>
+                      </div>
+                      <div style={{ flex: 1 }}>
+                        <Field label="时区" hint="当前只支持一个时区">
+                          <input className="input" value={TZ} disabled />
+                        </Field>
+                      </div>
+                    </div>
+                  )}
+
+                  {form.freq === "weekly" && (
+                    <div className="field">
+                      <span className="f">星期几</span>
+                      <Seg
+                        ariaLabel="星期几"
+                        options={WEEKDAYS.map((w, i) => ({ value: String(i), label: w }))}
+                        value={String(form.weekday)}
+                        onChange={(v) => patch({ weekday: Number(v) })}
+                        stretch
+                      />
+                    </div>
+                  )}
+
+                  <Field label="结果放在哪" hint="不选就放默认位置">
+                    <select
+                      className="input"
+                      value={form.sessionId}
+                      onChange={(e) => patch({ sessionId: e.target.value })}
+                    >
+                      <option value="">默认位置（不用选）</option>
+                      {sessions.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.title}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+
+                  <Field label="绑定资料库（可选）" hint="绑了之后生成时只参考这个库">
+                    <select
+                      className="input"
+                      value={form.kbId}
+                      onChange={(e) => patch({ kbId: e.target.value })}
+                    >
+                      <option value="">不绑定</option>
+                      {kbs.map((k) => (
+                        <option key={k.kb_id} value={k.kb_id}>
+                          {k.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+
+                  <Field className="wide" label="生成指令" hint="知穗每次要照做的事，写得越具体结果越稳">
+                    <textarea
+                      className="input"
+                      value={form.instruction}
+                      maxLength={1000}
+                      placeholder="例如：根据我今天的学习产出给一段复盘，先说掌握了什么，再指出一个最该补的漏洞。"
+                      onChange={(e) => patch({ instruction: e.target.value })}
+                    />
+                  </Field>
+
+                  <div className="row field wide">
+                    <div style={{ flex: 1 }}>
+                      <Field label="语气">
+                        <select
+                          className="input"
+                          value={form.tone}
+                          onChange={(e) => patch({ tone: e.target.value })}
+                        >
+                          <option value="neutral">中性</option>
+                          <option value="warm">温和</option>
+                          <option value="strict">严格</option>
+                        </select>
+                      </Field>
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <Field label="长度上限（字）">
+                        <input
+                          className="input"
+                          type="number"
+                          min={200}
+                          max={2000}
+                          step={50}
+                          value={form.maxChars}
+                          onChange={(e) => patch({ maxChars: Number(e.target.value) || 600 })}
+                        />
+                      </Field>
+                    </div>
+                  </div>
+
+                  <div
+                    className="field wide"
+                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}
+                  >
+                    <span style={{ fontSize: "var(--fs-sm)", color: "var(--text-2)" }}>
+                      {editing ? "启用这条委托" : "创建后立即启用"}
+                    </span>
+                    <Switch
+                      checked={form.enabled}
+                      label="启用"
+                      onChange={(v) => patch({ enabled: v })}
+                    />
+                  </div>
+
+                  {/* 预览与删除：从行内挪到编辑面板里。
+                      行内只留「开关 + 立即执行」两件事（任务型布局），
+                      预览是「配置时验证」的动作、删除是不可逆的破坏性动作，
+                      两者都属于「打开这一条再动手」，摆在列表上每行重复一遍只是噪音。 */}
+                  {editing && editingItem && (
+                    <div className="form-tools wide">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={busy === `run-${editingItem.id}`}
+                        onClick={() => void doRun(editingItem, true)}
+                      >
+                        先预览一次
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        disabled={busy === `del-${editingItem.id}`}
+                        onClick={() => void doRemove(editingItem)}
+                      >
+                        <CornIcon name="trash" />
+                        删除这条
+                      </button>
+                    </div>
+                  )}
+                  {editing && (
+                    <p className="hint wide" style={{ marginTop: 8 }}>
+                      「先预览一次」只生成内容给你看一遍，不会发到会话里，也不会改下次触发时间。
+                    </p>
+                  )}
+
+                  <p className="hint wide">
+                    启用中的委托上限 {MAX_ACTIVE} 条；名字撞上已有的会自动提醒你换一个。
+                  </p>
+                
+                
+                </div>
+                </DialogShell>
+              )}
+
               {/* ---- 执行历史：只给管理员 ----
                   普通用户要的是「它上次跑成没有」，那一句已经并进每条委托的行内；
-                  整张表的价值在排障（哪次定时、耗时多少、烧了多少 token），
-                  普通人翻到这里只会多一个「这跟我有什么关系」。
-                  「预览只生成内容」那句说明也一起搬进了编辑面板 —— 它讲的是
-                  预览按钮的行为，放在按钮旁边才有人看。 */}
+                  整张表的价值在排障（哪次定时、耗时多少、烧了多少 token）。
+
+                  ★ 2026-11-17 换了显示方式：默认只露最近 3 条 + 一行汇总，
+                    其余收进「查看全部」。原来最多 50 条平铺，一条 40px，
+                    光这一块就 2000px —— 手机上要划六屏才到底，
+                    而每天真正要看的是「最近跑成没有」这 3 条。 */}
               {isAdmin && (
                 <>
-                  <p className="sec-label" style={{ marginTop: 22 }}>
+                  <p className="sec-label del-hist-head" style={{ marginTop: 22 }}>
                     执行历史
+                    <span className="del-hist-sum">
+                      近 {runItems.length} 次 · 成功 {runOk}
+                      {runBad > 0 ? ` · 失败 ${runBad}` : ""}
+                    </span>
                   </p>
                   <div className="card card-pad">
                     {runItems.length === 0 ? (
                       <p className="hint" style={{ marginTop: 0 }}>
-                        还没有执行记录。第一次触发之后，这里会显示每次的结果、耗时和消耗。
+                        还没有执行记录。第一次触发之后，这里会显示每次的结果和耗时。
                       </p>
                     ) : (
-                      runItems.map((r) => {
-                        const [cls, label] = RUN_TAG[r.status] ?? ["warn", r.status];
-                        const dur = fmtDuration(r.started_at, r.finished_at);
-                        return (
-                          <div className="run" key={r.run_id}>
-                            <span className="when">{r.planned_at ? fmtWhen(r.planned_at) : "—"}</span>
-                            <span>
-                              <span className={`ctag ${cls}`}>{label}</span>{" "}
-                              <span className="meta">
-                                {r.trigger === "manual" ? "你点了「立即执行」" : "定时触发"}
-                                {dur ? ` · ${dur}` : ""}
-                                {r.error ? ` · ${r.error}` : ""}
-                              </span>
-                            </span>
-                            <span className="meta">
-                              {r.tokens_out ? `${fmtNum(r.tokens_out)} tok` : ""}
-                            </span>
-                          </div>
-                        );
-                      })
+                      <>
+                        <div className="del-hist-list">
+                          {(histOpen ? runItems : runItems.slice(0, HIST_PEEK)).map((r) => {
+                            const [cls, label] = RUN_TAG[r.status] ?? ["warn", r.status];
+                            const dur = fmtDuration(r.started_at, r.finished_at);
+                            return (
+                              <div className="run run--tight" key={r.run_id}>
+                                <span className="when">
+                                  {r.planned_at ? fmtWhen(r.planned_at) : "—"}
+                                </span>
+                                <span>
+                                  <span className={`ctag ${cls}`}>{label}</span>{" "}
+                                  <span className="meta">
+                                    {r.trigger === "manual" ? "手动" : "定时"}
+                                    {dur ? ` · ${dur}` : ""}
+                                    {r.error ? ` · ${r.error}` : ""}
+                                  </span>
+                                </span>
+                                <span className="meta">
+                                  {r.tokens_out ? `${fmtNum(r.tokens_out)} tok` : ""}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {runItems.length > HIST_PEEK && (
+                          <button
+                            type="button"
+                            className="del-hist-more"
+                            aria-expanded={histOpen}
+                            onClick={() => setHistOpen((v) => !v)}
+                          >
+                            {histOpen ? "收起" : `查看全部 ${runItems.length} 条`}
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
-                  <p className="hint">
-                    按「定时触发」和「你点的」分开记 —— 排查「今天为什么没收到」先看这一列。
-                  </p>
                 </>
               )}
             </div>
 
-            {/* ============ 右：新建 / 编辑表单（常驻） ============ */}
-            <div ref={formRef}>
-              <p className="sec-label">{editing ? "编辑委托" : "新建委托"}</p>
-              <div className="card card-pad">
-                <Field label="名称（3–32 字，建后不可改）">
-                  <input
-                    className="input"
-                    value={form.name}
-                    maxLength={32}
-                    disabled={editing}
-                    placeholder="例如：每日学习复盘"
-                    onChange={(e) => patch({ name: e.target.value })}
-                  />
-                </Field>
-
-                <div className="field">
-                  <span className="f">类型</span>
-                  <Seg
-                    ariaLabel="委托类型"
-                    options={KIND_OPTIONS}
-                    value={form.kind}
-                    onChange={(v) => patch({ kind: v })}
-                  />
-                </div>
-
-                <div className="field">
-                  <span className="f">频率</span>
-                  <Seg
-                    ariaLabel="触发频率"
-                    options={FREQ_OPTIONS}
-                    value={form.freq}
-                    onChange={(v) => patch({ freq: v })}
-                    stretch
-                  />
-                </div>
-
-                {form.freq === "interval" ? (
-                  <Field label="每多少分钟一次" hint="最小 60 分钟（1 小时），最多 1440">
-                    <input
-                      className="input"
-                      type="number"
-                      min={60}
-                      max={1440}
-                      value={form.everyMinutes}
-                      onChange={(e) => patch({ everyMinutes: Number(e.target.value) || 60 })}
-                    />
-                  </Field>
-                ) : (
-                  <div className="row field">
-                    <div style={{ flex: 1 }}>
-                      <Field label="触发时间">
-                        <input
-                          className="input"
-                          type="time"
-                          value={form.at}
-                          onChange={(e) => patch({ at: e.target.value })}
-                        />
-                      </Field>
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <Field label="时区" hint="当前只支持一个时区">
-                        <input className="input" value={TZ} disabled />
-                      </Field>
-                    </div>
-                  </div>
-                )}
-
-                {form.freq === "weekly" && (
-                  <div className="field">
-                    <span className="f">星期几</span>
-                    <Seg
-                      ariaLabel="星期几"
-                      options={WEEKDAYS.map((w, i) => ({ value: String(i), label: w }))}
-                      value={String(form.weekday)}
-                      onChange={(v) => patch({ weekday: Number(v) })}
-                      stretch
-                    />
-                  </div>
-                )}
-
-                <Field label="结果放在哪" hint="不选就放默认位置">
-                  <select
-                    className="input"
-                    value={form.sessionId}
-                    onChange={(e) => patch({ sessionId: e.target.value })}
-                  >
-                    <option value="">默认位置（不用选）</option>
-                    {sessions.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.title}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-
-                <Field label="绑定知识库（可选）" hint="绑了之后生成时只参考这个库">
-                  <select
-                    className="input"
-                    value={form.kbId}
-                    onChange={(e) => patch({ kbId: e.target.value })}
-                  >
-                    <option value="">不绑定</option>
-                    {kbs.map((k) => (
-                      <option key={k.kb_id} value={k.kb_id}>
-                        {k.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-
-                <Field label="生成指令" hint="知穗每次要照做的事，写得越具体结果越稳">
-                  <textarea
-                    className="input"
-                    value={form.instruction}
-                    maxLength={1000}
-                    placeholder="例如：根据我今天的学习产出给一段复盘，先说掌握了什么，再指出一个最该补的漏洞。"
-                    onChange={(e) => patch({ instruction: e.target.value })}
-                  />
-                </Field>
-
-                <div className="row field">
-                  <div style={{ flex: 1 }}>
-                    <Field label="语气">
-                      <select
-                        className="input"
-                        value={form.tone}
-                        onChange={(e) => patch({ tone: e.target.value })}
-                      >
-                        <option value="neutral">中性</option>
-                        <option value="warm">温和</option>
-                        <option value="strict">严格</option>
-                      </select>
-                    </Field>
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <Field label="长度上限（字）">
-                      <input
-                        className="input"
-                        type="number"
-                        min={200}
-                        max={2000}
-                        step={50}
-                        value={form.maxChars}
-                        onChange={(e) => patch({ maxChars: Number(e.target.value) || 600 })}
-                      />
-                    </Field>
-                  </div>
-                </div>
-
-                <div
-                  className="field"
-                  style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}
-                >
-                  <span style={{ fontSize: "var(--fs-sm)", color: "var(--text-2)" }}>
-                    {editing ? "启用这条委托" : "创建后立即启用"}
-                  </span>
-                  <Switch
-                    checked={form.enabled}
-                    label="启用"
-                    onChange={(v) => patch({ enabled: v })}
-                  />
-                </div>
-
-                {/* 预览与删除：从行内挪到编辑面板里。
-                    行内只留「开关 + 立即执行」两件事（任务型布局），
-                    预览是「配置时验证」的动作、删除是不可逆的破坏性动作，
-                    两者都属于「打开这一条再动手」，摆在列表上每行重复一遍只是噪音。 */}
-                {editing && editingItem && (
-                  <div className="form-tools">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      disabled={busy === `run-${editingItem.id}`}
-                      onClick={() => void doRun(editingItem, true)}
-                    >
-                      先预览一次
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      disabled={busy === `del-${editingItem.id}`}
-                      onClick={() => void doRemove(editingItem)}
-                    >
-                      <CornIcon name="trash" />
-                      删除这条
-                    </button>
-                  </div>
-                )}
-                {editing && (
-                  <p className="hint" style={{ marginTop: 8 }}>
-                    「先预览一次」只生成内容给你看一遍，不会发到会话里，也不会改下次触发时间。
-                  </p>
-                )}
-
-                {/* 手机上表单长约 1000px，提交按钮原来在最后一个字段之后 ——
-                    滑到中间时找不到它。is-fixed 只在窄屏固定到底部（桌面右栏常驻，
-                    一条横跨全屏的底栏反而更难用），且只在表单可见时挂上。 */}
-                <div className={`row form-actions${formInView ? " is-fixed" : ""}`}>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    style={{ flex: 1 }}
-                    disabled={busy === "submit"}
-                    onClick={() => void submit()}
-                  >
-                    <CornIcon name="check" />
-                    {editing ? "保存" : "创建"}
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={() => setForm(BLANK_FORM)}>
-                    {editing ? "取消编辑" : "清空"}
-                  </button>
-                </div>
-                <p className="hint">
-                  启用中的委托上限 {MAX_ACTIVE} 条；名字撞上已有的会自动提醒你换一个。
-                </p>
-              </div>
-            </div>
           </div>
         </>
       )}

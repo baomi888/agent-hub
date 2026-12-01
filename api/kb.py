@@ -15,29 +15,38 @@ from __future__ import annotations
   DELETE /api/kb/{kb_id}/files         删除单个文件
   POST   /api/kb/{kb_id}/rebuild       按切片参数重建整库
   GET    /api/kb/{kb_id}/              查看库状态
-  GET    /api/kb/                     列出所有知识库
-  DELETE /api/kb/{kb_id}/             删除知识库
-  POST   /api/kb/{kb_id}/query        同步问答
+  GET    /api/kb/                      列出所有知识库
+  DELETE /api/kb/{kb_id}/              删除知识库
+  POST   /api/kb/{kb_id}/visibility    设置公开状态与广场简介（仅库主）
+  GET    /api/kb/public                公开知识库广场列表（含简介/文件数/作者）
+  GET    /api/kb/public/{kb_id}        官方课程库详情（含文件清单）
+  GET    /api/kb/public/{kb_id}/file   官方课程库原始文件（下载 / 内嵌预览）
+  GET    /api/kb/public/{kb_id}/text   官方课程库资料正文预览
+  GET    /api/kb/public/{kb_id}/board  公开库留言（分页，游标 before）
+  POST   /api/kb/public/{kb_id}/board  发一条留言（纯文字）
+  DELETE /api/kb/public/{kb_id}/board/{post_id}  删留言（作者/库主/管理员）
+  POST   /api/kb/{kb_id}/query         同步问答（公开库对全站登录用户开放）
 """
 
 import asyncio
 import os
 import re
 import time
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from api.schemas import KBQueryResponse
-from core import config, quota, upload
+from core import account, anon, config, kb_board, kb_favs, kb_views, quota, upload
 from core import session as store
 from core.auth import get_current_user
-from core.context_compress import mark_segments_staged
 from core.netsafe import assert_safe_url
 from kb import dialogue_import, pipelines
 from kb.importer import import_url, import_urls_batch, search_preview
-from kb.rag_core import describe_api_error, load_document
+from kb.rag_core import SUPPORTED_EXT, describe_api_error, load_document
+from service import kb_upload, sediment
 
 # 默认要登录：知识库是用户资产，列举/下载/删除都必须先验身份
 router = APIRouter(dependencies=[Depends(get_current_user)])
@@ -56,6 +65,75 @@ def _must_own(uid: str, kb_id: str) -> None:
     """
     if pipelines.owner_of(kb_id) != uid:
         raise HTTPException(status_code=404, detail=f"知识库不存在：{kb_id}")
+
+
+def _must_own_or_public(uid: str, kb_id: str) -> None:
+    """只读检索的放行门：库主放行，全站公开库对登录用户放行。
+
+    与 _must_own 的唯一区别就是公开库这一条例外——文件清单、上传、删除
+    等其余接口一律不走这里，仍然只认库主。无权时同样 404（不泄露存在性）。
+    """
+    if pipelines.owner_of(kb_id) == uid or pipelines.is_public(kb_id):
+        return
+    raise HTTPException(status_code=404, detail=f"知识库不存在：{kb_id}")
+
+
+async def _validate_and_save(
+    uid: str, kb_id: str, files: list[UploadFile], mode: str
+) -> tuple[list[tuple[str, str]], int]:
+    """上传的校验 + 落盘 + 流量记账，同步端点与异步端点共用。
+
+    返回 (saved=[(落盘路径, 文件名)], now)。任何失败都会在动磁盘前或清理后抛出，
+    调用方只管拿 saved 去建库。这段从原 upload_and_build 原样抽出，行为不变。
+    """
+    await asyncio.to_thread(quota.guard, uid, "embed")
+    if not files:
+        raise HTTPException(status_code=400, detail="未上传任何文件")
+    if mode not in ("append", "rebuild"):
+        raise HTTPException(status_code=400, detail="mode 只能是 append 或 rebuild")
+
+    declared = sum(f.size for f in files if isinstance(getattr(f, "size", None), int))
+    if config.UPLOAD_TOTAL_MB and declared > config.UPLOAD_TOTAL_MB * 1024 * 1024:
+        raise HTTPException(
+            status_code=400,
+            detail=f"本次上传总大小超过 {config.UPLOAD_TOTAL_MB}MB，请分批上传",
+        )
+
+    now = int(time.time())
+    limit = MAX_UPLOAD_MB * 1024 * 1024
+    saved: list[tuple[str, str]] = []
+    pipelines.ensure_source_dir(kb_id)
+
+    for f in files:
+        ext = os.path.splitext(f.filename or "")[1].lower()
+        if ext not in SUPPORTED_EXT:
+            supported = " / ".join(e.lstrip(".").upper() for e in SUPPORTED_EXT)
+            raise HTTPException(
+                status_code=400,
+                detail=f"不支持的文件格式：{ext}（当前支持 {supported}）",
+            )
+        upload.check_declared_size(f, limit)
+
+    try:
+        for f in files:
+            ext = os.path.splitext(f.filename or "")[1].lower()
+            name = pipelines.safe_source_name(f.filename or "", fallback_ext=ext)
+            dest = pipelines.source_path(kb_id, name)
+            await upload.save_stream(f, dest, limit)
+            saved.append((dest, name))
+    except Exception:
+        upload.cleanup(p for p, _ in saved)
+        raise
+
+    upload_bytes = sum(os.path.getsize(p) for p, _ in saved)
+    if upload_bytes:
+        upload_mb = max(1, (upload_bytes + 1024 * 1024 - 1) // (1024 * 1024))
+        try:
+            await asyncio.to_thread(quota.consume, uid, "upload", upload_mb)
+        except quota.QuotaExceeded:
+            upload.cleanup(p for p, _ in saved)
+            raise
+    return saved, now
 
 
 # ==================== 上传 + 建库 ====================
@@ -78,63 +156,7 @@ async def upload_and_build(
     原始文件会留档到 data/kb_sources/{kb_id}/，否则换切片参数时无法重建。
     """
     _must_own(uid, kb_id)
-    # 先卡限流与当日额度，再动磁盘：超限时一个字节都不该落盘
-    await asyncio.to_thread(quota.guard, uid, "embed")
-    if not files:
-        raise HTTPException(status_code=400, detail="未上传任何文件")
-    if mode not in ("append", "rebuild"):
-        raise HTTPException(status_code=400, detail="mode 只能是 append 或 rebuild")
-
-    # 单次请求的声明总大小（S-07）：N 个文件各 100MB 时，单文件闸挡不住整体。
-    declared = sum(f.size for f in files if isinstance(getattr(f, "size", None), int))
-    if config.UPLOAD_TOTAL_MB and declared > config.UPLOAD_TOTAL_MB * 1024 * 1024:
-        raise HTTPException(
-            status_code=400,
-            detail=f"本次上传总大小超过 {config.UPLOAD_TOTAL_MB}MB，请分批上传",
-        )
-
-    now = int(time.time())
-    limit = MAX_UPLOAD_MB * 1024 * 1024
-    saved: list[tuple[str, str]] = []  # (落盘路径, 原始文件名)
-    pipelines.ensure_source_dir(kb_id)
-
-    # 第一趟只校验：扩展名 / 大小。
-    # 以前校验和写盘混在一个循环里——第 3 个文件格式不合法时，前两个已经躺在磁盘上了，
-    # 而它们既没登记进 kb_files.json 也没进 Chroma，只有删整个库才清得掉。
-    for f in files:
-        ext = os.path.splitext(f.filename or "")[1].lower()
-        if ext not in (".txt", ".md", ".pdf"):
-            raise HTTPException(
-                status_code=400,
-                detail=f"不支持的文件格式：{ext}（当前支持 TXT / Markdown / PDF）",
-            )
-        upload.check_declared_size(f, limit)
-
-    # 第二趟才落盘：分块读，超限立刻停手
-    try:
-        for f in files:
-            ext = os.path.splitext(f.filename or "")[1].lower()
-            # 原始文件名只用来登记和展示，落盘位置由 source_path 重算；
-            # 这里先收一次，避免超长名/带路径的名把后续流程搞乱
-            name = pipelines.safe_source_name(f.filename or "", fallback_ext=ext)
-            dest = pipelines.source_path(kb_id, name)
-            await upload.save_stream(f, dest, limit)
-            saved.append((dest, name))
-    except Exception:
-        # 一个都还没入库，已落盘的必须清掉，否则它们成了没人认领的孤儿文件
-        upload.cleanup(p for p, _ in saved)
-        raise
-
-    # 每日上传流量配额（S-07）：按实际落盘字节记账，与聊天附件同一张账。
-    # 超限时先清掉刚落的文件再抛错（前面已入库的片段不受影响）。
-    upload_bytes = sum(os.path.getsize(p) for p, _ in saved)
-    if upload_bytes:
-        upload_mb = max(1, (upload_bytes + 1024 * 1024 - 1) // (1024 * 1024))
-        try:
-            await asyncio.to_thread(quota.consume, uid, "upload", upload_mb)
-        except quota.QuotaExceeded:
-            upload.cleanup(p for p, _ in saved)
-            raise
+    saved, now = await _validate_and_save(uid, kb_id, files, mode)
 
     def _build() -> tuple[int, list[str]]:
         """切片 + embedding + 写 Chroma，全程可能几十秒。
@@ -151,13 +173,17 @@ async def upload_and_build(
             pending: list[dict] = []
             try:
                 for idx, (path, name) in enumerate(saved):
-                    # 只有第一个文件在 rebuild 模式下清库，其余一律追加
+                    # 只有第一个文件在 rebuild 模式下清库，其余一律追加。
+                    # defer_topics=True：主题抽取不再串在请求里（P1-1），返回后由
+                    # 下面的 backfill_after_upload 后台补抽——这里不传的话会和
+                    # backfill 各抽一次，白烧一次 DeepSeek 调用。
                     n = pipe.build_index(
                         chunk_size,
                         chunk_overlap,
                         [path],
                         mode=(mode if idx == 0 else "append"),
                         source_names=[name],
+                        defer_topics=True,
                     )
                     total += n
                     pending.append({"name": name, "chunks": n, "added_at": now, "origin": "upload"})
@@ -175,12 +201,55 @@ async def upload_and_build(
 
     try:
         total, names = await asyncio.to_thread(_build)
+    except ValueError as e:
+        # 解析类失败（扫描件无文字层 / PDF 损坏 / 切片为空 / 格式不支持）是用户输入
+        # 的问题，不是服务故障。对齐正文预览接口（本文件 /text 那条）的 400 + 明细，
+        # 让用户当场知道"扫描件要先 OCR"，而不是收到一句骗人的「服务暂时不可用」。
+        # ValueError 的消息由 load_document / build_index 写成可读中文，直接透出。
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=describe_api_error(e)) from e
     # 按真实切片数记账：入口那道 ensure 只知道"还没超"，不知道这一次切了多少
     if total:
         await asyncio.to_thread(quota.bump_usage, uid, "embed", total)
+    # P1-1：同步路径也走后台补抽主题——用户不再等 DeepSeek 那几十秒。
+    # fire-and-forget，失败静默（backfill_after_upload 内部已吞异常）。
+    asyncio.create_task(asyncio.to_thread(kb_upload.backfill_after_upload, uid, kb_id, names))
     return {"kb_id": kb_id, "chunks": total, "files": names}
+
+
+@router.post("/{kb_id}/upload-async", status_code=202)
+async def upload_and_build_async(
+    kb_id: str,
+    files: list[UploadFile],
+    chunk_size: int = 500,
+    chunk_overlap: int = 50,
+    mode: str = "append",
+    uid: str = Depends(get_current_user),
+) -> dict:
+    """异步上传：校验 + 落盘后立即返回 job_id，建库交给 worker 后台做。
+
+    与同步 /upload 的区别只在"建库"这一段：校验、格式/大小闸、流量记账完全共用
+    （_validate_and_save），所以用户当场就能知道"格式不支持/超限"，不会等到后台
+    才失败。建库进度用 GET /api/kb/upload-jobs/{job_id} 查。
+
+    P2（2026-11-18）：解开"解析→embedding→写库几十秒"的同步等待，前端可轮询进度。
+    """
+    _must_own(uid, kb_id)
+    saved, _now = await _validate_and_save(uid, kb_id, files, mode)
+    job_id, run_id = await asyncio.to_thread(
+        kb_upload.submit_upload, uid, kb_id, saved, mode, chunk_size, chunk_overlap
+    )
+    return {"job_id": job_id, "run_id": run_id, "kb_id": kb_id, "status": "queued"}
+
+
+@router.get("/upload-jobs/{job_id}")
+async def get_upload_job(job_id: str, uid: str = Depends(get_current_user)) -> dict:
+    """查异步上传任务状态。按 uid 归属过滤，别人的任务一律 404。"""
+    job = await asyncio.to_thread(kb_upload.get_job, job_id, uid)
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"上传任务不存在：{job_id}")
+    return job
 
 
 # ==================== 查询 ====================
@@ -193,11 +262,15 @@ async def query_kb(
     top_k: int = Query(default=3, gt=0, le=config.TOP_K_MAX),
     uid: str = Depends(get_current_user),
 ) -> dict:
-    """同步问答：返回带 [1][2] 引用角标的答案。"""
-    _must_own(uid, kb_id)
+    """同步问答：返回带 [1][2] 引用角标的答案。
+
+    公开库例外：别的登录用户也可以问（站内公开只放开检索这一件事），
+    额度记在**提问者**头上——消耗的是调用方自己的 ask 额度。
+    """
+    _must_own_or_public(uid, kb_id)
     # 一次问答 = 一次检索 + 一次 LLM，落到每日问答额度里
     await asyncio.to_thread(quota.consume, uid, "ask")
-    pipe = pipelines.get_or_create(uid, kb_id)
+    pipe = pipelines.get_or_create(uid, kb_id, allow_public=True)
     try:
         # 检索 + LLM 都是同步阻塞调用，丢到线程里跑，别占着事件循环
         answer, refs = await asyncio.to_thread(pipe.answer, question, top_k)
@@ -267,9 +340,490 @@ async def delete_kb(kb_id: str, uid: str = Depends(get_current_user)) -> dict:
                 pipelines.get_or_create(uid, kb_id).delete()
 
             await asyncio.to_thread(_force_delete)
+            # 库都没了，留言/浏览/收藏也就没有了展示对象：这里物理删，
+            # 不留软删的行（收藏不清的话，「我的收藏」里会留一张点开就 404 的卡片）
+            await asyncio.to_thread(kb_board.purge_kb, kb_id)
+            await asyncio.to_thread(kb_views.purge_kb, kb_id)
+            await asyncio.to_thread(kb_favs.purge_kb, kb_id)
             return {"ok": True}
         raise HTTPException(status_code=404, detail=f"知识库不存在：{kb_id}")
+    await asyncio.to_thread(kb_board.purge_kb, kb_id)
+    await asyncio.to_thread(kb_views.purge_kb, kb_id)
+    await asyncio.to_thread(kb_favs.purge_kb, kb_id)
     return {"ok": True}
+
+
+# ==================== 公开共享（站内只读） ====================
+
+
+class VisibilityRequest(BaseModel):
+    public: bool = Field(..., description="true=公开，false=收回公开")
+    desc: str | None = Field(
+        None,
+        max_length=200,
+        description="广场上那句简介。不传 = 不动已有简介；传空串 = 清空",
+    )
+    access: str | None = Field(
+        None,
+        pattern="^(preview|download)$",
+        description="公开后别人能做什么：preview=仅观看（可预览不可下载），download=可下载。不传=不动",
+    )
+
+
+class ForkRequest(BaseModel):
+    name: str | None = Field(
+        None,
+        max_length=60,
+        description="副本的名字。不传 = 沿用源库名（同名会被复用/更新而不是新建）",
+    )
+
+
+def _owner_display_name(uid: str) -> str:
+    """公开库卡片上的作者名。
+
+    优先昵称，没设过退回用户名 —— 与 `core/account._public` 的回落规则一致
+    （那里空串表示"没设过"）。查不到人（注销、脏归属）返回空串，
+    前端会显示成「某位同学」，不至于让整张卡片因为一个名字加载失败。
+    """
+    try:
+        u = account.get_user(uid)
+    except Exception:
+        return ""
+    if not u:
+        return ""
+    return (u.get("nickname") or "").strip() or (u.get("username") or "").strip()
+
+
+@router.post("/{kb_id}/visibility")
+async def set_kb_visibility(
+    kb_id: str, req: VisibilityRequest, uid: str = Depends(get_current_user)
+) -> dict:
+    """设置知识库公开状态、广场简介与访问方式（仅库主）。
+
+    公开后别人能做什么由 `access` 决定（2026-11-13 起）：
+      - `preview`（默认）→ 能看文件清单、在线预览，**不能下载原件**；
+      - `download`      → 再加一项"下载原件"。
+    文件清单从此也对同学分享的库开放了 —— 这是用户明确要的（"同学可以设置
+    仅观看还是可以下载"）。上传、删除、改归属仍然只有库主能动。
+    收回公开立即生效——别人的对话里还挂着这个库的话，下一轮提问的认主
+    逻辑会把它按"没绑"处理，不需要对方做什么。
+    """
+    _must_own(uid, kb_id)
+    # 简介归一化：纯空白等于没写。None 表示"这次别动简介"（收回时不传）
+    desc = req.desc.strip() if req.desc is not None else None
+    try:
+        meta = pipelines.set_public(uid, kb_id, req.public, desc, access=req.access)
+    except pipelines.NotOwned:  # _must_own 之后库被并发删掉的窄窗口
+        raise HTTPException(status_code=404, detail=f"知识库不存在：{kb_id}") from None
+    return {
+        "kb_id": kb_id,
+        "public": req.public,
+        "desc": meta.get("desc") or "",
+        "access": "download" if meta.get("access") == "download" else "preview",
+    }
+
+
+@router.get("/public")
+async def list_public_kbs(uid: str = Depends(get_current_user)) -> dict:
+    """公开知识库广场的列表（全站登录用户可见）。
+
+    比"能检索"多回展示用元信息：简介、文件数、作者显示名、分享时间、留言数、
+    浏览数。两条边界仍然守着：
+      - **列表里**不含文件清单，只给数量（清单要点进详情才给，见 `GET /public/{kb_id}`）；
+      - 不回库主的 uid，只回显示名（uid 是内部标识，没必要抛给前端）。
+    调用者自己的库不重复出现 —— 它们在 GET /api/kb/ 里，广场另有「我的」分组。
+    """
+    kbs = await asyncio.to_thread(pipelines.list_public)
+    mine = await asyncio.to_thread(pipelines.owned_kb_ids, uid)
+    # 留言数一次查全：广场上十几个库，逐个 count 就是十几次查询，而卡片上
+    # 「N 条留言」本来就是让人判断"这个库有没有人在讨论"的信号，不能没有。
+    post_counts = await asyncio.to_thread(kb_board.counts_by_kb)
+    view_counts = await asyncio.to_thread(kb_views.counts)
+    fav_counts = await asyncio.to_thread(kb_favs.counts)
+    my_favs = await asyncio.to_thread(kb_favs.mine_ids, uid)
+    # 同名库：不同用户可能传来同名的库（"考研数学"会有好几份）。
+    # 广场不合并它们（内容不同，合并等于替用户做判断），但要告诉前端
+    # "这个名字下还有几个"，前端据此做同名筛选、并按热度排。
+    name_counts: dict[str, int] = {}
+    for k in kbs:
+        nm = (k.get("name") or "").strip()
+        name_counts[nm] = name_counts.get(nm, 0) + 1
+    out = []
+    for k in kbs:
+        if k["kb_id"] in mine:
+            continue
+        k = dict(k)
+        k["posts"] = post_counts.get(k["kb_id"], 0)
+        # 浏览数（独立访客）：卡片上「N 人看过」，也是"最多人用的库"这个排序的依据
+        k["views"] = view_counts.get(k["kb_id"], 0)
+        # 收藏数：比浏览更"重"的信号（有意识收藏 vs 点进去看一眼）
+        k["favs"] = fav_counts.get(k["kb_id"], 0)
+        k["favorited"] = k["kb_id"] in my_favs
+        k["same_name"] = name_counts.get((k.get("name") or "").strip(), 1)
+        # 官方库没有真实账号，`_owner_display_name` 查不到人只会回空串；
+        # 这里直接署名"官方"，避免卡片上出现"某位同学"这种明显不对的说法
+        k["owner_name"] = "官方" if k.get("official") else await asyncio.to_thread(
+            _owner_display_name, k["owner"]
+        )
+        k.pop("owner", None)
+        out.append(k)
+    return {"kbs": out}
+
+
+# ==================== 收藏（公开库）====================
+#
+# 收藏是"我留着它的清单"，和浏览（点进去就算）不是一回事，所以单独一张表、
+# 单独的读法。广场卡片上的星标、详情页的收藏按钮、以及"我的收藏"页共用这三条接口。
+# 用 PUT/DELETE 而不是一个 toggle 接口：toggle 在网络重试时会翻来覆去，
+# 用户看到的状态和他以为的会不一样。
+
+
+@router.put("/public/{kb_id}/favorite")
+async def add_favorite(kb_id: str, uid: str = Depends(get_current_user)) -> dict:
+    """收藏一个公开库。重复收藏是幂等的（返回 added=false）。"""
+    _public_kb_or_404(kb_id)
+    added = await asyncio.to_thread(kb_favs.add, kb_id, uid)
+    count = await asyncio.to_thread(kb_favs.count, kb_id)
+    return {"kb_id": kb_id, "favorited": True, "added": added, "favs": count}
+
+
+@router.delete("/public/{kb_id}/favorite")
+async def remove_favorite(kb_id: str, uid: str = Depends(get_current_user)) -> dict:
+    """取消收藏。本来没收藏也不报错（幂等）。"""
+    _public_kb_or_404(kb_id)
+    removed = await asyncio.to_thread(kb_favs.remove, kb_id, uid)
+    count = await asyncio.to_thread(kb_favs.count, kb_id)
+    return {"kb_id": kb_id, "favorited": False, "removed": removed, "favs": count}
+
+
+@router.get("/favorites")
+async def list_favorites(uid: str = Depends(get_current_user)) -> dict:
+    """我收藏的公开库，最近收藏的在前。
+
+    每条带**来源与作者**（用户要求）：
+      - 官方库 → `source = "官方课程库"`；
+      - 同学分享 → `source = "某某 的库"`。
+    ★ 这里返回的是**给用户看的字符串**，不是判定值（判定看 `official` 字段）。
+      2026-11-14 界面统一改叫「资料库」，它跟着改过一次；2026-11-15 第 19 批
+      广场那一区定名「官方课程库」，它就再跟着改 —— 前端只负责显示，
+      所以**界面词改了这里必须一起改**，否则卡片上会留着上一个名字
+      （「来源官方资料库」和眉题「官方课程库」并排出现，是最典型的漏改）。
+    库被收回公开 / 删掉之后就从这里消失 —— 收藏不是"永久快照"，
+    它只是指向那个库的一个标记；库没了，收藏一条点开 404 的卡片没有意义。
+    """
+    favs = await asyncio.to_thread(kb_favs.mine, uid)
+    if not favs:
+        return {"kbs": []}
+    public = await asyncio.to_thread(pipelines.list_public)
+    by_id = {k["kb_id"]: k for k in public}
+    post_counts = await asyncio.to_thread(kb_board.counts_by_kb)
+    view_counts = await asyncio.to_thread(kb_views.counts)
+    fav_counts = await asyncio.to_thread(kb_favs.counts)
+
+    out = []
+    for f in favs:
+        k = by_id.get(f["kb_id"])
+        if not k:
+            continue
+        official = bool(k.get("official"))
+        owner_name = "官方" if official else await asyncio.to_thread(
+            _owner_display_name, k["owner"]
+        )
+        out.append(
+            {
+                "kb_id": k["kb_id"],
+                "name": k["name"],
+                "desc": k.get("desc") or "",
+                "official": official,
+                "official_owner": official,
+                # 来源与作者是两件事：来源说明它从哪来，作者说明谁做的。
+                # 官方库没有"某位同学"这种作者，所以两者都写"官方知识库"
+                # （"官方"是 owner_name，"官方知识库"是 source —— 与广场眉题同词）。
+                # ★ 2026-11-15 第 24 批从"官方课程库"改过来（用户定名）。
+                #   判定字段是布尔 official，source 只负责显示，所以能跟着改；
+                #   改这里必须同时改广场眉题，tests/test_naming_consistency.py
+                #   要求两者逐字相等。
+                "source": "官方知识库" if official else f"{owner_name} 的库",
+                "owner_name": owner_name,
+                "access": "download" if official else _access_of_from(k),
+                "files": k.get("files") or 0,
+                "chunks": k.get("chunks") or 0,
+                "at": int(k.get("at") or 0),
+                "views": view_counts.get(k["kb_id"], 0),
+                "favs": fav_counts.get(k["kb_id"], 0),
+                "posts": post_counts.get(k["kb_id"], 0),
+                "favorited": True,
+                "favorited_at": f["at"],
+            }
+        )
+    return {"kbs": out}
+
+
+def _access_of_from(k: dict) -> str:
+    """广场条目里的 access 已经是归一化过的（pipelines.list_public 里做的）。"""
+    return "download" if k.get("access") == "download" else "preview"
+
+
+@router.post("/public/{kb_id}/fork")
+async def fork_public_kb(
+    kb_id: str, req: ForkRequest, uid: str = Depends(get_current_user)
+) -> dict:
+    """把这个公开库复制成**我的**知识库，之后可以往里加自己的资料。
+
+    用户原话是"除了用官方知识库，还可以往官方知识库加自己的资料，形成自己的库"。
+    实现上不往官方库里写（那会改到所有人看到的东西），而是复制一份到自己名下：
+    原件 + 预览件 + 向量都复制，之后这个副本完全属于调用者。
+
+    同名复用：已经复制过同一个名字 → 更新那个副本，不新建第二个
+    （`pipelines.create_kb` 的语义），别人收藏的卡片也还指向同一个 kb_id。
+    """
+    owner, _meta = await asyncio.to_thread(_public_detail_or_404, kb_id)
+    # 复制要重新算一遍向量，按"嵌入"计费，防止有人一键把几十个库复制成自己的
+    await asyncio.to_thread(quota.guard, uid, "embed")
+    if owner == uid:
+        # 自己的库不用复制，直接说清楚（否则用户会看到"复制成功"却多了一个自己）
+        raise HTTPException(status_code=400, detail="这是你自己的库，不需要复制")
+    try:
+        out = await asyncio.to_thread(pipelines.fork_public, uid, kb_id, req.name)
+    except pipelines.NotOwned:
+        raise HTTPException(status_code=404, detail="知识库不存在或没有公开") from None
+    await asyncio.to_thread(quota.consume, uid, "embed")
+    return out
+
+
+# ============ 公开库详情与原文（官方库 + 用户主动公开的库）============
+#
+# 2026-11-13 之前只有官方库能列清单：同学分享的库"只能检索，看不到文件"。
+# 用户后来要求"同学分享的库也能预览、能下载，由库主自己定仅观看还是可下载"，
+# 于是这三条路（详情 / 原文 / 正文）统一改走 `_public_detail_or_404`：
+#   - **能看清单**：所有已公开的库（官方 + 同学公开）；
+#   - **能不能下载**：官方库始终可以；用户库看 `access`（preview/download）；
+#   - **上传/删除/改归属**：仍然只认库主（`_must_own`），公开与此无关。
+# 官方标记本身仍然只有导入脚本能写；用户库即使公开也拿不到"官方"。
+# 所以 `_official_kb_or_404` 保留给"必须确认是官方"的场合（如统计官方资料用量），
+# 上面三条路不再用它。
+
+# 浏览器能直接内嵌显示的：PDF 用内置阅读器，图片直接 <img>
+_INLINE_EXT = (".pdf", ".png", ".jpg", ".jpeg", ".webp", ".gif")
+# 需要后端先抽出文字再给前端渲染的（与 load_document 支持的文本类格式一致）
+_TEXT_EXT = (".txt", ".md", ".docx", ".csv", ".jsonl", ".json")
+
+_MEDIA_TYPES = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".txt": "text/plain; charset=utf-8",
+    ".md": "text/markdown; charset=utf-8",
+    ".csv": "text/csv; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".jsonl": "text/plain; charset=utf-8",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
+
+
+def _official_kb_or_404(kb_id: str) -> str:
+    """确认这是官方公开库，返回它真正的 owner；否则 404。
+
+    ★ 404 而不是 403：和 `_must_own` 一个道理，403 等于承认"这个 kb_id 是真的"。
+    详情/原文/正文三条路已经改走 `_public_detail_or_404`（同学公开的库也能看），
+    这个函数留给"确实要区分官方"的调用方。
+    """
+    owner = pipelines.owner_of(kb_id)
+    if not owner or not pipelines.is_official(kb_id):
+        raise HTTPException(status_code=404, detail="官方课程库不存在")
+    return owner
+
+
+def _official_file_record(owner: str, kb_id: str, name: str) -> dict:
+    """在公开库的文件清单里按展示名找一条记录；找不到 404。
+
+    这张清单同时是**白名单**：只有登记过的名字才允许读盘。
+    虽然 source_path 是哈希拼出来的、本身就穿越不出去，但"能读的文件
+    = 库里登记的文件"这条边界应该由清单来定，而不是依赖路径计算的副作用。
+
+    除了资料原名，也认记录里的 `preview`（Word 转出来的原版 PDF）——
+    它是给人看的预览载体，不在清单里单独列一行，但必须能读。
+    返回的记录带 `_matched`：真正要读盘的那个名字。
+    """
+    for rec in pipelines.list_files_view(
+        owner, kb_id, pipelines.get_or_create(owner, kb_id, allow_public=True)
+    ):
+        for candidate in (rec.get("name"), rec.get("preview")):
+            if candidate and candidate == name:
+                out = dict(rec)
+                out["_matched"] = candidate
+                return out
+    raise HTTPException(status_code=404, detail=f"资料不存在：{name}")
+
+
+def _public_detail_or_404(kb_id: str) -> tuple[str, dict]:
+    """这个库能不能被别人打开看资料：官方库，或用户主动公开的库。
+
+    返回 `(owner, meta)`。私有库一律 404 —— 与 `_must_own` 同一个道理：
+    403 等于告诉对方"这个 kb_id 是真的，只是你看不到"。
+
+    ★ 2026-11-13 起用户分享的库也走这条路（用户要求"同学也可以自定义
+      仅观看还是可以下载"）。能不能看清单不再由 official 独占；
+      "能不能下载"由库主的 `access` 决定，官方库始终可下载。
+    """
+    owner = pipelines.owner_of(kb_id)
+    if not owner or not pipelines.is_public(kb_id):
+        raise HTTPException(status_code=404, detail="知识库不存在或没有公开")
+    return owner, pipelines.public_meta(kb_id)
+
+
+def _access_of(meta: dict) -> str:
+    """老数据没有 access 字段 → 按最保守的"仅观看"处理。"""
+    return "download" if meta.get("access") == "download" else "preview"
+
+
+@router.get("/public/{kb_id}")
+async def get_official_kb(kb_id: str, uid: str = Depends(get_current_user)) -> dict:
+    """公开库详情：简介 + 文件清单（名称、大小、能否预览、能否下载）。
+
+    文件大小在这里现算（os.path.getsize）：清单本身不存大小也能算，
+    但存了会因为"文件被替换/迁移"而对不上，不如以磁盘为准。
+
+    每次打开都记一次浏览（同一人只记一次，见 core/kb_views.py）：
+    "哪个库最多人用"是用户明确要的指标，放在详情页而不是广场列表，
+    是因为广场只是扫一眼卡片，点进去才算真的用了。
+    """
+    owner, meta = await asyncio.to_thread(_public_detail_or_404, kb_id)
+    official = bool(meta.get("official"))
+    access = "download" if official else _access_of(meta)
+
+    def _read() -> dict:
+        pipe = pipelines.get_or_create(owner, kb_id, allow_public=True)
+        files = []
+        for rec in pipelines.list_files_view(owner, kb_id, pipe):
+            name = rec.get("name") or ""
+            ext = os.path.splitext(name)[1].lower()
+            try:
+                size = os.path.getsize(pipelines.source_path(kb_id, name))
+            except OSError:
+                size = 0
+            files.append(
+                {
+                    "name": name,
+                    "chunks": rec.get("chunks") or 0,
+                    "added_at": rec.get("added_at"),
+                    "size": size,
+                    "ext": ext.lstrip("."),
+                    # Word 的原版 PDF：有它就用浏览器阅读器看，排版与公式一字不差；
+                    # 没有才退回抽正文（正文里公式是〔公式〕占位）
+                    "preview_file": rec.get("preview") or "",
+                    # 能不能在线看：PDF/图片内嵌，其余抽文字
+                    "preview": bool(rec.get("preview")) or ext in _INLINE_EXT or ext in _TEXT_EXT,
+                    # 有原件**且**库主允许下载，才给下载按钮。
+                    # 仅观看的库，这里直接 false —— 前端不用自己再判 access
+                    "download": size > 0 and access == "download",
+                }
+            )
+        return {
+            "kb_id": kb_id,
+            "name": pipelines.name_of(kb_id) or kb_id,
+            "chunks": pipe.count(),
+            "files": files,
+        }
+
+    data = await asyncio.to_thread(_read)
+    data["desc"] = meta.get("desc") or ""
+    data["official"] = official
+    data["access"] = access
+    data["owner_name"] = (
+        "官方" if official else await asyncio.to_thread(_owner_display_name, owner)
+    )
+    # 上传/分享日期：官方库是导入上线那天，用户库是第一次公开那天。
+    # 用户要求"每个库都写上上传日期"，卡片和详情都用这一个字段。
+    data["uploads_at"] = int(meta.get("at") or 0)
+    # 记浏览放在最后：前面任何一步抛错（库被并发删掉）都不该算一次"看过"
+    await asyncio.to_thread(kb_views.touch, kb_id, uid)
+    data["views"] = await asyncio.to_thread(kb_views.count, kb_id)
+    data["favs"] = await asyncio.to_thread(kb_favs.count, kb_id)
+    data["favorited"] = await asyncio.to_thread(kb_favs.has, kb_id, uid)
+    data["mine"] = owner == uid
+    return data
+
+
+@router.get("/public/{kb_id}/file")
+async def get_official_file(
+    kb_id: str,
+    name: str,
+    inline: int = 0,
+    uid: str = Depends(get_current_user),
+) -> Response:
+    """取公开库里的原始文件。
+
+    inline=1 → `Content-Disposition: inline`，给 PDF/图片在页面里内嵌用；
+    默认 → `attachment`，浏览器直接下载。两条路返回的是**同一份字节**，
+    区别只在浏览器怎么处理，所以下载到的文件和预览看到的一定一致。
+
+    ★ 库主设为"仅观看"时，只有 inline 这一条路可用（默认 403）：
+      预览必须能读，下载不该给。注意这是**接口层**的限制 ——
+      浏览器终究能把内嵌的字节存下来，它挡住的是"我们主动提供下载"，
+      不是"技术上绝对取不到"。UI 上别把它说成加密。
+    """
+    owner, meta = await asyncio.to_thread(_public_detail_or_404, kb_id)
+    official = bool(meta.get("official"))
+    if not inline and not official and _access_of(meta) != "download":
+        raise HTTPException(status_code=403, detail="库主设置为仅观看，这份资料不能下载")
+    # 清单校验 + 取扩展名（顺带把 path 定死，后面不再接受外部输入拼路径）
+    rec = await asyncio.to_thread(_official_file_record, owner, kb_id, name)
+    serve = rec.get("_matched") or rec.get("name") or ""
+    ext = os.path.splitext(serve)[1].lower()
+    path = pipelines.source_path(kb_id, serve)
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="这份资料的原始文件没有留存，只能预览正文")
+
+    # 下载时仍用**资料原名**（学生拿到的是 .docx，不是预览用的 .pdf）
+    base = os.path.basename((rec.get("name") or name).replace("\\", "/"))
+    disp = "inline" if inline else "attachment"
+    return FileResponse(
+        path,
+        media_type=_MEDIA_TYPES.get(ext, "application/octet-stream"),
+        headers={
+            # RFC 5987：中文文件名必须走 filename*，filename= 只留 ASCII 兜底
+            "Content-Disposition": f"{disp}; filename*=UTF-8''{quote(base)}",
+            # 内容不会变（同名文件重导会换 kb_id 或覆盖），但仍别让中间层缓存旧稿
+            "Cache-Control": "private, max-age=300",
+        },
+    )
+
+
+@router.get("/public/{kb_id}/text")
+async def get_official_file_text(
+    kb_id: str, name: str, uid: str = Depends(get_current_user)
+) -> dict:
+    """公开库资料的正文预览（Word/文本/表格 → 纯文字）。
+
+    PDF 不走这里：浏览器自带阅读器比抽出来的文字好得多，前端直接内嵌
+    `/file?inline=1`。所以本接口对 PDF 也允许调用，只是没必要。
+    "仅观看"的库同样能用：这就是它的"看"。
+    """
+    owner, _meta = await asyncio.to_thread(_public_detail_or_404, kb_id)
+    rec = await asyncio.to_thread(_official_file_record, owner, kb_id, name)
+
+    def _read() -> dict:
+        path = pipelines.source_path(kb_id, rec.get("_matched") or rec.get("name") or "")
+        docs = load_document(path, source_name=rec.get("name"))
+        text = "\n\n".join((d.page_content or "") for d in docs)
+        return {
+            "name": rec.get("name"),
+            "truncated": len(text) > PREVIEW_MAX_CHARS,
+            "content": text[:PREVIEW_MAX_CHARS],
+        }
+
+    try:
+        return await asyncio.to_thread(_read)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="这份资料的原始文件没有留存") from None
+    except ValueError as e:
+        # 扫描件 / 解析失败：说清原因，别让前端只看到 500
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
 
 
 # ==================== 文件级管理 ====================
@@ -644,9 +1198,15 @@ async def import_dialogue(
         # 计数口径跟着切块走：一条回答切 4 段，就是 4 个单元
         requested = len(picked)
     else:
-        cands = await asyncio.to_thread(dialogue_import.extract_blocks, msgs)
-        if not cands:
+        raw = await asyncio.to_thread(dialogue_import.extract_blocks, msgs)
+        if not raw:
             raise HTTPException(status_code=400, detail="这个会话没有可沉淀的知识候选")
+        # ★★ 下标基准必须和预览**同一个序**。`dialogue-candidates` 回的是
+        #   `rank_for_preview(raw)`，用户在界面上勾的是"第几条"；这里若按 raw 取，
+        #   勾「一、基础」会存成「三、题型技巧」，而且两端各自都"没错" ——
+        #   只有把预览顺序和入库顺序对着看才发现（2026-11-05 审出的 ★★★）。
+        #   助手块在 rank_for_preview 里保持原序且整体后置，所以对齐后依然稳定。
+        cands = dialogue_import.rank_for_preview(raw)
         idx = list(dict.fromkeys(req.indexes)) if req.indexes else list(range(len(cands)))
         bad = [i for i in idx if i < 0 or i >= len(cands)]
         if bad:
@@ -656,63 +1216,27 @@ async def import_dialogue(
             raise HTTPException(status_code=400, detail="没有勾选任何有效候选")
         requested = len(idx)
 
-    pipe = pipelines.get_or_create(uid, kb_id)
-    # 去重：这段对话里已经沉过的原句不再写第二遍。
-    # 向量库每条都用 uuid4 当 id，同一句话存两次就是两条独立片段，会重复
-    # 占掉检索 top-k 的名额（详见 kb/rag_core.py::get_dialogue_texts 的说明）。
-    # 过滤按原文精确比对：候选本来就是原句不改写，所以这里能直接对上。
-    existing = await asyncio.to_thread(pipe.get_dialogue_texts, req.sid)
-    picked = dialogue_import.drop_existing(picked, existing)
-    skipped = requested - len(picked)
-    if not picked:
-        # 全部存过：不算错误（用户可能是手滑点了第二次），但也不该静默返回成功
-        return {
-            "imported": 0,
-            "skipped": skipped,
-            "staged_segments": 0,
-            "kb_id": kb_id,
-            "sid": req.sid,
-        }
-
-    docs = dialogue_import.build_documents(picked, req.sid, title)
+    # 入库统一走服务层（板块 D 的 §8.1）：手工 / 自动 / 确认建议三条路
+    # 共用一份实现。11-01 那次"存进去了但看不见"就是因为这段逻辑在 API 里
+    # 内联了一份、worker 里另写了一份，只改了一处。
     try:
-        n = await asyncio.to_thread(pipe.add_chunks, docs)
+        res = await asyncio.to_thread(
+            sediment.write_picked, uid, req.sid, kb_id, picked, source="manual", title=title
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=describe_api_error(e)) from e
-    if n:
-        await asyncio.to_thread(quota.bump_usage, uid, "embed", n)
-        # 登记成一条「资料」，否则资料库页面看不到它（2026-11-01 用户实测）：
-        # /files 的数据源是 kb_files.json 登记表，而这里以前只写向量库 ——
-        # 用户收到"存入成功"，回到 /knowledge 却一条新资料都没有。
-        # 同名会话复用同一条记录并累加段数（add_file_records 是同名覆盖），
-        # 所以同一段对话存两次，卡片上显示的是累计段数，不是最后一次的。
-        doc_name = f"对话·{title}"
-        prev = next(
-            (x for x in pipelines.get_files(uid, kb_id) if x.get("name") == doc_name),
-            None,
-        )
-        pipelines.add_file_records(
-            uid,
-            kb_id,
-            [
-                {
-                    "name": doc_name,
-                    "chunks": int((prev or {}).get("chunks") or 0) + n,
-                    "added_at": int(time.time()),
-                    "origin": "dialogue",
-                    "sid": req.sid,
-                }
-            ],
-        )
 
-    ingested_refs = {r for c in picked for r in (c.get("refs") or [])}
-    staged = await asyncio.to_thread(mark_segments_staged, uid, req.sid, ingested_refs)
+    # skipped 的口径要含"勾了但没内容"的那些（例如勾中的是空行/纯符号），
+    # 所以是"选中数 - 真正写进去的"（向量库去重的那部分在 write_picked 里另算）
     return {
-        "imported": n,
-        "skipped": skipped,
-        "staged_segments": staged,
+        "imported": int(res.get("imported") or 0),
+        "skipped": (requested - len(picked)) + int(res.get("skipped") or 0),
+        "staged_segments": int(res.get("staged_segments") or 0),
         "kb_id": kb_id,
         "sid": req.sid,
+        # 批次 id：撤销与审计的抓手，同时让前端能判断"这批是不是之前存过"
+        "batch_id": res.get("batch_id") or "",
+        "duplicate": bool(res.get("duplicate")),
     }
 
 
@@ -820,3 +1344,239 @@ async def download_remote(url: str, uid: str = Depends(get_current_user)) -> Res
         media_type=content_type or "application/octet-stream",
         headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"},
     )
+
+
+# ==================== 公开库留言板（论坛式留言）====================
+#
+# 覆盖两类库：官方课程库 + 用户自己公开的库。两者在"能不能留言"上完全一样，
+# 区别只在"能不能看文件清单"（那是另一件事，见上面的 official 段）。
+#
+# 只收文字，没有图片、没有附件。表情就是普通字符（前端插入到正文里），
+# 所以这里不需要单独的表情字段 —— 多一个字段就多一处校验、多一种"这条
+# 到底算不算空"的边界，而它带来的能力（表情和文字分开存）根本用不到。
+
+
+class BoardPostIn(BaseModel):
+    body: str = Field("", description="留言正文，纯文字，最多 300 字")
+    reply_to: int | None = Field(
+        None, description="要回复的留言 id；不带就是新开一楼（顶层）"
+    )
+
+
+def _public_kb_or_404(kb_id: str) -> str:
+    """确认这是**已公开**的库，返回 owner；否则 404。
+
+    用户的私有库打到这里也是 404，与 `_must_own` 同一个理由：
+    403 等于告诉对方"这个 kb_id 是真的，只是你看不到"。
+    库主把库收回公开后，留言接口立刻跟着 404 —— 留言不会跟着库泄露出去。
+    """
+    owner = pipelines.owner_of(kb_id)
+    if not owner or not pipelines.is_public(kb_id):
+        raise HTTPException(status_code=404, detail="知识库不存在或没有公开")
+    return owner
+
+
+def _admin_sets() -> tuple[set[str], set[str]]:
+    """管理员的 (uid 集合, 小写用户名集合)。
+
+    为什么不逐条调 `quota._is_admin`：它对不在 ADMIN_UIDS 里的人要**反查用户名**
+    （一次查询）。一页 30 条留言就是 30 次查询，而 `_board_authors` 手里
+    本来就有 username —— 拿现成的比一对集合就行，零查询。
+    判定顺序与 `_is_admin` 保持一致：uid 优先，用户名兜底。
+    """
+    uids = {u for u in (getattr(config, "ADMIN_UIDS", None) or ()) if u}
+    names = {
+        (n or "").strip().lower()
+        for n in (getattr(config, "ADMIN_USERNAMES", None) or ())
+        if (n or "").strip()
+    }
+    return uids, names
+
+
+def _board_authors(posts: list[dict]) -> dict[str, dict]:
+    """一次查出这页留言的作者名、头像、是否管理员。
+
+    删号的人查不到 → 显示「已注销用户」，而不是空白：一条没有署名的留言
+    看起来像系统故障，写清楚"这个人注销了"反而是有用的信息。
+    """
+    users = account.get_users([p["user_id"] for p in posts])
+    admin_uids, admin_names = _admin_sets()
+    out: dict[str, dict] = {}
+    for p in posts:
+        u = users.get(p["user_id"]) or {}
+        # ★ 2026-11-23：论坛名 = 知穗用户名（登录名），不是昵称。
+        #   用户在智能体端的名字和论坛里的名字一致，@ 也按这个名字解析。
+        #   username 有 COLLATE NOCASE 唯一索引，天然可 @；昵称仍只作个人资料展示。
+        name = (u.get("username") or "").strip() or (u.get("nickname") or "").strip()
+        # 匿名帖在 users 表里查不到。昵称由 uid 派生（同一台设备永远同名），
+        # 否则所有匿名帖都会署「已注销用户」—— 那读起来像这个人的账号被删了。
+        if not name and anon.is_anon(p["user_id"]):
+            name = anon.name_of(p["user_id"])
+        uname = (u.get("username") or "").strip().lower()
+        admin = p["user_id"] in admin_uids or (bool(uname) and uname in admin_names)
+        out[p["user_id"]] = {
+            "name": name or "已注销用户",
+            "avatar": u.get("avatar") or "",
+            # 查不到用户时一律 False：一个已经注销的号不该还顶着金标说话
+            "admin": bool(admin and u),
+            # ★ 2026-11-23：带上 uid 供「关注」按钮用。匿名帖（anon:xxx）也带上，
+            #   前端据此判断"这个人能不能关注"（匿名没有稳定身份，不给关注入口）。
+            "uid": p["user_id"],
+        }
+    return out
+
+
+def _post_view(
+    post: dict,
+    authors: dict[str, dict],
+    names: dict[int, str],
+    uid: str,
+    kb_owner: str,
+    admin: bool,
+) -> dict:
+    a = authors.get(post["user_id"]) or {}
+    rt = int(post.get("reply_to_id") or 0)
+    root = int(post.get("root_id") or 0)
+    return {
+        "id": post["id"],
+        "body": post["body"],
+        "at": post["at"],
+        "author": {
+            "name": a.get("name") or "已注销用户",
+            "avatar": a.get("avatar") or "",
+            "admin": bool(a.get("admin")),
+            "uid": a.get("uid") or "",
+        },
+        "mine": post["user_id"] == uid,
+        # 作者能删自己的，库主能删自己库里的，管理员都能删。
+        # 前端据此决定要不要显示那个「删除」，但真正的判定在 DELETE 里再走一遍。
+        "can_delete": post["user_id"] == uid or kb_owner == uid or admin,
+        # 只在"回复的是楼里某条回复"时点名：直接回复楼主时，位置本身已经
+        # 说明对象了，再加一行「回复 @楼主」只是噪音。
+        "reply_to": (
+            {"id": rt, "name": names.get(rt) or "某条留言"} if rt and rt != root else None
+        ),
+    }
+
+
+def _thread_view(
+    root: dict,
+    kids: list[dict],
+    authors: dict[str, dict],
+    uid: str,
+    kb_owner: str,
+    admin: bool,
+) -> dict:
+    """一栋楼的完整视图：顶层帖 + 它的回复。
+
+    `names` 用来把 reply_to_id 翻成名字。回复只可能指向同一栋楼里的帖，
+    所以用这一批就够了，不用再查库。
+    """
+    everyone = [root, *kids]
+    names = {p["id"]: (authors.get(p["user_id"]) or {}).get("name") or "已注销用户" for p in everyone}
+    view = _post_view(root, authors, names, uid, kb_owner, admin)
+    view["replies"] = [
+        _post_view(p, authors, names, uid, kb_owner, admin) for p in kids
+    ]
+    return view
+
+
+@router.get("/public/{kb_id}/board")
+async def get_board(
+    kb_id: str,
+    limit: int = Query(kb_board.PAGE, ge=1, le=100),
+    before: int | None = Query(None, ge=1),
+    uid: str = Depends(get_current_user),
+) -> dict:
+    """一页顶层留言（各自带回复），最新的楼在前。`before` 传上一页最后一栋楼的 id。"""
+    owner = _public_kb_or_404(kb_id)
+
+    def _read() -> tuple[list[dict], tuple[int, int]]:
+        return (
+            kb_board.list_threads(kb_id, limit=limit, before=before),
+            kb_board.stats(kb_id),
+        )
+
+    threads, (total, tops) = await asyncio.to_thread(_read)
+    # 作者信息按"这页所有帖（含回复）"一次查齐，不受回复层数影响
+    flat = [p for t in threads for p in [t, *t["replies"]]]
+    authors = await asyncio.to_thread(_board_authors, flat) if flat else {}
+    admin = await asyncio.to_thread(quota._is_admin, uid)  # noqa: SLF001
+    meta = await asyncio.to_thread(pipelines.public_meta, kb_id)
+    return {
+        "kb_id": kb_id,
+        "name": await asyncio.to_thread(pipelines.name_of, kb_id) or kb_id,
+        "desc": meta.get("desc") or "",
+        "official": await asyncio.to_thread(pipelines.is_official, kb_id),
+        "owner_name": "官方" if meta.get("official") else "",
+        "total": total,
+        "stickers": list(kb_board.STICKERS),
+        "posts": [
+            _thread_view(t, t["replies"], authors, uid, owner, admin) for t in threads
+        ],
+        # 用**顶层帖数**判断，不是总条数：一栋楼里聊了 20 句时总数是 21，
+        # 但这一页只带回 1 栋楼，用总数会让「加载更早」永远亮着。
+        "has_more": len(threads) >= limit and tops > len(threads),
+    }
+
+
+@router.post("/public/{kb_id}/board")
+async def add_board_post(
+    kb_id: str, req: BoardPostIn, uid: str = Depends(get_current_user)
+) -> dict:
+    """发一条留言，或者回复某一条（`reply_to`）。纯文字，最多 300 字。
+
+    返回里带整栋楼的最新样子：前端拿它直接替换那一楼，不用重拉整页
+    —— 重拉会把用户正在看的位置顶走，而且多一次往返。
+    """
+    owner = _public_kb_or_404(kb_id)
+    text = (req.body or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="写点什么再发吧")
+    if len(text) > kb_board.MAX_LEN:
+        raise HTTPException(
+            status_code=400, detail=f"留言最多 {kb_board.MAX_LEN} 字，现在 {len(text)} 字"
+        )
+    try:
+        post = await asyncio.to_thread(kb_board.add_post, kb_id, uid, text, req.reply_to)
+    except kb_board.TooFast as e:
+        detail = f"发得太快了，{e.wait} 秒后再试" if e.wait else "这个库一小时内的留言有点多，歇一会儿再来"
+        raise HTTPException(status_code=429, detail=detail) from e
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+    root_id = int(post["root_id"] or post["id"])
+
+    def _build() -> tuple[dict, list[dict]]:
+        root = kb_board.get_post(root_id) or post
+        return root, kb_board.replies_of(root_id)
+
+    root, kids = await asyncio.to_thread(_build)
+    authors = await asyncio.to_thread(_board_authors, [root, *kids])
+    admin = await asyncio.to_thread(quota._is_admin, uid)  # noqa: SLF001
+    thread = _thread_view(root, kids, authors, uid, owner, admin)
+    new_id = post["id"]
+    mine = next((p for p in [thread, *thread.get("replies", [])] if p["id"] == new_id), thread)
+    return {"post": mine, "thread": thread}
+
+
+@router.delete("/public/{kb_id}/board/{post_id}")
+async def delete_board_post(
+    kb_id: str, post_id: int, uid: str = Depends(get_current_user)
+) -> dict:
+    """删一条留言（软删）。作者本人 / 库主 / 管理员。删顶层帖会连带它的回复。"""
+    owner = _public_kb_or_404(kb_id)
+    post = await asyncio.to_thread(kb_board.get_post, post_id)
+    # 路径上的库必须和帖子的库是同一个：否则拿 A 库的路径去删 B 库的帖，
+    # 权限判断会按 A 库的库主身份放行。
+    if not post or post["kb_id"] != kb_id or post.get("deleted_at"):
+        raise HTTPException(status_code=404, detail="这条留言不存在")
+    admin = await asyncio.to_thread(quota._is_admin, uid)  # noqa: SLF001
+    if not (post["user_id"] == uid or owner == uid or admin):
+        raise HTTPException(status_code=403, detail="只能删除自己的留言")
+    # 删楼主会连回复一起删，所以这里返回条数而不是布尔：前端要按实际
+    # 消失的条数减计数，否则「N 条」会越用越偏。
+    removed = await asyncio.to_thread(kb_board.delete_post, post_id, uid, kb_id)
+    if not removed:
+        raise HTTPException(status_code=404, detail="这条留言不存在")
+    return {"ok": True, "id": post_id, "removed": removed, "root_id": post.get("root_id") or 0}

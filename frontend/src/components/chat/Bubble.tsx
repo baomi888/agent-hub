@@ -4,14 +4,21 @@
 // memo 优化：流式回答时每个 token 都会更新 messages 数组，
 // 已完成的旧消息对象引用不变，跳过重渲染，避免长对话越答越卡
 import { memo, useMemo, useState } from "react";
-import type { UiMessage } from "./types";
+import type { ChatAttachment, UiMessage } from "./types";
 import { TOOL_META, toolLabel } from "./constants";
 import { parseRefs, renderContent, renderMarkdown } from "./content";
+import { stripPhantomCitations } from "@/lib/citations";
 import CornIcon from "../CornIcon";
 import PlanCard, { detectPlanTopic, isPlanRequest, parsePlan } from "./plan";
 import { HybridTraceView } from "@/components/HybridTrace";
+import WebSources from "./WebSources";
+import KbProposalCard from "./KbProposalCard";
+import ApprovalCard from "./ApprovalCard";
+import type { IssuedApproval, ToolApprovalRequest, WebSource } from "@/lib/types";
 import { useCopy } from "@/lib/useCopy";
 import HubMark from "./HubMark";
+import { BlocksTrace } from "./BlocksTrace";
+import { stripLegacyBlocks } from "./legacyBlocks";
 
 const Bubble = memo(function Bubble({
   m,
@@ -22,8 +29,11 @@ const Bubble = memo(function Bubble({
   onCopyFail,
   onFeedback,
   onPreviewFile,
+  onPreviewAttachment,
   onDeleteTurn,
   onSediment,
+  onKbSaved,
+  onApproveTool,
 }: {
   m: UiMessage;
   userQuestion?: string;
@@ -37,6 +47,8 @@ const Bubble = memo(function Bubble({
   onFeedback?: (msgDbId: number, rating: "up" | "down", comment?: string) => void;
   /** 打开该文件全文预览（未绑定资料库时不传，入口就不显示） */
   onPreviewFile?: (source: string) => void;
+  /** 点开用户消息里的附件预览（图片放大 / 文档抽正文） */
+  onPreviewAttachment?: (a: ChatAttachment) => void;
   /** 删除该消息及其所在的一轮对话 */
   onDeleteTurn?: (msgDbId: number) => void;
   /**
@@ -55,6 +67,14 @@ const Bubble = memo(function Bubble({
    * 弹层靠它决定显示单句还是分节列表。
    */
   onSediment?: (msgDbId: number, text: string, role: "user" | "assistant") => void;
+  /** 建库建议卡确认成功后刷新资料库列表（否则侧栏还停在"还没有资料库"） */
+  onKbSaved?: () => void;
+  /**
+   * 高风险工具确认卡点了「允许执行」、且已拿到 token。
+   * 父级负责带 token 重发本轮提问——这条链路不能放在卡片里，
+   * 因为重发要复用的是页面级的发送流程（会话、播放器、中止句柄全在那儿）。
+   */
+  onApproveTool?: (issued: IssuedApproval, req: ToolApprovalRequest) => void;
 }) {
   const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
   // 「踩」后展开的改进原因输入框：点踩即记一票，这里只收集可选的文字补充
@@ -90,23 +110,43 @@ const Bubble = memo(function Bubble({
   if (m.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[75%]">
+        {/* 手机上放到 85%：390 宽下 75% 只有 243px，一句 20 字的话要折两行，
+            而同一屏的 AI 正文每行能放 19 字 —— 提问反而比回答更挤，看着错位。 */}
+        <div className="max-w-[85%] sm:max-w-[75%]">
           {m.attachments && m.attachments.length > 0 && (
             <div className="msg-attachments">
-              {m.attachments.map((a) =>
-                a.type.startsWith("image/") ? (
-                  <img key={a.id} src={a.url} alt={a.name} className="msg-img" />
-                ) : (
-                  <div key={a.id} className="msg-file">
+              {m.attachments.map((a) => {
+                // 同 ChatArea：用户上传图动态 URL，next/image 收益为负。
+                // eslint-disable-next-line @next/next/no-img-element
+                const img = <img src={a.url} alt={a.name} className="msg-img" />;
+                const file = (
+                  <>
                     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                       <path d="M14 2v6h6" />
                       <path d="M8 13h8M8 17h5" />
                     </svg>
                     <span className="max-w-[180px] truncate">{a.name}</span>
-                  </div>
-                )
-              )}
+                  </>
+                );
+                if (!onPreviewAttachment) {
+                  return <div key={a.id} className={a.type.startsWith("image/") ? "msg-img-wrap" : "msg-file"}>
+                    {a.type.startsWith("image/") ? img : file}
+                  </div>;
+                }
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className={a.type.startsWith("image/") ? "msg-img-btn" : "msg-file msg-file-btn"}
+                    title={`预览：${a.name}`}
+                    aria-label={`预览附件：${a.name}`}
+                    onClick={() => onPreviewAttachment(a)}
+                  >
+                    {a.type.startsWith("image/") ? img : file}
+                  </button>
+                );
+              })}
             </div>
           )}
           {m.content && (
@@ -156,14 +196,62 @@ const Bubble = memo(function Bubble({
   }
 
   const refId = (idx: string) => `${m.id}-ref-${idx}`;
+  // 联网来源按 id 建索引：正文里的 [Wn] 要能直接找到对应网址。
+  // 不用 useMemo —— 这里在用户消息的 early return 之后，放 hook 会违反调用规则；
+  // 来源最多十来条，每次建 Map 的成本远小于一次依赖比较。
+  const cites = new Map<number, WebSource>();
+  const knownUrls = new Set<string>();
+  for (const s of m.webSources ?? []) {
+    cites.set(s.id, s);
+    knownUrls.add(s.url);
+  }
+  // 资料库片段编号 → 锚点。命中才把正文里的 [n] 变成跳转角标：
+  // 联网用 [Wn]、资料库用 [n]，两套编号在渲染层彻底分开（见 content.tsx 的注释）。
+  // ★ 两个来源都要收：refItems 来自落库的 refs 文本（历史消息 / 刷新后重进），
+  //   m.sources 来自本轮的 SSE sources 帧。只认前者的话，本轮刚问完、refs 还没
+  //   回填的那一刻，正文里 [n] 会退回成裸方括号 —— 探针里就是这么翻车的。
+  // 这个 Set 也顺带挡住了「正文写了 [7] 但本轮只有 3 条」这种越界编号。
+  const refIdxs = new Set<number>();
+  for (const r of refItems) refIdxs.add(Number(r.idx));
+  for (const s of m.sources ?? []) refIdxs.add(s.id);
+  const refAnchor = (n: number) => (refIdxs.has(n) ? refId(`${n}`) : null);
+  // 指不到的引用编号一律不显示（含末尾那句无中生有的「依据：[1][2]」）。
+  // 老会话里模型会跟着历史回答继续写 [1][2]，哪怕这轮根本没检索 —— 用户点了
+  // 没反应，比不显示更糟。流式期间不清理：联网来源是收尾才下发的，中途清理会把
+  // 真角标一起删掉、等来源到了又长回来，看着像在闪。
+  // ★ 2026-11-23 历史兜底：本轮修复**之前**落库的老回答还带着
+//   「【资料开始·用户上传】…score=0.721…【资料结束·用户上传】」整段。
+//   用户选的口径是不刷线上库，所以在渲染这一层剥掉（只影响显示，绝不回写）。
+//   新回答后端已经剥干净，这里对它们是 no-op（hasBlocks 提前返回原串）。
+  // 流式期间不动：半截标签发出去再被吃掉，句子会接不上。
+  const shownContent = m.streaming
+    ? m.content
+    : stripPhantomCitations(stripLegacyBlocks(m.content), {
+        refIds: refIdxs,
+        webIds: new Set(cites.keys()),
+      });
+  // 正文已经内联了资料库角标时，末尾不再重复排一排同样的数字。
+  // 老消息（改造前存的，正文里没有 [n]）仍然走末尾那排 —— 那是它唯一的入口。
+  let inlineKbCited = false;
+  if (refIdxs.size > 0) {
+    // [n] 后面紧跟 ( 的是 markdown 链接 [文案](url)，不算引用，排除掉
+    for (const hit of m.content.matchAll(/\[(\d{1,2})\](?!\()/g)) {
+      if (refIdxs.has(Number(hit[1]))) {
+        inlineKbCited = true;
+        break;
+      }
+    }
+  }
   const toolNames = m.toolCalls
     ? Array.from(new Set(m.toolCalls.map((t) => toolLabel(t.name))))
     : [];
 
   return (
     <div className="ai-msg flex gap-3">
-      {/* 44px 才能看清神态：眨眼 / 腮红 / 思考时嘴变○，28px 时这些彩蛋全是噪点 */}
-      <HubMark className="h-11 w-11 flex-shrink-0 mt-2" thinking={m.streaming} />
+      {/* 尺寸由 .ai-mark 的 --ai-mark 决定：桌面 44（能看清眨眼 / 腮红 /
+          思考时嘴变○），平板 32，手机 26 —— 手机上 44px 头像会把正文挤到
+          每行 16.8 字（390×844 实测），这是"能看到的字太少"的主因之一。 */}
+      <HubMark className="ai-mark" thinking={m.streaming} />
       <div className="min-w-0 flex-1 pt-0.5">
         {/* 工具调用条：进行中显形（转圈 + 已用工具），结束后收成可展开记录 */}
         {m.toolCalls && m.toolCalls.length > 0 && (
@@ -195,7 +283,12 @@ const Bubble = memo(function Bubble({
 
         <div
           className="bubble-ai whitespace-pre-wrap text-text"
-          data-streaming={m.streaming && !!m.content ? "true" : undefined}
+          // 覆盖**整个**流式期（含 content 为空的「思考中」阶段）。
+          // 两个消费者：① 光标 ▍（kb.css）；② ChatArea 内容长高贴底 effect 的
+          // 早退守卫（见那边的注释）。11-21 前这里要求 !!m.content，
+          // 于是思考那几秒守卫失效，ResizeObserver 把刚锚到顶部的视野又拽回底部 ——
+          // 用户第一眼看到的就成了「底部 + 留白」。思考阶段挂光标也正好表示在忙。
+          data-streaming={m.streaming ? "true" : undefined}
         >
           {/* 混合架构执行轨迹（仅 mode=hybrid 的消息有）。
               放在正文之前 —— 与下面的依据提示条同一个道理：用户边流边读，
@@ -203,6 +296,13 @@ const Bubble = memo(function Bubble({
               中途换了执行者，就来不及判断这段结果可不可信了。
               fallback = auto 判成「工作流起跑」但后端引擎开关关闭，静默退回智能体，
               必须明说，否则用户以为看到的就是混合轨迹。 */}
+          {/* 资料检索痕迹（2026-11-23）：后端把模型复述进正文的资料块剥出来了，
+              这里默认收起成一行「已参考的资料 · 2 份你上传的文件」。
+              放在正文之前、和工具调用记录同一套位置逻辑：先告诉用户
+              "这次参考了什么"，再给答案；但它默认收起，不占正文的地方。
+              流式期间不渲染 —— 剥离只在 done 时定稿，中途还没有干净正文。 */}
+          {!m.streaming && <BlocksTrace blocks={m.blocks} />}
+
           {(m.hybridTrace?.length || m.hybridMode || m.hybridRunId) && (
             <HybridTraceView
               items={m.hybridTrace ?? []}
@@ -227,7 +327,7 @@ const Bubble = memo(function Bubble({
                 <span className="ga-title">
                   {m.grounding.strength === "medium"
                     ? "只找到内容沾边的资料"
-                    : "知识库里没有找到直接依据"}
+                    : "资料库里没有找到直接依据"}
                 </span>
                 {m.grounding.strength === "low"
                   ? `已检索到 ${m.grounding.count} 条片段，但相似度都低于 0.45${
@@ -237,7 +337,7 @@ const Bubble = memo(function Bubble({
                       m.grounding.best !== null ? `（最高相似度 ${m.grounding.best.toFixed(2)}）` : ""
                     }，只是沾边、不够构成直接依据，请以你自己的判断为准。`}
                 <span className="ga-hint">
-                  补一份对口文档进这个知识库，或直接改用联网搜索，会更准。
+                  补一份对口文档进这个资料库，或直接改用联网搜索，会更准。
                 </span>
               </div>
             </div>
@@ -256,7 +356,7 @@ const Bubble = memo(function Bubble({
           ) : !m.streaming && isPlanRequest(userQuestion) ? (
             (() => {
               const plan = parsePlan(m.content);
-              if (!plan) return renderMarkdown(m.content);
+              if (!plan) return renderMarkdown(shownContent, false, cites, knownUrls, refAnchor);
               // 优先用后端回传的主题（能从历史推断）；没有才退回本句关键词匹配。
               // PlanCard 只用到 topic.name（抬头文案），hint 在这里给空串即可。
               const topic = m.planTopic
@@ -283,14 +383,16 @@ const Bubble = memo(function Bubble({
           ) : (
             <>
               {/* AI 正文走 markdown 渲染：标题/列表/表格/代码块/链接都排出来 */}
-              {renderMarkdown(m.content, !!m.streaming)}
+              {renderMarkdown(shownContent, !!m.streaming, cites, knownUrls, refAnchor)}
               {m.stopped && <span className="stopped-tag">已停止生成</span>}
               {/* 流式光标不在这里渲染：它不是一段文字，是"这一句还没写完"的记号。
                   span 跟在 markdown 块后面会另起一行、单独挂个 ▍，很怪；
                   改由 .bubble-ai[data-streaming] 的 :last-child::after 挂在最后一个
                   句子的末尾（见 kb.css）。 */}
-              {/* 引用角标：点一下跳到下面第 N 条参考片段 */}
-              {!m.streaming && refItems.length > 0 && (
+              {/* 引用角标：点一下跳到下面第 N 条参考片段。
+                  正文里已经内联过带编号的（新消息多半如此）就不再排这一排 ——
+                  同一批编号在一屏里出现两遍，读者会以为有两套参考资料。 */}
+              {!m.streaming && refItems.length > 0 && !inlineKbCited && (
                 <span className="ml-1 inline-flex flex-wrap items-center gap-1">
                   {refItems.map((r) => (
                     <a
@@ -308,7 +410,40 @@ const Bubble = memo(function Bubble({
           )}
         </div>
 
-        {(m.refs && refItems.length > 0) || (m.sources?.length ?? 0) > 0 ? (
+        {/* 建库建议卡（板块 D）：回答结束后后端发来一帧 kb_proposal。
+            不进 .bubble-ai 里面 —— 它不是回答内容的一部分，是"这一轮聊完，
+            要不要把它存下来"的一个独立决定，视觉上也要从正文里分出来。
+            卡片自己管四种状态（待确认/已建/已忽略/已过期），这里只给数据。 */}
+        {!m.streaming && m.proposal && (
+          <KbProposalCard proposal={m.proposal} onConfirmed={onKbSaved} />
+        )}
+
+        {/* 高风险工具确认卡（L4）：模型要执行会改外部状态的动作，等用户点头。
+            同样不进 .bubble-ai：它不是回答内容，是"要不要让它动手"的决定。
+            必须等流结束才渲染 —— 卡片上的倒计时是从 expires_in 起算的，
+            流还在跑时渲染只会让用户看到它白白少掉几秒。 */}
+        {!m.streaming &&
+          (m.approvals ?? []).map((a) => (
+            <ApprovalCard key={a.request_id} approval={a} onApproved={onApproveTool ?? (() => {})} />
+          ))}
+
+        {/* 联网来源：与下面的资料库引用块并列，但不合并 ——
+            那边每条带页码和相似度（本地文件），这边每条是网址（网页），
+            混在一个列表里必然出现「文件名 + 外链」这种自相矛盾的条目 */}
+        {!m.streaming && (m.webSources?.length ?? 0) > 0 && (
+          <WebSources
+            items={m.webSources ?? []}
+            /* 同一屏里还有资料库来源时才加抬头：只有联网时多了这行是废话 */
+            label={refIdxs.size > 0 ? "网页来源" : undefined}
+          />
+        )}
+
+        {/* ★ 2026-11-21：参考资料和联网来源一样，等回答写完再显示。
+            流式期间 sources 帧一到就插入这一大块，气泡高度突变 —— 顶边锚定
+            刚把开头钉在视口，紧接着这块把内容往下顶，用户看到的就是"回答开头
+            一闪 + 上下跳"。统一到 !m.streaming 后，流式中只有正文在长，来源在
+            结束后一次性出现，配合顶边锚定，开头始终稳定可见。 */}
+        {!m.streaming && ((m.refs && refItems.length > 0) || (m.sources?.length ?? 0) > 0) ? (
           <div className="ref-block">
             <div className="ref-head">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
@@ -417,8 +552,8 @@ const Bubble = memo(function Bubble({
           </div>
         ) : null}
 
-        {/* 兜底：refs 存在但格式不认识时按原文展示 */}
-        {m.refs && refItems.length === 0 && (m.sources?.length ?? 0) === 0 && (
+        {/* 兜底：refs 存在但格式不认识时按原文展示（同样等回答写完） */}
+        {!m.streaming && m.refs && refItems.length === 0 && (m.sources?.length ?? 0) === 0 && (
           <div className="ref-block">
             <div className="message-body text-xs leading-relaxed text-muted">{renderContent(m.refs)}</div>
           </div>

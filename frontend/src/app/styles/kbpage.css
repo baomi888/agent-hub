@@ -70,7 +70,7 @@
   gap: var(--space-4);
   padding: 4px 9px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--card-bg);
   font-size: var(--fs-xs);
   color: var(--text-2);
@@ -158,10 +158,31 @@
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
+/* 站内公开标记：这个库别的登录用户也能挂进对话检索 */
+.kbp-pub {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  font-size: var(--fs-badge);
+  font-style: normal;
+  line-height: 16px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-pill);
+  color: var(--accent-ink);
+  vertical-align: 1px;
+}
 
 /* ---------- 右：当前库 ---------- */
 .kbp-main {
   padding: 18px 18px 16px;
+}
+/* 手机推进去的那一屏才有返回条；桌面两栏并排，列表就在左边，不需要它 */
+.kbp-back {
+  display: none;
+}
+.kbp-back .ico {
+  width: 18px;
+  height: 18px;
 }
 .kbp-main-head {
   display: flex;
@@ -219,7 +240,7 @@
 }
 .kbp-read-seg button {
   padding: 3px 10px;
-  border-radius: 3px;
+  border-radius: var(--r-ctl);
   font-size: var(--fs-sm);
   color: var(--text-2);
   transition: var(--t-color);
@@ -426,6 +447,55 @@
   color: var(--red-ink);
 }
 
+/* 公开确认是同一个位置、同一套结构，但不是破坏性操作 —— 用主色而不是删除红，
+   否则用户会以为点下去是在删东西。
+   文案比删库那条长得多（要讲清「全站登录用户都能检索」到底意味着什么），
+   所以让 span 独占一行，按钮落到下一行，手机上不会被挤成窄条。 */
+.kbp-confirm-info {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.kbp-confirm-info > span {
+  flex: 1 1 100%;
+  line-height: var(--lh-body);
+}
+/* 简介输入：确认条本来就长，输入框单独占一行，按钮落到再下一行 */
+.kbp-pub-desc {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--space-4);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+.kbp-pub-desc textarea {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+  color: var(--ink);
+  font-family: inherit;
+  /* 16px：iOS 对 <16px 的输入框会放大整页 */
+  font-size: var(--fs-lg);
+  line-height: var(--lh-body);
+  resize: vertical;
+}
+.kbp-pub-desc textarea:focus {
+  border-color: var(--line-strong);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.kbp-pub-desc textarea::placeholder {
+  color: var(--text-3);
+}
+.kbp-pub-desc em {
+  align-self: flex-end;
+  color: var(--text-3);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 空库时的一行提示：不是"空态"，上传区已经在上面了 —— 这里只补一句话，
    所以不给它 .kbp-empty 那套 40px 的上下留白 */
 .kbp-hint {
@@ -544,10 +614,35 @@
 }
 
 /* ---------- 响应式 ----------
-   窄屏改成上下堆叠：库列表在上（不再限高），选中库后由页面把详情滚进视野。 */
+   窄屏改成"一次一屏"（2026-11-16 P1：资料库改 push）。
+   原来是上下堆叠：库列表在上、同一个库的详情在下，库名连着出现两次，
+   要点进一个库得先滑过整张列表，返回还得自己往回滚。
+   现在列表点进库 = 整屏切换，左上角「‹ 我的资料库」退回；桌面两栏不变。 */
 @media (max-width: 900px) {
   .kbp {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* 两层互斥：没进库就只剩列表，进了库就只剩详情 */
+  .kbp:not(.kbp--detail) .kbp-main {
+    display: none;
+  }
+  .kbp--detail .kbp-side {
+    display: none;
+  }
+  .kbp-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 var(--space-10);
+    padding: 6px 10px 6px 4px;
+    border: 0;
+    background: none;
+    color: var(--text-2);
+    font-size: var(--fs-md);
+    cursor: pointer;
+  }
+  .kbp-back:hover {
+    color: var(--accent-ink);
   }
   .kbp-side {
     max-height: none;
@@ -578,3 +673,233 @@
     opacity: 1;
   }
 }
+
+/* 公开确认条里的"别人能做什么"（2026-11-13）
+   独占一行：确认条本来就长，挤在按钮旁边会把两个选项压成两行小字。 */
+.kbp-access {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--space-4);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+
+.kbp-access-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kbp-access-opt {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.kbp-access-opt span {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+.kbp-access-opt.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.kbp-access-opt.on span {
+  color: var(--accent-ink);
+  opacity: 0.85;
+}
+
+@media (max-width: 640px) {
+  /* 手机上两个选项各占一整行：160px 的 flex-basis 会在 340px 宽里
+     挤成"仅观看 能看清单和预览…"两截断行 */
+  .kbp-access-opt {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------- 2026-11-13 第三轮：详情页的收藏 / 复制成我的库 ---------- */
+
+/* 头部那一排里的星标：和几个统计数字并排，
+   用和广场卡片同一套 .lib-fav-btn 观感（金色 = 已收藏） */
+/* 详情页头部这个星标和「挂到我的对话」并排，得长得像按钮 ——
+   广场卡片上的星标浮在卡片右上，本身是卡片的一部分，不需要再加框
+   （所以只给 .lib-hero-fav 加，不加到 .lib-fav-btn 上）。
+   两个类一起写是为了压过 library.css 里 `.lib-fav-btn { border: 0 }`
+   —— 同优先级时后引入的 library.css 会赢，而它的 import 在 kbpage.css 之后 */
+.lib-fav-btn.lib-hero-fav {
+  /* min- 而不是 width：带上收藏数时按钮要能自己长宽 */
+  min-width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  background: var(--card-bg);
+  color: var(--text-2);
+}
+.lib-fav-btn.lib-hero-fav.on {
+  border-color: var(--accent-line);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}
+@media (max-width: 640px) {
+  /* 必须是双类选择器：单写 .lib-hero-fav 的优先级低于上面那条
+     .lib-fav-btn.lib-hero-fav，手机上的 40px 触控区会被压回 32px */
+  .lib-fav-btn.lib-hero-fav {
+    min-width: 40px;
+    height: 40px;
+  }
+}
+
+/* 「复制成我的库」区块：说明 + 按钮。
+   说明必须在按钮左边而不是藏进 tooltip —— 用户要知道"复制"到底发生了什么，
+   否则会以为是往官方库里加东西（那会改到所有人看到的内容）。 */
+.lib-fork {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1px dashed var(--accent-line);
+  border-radius: var(--radius-md);
+  background: var(--accent-tint);
+}
+
+.lib-fork-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.lib-fork-text b {
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+.lib-fork-text span {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-body);
+}
+
+.lib-fork-btn {
+  flex: none;
+  /* 复制要重新算向量，给个足够大的热区，别做成小链接 */
+  min-height: 34px;
+  padding: 0 14px;
+}
+
+@media (max-width: 640px) {
+  .lib-fork {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lib-fork-btn {
+    min-height: 42px;
+  }
+}
+
+/* ---------- 2026-11-13 第三轮：左栏的「收藏的公开库」 ---------- */
+
+/* 与上面的自有库列表用一条虚线隔开：归属不同，能做的事也不同
+   （上面每一行都能传文件、能删；这里只能点进去看）。 */
+.kbp-favs {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.kbp-favs-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0 10px;
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+  letter-spacing: 0.04em;
+}
+.kbp-favs-head span {
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--fill-3);
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+}
+
+.kbp-fav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-decoration: none;
+  transition: var(--t-color);
+}
+.kbp-fav:hover {
+  background: var(--fill-2);
+}
+/* 星标常亮金色：这一组里的每一行都是"我收藏过的"，
+   用灰图标会和普通库看起来一样，等于丢掉这组的身份标识 */
+.kbp-fav .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent-ink);
+  fill: var(--accent-ink);
+}
+.kbp-fav .nm {
+  min-width: 0;
+  flex: 1;
+}
+.kbp-fav .nm b {
+  display: block;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kbp-fav .nm span {
+  display: block;
+  overflow: hidden;
+  margin-top: 1px;
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kbp-fav-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 4px 0 0 10px;
+  color: var(--accent-ink);
+  font-size: var(--fs-badge);
+  text-decoration: none;
+}
+.kbp-fav-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kbp-fav-more .ico {
+  width: 12px;
+  height: 12px;
+}
+

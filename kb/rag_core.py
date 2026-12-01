@@ -10,6 +10,8 @@ from __future__ import annotations
     在 v1.x 中签名不变，直接复用。
 """
 
+import csv
+import json
 import logging
 import math
 import os
@@ -17,8 +19,10 @@ import re
 import threading
 import time
 import uuid
+import zipfile
 from collections import Counter, OrderedDict, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from xml.etree import ElementTree as ET
 
 import chromadb
 from langchain_chroma import Chroma
@@ -26,12 +30,11 @@ from langchain_community.document_loaders import PyPDFLoader, TextLoader
 from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from pypdf import PdfReader
 
 from core import config, embed_guard, metrics, prompt_store
 from core.llm import get_embeddings, get_llm
-
-SUPPORTED_EXT = (".txt", ".md", ".pdf")  # .md 按纯文本加载，Markdown 语法不影响切片
-
+from kb import math_text
 
 # ==================== Chroma 客户端单例 ====================
 
@@ -400,7 +403,28 @@ CAPABILITY_NOTE = """
 用户问「能不能记住 / 记在哪 / 怎么保存」时，直接告诉他这个入口和办法，
 **不要说「建议你自己记在备忘录 / 笔记 App 里」** —— 产品自带这个能力，
 把用户推给外部工具就是在否定它。
-也不要声称你已经把内容记住了：存这一步由用户点，你只负责说清存到哪儿。"""
+也不要声称你已经把内容记住了：存这一步由用户点，你只负责说清存到哪儿。
+
+【联网搜索的结果怎么写进回答】
+用过 web_search 之后，回答正文里**只写你的结论**，需要引哪条就标 `[Wn]`
+（n 是搜索结果里的编号，写成 `[W1]`、`[W3]` 这样，字母 W 不能省）。
+`[Wn]` **只用于联网网页**；资料库检索到的片段仍按原规则写 `[n]`（不带 W）。
+两套编号不要混用：界面上它们是两个不同的列表，混着写读者会点开错的地方。
+界面上每条来源会单独列成卡片，点开就是原网页。
+**不要**把搜索结果的标题、摘要、网址整段复制到回答里：同一份内容写两遍，
+长回答会被一整屏链接刷满，用户反而找不到结论。
+也不要复述工具返回的格式或其中的说明文字。
+
+【引用编号只在真的有来源时才写】
+- 只有本轮**真的调用过** web_search 或资料库检索，才可以写 `[Wn]` / `[n]`。
+  没搜到、没检索、或者这一轮根本没调用工具时，正文里一个编号都不要出现 ——
+  界面上点不开的编号，比不写更让人困惑。
+- 结尾不要写「依据：[1][2]」这类汇总行。每条来源在界面上已经是可点的卡片，
+  再抄一遍编号既重复，又会出现"有依据字样、却点不到任何东西"的情况。
+- 用户开了「智能联网」，而问题涉及真实地点、店铺、营业时间、价格、赛事、
+  新闻这类会变化的信息时，**先调用 web_search 再回答**。没有真的搜过，
+  就不要说「我搜到的」「网上能查到的」，也不要编造评分、摊位数量这类精确数字。
+"""
 
 
 # 没找到硬证据时追加给模型的约束（放在系统提示词里，不改动原有 SYSTEM_PROMPT）
@@ -795,11 +819,342 @@ def rewrite_query(question: str, history) -> str:
 
 # ==================== 文档加载 ====================
 
+# 2026-11-13 起多了 docx / csv / jsonl：官方公开知识库的课程资料就是这些格式
+# （教材笔记是 Word、题库与语料是结构化文本）。全部**只用标准库**解析：
+#   服务器是 3.10 的净环境，为「读个 Word / Excel」去装 python-docx / openpyxl
+#   会让"加个课程库"变成"改依赖"，而依赖一改就要重装整套环境。
+# 2026-11-23 再加 xlsx / pptx：聊天附件与知识库共用同一套 zip+xml 抽取口径。
+SUPPORTED_EXT = (
+    ".txt", ".md", ".pdf", ".docx", ".csv", ".jsonl", ".json", ".xlsx", ".pptx",
+    # 2026-11-23 用户反馈「图片文件上传资料库」不兼容：课件截图、板书照片、
+    # 试卷图片是大学生最常往库里放的东西，纯文本白名单把它们全挡在门外。
+    # 图片没有可抽的文字，走 _image_text 落一条**可检索的图片卡片**
+    # （文件名 + 尺寸 + 原图路径），原文件保留在 source 目录里可点开看。
+    ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp",
+)
+
+# 这些扩展名是图片：不抽文字，生成图片卡片
+IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
+
+# docx 的正文在 word/document.xml 里，WordprocessingML 命名空间
+_DOCX_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+# 嵌入对象（公式/图表）的 ProgID 在 office 命名空间里，用来区分公式与普通图片
+_DOCX_O = "{urn:schemas-microsoft-com:office:office}"
+
+
+def _pdf_mtextra_codes(file_path: str) -> set[int]:
+    """扫一遍 PDF，记下"哪些字形号是 MT Extra 贡献的"。
+
+    为什么需要这一步：Symbol 与 MT Extra 的码位是重叠的 —— 0x61 在
+    Symbol 里是 α，在 MT Extra 里是括号竖条。只看字符本身分不出来，
+    只能先按字体统计一遍，再按码位区别对待。
+    扫不动（加密/损坏）就返回空集，退化成"全部按 Symbol 解"。
+    """
+    codes: set[int] = set()
+
+    def visitor(text, cm, tm, font_dict, font_size):
+        name = ""
+        try:
+            name = str((font_dict or {}).get("/BaseFont", "")).lower()
+        except Exception:
+            return
+        if "mt-extra" not in name and "mtextra" not in name:
+            return
+        for ch in text or "":
+            if "\ue000" <= ch <= "\uf8ff":
+                codes.add(ord(ch) - 0xF000)
+
+    try:
+        reader = PdfReader(file_path)
+        for page in reader.pages[:40]:  # 前 40 页足够统计出用到了哪些码位
+            page.extract_text(visitor_text=visitor)
+    except Exception:
+        return set()
+    return codes
+
+
+def _docx_text(file_path: str) -> str:
+    """从 .docx 抽纯文字（段落 + 表格），不含样式与图片。
+
+    按 body 的直接子节点走：段落取文字，表格按行拼成 `甲 | 乙` 一行，
+    其它容器（如内容控件 sdt）递归进去。**不遍历全部 w:p**——表格里的段落
+    也是 w:p，一网打尽会让表格内容重复出现一遍。
+    """
+    with zipfile.ZipFile(file_path) as z:
+        xml = z.read("word/document.xml")
+    root = ET.fromstring(xml)
+    body = root.find(f"{_DOCX_W}body")
+    lines: list[str] = []
+
+    def _object_label(el) -> str:
+        """Word 里的嵌入对象：公式给「〔公式〕」，其余给「〔图〕」。
+
+        课程试卷的公式是 MathType/公式编辑器对象（OLE），本质是 WMF 图片，
+        XML 里一个字符都没有。原来直接跳过，正文就变成"解：。"这种断句，
+        模型读到只会说"资料里没有公式"。留个标记至少说明**这里原本有东西**，
+        既不假装读得懂，也不让它无声消失。
+        """
+        for ole in el.iter(f"{_DOCX_O}OLEObject"):
+            prog = (ole.get("ProgID") or "").lower()
+            if "equation" in prog or "mathtype" in prog or "dsmt" in prog:
+                return "〔公式〕"
+        return "〔图〕"
+
+    def _para_text(el) -> str:
+        parts: list[str] = []
+        for node in el.iter():
+            tag = node.tag
+            if tag == f"{_DOCX_W}t":
+                parts.append(node.text or "")
+            elif tag in (f"{_DOCX_W}object", f"{_DOCX_W}pict", f"{_DOCX_W}drawing"):
+                label = _object_label(node)
+                # 对象可能层层嵌套（pict 里套 drawing），同一种标记只留一个
+                if not parts or parts[-1] != label:
+                    parts.append(label)
+        text = "".join(parts).strip()
+        # 标记前后不许粘着文字：〔公式〕和句号挤在一起会看成乱码
+        return re.sub(r"\s*(〔(?:公式|图)〕)\s*", r" \1 ", text).strip()
+
+    def _walk(el) -> None:
+        for child in el:
+            tag = child.tag
+            if tag == f"{_DOCX_W}p":
+                t = _para_text(child)
+                if t:
+                    lines.append(t)
+            elif tag == f"{_DOCX_W}tbl":
+                for row in child.iter(f"{_DOCX_W}tr"):
+                    cells = [_para_text(c) for c in row.findall(f"{_DOCX_W}tc")]
+                    if any(cells):
+                        lines.append(" | ".join(cells))
+            else:
+                _walk(child)
+
+    _walk(body if body is not None else root)
+    return "\n".join(lines)
+
+
+def _read_text_any_encoding(file_path: str) -> str:
+    """按 utf-8 → gbk 顺序读纯文本（Windows 记事本存的 GBK 文件很常见）。"""
+    for enc in ("utf-8-sig", "gbk"):
+        try:
+            with open(file_path, encoding=enc) as f:
+                return f.read()
+        except UnicodeDecodeError:
+            continue
+    # 两种都失败就用替换字符硬读：宁可少量乱码，也别让整份资料入不了库
+    with open(file_path, encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+def _record_line(obj) -> str:
+    """把一条结构化记录摊成「键：值；键：值」。
+
+    直接喂 JSON 原文也能检索，但命中后引用块里全是引号和括号，
+    学生看不懂；摊平成中文冒号后，预览与引用都像一行正常的资料。
+    列表/字典类型的值仍保留 JSON 形式（嵌套太深摊平只会更难读）。
+    """
+    if isinstance(obj, dict):
+        parts = []
+        for k, v in obj.items():
+            if v is None or v == "" or v == [] or v == {}:
+                continue
+            if isinstance(v, (dict, list)):
+                v = json.dumps(v, ensure_ascii=False)
+            parts.append(f"{k}：{v}")
+        return "；".join(parts)
+    if isinstance(obj, (list, tuple)):
+        return "；".join(_record_line(x) for x in obj)
+    return str(obj)
+
+
+def _jsonl_text(file_path: str) -> str:
+    """jsonl → 一行一条记录的可读文本；坏行原样保留，不丢内容。"""
+    out: list[str] = []
+    with open(file_path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                out.append(_record_line(json.loads(line)))
+            except (ValueError, TypeError):
+                out.append(line)
+    return "\n".join(x for x in out if x)
+
+
+def _json_text(file_path: str) -> str:
+    """json → 逐条展开（数组）或单条摊平（对象）；解析失败按纯文本读。"""
+    raw = _read_text_any_encoding(file_path)
+    try:
+        data = json.loads(raw)
+    except (ValueError, TypeError):
+        return raw
+    if isinstance(data, list):
+        return "\n".join(_record_line(x) for x in data)
+    return _record_line(data)
+
+
+def _csv_text(file_path: str) -> str:
+    """csv → 首行表头 + 每条记录「列名：值；列名：值」。
+
+    题库的 answers.csv 就两列（题号、答案），摊平后每行是「题号：3；答案：B」，
+    检索命中时一眼能看懂，而不是一串逗号。
+    """
+    rows: list[list[str]] = []
+    for enc in ("utf-8-sig", "gbk"):
+        try:
+            with open(file_path, encoding=enc, newline="") as f:
+                rows = list(csv.reader(f))
+            break
+        except UnicodeDecodeError:
+            continue
+    if not rows:
+        return ""
+    header = [h.strip() for h in rows[0]]
+    out = [" | ".join(header)]
+    for r in rows[1:]:
+        if not any((c or "").strip() for c in r):
+            continue
+        if header and len(header) >= len(r):
+            pairs = [f"{header[i]}：{c.strip()}" for i, c in enumerate(r) if (c or "").strip()]
+            out.append("；".join(pairs) if pairs else " | ".join(r))
+        else:
+            out.append(" | ".join(r))
+    return "\n".join(out)
+
+
+# xlsx / pptx 都是 zip 包着的 XML，用标准库就能抽文字，不引入 openpyxl / python-pptx。
+_S = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+_MAX_SHEET_ROWS = 2000
+_MAX_SHEET_CHARS = 60000
+
+
+def _xlsx_text(file_path: str) -> str:
+    """Excel → 「【工作表：名字】A1: 值 | B1: 值」的可读文本。
+
+    只取单元格的值，不还原公式/样式/合并单元格；sharedStrings 与 inlineStr
+    两种存法都接住。公式缓存（<v>）有就用，没有就留空，不假装算出来。
+    """
+    with zipfile.ZipFile(file_path) as z:
+        names = set(z.namelist())
+
+        shared: list[str] = []
+        if "xl/sharedStrings.xml" in names:
+            root = ET.fromstring(z.read("xl/sharedStrings.xml"))
+            for si in root.findall(f"{_S}si"):
+                shared.append("".join(t.text or "" for t in si.iter(f"{_S}t")))
+
+        sheet_names: dict[int, str] = {}
+        if "xl/workbook.xml" in names:
+            root = ET.fromstring(z.read("xl/workbook.xml"))
+            for i, sh in enumerate(root.iter(f"{_S}sheet"), 1):
+                sheet_names[i] = sh.get("name") or f"Sheet{i}"
+
+        sheets = sorted(
+            (n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
+            key=lambda n: int(re.search(r"sheet(\d+)", n).group(1)),
+        )
+        out: list[str] = []
+        for idx, name in enumerate(sheets, 1):
+            order = int(re.search(r"sheet(\d+)", name).group(1))
+            out.append(f"【工作表：{sheet_names.get(order, sheet_names.get(idx, f'Sheet{order}'))}】")
+            root = ET.fromstring(z.read(name))
+            used = 0
+            for row in list(root.iter(f"{_S}row"))[:_MAX_SHEET_ROWS]:
+                cells: list[str] = []
+                for c in row.findall(f"{_S}c"):
+                    ref = c.get("r") or ""
+                    typ = c.get("t") or ""
+                    if typ == "inlineStr":
+                        node = c.find(f"{_S}is")
+                        value = "".join(t.text or "" for t in node.iter(f"{_S}t")) if node is not None else ""
+                    else:
+                        v = c.find(f"{_S}v")
+                        value = v.text or "" if v is not None else ""
+                        if typ == "s" and value.isdigit():
+                            i = int(value)
+                            value = shared[i] if 0 <= i < len(shared) else ""
+                    if value.strip():
+                        cells.append(f"{ref}: {value.strip()}" if ref else value.strip())
+                if cells:
+                    line = " | ".join(cells)
+                    out.append(line)
+                    used += len(line)
+                    if used > _MAX_SHEET_CHARS:
+                        out.append("（工作表内容过长，已截断）")
+                        break
+    return "\n".join(out)
+
+
+def _pptx_text(file_path: str) -> str:
+    """PPT → 「【幻灯片 N】文字」的可读文本；按段落分行，保留阅读顺序。"""
+    with zipfile.ZipFile(file_path) as z:
+        slides = sorted(
+            (n for n in z.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
+            key=lambda n: int(re.search(r"slide(\d+)", n).group(1)),
+        )
+        out: list[str] = []
+        for idx, name in enumerate(slides, 1):
+            root = ET.fromstring(z.read(name))
+            paras: list[str] = []
+            for p in root.iter(f"{_A}p"):
+                text = "".join(t.text or "" for t in p.iter(f"{_A}t")).strip()
+                if text:
+                    paras.append(text)
+            if paras:
+                out.append(f"【幻灯片 {idx}】")
+                out.extend(paras)
+    return "\n".join(out)
+
+
+def _image_text(file_path: str) -> str:
+    """图片 → 可检索的图片卡片文本（2026-11-23 新增）。
+
+    为什么不是"抽文字"：服务器没有 OCR（pytesseract / fitz 都没装），
+    现场装一套等于给"传张图"加依赖。但**图片必须能被检索到**——
+    用户传完课件截图后在对话里问"我传的那张图讲的是什么"，
+    连一条记录都搜不到就等于没传。
+
+    所以落一张卡片：文件名、尺寸、色彩模式、大小，外加一句明确的说明
+    「这是一张图片，正文需在对话里直接发给 AI 识别」。原文件留在
+    source 目录（api/kb.py 的 /{kb_id}/file 与 /file-content 能点到），
+    图片本身不丢。
+
+    Pillow 读不动（损坏 / 非图片）时退化成只记文件名与大小，
+    **不抛异常**：传图失败一半比"卡在解析"更让人困惑。
+    """
+    name = os.path.basename(file_path)
+    size_kb = max(1, (os.path.getsize(file_path) + 1023) // 1024)
+    head = f"【图片】{name}（{size_kb} KB）"
+    try:
+        from PIL import Image
+
+        with Image.open(file_path) as im:
+            w, h = im.size
+            fmt = (im.format or "").upper()
+            mode = im.mode
+        lines = [
+            head,
+            f"格式 {fmt or '未知'}，尺寸 {w}×{h} 像素，色彩模式 {mode}。",
+            "这是一张图片资料：此处只记录图片本身的信息，图片中的文字与画面内容"
+            "需要把原图直接发给 AI 才能识别。可以在资料库里点开原图查看或下载。",
+        ]
+        # 竖图/横图给一句人话，检索时"横版海报""竖版截图"能命中
+        if w and h:
+            lines.append("方向：竖图" if h > w else ("方向：横图" if w > h else "方向：方图"))
+        return "\n".join(lines)
+    except Exception:
+        return head + "\n这是一张图片资料，可以在资料库里点开原图查看或下载。"
+
 
 def load_document(file_path: str, source_name: str | None = None):
     """加载单个文档，返回 Document 列表。
 
-    支持格式：txt / md / pdf。txt 自动尝试 utf-8 和 gbk（Windows 记事本兜底）。
+    支持格式：txt / md / pdf / docx / csv / jsonl / json / xlsx / pptx / 常见图片。
+    纯文本与 csv/jsonl/json 自动尝试 utf-8 和 gbk（Windows 记事本兜底）；
+    docx/xlsx/pptx 走标准库 zip+xml，pdf 走 PyPDFLoader，图片走 _image_text 卡片。
 
     Args:
         source_name: 写入 metadata["source"] 的展示名（一般用原始文件名）。
@@ -809,9 +1164,25 @@ def load_document(file_path: str, source_name: str | None = None):
         raise FileNotFoundError(f"文件不存在：{file_path}")
     ext = os.path.splitext(file_path)[1].lower()
     if ext not in SUPPORTED_EXT:
-        raise ValueError(f"不支持的文档格式：'{ext}'（仅支持 txt/md/pdf）")
+        supported = " / ".join(e.lstrip(".") for e in SUPPORTED_EXT)
+        raise ValueError(f"不支持的文档格式：'{ext}'（支持 {supported}）")
 
-    if ext in (".txt", ".md"):
+    if ext in (".csv", ".jsonl", ".json", ".docx", ".xlsx", ".pptx"):
+        # 这些自己抽成纯文本，不走 TextLoader（它只认文本文件）
+        text = {
+            ".csv": _csv_text,
+            ".jsonl": _jsonl_text,
+            ".json": _json_text,
+            ".docx": _docx_text,
+            ".xlsx": _xlsx_text,
+            ".pptx": _pptx_text,
+        }[ext](file_path)
+        docs = [Document(page_content=text, metadata={})] if text.strip() else []
+    elif ext in IMAGE_EXT:
+        # 图片落图片卡片（_image_text 永不抛异常，读不动也留一条记录）
+        text = _image_text(file_path)
+        docs = [Document(page_content=text, metadata={})] if text.strip() else []
+    elif ext in (".txt", ".md"):
         try:
             docs = TextLoader(file_path, encoding="utf-8").load()
         except UnicodeDecodeError:
@@ -827,7 +1198,8 @@ def load_document(file_path: str, source_name: str | None = None):
             ) from e
     if not docs or all(not (d.page_content or "").strip() for d in docs):
         raise ValueError(
-            "PDF 未提取到任何文字内容。若为扫描件请先 OCR，或导出为 TXT/Markdown 后再上传。"
+            f"没有从 {ext} 里提取到任何文字内容。若为扫描件（图片版 PDF / 截图版 Word）"
+            f"请先 OCR，或导出为 TXT/Markdown 后再上传。"
         )
 
     # 统一 source：用稳定的文件名而不是临时路径，并按页码保留定位信息
@@ -835,6 +1207,14 @@ def load_document(file_path: str, source_name: str | None = None):
         d.metadata["source_path"] = file_path
         if source_name:
             d.metadata["source"] = source_name
+
+    # 公式字体修复：PDF 里的 α、Σ、≤、矩阵括号常常以私有区字符出现
+    # （U+F0xx），不清掉就是"入库即乱码"。见 kb/math_text.py 的说明。
+    mt_codes = _pdf_mtextra_codes(file_path) if ext == ".pdf" else None
+    for d in docs:
+        fixed = math_text.clean_text(d.page_content or "", mt_codes=mt_codes)
+        if fixed != d.page_content:
+            d.page_content = fixed
     return docs
 
 
@@ -994,7 +1374,7 @@ def _embed_pool() -> ThreadPoolExecutor:
         return _EMBED_POOL
 
 
-def _embed_and_store(vs, chunks) -> int | None:
+def _embed_and_store(vs, chunks, *, defer_topics: bool = False) -> int | None:
     """并发 embedding + 串行 upsert（分窗，峰值内存受限）。返回向量维度（拿不到为 None）。
 
     返回值是给 core/embed_guard.py 用的：向量空间指纹里记的 dim 要来自
@@ -1017,8 +1397,12 @@ def _embed_and_store(vs, chunks) -> int | None:
     """
     if not chunks:
         return None
-    # A 块：入库级主题标签（失败静默降级，不影响入库）
-    _inject_topics(chunks)
+    # A 块：入库级主题标签（失败静默降级，不影响入库）。
+    # defer_topics=True 时跳过同步抽取——上传链路改由后台任务在返回后补抽并
+    # 回写 metadata，避免每来源一次 DeepSeek 调用（最长 60s×2 重试）阻塞用户请求。
+    # 默认 False：其余调用方（rebuild / 复制 / import）行为不变。
+    if not defer_topics:
+        _inject_topics(chunks)
     bs = max(1, config.EMBED_BATCH_SIZE)
     # 每批打包成 (文本, 元数据, id)，窗口内并发 embedding、窗口内按序写出
     batches = []
@@ -1099,19 +1483,16 @@ class RagPipeline:
         _cache_invalidate(self.collection_name)
         return len(chunks)
 
-    def build_index(
-        self,
-        chunk_size: int,
-        chunk_overlap: int,
-        paths,
-        mode: str = "rebuild",
-        source_names: list[str] | None = None,
-    ) -> int:
-        """切片并入库，返回本次新增的片段数。
+    def prepare_chunks(self, chunk_size: int, chunk_overlap: int, paths, source_names=None):
+        """只做「加载文档 → 切分 → 编号」，不碰 Chroma。返回 (chunks, counter)。
 
-        mode:
-          rebuild —— 先删掉整个 collection 再重建（换切片参数时用，会重新付费 embedding）
-          append  —— 追加到已有库，不动旧数据（日常上传走这条）
+        从 build_index 拆出来的准备步，专门给"多文件合批"用：api 层可以逐文件调用
+        它（保留"某个文件解析失败不影响已成功文件"的失败隔离），把成功的 chunks
+        攒到一起，最后只调一次 store_chunks —— 这样 N 个不满 10 片的小文件不再
+        各发一次半空的 embedding 请求（10 个各 3 片的文件：10 次 → 1~3 次）。
+
+        counter 是按来源统计的片段数，用来回填每个文件的 chunks 记录（build_index
+        原本只返回总数，合批后逐文件明细只能从这里拿）。
         """
         all_docs = []
         for i, p in enumerate(paths):
@@ -1122,33 +1503,57 @@ class RagPipeline:
         chunks = split_documents(all_docs, chunk_size, chunk_overlap)
         if not chunks:
             raise ValueError("切片结果为空，请检查文档内容与切片参数")
-
-        # 记录片段在其来源文件内的顺序：预览时按它还原正文
         counter: dict[str, int] = {}
         for c in chunks:
             src = c.metadata.get("source") or ""
             c.metadata["chunk_index"] = counter.get(src, 0)
             counter[src] = counter.get(src, 0) + 1
+        return chunks, counter
 
+    def store_chunks(self, chunks, mode: str, chunk_size: int, chunk_overlap: int,
+                     *, defer_topics: bool = False) -> int:
+        """只做「必要时清库 → 合批 embedding → 串行写 Chroma → 盖指纹」。返回片段数。
+
+        与 prepare_chunks 配套：prepare 可以逐文件跑（失败隔离），store 一次性把
+        所有成功文件的 chunks 写入（合批 embedding）。单独调它时调用方须自己持
+        kb_lock（build_index 内部路径由调用方的锁覆盖；P2 worker 路径同样持锁）。
+        """
         if mode == "rebuild":
-            # 只有换切片参数才需要全量重建：删旧 collection，保证参数变更后完全重建
             client = chroma_client()
             try:
                 client.delete_collection(self.collection_name)
             except Exception:
                 pass  # 首次不存在时忽略
             self._vs = None
-
         vs = self._ensure_vs()
-        # 并发 embedding、串行写入，避免超出单次批量限制（百炼为 10）
-        dim = _embed_and_store(vs, chunks)
-        # rebuild 会删掉 collection 重建，metadata 指纹也一起没了 → 这里重新盖一个
+        dim = _embed_and_store(vs, chunks, defer_topics=defer_topics)
         embed_guard.invalidate(self.collection_name)
         embed_guard.stamp(self.collection_name, dim)
-
         self._params = (chunk_size, chunk_overlap)
         _cache_invalidate(self.collection_name)
         return len(chunks)
+
+    def build_index(
+        self,
+        chunk_size: int,
+        chunk_overlap: int,
+        paths,
+        mode: str = "rebuild",
+        source_names: list[str] | None = None,
+        *,
+        defer_topics: bool = False,
+    ) -> int:
+        """切片并入库，返回本次新增的片段数。
+
+        mode:
+          rebuild —— 先删掉整个 collection 再重建（换切片参数时用，会重新付费 embedding）
+          append  —— 追加到已有库，不动旧数据（日常上传走这条）
+        """
+        # 组合两步：prepare 做加载/切分/编号，store 做清库/合批 embed/写库。
+        # 拆开是为了让上传路径能"逐文件 prepare（失败隔离）+ 一次 store（合批 embed）"，
+        # 而其余调用方仍可用这一整个方法，行为与拆分前完全一致。
+        chunks, _counter = self.prepare_chunks(chunk_size, chunk_overlap, paths, source_names)
+        return self.store_chunks(chunks, mode, chunk_size, chunk_overlap, defer_topics=defer_topics)
 
     def delete_by_source(self, source: str) -> int:
         """按来源文件名删除该文件的全部片段，返回删除条数。"""
@@ -1166,6 +1571,47 @@ class RagPipeline:
         self._vs._collection.delete(ids=ids)
         _cache_invalidate(self.collection_name)
         return len(ids)
+
+    def preview_and_ids(self, source: str, limit_chars: int = 4000) -> tuple[list[str], str]:
+        """取该来源的全部 ids + 供抽取主题用的正文预览（拼够 limit_chars 就停）。
+
+        给「上传返回后异步补抽主题」用：拿到 ids 才能把标签回写到正确的片段，
+        拿到正文预览才能调 `_extract_topics_one`。只查元数据与文档，不拉向量
+        （include 不含 embeddings，避免把整份向量读回内存）。
+        """
+        if self._vs is None:
+            self.get_or_open()
+        if self._vs is None:
+            return [], ""
+        try:
+            got = self._vs._collection.get(
+                where={"source": source}, include=["documents"]
+            )
+        except Exception:
+            return [], ""
+        ids = list(got.get("ids") or [])
+        docs = got.get("documents") or []
+        head = ""
+        for d in docs:
+            head += ("\n" if head else "") + (d or "")
+            if len(head) >= limit_chars:
+                break
+        return ids, head[:limit_chars]
+
+    def update_source_topics(self, ids: list[str], topic_str: str) -> int:
+        """把主题标签串写进指定片段的 metadata["topics"]，只改元数据不动向量/正文。
+
+        异步补抽任务拿到 ids 后回写用；单独成方法便于测试与幂等（重复写同一串无害）。
+        返回实际更新的片段数。
+        """
+        if not ids or self._vs is None:
+            return 0
+        try:
+            metas = [{"topics": topic_str} for _ in ids]
+            self._vs._collection.update(ids=ids, metadatas=metas)
+            return len(ids)
+        except Exception:
+            return 0
 
     def has_source(self, source: str) -> bool:
         """该来源文件是否已有片段入库（只取一条 id 判断，不拉回任何片段内容）。

@@ -1,10 +1,54 @@
+import type { RegistrationEmail } from "./types";
 // 后端 API 封装：统一错误处理 + 类型化（相对路径走 rewrites 代理）
 import type { Conversation, KbInfo, KbFile, FilePreview, SearchResult, Defaults, Message } from "./types";
-import type { KbProposalConfirmResult } from "./types";
-import type { DialogueCandidatesResp, ImportDialogueResult } from "./types";
+import type {
+  PublicKbInfo,
+  OfficialKbDetail,
+  BoardData,
+  BoardPost,
+  AccessMode,
+  FavoriteKbInfo,
+  ForkResult,
+  ForumCats,
+  ForumDetail,
+  ForumMinePage,
+  ForumModQueue,
+  ForumSort,
+  ForumTopic,
+  ForumTopicPage,
+  ForumUpload,
+} from "./types";
+import type { KbProposal, KbProposalConfirmResult } from "./types";
+import type { UserFeedbackItem } from "./types";
+import type { FeedbackUnreadResp } from "./types";
+import type { MyFeedbackThreadResp } from "./types";
+import type { IssuedApproval } from "./types";
+import type { DialogueCandidatesResp, ImportDialogueResult, CourseReminderState } from "./types";
+import type { CalendarLink } from "./types";
+import type {
+  ReminderItem,
+  ReminderSource,
+  ReminderSummary,
+  ReminderPrefs,
+  ReminderDraft,
+  ReminderPatchBody,
+  ReminderFire,
+} from "./types";
+import type {
+  Task,
+  TaskBulkAction,
+  TaskDraft,
+  TaskListKey,
+  TaskPatch,
+  TaskSummary,
+} from "./types";
 import { detailToMessage } from "./errors";
 import type { MeOut, UserOut, Template, ApplyTemplateResult, UsageSummary } from "./types";
 import type { ProfileSnapshot, TagTaxonomy, TemplateRecommend } from "./types";
+import type { TodaySnapshot } from "./types";
+import type { MailState, PushStatus, PushSubscribeBody, PushTestResult } from "./types";
+import type { AttachmentPreviewData, CaptureParseResult } from "./types";
+import type { RemindPref } from "./types";
 import type { EnhanceResult } from "./types";
 import type {
   AgentTool,
@@ -25,9 +69,13 @@ import type {
   DashboardOverview,
   ApiRankResp,
   FailuresResp,
+  RealUsersResp,
   AdminFeedbackResp,
   MyFeedbackResp,
   FeedbackDict,
+  FeedbackStatsResp,
+  FeedbackThreadResp,
+  FeedbackThreadsResp,
 } from "./types";
 
 /**
@@ -74,6 +122,16 @@ function notifyAuthorized() {
  * 全站统一附上 status，读取方用 `(e as ApiStatusError).status`。
  */
 export type ApiStatusError = Error & { status?: number };
+
+/** GET /api/kb/upload-jobs/{job_id} 的异步上传任务状态。 */
+export interface UploadJob {
+  job_id: string;
+  kb_id: string;
+  status: "processing" | "done" | "error";
+  chunks: number;
+  error: string | null;
+  attempts: number;
+}
 
 function httpErr(res: Response, message: string): ApiStatusError {
   return Object.assign(new Error(message), { status: res.status });
@@ -262,14 +320,24 @@ export async function previewEnhance(
   }
 }
 
+/**
+ * 配图直链。
+ *
+ * hash 是内容指纹（sha256 前 16 位），所以同一个 URL 的内容永远不变 —— 后端
+ * 给它配了 `immutable` 的强缓存，第二次打开帖子不会再走一次网络。
+ */
+export const forumImgUrl = (hash: string): string => `/api/forum/img/${hash}`;
+
 export const api = {
   // ---------- 会话 ----------
   listSessions: () =>
     request<{ sessions: Conversation[] }>("/api/sessions/"),
-  createSession: (title: string = "新对话") =>
+  /** kbId 只在「从广场挂一个公开库」这种场景传：建会话时就把库绑好，
+      免得用户进去后还要自己去右栏挑一次 */
+  createSession: (title: string = "新对话", kbId?: string) =>
     request<Conversation>("/api/sessions/", {
       method: "POST",
-      body: JSON.stringify({ title }),
+      body: JSON.stringify(kbId ? { title, kb_id: kbId } : { title }),
     }),
   getSession: (sid: string) =>
     request<Conversation & { messages: Message[] }>(`/api/sessions/${sid}/`),
@@ -283,6 +351,11 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ kb_id }),
     }),
+  pinSession: (sid: string, pinned: boolean) =>
+    request<Conversation>(`/api/sessions/${sid}/`, {
+      method: "PATCH",
+      body: JSON.stringify({ pinned }),
+    }),
   deleteSession: (sid: string) =>
     request<{ ok: boolean }>(`/api/sessions/${sid}/`, { method: "DELETE" }),
   deleteMessageTurn: (sid: string, msgId: number) =>
@@ -293,6 +366,263 @@ export const api = {
 
   // ---------- 知识库 ----------
   listKbs: () => request<{ kbs: KbInfo[] }>("/api/kb/"),
+  // 设置公开状态（仅库主）。公开只放开「他人只读检索」，文件清单与写操作仍私有
+  // 公开状态与广场简介。desc 不传 = 不动已有简介（收回时前端就不传）；传空串 = 清空
+  /**
+   * 公开 / 收回，并可选地设置"仅观看还是可下载"。
+   * `access` 不传 = 不动已有设置（接收回公开这种只改一半的动作）。
+   */
+  setKbPublic: (kbId: string, isPublic: boolean, desc?: string, access?: AccessMode) =>
+    request<{ kb_id: string; public: boolean; desc: string; access: AccessMode }>(
+      `/api/kb/${encodeURIComponent(kbId)}/visibility`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          public: isPublic,
+          ...(desc === undefined ? {} : { desc }),
+          ...(access === undefined ? {} : { access }),
+        }),
+      }
+    ),
+  // 公开知识库广场：别人的公开库（后端已排除调用者自己的库）
+  listPublicKbs: () => request<{ kbs: PublicKbInfo[] }>("/api/kb/public"),
+  // 官方课程库详情（含文件清单）。非官方库打这条会 404 —— 用户分享的库不给清单
+  getOfficialKb: (kbId: string) =>
+    request<OfficialKbDetail>(`/api/kb/public/${encodeURIComponent(kbId)}`),
+  // 官方库资料正文预览（Word / 文本 / 表格抽成纯文字；PDF 用下面的直链）
+  getOfficialKbText: (kbId: string, name: string) =>
+    request<{ name: string; truncated: boolean; content: string }>(
+      `/api/kb/public/${encodeURIComponent(kbId)}/text?name=${encodeURIComponent(name)}`
+    ),
+  /**
+   * 官方库原始文件的直链（给 <a download> 与 PDF 内嵌用）。
+   *
+   * 不走 request()：这条要的是浏览器自己处理字节流，而不是 JSON。
+   * 登录态在 HttpOnly Cookie 里，同源直链会自然带上，所以不额外加 token。
+   */
+  officialKbFileUrl: (kbId: string, name: string, inline = false) =>
+    `/api/kb/public/${encodeURIComponent(kbId)}/file?name=${encodeURIComponent(name)}` +
+    (inline ? "&inline=1" : ""),
+  // ---------- 公开库留言板（论坛式留言）----------
+  /** 一页留言，最新在前。`before` 传上一页最后一条的 id 做游标（不是 offset） */
+  getKbBoard: (kbId: string, before?: number) =>
+    request<BoardData>(
+      `/api/kb/public/${encodeURIComponent(kbId)}/board` + (before ? `?before=${before}` : "")
+    ),
+  postKbBoard: (kbId: string, body: string, replyTo?: number) =>
+    request<{ post: BoardPost; thread: BoardPost }>(
+      `/api/kb/public/${encodeURIComponent(kbId)}/board`,
+      {
+        method: "POST",
+        // 不带 reply_to = 新开一楼；带了就是回复某条（后端两级封顶）
+        body: JSON.stringify(replyTo ? { body, reply_to: replyTo } : { body }),
+      }
+    ),
+  deleteKbBoardPost: (kbId: string, postId: number) =>
+    // removed = 实际消失的条数（删楼主会连带它的回复），计数要按它减
+    request<{ ok: boolean; id: number; removed: number }>(
+      `/api/kb/public/${encodeURIComponent(kbId)}/board/${postId}`,
+      { method: "DELETE" }
+    ),
+  // ---------- 论坛中心（/api/forum）----------
+  //
+  // 板块清单 + 计数一次拿齐：左栏要显示每个板块有几条，广场头部要显示总数，
+  // 分成两条接口就是两次往返，而它们本来就是同一次聚合出来的。
+  getForumCats: () => request<ForumCats>("/api/forum/cats"),
+  /**
+   * 话题列表。
+   * `before` 只在 sort=new 下有效 —— 热榜按分数排序，分数一动游标就失效，
+   * 后端直接忽略并返回 has_more=false（前端据此不显示「加载更多」）。
+   */
+  listForumTopics: (p: {
+    cat?: string;
+    sort?: ForumSort;
+    before?: number;
+    limit?: number;
+    q?: string;
+    solved?: boolean;
+    tag?: string;
+  } = {}) => {
+    const q = new URLSearchParams();
+    if (p.cat) q.set("cat", p.cat);
+    if (p.sort) q.set("sort", p.sort);
+    if (p.before) q.set("before", String(p.before));
+    if (p.limit) q.set("limit", String(p.limit));
+    if (p.q) q.set("q", p.q);
+    if (p.solved !== undefined) q.set("solved", String(p.solved));
+    if (p.tag) q.set("tag", p.tag);
+    const qs = q.toString();
+    return request<ForumTopicPage>("/api/forum/topics" + (qs ? `?${qs}` : ""));
+  },
+  getForumTopic: (id: number) => request<ForumDetail>(`/api/forum/topics/${id}`),
+  createForumTopic: (p: {
+    title: string;
+    body: string;
+    cat: string;
+    kb_id?: string;
+    images?: string[];
+    tags?: string[];
+  }) =>
+    request<{ topic: ForumTopic | null }>("/api/forum/topics", {
+      method: "POST",
+      body: JSON.stringify(p),
+    }),
+
+  /**
+   * 上传一张配图。
+   *
+   * `headers: {}` 是必须的 —— `request` 默认塞 `Content-Type: application/json`，
+   * 传 FormData 时这个头会让后端按 JSON 解析，multipart 直接 422。清空之后浏览器
+   * 自己补 `multipart/form-data; boundary=...`。
+   *
+   * 超时给到 60s：弱网下 400KB 也可能传半分钟，用默认的 15s 会误判成失败。
+   * 注意传进来的 `file` 应该是 `compressImage()` 的输出，不是用户选的原始文件。
+   */
+  uploadForumImage: (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request<ForumUpload>(
+      "/api/forum/upload",
+      { method: "POST", body: fd, headers: {} },
+      { timeoutMs: 60_000 }
+    );
+  },
+  replyForumTopic: (id: number, body: string, replyTo?: number) =>
+    request<{ post: BoardPost; reply_n: number }>(`/api/forum/topics/${id}/replies`, {
+      method: "POST",
+      body: JSON.stringify(replyTo ? { body, reply_to: replyTo } : { body }),
+    }),
+  deleteForumTopic: (id: number) =>
+    request<{ ok: boolean; id: number; removed: number }>(`/api/forum/topics/${id}`, {
+      method: "DELETE",
+    }),
+  /**
+   * 这台设备发过的帖，**含已下架的**。
+   *
+   * 免登录没有收件箱，这就是"通知"的落点：作者回访时在这里看到哪条被判违规、
+   * 原因是什么、能不能申诉。别把它写成"我的账号"——身份来自设备 cookie。
+   */
+  listMyForumTopics: () => request<ForumMinePage>("/api/forum/mine"),
+  /** 申请复核。只能点一次，重复点后端返回 400（那是"已经申请过了"，不是故障） */
+  appealForumTopic: (id: number) =>
+    request<{ ok: boolean }>(`/api/forum/topics/${id}/appeal`, { method: "POST" }),
+  /**
+   * 举报一条帖。
+   *
+   * 重复举报**不是错误**：后端返回 200 + `dup: true`，只是不再计数。
+   * 前端照常提示「已收到」即可 —— 弹一句「你举报过了」读起来像被拒绝，
+   * 用户会换个理由再点一次。
+   */
+  reportForumTopic: (id: number, reason: string) =>
+    request<{ ok: boolean; dup: boolean; count: number }>(
+      `/api/forum/topics/${id}/report`,
+      { method: "POST", body: JSON.stringify({ reason }) },
+    ),
+  getForumModQueue: () => request<ForumModQueue>("/api/forum/mod/queue"),
+  /**
+   * 管理员的判定。三个动作一个接口 —— 它们改的是同一行。
+   * `remove` 必须带 reason（后端 REMOVE_KEYS 里的 key），不带直接 400。
+   */
+  reviewForumTopic: (
+    id: number,
+    action: "approve" | "remove" | "restore",
+    reason = ""
+  ) =>
+    request<{ topic: ForumTopic }>(`/api/forum/mod/${id}`, {
+      method: "POST",
+      body: JSON.stringify({ action, reason }),
+    }),
+  // ---------- 论坛互动（2026-11-23） ----------
+  /** 点赞/取消点赞（toggle）。返回最新 {liked, count} */
+  likeForumTopic: (id: number) =>
+    request<{ liked: boolean; count: number }>(`/api/forum/topics/${id}/like`, {
+      method: "POST",
+    }),
+  /** 收藏/取消收藏（toggle）。返回最新 {favorited, count} */
+  favoriteForumTopic: (id: number) =>
+    request<{ favorited: boolean; count: number }>(
+      `/api/forum/topics/${id}/favorite`,
+      { method: "POST" },
+    ),
+  /** 关注/取消关注一条话题 */
+  followForumTopic: (id: number) =>
+    request<{ following: boolean; count: number }>(`/api/forum/topics/${id}/follow`, {
+      method: "POST",
+    }),
+  /** 求助帖标记/取消已解决 */
+  solveForumTopic: (id: number, solved: boolean) =>
+    request<{ topic: ForumTopic }>(`/api/forum/topics/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ solved }),
+    }),
+  /** 关注/取关（toggle）。followee 是对方 uid */
+  followUser: (followee: string) =>
+    request<{ following: boolean; count: number }>(
+      `/api/forum/users/${encodeURIComponent(followee)}/follow`,
+      { method: "POST" },
+    ),
+  /** 某人的关注状态（当前浏览者视角） */
+  forumUserSocial: (uid: string) =>
+    request<{ following: boolean; count: number }>(
+      `/api/forum/users/${encodeURIComponent(uid)}/social`,
+    ),
+  /** 一条帖的点赞/收藏状态（当前浏览者视角） */
+  forumTopicSocial: (id: number) =>
+    request<{
+      liked: boolean;
+      likes: number;
+      favorited: boolean;
+      favorites: number;
+      following_topic: boolean;
+      followers: number;
+    }>(`/api/forum/topics/${id}/social`),
+  /** 我的通知列表 + 未读数 */
+  listNotifications: () =>
+    request<{
+      items: {
+        id: number;
+        kind: string;
+        actor_uid: string;
+        actor_name: string;
+        post_id: number | null;
+        read: boolean;
+        at: number;
+      }[];
+      unread: number;
+    }>("/api/forum/notifications"),
+  /** 标已读。before_id 空 = 全部 */
+  markNotificationsRead: (beforeId?: number) =>
+    request<{ read: number; unread: number }>("/api/forum/notifications/read", {
+      method: "POST",
+      body: JSON.stringify({ before_id: beforeId ?? null }),
+    }),
+  // ---------- 公开库收藏 ----------
+  //
+  // 用 PUT/DELETE 而不是一个 toggle：toggle 在网络重试时会翻来覆去，
+  // 用户看到的状态和他以为的不一样。两条都是幂等的，重发安全。
+  addFavorite: (kbId: string) =>
+    request<{ kb_id: string; favorited: boolean; added: boolean; favs: number }>(
+      `/api/kb/public/${encodeURIComponent(kbId)}/favorite`,
+      { method: "PUT" }
+    ),
+  removeFavorite: (kbId: string) =>
+    request<{ kb_id: string; favorited: boolean; removed: boolean; favs: number }>(
+      `/api/kb/public/${encodeURIComponent(kbId)}/favorite`,
+      { method: "DELETE" }
+    ),
+  /** 我收藏的公开库，最近收藏的在前。带来源与作者（官方 / 某某 的库） */
+  listFavoriteKbs: () => request<{ kbs: FavoriteKbInfo[] }>("/api/kb/favorites"),
+  /**
+   * 把一个公开库复制成**自己的**库，之后可以往里加自己的资料。
+   *
+   * 不往源库里写（那会改到所有人看到的东西），而是复制一份：原件 + 预览件 +
+   * 向量都在自己名下。同一个库重复复制 → 更新那个副本，不会堆出第二个。
+   */
+  forkPublicKb: (kbId: string, name?: string) =>
+    request<ForkResult>(`/api/kb/public/${encodeURIComponent(kbId)}/fork`, {
+      method: "POST",
+      body: JSON.stringify(name ? { name } : {}),
+    }),
   createKb: (name: string) =>
     request<{ kb_id: string; name: string }>("/api/kb/create", {
       method: "POST",
@@ -303,16 +633,97 @@ export const api = {
   uploadFiles: (kbId: string, files: FileList | File[], chunkSize = 500, chunkOverlap = 50) => {
     const fd = new FormData();
     Array.from(files).forEach((f) => fd.append("files", f));
+    // 上传走裸 fetch（FormData 不能设 Content-Type），因此绕过了 request() 的超时。
+    // 后端在请求内同步做「解析→切分→远程 embed→写库」，大文件几十秒很常见，
+    // 但也不能无上限——后端真卡死时前端会永久转圈。给 180s：既容得下正常大文件，
+    // 又不会让用户对着一个再也不动的按钮干等。（普通接口仍是 DEFAULT_TIMEOUT_MS=60s）
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 180_000);
     return fetch(
       `/api/kb/${kbId}/upload?chunk_size=${chunkSize}&chunk_overlap=${chunkOverlap}`,
       // FormData 请求不能手动设 Content-Type（boundary 会被覆盖），
       // 但 credentials 必须带上，否则上传会被当成未登录
-      { method: "POST", body: fd, credentials: "include" }
-    ).then(async (res) => {
-      if (!res.ok) throw await httpError(res);
-      return res.json() as Promise<{ kb_id: string; chunks: number; files: string[] }>;
-    });
+      { method: "POST", body: fd, credentials: "include", signal: controller.signal }
+    )
+      .then(async (res) => {
+        if (!res.ok) throw await httpError(res);
+        return res.json() as Promise<{ kb_id: string; chunks: number; files: string[] }>;
+      })
+      .catch((e) => {
+        // 断网 / 连接被重置时 fetch 抛 TypeError("Failed to fetch")，原样弹出用户只会
+        // 看到一串英文。超时（AbortError）也要说清是「等太久」而不是「坏了」。
+        if ((e as Error)?.name === "AbortError") {
+          throw new Error("上传超时：文件较大时请耐心等待，或检查网络后重试");
+        }
+        if (e instanceof TypeError) {
+          throw new Error("网络连接失败，请检查网络后重试");
+        }
+        throw e;
+      })
+      .finally(() => clearTimeout(timer));
   },
+  // ---------- 异步上传（P2）：提交即返回 job_id，建库在 worker 后台做 ----------
+  startUpload: (kbId: string, files: FileList | File[], chunkSize = 500, chunkOverlap = 50) => {
+    const fd = new FormData();
+    Array.from(files).forEach((f) => fd.append("files", f));
+    // 提交很快（只落盘 + 写队列），但保留 180s 超时兜住"卡在落盘"的极端情况；
+    // 错误中文化与 uploadFiles 一致（走 httpError + 网络错误转换）。
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 180_000);
+    return fetch(
+      `/api/kb/${kbId}/upload-async?chunk_size=${chunkSize}&chunk_overlap=${chunkOverlap}`,
+      { method: "POST", body: fd, credentials: "include", signal: controller.signal }
+    )
+      .then(async (res) => {
+        if (!res.ok) throw await httpError(res);
+        return res.json() as Promise<{ job_id: string; run_id: string; kb_id: string; status: string }>;
+      })
+      .catch((e) => {
+        if ((e as Error)?.name === "AbortError") {
+          throw new Error("上传超时，请检查网络后重试");
+        }
+        if (e instanceof TypeError) {
+          throw new Error("网络连接失败，请检查网络后重试");
+        }
+        throw e;
+      })
+      .finally(() => clearTimeout(timer));
+  },
+  /** 轮询异步上传任务状态；走 request 自动获得 401 广播 + detail 中文化。 */
+  uploadJob: (jobId: string) =>
+    request<UploadJob>(`/api/kb/upload-jobs/${encodeURIComponent(jobId)}`),
+  /**
+   * 轮询异步上传任务到终态。worker 每分钟 tick，间隔 1.5s 足够跟得上又不刷屏。
+   * 10 分钟总上限兜住"worker 挂了导致永远 processing"——到点抛可读错误。
+   */
+  pollUploadJob: (jobId: string): Promise<{ chunks: number; error: string | null }> =>
+    new Promise((resolve, reject) => {
+      const started = Date.now();
+      const INTERVAL = 1500;
+      const MAX_WAIT = 10 * 60 * 1000;
+      const tick = async () => {
+        try {
+          const job = await request<UploadJob>(`/api/kb/upload-jobs/${encodeURIComponent(jobId)}`);
+          if (job.status === "done") {
+            resolve({ chunks: job.chunks, error: null });
+            return;
+          }
+          if (job.status === "error") {
+            resolve({ chunks: 0, error: job.error || "建库失败，请重试" });
+            return;
+          }
+        } catch (e) {
+          reject(e);
+          return;
+        }
+        if (Date.now() - started >= MAX_WAIT) {
+          reject(new Error("建库耗时过长，请稍后到资料库页查看结果或重试"));
+          return;
+        }
+        setTimeout(tick, INTERVAL);
+      };
+      setTimeout(tick, INTERVAL);
+    }),
   // ---------- 知识库文件级管理 ----------
   listKbFiles: (kbId: string) =>
     request<{ kb_id: string; chunks: number; files: KbFile[] }>(`/api/kb/${kbId}/files`),
@@ -405,11 +816,41 @@ export const api = {
       `/api/kb/proposals/${encodeURIComponent(proposalId)}/dismiss`,
       { method: "POST", body: JSON.stringify({}) }
     ),
-  // 刷新后恢复卡片用（后端标为可选端点）：404 说明没做，卡片就该当它不存在
-  getKbProposal: (proposalId: string) =>
-    request<{ proposal_id: string; status: string }>(
-      `/api/kb/proposals/${encodeURIComponent(proposalId)}`
+  // 刷新后恢复卡片用：先按会话问"还有没有等我决定的建议"，拿到再用上面的按 id 查。
+  // 为什么不能只按 id：刷新之后前端手上没有 id（它只活在内存里），
+  // 所以恢复的入口必须是会话。返回 `{proposal: null}` 表示这个会话没有待办的，
+  // 是 200 不是 404 —— 见后端注释（每条会话加载都会发一次，404 会把控制台刷成红的）。
+  getPendingKbProposal: (sid: string) =>
+    request<{ proposal: (KbProposal & { status: string; kb_id: string }) | null }>(
+      `/api/kb/proposals?sid=${encodeURIComponent(sid)}`
     ),
+
+  /**
+   * L4：把「用户在卡片上点了允许」这个动作换成一次性 token。
+   *
+   * 为什么必须单独一趟请求：token 只能由**点击**触发签发。如果让前端在提问时
+   * 自己编一个，模型（它就在同一条 SSE 的另一端）照样能自证，等于回到纸糊审批。
+   *
+   * 404 = 这条待确认已经过期、已被处理，或根本不属于当前账号。三种都不要再重试
+   * —— 重试一万次也不会变。卡片上给的是「重新提问」，不是「重试」。
+   */
+  issueApproval: (requestId: string) =>
+    request<IssuedApproval>("/api/chat/approval", {
+      method: "POST",
+      body: JSON.stringify({ request_id: requestId }),
+    }),
+
+  // ---------- 用户偏好（板块 D 的服务端开关）----------
+  // ★ 与 usePrefs 的 localStorage 那套**不是一回事**：
+  //   那边是"这台设备上界面怎么显示"，这里是"允不允许后台替你做事"。
+  //   自动沉淀发生在 worker 里（没有浏览器），所以开关必须落服务端，
+  //   存 localStorage 的话关掉只在当前这台机器上有效，后台照样在建库。
+  getPrefs: () => request<{ auto_sediment: boolean; auto_create_kb: boolean }>("/api/prefs"),
+  setPrefs: (body: { auto_sediment?: boolean; auto_create_kb?: boolean }) =>
+    request<{ auto_sediment: boolean; auto_create_kb: boolean }>("/api/prefs", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
 
   // ---------- 消息反馈（赞 / 踩）----------
   // 同一条消息重复提交是"改"不是"追加"：点赞再点踩后端只留最后一次。
@@ -445,7 +886,33 @@ export const api = {
   },
 
   // ---------- 登录 ----------
-  authConfig: () => request<{ allow_signup: boolean }>("/api/auth/config/"),
+  authConfig: () => request<{ allow_signup: boolean; require_email: boolean; email_ready: boolean; wechat_enabled?: boolean; alipay_enabled?: boolean }>("/api/auth/config/"),
+  wechat: {
+    start: (action: "login" | "bind" | "unlink" = "login", app_flow = false, app_target?: "pwa" | "apk") =>
+      request<{ authorize_url: string }>("/api/auth/wechat/start", {
+        method: "POST",
+        body: JSON.stringify(app_target ? { action, app_flow, app_target } : { action, app_flow }),
+      }),
+    status: () => request<{ enabled: boolean; bound: boolean }>("/api/auth/wechat/status"),
+  },
+  alipay: {
+    start: (action: "login" | "bind" | "unlink" = "login", app_flow = false, app_target?: "pwa" | "apk") =>
+      request<{ authorize_url: string }>("/api/auth/alipay/start", {
+        method: "POST",
+        body: JSON.stringify(app_target ? { action, app_flow, app_target } : { action, app_flow }),
+      }),
+    status: () => request<{ enabled: boolean; bound: boolean }>("/api/auth/alipay/status"),
+    /** App 内授权完成后，原应用轮询领回结果；成功时后端已就地种上会话。 */
+    poll: async (state: string) => {
+      const result = await request<{
+        status: "pending" | "ok" | "failed";
+        action?: string;
+        reason?: string;
+      }>(`/api/auth/alipay/poll?state=${encodeURIComponent(state)}`);
+      if (result.status === "ok") notifyAuthorized();
+      return result;
+    },
+  },
   login: async (username: string, password: string) => {
     const u = await request<UserOut>("/api/auth/login/", {
       method: "POST",
@@ -455,10 +922,30 @@ export const api = {
     notifyAuthorized();
     return u;
   },
-  register: async (username: string, password: string) => {
+  /** 邮箱验证码登录：send 拿 request_id，login 用验证码换会话（cookie 由后端种）。 */
+  loginEmail: {
+    send: (address: string) =>
+      request<{ request_id: string; expires_in: number; resend_after: number; message: string }>(
+        "/api/auth/login/email/send",
+        { method: "POST", body: JSON.stringify({ address }) },
+      ),
+    login: async (requestId: string, code: string) => {
+      const u = await request<UserOut>("/api/auth/login/email", {
+        method: "POST",
+        body: JSON.stringify({ request_id: requestId, code }),
+      });
+      notifyAuthorized();
+      return u;
+    },
+  },
+  register: async (username: string, password: string, emailProof?: RegistrationEmail) => {
+    // ★ 2026-11-30：邮箱改为选填。
+    //   不传 emailProof 时**根本不发 email 字段** —— 后端开了 extra="forbid"，
+    //   发一个 email:undefined 会被 JSON.stringify 直接丢掉，正好等价；
+    //   但显式分支更清楚，也免得以后有人把 undefined 序列化成 null 传过去。
     const u = await request<UserOut>("/api/auth/register/", {
       method: "POST",
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify(emailProof ? { username, password, ...emailProof } : { username, password }),
     });
     notifyAuthorized();
     return u;
@@ -466,6 +953,47 @@ export const api = {
   logout: () => request<{ ok: boolean }>("/api/auth/logout/", { method: "POST" }),
   me: () => request<MeOut>("/api/auth/me/"),
 
+  passwordReset: {
+    send: (address: string) => request<{request_id:string; message:string; resend_after:number}>("/api/auth/password/reset/email/send", {
+      method:"POST", body:JSON.stringify({address}),
+    }),
+    verify: (requestId: string, code: string) => request<{grant:string}>("/api/auth/password/reset/email/verify", {
+      method:"POST", body:JSON.stringify({request_id:requestId,code}),
+    }),
+    finish: async (grant:string,newPassword:string,confirmPassword:string) => {
+      const result=await request<{ok:boolean}>("/api/auth/password/reset", {
+        method:"POST",body:JSON.stringify({grant,new_password:newPassword,confirm_password:confirmPassword}),
+      });
+      notifyUnauthorized();
+      return result;
+    },
+  },
+  registrationEmail: {
+    send: (address: string) => request<{ request_id: string; expires_in: number; resend_after: number }>("/api/auth/register/email/send", {
+      method: "POST", body: JSON.stringify({ address }),
+    }),
+    verify: (requestId: string, code: string) => request<{ grant: string }>("/api/auth/register/email/verify", {
+      method: "POST", body: JSON.stringify({ request_id: requestId, code }),
+    }),
+  },
+  securityEmail: {
+    state: () => request<{ ready: boolean; bound: boolean; masked_email: string | null }>("/api/auth/security-email"),
+    send: (purpose: "bind_email" | "change_email_old" | "change_email_new", flow: string, address?: string) =>
+      request<{ request_id: string; flow: string; expires_in: number; resend_after: number }>("/api/auth/email/code/send", {
+        method: "POST", body: JSON.stringify({ purpose, flow, address }),
+      }),
+    verify: (requestId: string, code: string) =>
+      request<{ grant: string }>("/api/auth/email/code/verify", {
+        method: "POST", body: JSON.stringify({ request_id: requestId, code }),
+      }),
+    bind: (grant: string) => request<{ ready: boolean; bound: boolean; masked_email: string | null }>("/api/auth/security-email/bind", {
+      method: "POST", body: JSON.stringify({ grant }),
+    }),
+    change: (oldGrant: string, newGrant: string) =>
+      request<{ ready: boolean; bound: boolean; masked_email: string | null }>("/api/auth/security-email/change", {
+        method: "POST", body: JSON.stringify({ old_grant: oldGrant, new_grant: newGrant }),
+      }),
+  },
   // ---------- 账号自助 ----------
   // 三个都返回新的 MeOut，调用方拿到直接 set 进登录态即可，不用再拉一次 /me。
   // 注意**不带尾斜杠**：新端点统一规矩（见后端 main.py 的 normalize_api_slash）。
@@ -524,6 +1052,27 @@ export const api = {
     }),
   myFeedback: (limit = 20, offset = 0) =>
     request<MyFeedbackResp>(`/api/user-feedback/mine?limit=${limit}&offset=${offset}`),
+  /** 在**我这一条**反馈下面补一句话（后端校验归属，越权返回 404） */
+  replyMyFeedback: (fid: number, text: string) =>
+    request<{ ok: boolean; item: UserFeedbackItem }>(`/api/user-feedback/${fid}/reply`, {
+      method: "POST",
+      body: JSON.stringify({ text }),
+    }),
+
+  /** 我的反馈全会话流（左列表 + 右对话，2026-11-20）。
+   *  items = 每条一行；messages = 全局时间序（顺序由后端给，前端别重排）。 */
+  myFeedbackThread: () => request<MyFeedbackThreadResp>("/api/user-feedback/thread"),
+
+  /** 我有没有"新回音"（首页提示条 + 入口红点用的轻接口，2026-11-20）。
+   *  ★ 刻意只回摘要：首页每次加载都调它，不该顺带拉回复正文。 */
+  feedbackUnread: () => request<FeedbackUnreadResp>("/api/user-feedback/unread"),
+
+  /** 标记已读。fid=0 表示全部（打开"我的反馈"列表时用）。 */
+  markFeedbackRead: (fid = 0) =>
+    request<{ ok: boolean; updated: number }>("/api/user-feedback/read", {
+      method: "POST",
+      body: JSON.stringify({ fid }),
+    }),
 
   // ---------- 开发者数据看板（仅管理员）----------
   admin: {
@@ -557,6 +1106,99 @@ export const api = {
         body: JSON.stringify({ reply }),
       }),
     dict: () => request<FeedbackDict>("/api/admin/dict"),
+    /**
+     * 会话列表（每个用户一条）。与 `feedback()` 并存：
+     * 那个是按条的工单视图（导出用），这个是按人的对话视图（回复用）。
+     */
+    feedbackThreads: (status = "", limit = 60) =>
+      request<FeedbackThreadsResp>(
+        `/api/admin/feedback/threads?status=${encodeURIComponent(status)}&limit=${limit}`
+      ),
+    feedbackThread: (target: string) =>
+      request<FeedbackThreadResp>(`/api/admin/feedback/thread/${encodeURIComponent(target)}`),
+    /**
+     * 在会话里回一句。挂在对方**最新一条**反馈下（后端 `reply_thread`），
+     * 所以前端不需要传 fid —— 对话里看到的"最后一句"就是被回的那句。
+     */
+    /**
+     * 在某个用户的会话里回一句。
+     *
+     * `fid` 指定挂到哪一条反馈下（2026-11-19 起每条反馈独立回复）；
+     * 不传则挂最新一条 —— 老调用方仍然能跑，但后台新界面一律传 fid。
+     */
+    replyThread: (target: string, text: string, fid?: number) =>
+      request<FeedbackThreadResp>(
+        `/api/admin/feedback/thread/${encodeURIComponent(target)}/reply`,
+        { method: "POST", body: JSON.stringify(fid ? { text, fid } : { text }) }
+      ),
+    feedbackStats: (days = 30) =>
+      request<FeedbackStatsResp>(`/api/admin/feedback/stats?days=${days}`),
+    /**
+     * 一键导出反馈汇总（Word 附件），返回落地的文件名。
+     *
+     * `startDate`/`endDate` 都是 YYYY-MM-DD、含当天；都留空 = 全部。
+     * 后端用业务时区解释日期，前端只负责把字符串带过去，不在浏览器里换算
+     * （浏览器时区 ≠ 服务器业务时区，各算一次迟早对不上）。
+     *
+     * 为什么不用 `window.open(接口地址)`：未登录或非管理员时后端返回的是一段
+     * JSON，window.open 会把它渲染成一个新标签页 —— 用户看到一屏乱码，
+     * 以为下载坏了。走 fetch 才能把"没下载成功"变成一句人话。
+     */
+    exportFeedback: async (
+      status = "",
+      startDate = "",
+      endDate = ""
+    ): Promise<string> => {
+      const qs = new URLSearchParams({ status });
+      if (startDate) qs.set("start_date", startDate);
+      if (endDate) qs.set("end_date", endDate);
+      const res = await fetch(`/api/admin/feedback/export?${qs.toString()}`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw await httpError(res);
+      const blob = await res.blob();
+      // 文件名由后端给：中文名在 filename*（RFC 5987），ASCII 的 filename 是兜底。
+      // ★ 走 fetch 时浏览器**不会**替我们应用 Content-Disposition，a.download
+      //   叫什么全看这里。旧版只解析 filename，实测下载下来永远是 feedback.docx，
+      //   跟界面上承诺的「11-18-11-19用户反馈」对不上（2026-11-19 修）。
+      const cd = res.headers.get("Content-Disposition") || "";
+      const ext = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+      let name = "feedback.docx";
+      if (ext) {
+        try {
+          name = decodeURIComponent(ext[1].trim());
+        } catch {
+          // 编码损坏就留兜底名，不把 %E5... 这种原样扔给管理员
+        }
+      } else {
+        const m = /filename="([^"]+)"/.exec(cd);
+        if (m) name = m[1];
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      // 立刻 revoke 会让 Safari 偶尔拿到空文件，延后一拍再释放
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return name;
+    },
+    /**
+     * 真实用户使用数据（排除内部/测试账号）。
+     *
+     * 单独一个端点而不是给 overview 加 `real=1`：两者分母不同，
+     * 一个开关会让人以为"筛掉了数据"，实际是换了统计对象。
+     */
+    realUsers: (days = 7, limit = 20) =>
+      request<RealUsersResp>(`/api/admin/real-users?days=${days}&limit=${limit}`),
+    /** 标记 / 取消标记内部账号。后端 uid 不存在时 404（不确认存在性） */
+    setUserInternal: (target: string, internal: boolean) =>
+      request<{ ok: boolean; uid: string; internal: boolean }>(
+        `/api/admin/users/${encodeURIComponent(target)}/internal`,
+        { method: "POST", body: JSON.stringify({ internal }) }
+      ),
   },
 
   // ---------- 模板广场 ----------
@@ -626,6 +1268,216 @@ export const api = {
         method: "POST",
         body: JSON.stringify(date ? { date } : {}),
       }, { timeoutMs: 120000 }),
+  },
+
+  // ---------- 今日一屏 /api/today ----------
+  //
+  // 首屏「今天」那条的唯一数据源：打卡 / 四级计划 / 委托三件事压成一个请求。
+  // 走 tryRequest 而不是 request：端点没部署时返回 null，首页就当"没有今天"
+  // 整条不渲染 —— 比抛错让首页红一片好。（首屏是最不该出现报错的地方。）
+  // 路径不带尾斜杠，与项目其余 ~62 个端点统一。
+  today: () => tryRequest<TodaySnapshot>("/api/today"),
+
+  // ---------- 推送 /api/push（4 端点）----------
+  //
+  // status 走 tryRequest：端点没部署时返回 null，前端就当"不支持推送"静默隐藏入口，
+  // 而不是在首页弹一个红色的报错。subscribe / unsubscribe / test 是写操作，走 request。
+  push: {
+    status: () => tryRequest<PushStatus>("/api/push/status"),
+    subscribe: (body: PushSubscribeBody) =>
+      request<{ ok: boolean; devices: number }>("/api/push/subscribe", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    unsubscribe: (endpoint: string) =>
+      tryRequest<{ ok: boolean; removed: boolean; devices: number }>("/api/push/unsubscribe", {
+        method: "POST",
+        body: JSON.stringify({ endpoint }),
+      }),
+    test: () =>
+      request<PushTestResult>("/api/push/test", {
+        method: "POST",
+        body: "{}",
+      }, { timeoutMs: 30000 }),
+    // 移除账号里的**另一台**设备（本机用自己的 unsubscribe，浏览器那边也要撤销）
+    remove: (id: string) =>
+      request<{ ok: boolean; removed: boolean; devices: number }>("/api/push/remove", {
+        method: "POST",
+        body: JSON.stringify({ id }),
+      }),
+  },
+
+  // ---------- 邮件提醒 /api/mail（安卓唯一能收到的那条路）----------
+  //
+  // 语义是**兜底**：服务端只在推送一条都没送出去时才发信，所以这里没有
+  // 「用邮件还是用通知」的选择，用户只管填地址。
+  // 全部走 request 而不是 tryRequest：这几个动作都要给明确的失败原因
+  // （地址格式、验证码错、今天发太多），静默返回 null 会让界面无法解释。
+  mail: {
+    get: () => tryRequest<MailState>("/api/mail"),
+    start: (address: string) =>
+      request<MailState & { expires_in: number }>("/api/mail", {
+        method: "POST",
+        body: JSON.stringify({ address }),
+      }, { timeoutMs: 30000 }),
+    verify: (code: string) =>
+      request<MailState>("/api/mail/verify", {
+        method: "POST",
+        body: JSON.stringify({ code }),
+      }),
+    setEnabled: (enabled: boolean) =>
+      request<MailState>("/api/mail", {
+        method: "PATCH",
+        body: JSON.stringify({ enabled }),
+      }),
+    remove: () => request<MailState>("/api/mail", { method: "DELETE" }),
+  },
+
+  // ---------- 提醒时刻 /api/remind（2 端点）----------
+  //
+  // 一个值同时决定 Web Push 的发送时刻和日历事件的起点，所以单独一组，
+  // 不塞进 push 或 calendar —— 没用日历的人也有权改推送时间。
+  // get 走 tryRequest：端点未部署时返回 null，设置页那一行整段不渲染。
+  remind: {
+    get: () => tryRequest<RemindPref>("/api/remind"),
+    set: (hour: number, minute: number) =>
+      request<RemindPref>("/api/remind", {
+        method: "POST",
+        body: JSON.stringify({ hour, minute }),
+      }),
+  },
+
+  // ---------- 日历订阅 /api/calendar（4 端点）----------
+  //
+  // 现在前端只用课表那份。它是**安卓唯一还能到点响的路**：网页通知在国内
+  // 走不通 FCM，而系统日历用本机定时，断网、关浏览器都不影响。
+  // 走 tryRequest：端点没部署时返回 null，卡片整块不渲染，而不是亮一片红。
+  calendar: {
+    link: () => tryRequest<CalendarLink>("/api/calendar/link"),
+  },
+
+  // ---------- 上课提醒 /api/course-reminder（2 端点）----------
+  //
+  // 和上面那份日历文件并存，不是替换：iOS 装到主屏后能收到系统通知，
+  // 走这条真正的定时提醒；安卓的网页通知在国内走不通，继续用日历。
+  // 平台由前端判断（`lib/pwa.ts::detectPlatform`）—— 后端从 UA 猜
+  // 「iPhone 还是 iPad」容易误伤，而 iPadOS 的 UA 写着 Macintosh。
+  courseReminder: {
+    get: () => tryRequest<CourseReminderState>("/api/course-reminder"),
+    set: (patch: { enabled?: boolean; lead_minutes?: number }) =>
+      request<CourseReminderState>("/api/course-reminder", {
+        method: "PUT",
+        body: JSON.stringify(patch),
+      }),
+  },
+
+  // ---------- 提醒中心 /api/reminders（12 端点）----------
+  //
+  // 与上面 `remind` 的边界：那条只管「每日回顾这一个时刻」（老契约，日历仍在读它）；
+  // 一人 N 条、各有重复规则的通用提醒全在这里。两者共用 reminders 表里
+  // source='system' 的那一行，所以改这里的系统那条，老接口读到的时刻也跟着变。
+  //
+  // 读接口走 tryRequest：端点没部署时页面显示空态，而不是整页报错；
+  // 写接口走 request：真失败要让用户看见，不能静默吞掉。
+  reminders: {
+    list: (scope: "today" | "week" | "all" | "paused" = "all") =>
+      tryRequest<{ items: ReminderItem[]; scope: string; total: number }>(
+        `/api/reminders?scope=${scope}`
+      ),
+    summary: () => tryRequest<ReminderSummary>("/api/reminders/summary"),
+    sources: () =>
+      tryRequest<{ sources: ReminderSource[]; selectable: ReminderSource[] }>(
+        "/api/reminders/sources"
+      ),
+    /** 来源开关。返回里同时带 sources / selectable，切换后不必再拉一次 */
+    setSource: (source: string, enabled: boolean) =>
+      request<{ sources: ReminderSource[]; selectable: ReminderSource[] }>(
+        "/api/reminders/sources",
+        { method: "PUT", body: JSON.stringify({ source, enabled }) }
+      ),
+    prefs: () => tryRequest<ReminderPrefs>("/api/reminders/prefs"),
+    savePrefs: (
+      patch: Partial<Pick<ReminderPrefs, "quiet_start" | "quiet_end" | "daily_cap">>
+    ) =>
+      request<ReminderPrefs>("/api/reminders/prefs", {
+        method: "PUT",
+        body: JSON.stringify(patch),
+      }),
+    create: (body: ReminderDraft) =>
+      request<ReminderItem>("/api/reminders", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    patch: (id: string, body: ReminderPatchBody) =>
+      request<ReminderItem>(`/api/reminders/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+    remove: (id: string) =>
+      request<{ ok: boolean; id: string }>(`/api/reminders/${id}`, { method: "DELETE" }),
+    /** 稍后再说：只推这条的 next_fire_at，不改重复规则 */
+    snooze: (id: string, minutes = 10) =>
+      request<ReminderItem>(`/api/reminders/${id}/snooze`, {
+        method: "POST",
+        body: JSON.stringify({ minutes }),
+      }),
+    /** 「今天为什么没响」的第一现场 */
+    fires: (id: string) =>
+      tryRequest<{ items: ReminderFire[] }>(`/api/reminders/fires?reminder_id=${id}`),
+    /**
+     * 全部送达流水（新→旧）。
+     *
+     * 用来回答「今天到底响了几条」：`summary.today` 只看 `next_fire_at`，
+     * 一条每天 08:00 的提醒响过之后 next_fire 就跳到明天了，今天这组立刻空掉。
+     * 想显示「已响 / 已跳过」，只能回流水里捞当天那几条。
+     */
+    firesAll: (limit = 50) =>
+      tryRequest<{ items: ReminderFire[] }>(`/api/reminders/fires?limit=${limit}`),
+  },
+
+  // ---------- 待办 /api/tasks（8 端点，2026-11-10）----------
+  //
+  // 与 reminders 的边界：**待办是「用户意图」，提醒是「投递规则」**。
+  // 待办设了提醒时间时，后端在同一事务里建一条 source='task' 的 linked reminder，
+  // 那条不进 /api/reminders 的列表（否则用户看到两条一样的「交高数作业」），
+  // 也只能通过 /api/tasks 改 —— 这里不提供任何直接写 linked reminder 的方法。
+  //
+  // 读接口走 tryRequest：端点没上线时页面显示空态，而不是红一片。
+  // 写接口走 request：真失败要让用户看见。
+  tasks: {
+    list: (scope: "today" | "upcoming" | "all" | "completed" = "today", limit = 100) =>
+      tryRequest<{ items: Task[]; scope: string; total: number }>(
+        `/api/tasks?scope=${scope}&limit=${limit}`
+      ),
+    summary: () => tryRequest<TaskSummary>("/api/tasks/summary"),
+    create: (body: TaskDraft) =>
+      request<Task>("/api/tasks", { method: "POST", body: JSON.stringify(body) }),
+    /** 显式 `null` 能清空 due_at / remind_at（后端用 exclude_unset 收） */
+    patch: (id: string, body: TaskPatch) =>
+      request<Task>(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    remove: (id: string) =>
+      request<{ ok: boolean; id: string }>(`/api/tasks/${id}`, { method: "DELETE" }),
+    complete: (id: string) =>
+      request<Task>(`/api/tasks/${id}/complete`, { method: "POST", body: "{}" }),
+    reopen: (id: string) =>
+      request<Task>(`/api/tasks/${id}/reopen`, { method: "POST", body: "{}" }),
+    /**
+     * 一次写完整组新顺序（按数组顺序编号 10/20/30…），返回真正改动的条数。
+     *
+     * 只在传进来的 id 上写值 —— 组外那些行在别的 scope 里还有自己的顺序，
+     * 后端不会替它们重新编号。
+     */
+    reorder: (ids: string[]) =>
+      request<{ ok: boolean; changed: number }>("/api/tasks/reorder", {
+        method: "POST",
+        body: JSON.stringify({ ids }),
+      }),
+    /** 批量完成 / 重开 / 删除 / 改清单。`move` 必须带 `list_key`，否则 400 */
+    bulk: (ids: string[], action: TaskBulkAction, list_key?: TaskListKey) =>
+      request<{ ok: boolean; changed: number; action: string }>("/api/tasks/bulk", {
+        method: "POST",
+        body: JSON.stringify(list_key ? { ids, action, list_key } : { ids, action }),
+      }),
   },
 
   // ---------- P6 打卡 /api/checkin（4 端点）----------
@@ -734,6 +1586,54 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ action }),
       }),
+  },
+  /**
+   * 一句话整理（v13 Phase B）。
+   *
+   * 只返回 proposal，**不写库** —— 勾选确认之后由页面逐条调 tasks.create /
+   * reminders.create（Phase C）。所以这个调用失败时什么都不会脏，重试是安全的。
+   *
+   * 超时给到 45s：后端要排队 + 调一轮模型（本地实测 2–4s，高峰期更久）。
+   * 用默认的 60s 也行，但 45s 能让"这次太久"早一点变成可重试的失败态，
+   * 而不是让用户对着"正在整理…"发呆一分多钟。
+   */
+  capture: {
+    parse: (text: string, nowMs?: number) =>
+      request<CaptureParseResult>(
+        "/api/capture/parse",
+        {
+          method: "POST",
+          body: JSON.stringify(nowMs ? { text, now: Math.floor(nowMs / 1000) } : { text }),
+        },
+        { timeoutMs: 45000 }
+      ),
+    /** 语音输入接没接。没接就不渲染麦克风 —— 按钮摆在那儿、点下去弹"还没做"，
+     *  比根本没有这个按钮更像半成品。
+     *  `stream` 只表示支不支持**边说边出字**：它为 false 时麦克风照样要显示，
+     *  内部退回一句话识别。把它当成语音总开关会让"少配一个 APPID"看起来像坏了。 */
+    capabilities: () => request<{ voice: boolean; stream: boolean }>("/api/capture/capabilities"),
+    /** 点附件预览正文：临时解析，不写资料库。图片不走这里（直接用 blob URL 放大）。 */
+    previewAttachment: (file: File) => {
+      const form = new FormData();
+      form.append("file", file, file.name);
+      return request<AttachmentPreviewData>(
+        "/api/capture/preview",
+        // FormData 的 Content-Type 必须留给浏览器加 boundary
+        { method: "POST", body: form, headers: {} },
+        { timeoutMs: 30000 }
+      );
+    },
+    transcribe: (wav: Blob) => {
+      const form = new FormData();
+      form.append("file", wav, "voice.wav");
+      return request<{ text: string }>(
+        "/api/capture/transcribe",
+        // headers 传空对象覆盖默认的 application/json：FormData 的 Content-Type
+        // 必须留给浏览器加 boundary，手写会导致后端收不到文件
+        { method: "POST", body: form, headers: {} },
+        { timeoutMs: 30000 }
+      );
+    },
   },
 };
 

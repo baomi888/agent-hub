@@ -239,11 +239,12 @@ def test_overview_matches_raw_sql(env, client):
 
 
 def test_expected_errors_are_not_failures(env, client):
-    """401（未登录探测）与 /api/report 的 404（今天还没总结）都不算失败。
+    """401（未登录探测）、/api/report 的 404（今天还没总结）、扫描器陌生路径 404
+    都不算失败。
 
     内测第一天实测：178 条 401 + 17 条报告空态把成功率压到 90.7%、
-    把"出过错"榜刷满 /api/auth/me。两者都是预期行为——但 500、普通 404、
-    注册 400 照旧算失败，不能一刀切"4xx 都不算"。
+    把"出过错"榜刷满 /api/auth/me。两者都是预期行为——但 500、已注册路由的
+    404、注册 400 照旧算失败，不能一刀切"4xx 都不算"。
     """
     now = int(time.time())
     _seed_calls(
@@ -253,18 +254,23 @@ def test_expected_errors_are_not_failures(env, client):
             (now, "/api/auth/me/", "GET", 401, 5, None),
             (now, "/api/report/today", "GET", 404, 8, "u1"),
             (now, "/api/report/{date}", "GET", 404, 8, "u1"),
+            # 扫描器噪音：未注册路径的 404（2026-11-28 口径）
+            (now, "/api/wallet/getUsdt", "GET", 404, 3, None),
+            (now, "/api/xin1.php", "GET", 404, 3, None),
+            (now, "/api/config", "GET", 404, 3, None),
             (now, "/api/a/", "GET", 200, 100, "u1"),
             (now, "/api/a/", "GET", 500, 300, "u1"),
-            (now, "/api/b/", "GET", 404, 20, "u1"),
+            # 已注册路由的 404：资源不存在，是真失败
+            (now, "/api/sessions/{sid}", "GET", 404, 20, "u1"),
         ]
     )
     _login(client, ADMIN_NAME)
     d = client.get("/api/admin/overview?days=7").json()
 
-    # 5 条预期（3 个 401 + 2 个报告空态）都不进 failed
-    assert d["calls"]["expected"] == 5
-    assert d["calls"]["failed"] == 2  # 500 + 普通 404
-    # 分母 = 8 - 5 = 3，分子 ok 只有 1 条 200
+    # 8 条预期（3 个 401 + 2 个报告空态 + 3 条扫描噪音）都不进 failed
+    assert d["calls"]["expected"] == 8
+    assert d["calls"]["failed"] == 2  # 500 + 已注册路由的 404
+    # 分母 = 11 - 8 = 3，分子 ok 只有 1 条 200
     assert d["calls"]["success_rate"] == pytest.approx(1 / 3, abs=1e-4)
 
     s = client.get("/api/admin/overview?days=7").json()["series"]
@@ -275,6 +281,8 @@ def test_expected_errors_are_not_failures(env, client):
     paths = [i["path"] for i in fail["items"]]
     assert "/api/auth/me/" not in paths, "全 401 的接口不该进'出过错'榜"
     assert "/api/report/today" not in paths, "报告空态不该进'出过错'榜"
+    assert "/api/wallet/getUsdt" not in paths, "扫描噪音不该进'出过错'榜"
+    assert "/api/xin1.php" not in paths, "扫描噪音不该进'出过错'榜"
     assert fail["items"][0]["path"] == "/api/a/"
 
 
@@ -307,6 +315,38 @@ def test_failures_explain_reason(env, client):
     assert "服务端异常" in by_path["/api/kb/"]["hint"]
     # 聚合榜：按 (路径, 状态) 计数，最上面就是"哪类错最多"
     assert d["top"] and "calls" in d["top"][0]
+
+
+def test_scanner_noise_404_is_ignorable(env, client):
+    """未注册路径的 404 = 外部扫描器字典探测：进可忽略栏、不进 top、给出人话。
+
+    2026-11-28 凌晨一台扫描器用 173 个字典路径把"出过错"榜刷满（失败率 42%），
+    才立的这条口径。判据 = is_known（test_every_route_has_chinese_label 保证
+    已注册路由必然命中），所以已注册路由的 404 仍留在 need_attention。
+    """
+    now = int(time.time())
+    _seed_calls(
+        [
+            (now, "/api/wallet/getUsdt", "GET", 404, 3, None),
+            (now, "/api/xin1.php", "GET", 404, 3, None),
+            (now, "/api/UnionChannel.aspx", "GET", 404, 3, None),
+            # 已注册路由的 404（资源不存在）不是噪音
+            (now, "/api/sessions/{sid}", "GET", 404, 20, "u1"),
+        ]
+    )
+    _login(client, ADMIN_NAME)
+    d = client.get("/api/admin/failures?days=7").json()
+
+    ign = {x["path"] for x in d["ignorable"]}
+    need = {x["path"] for x in d["need_attention"]}
+    assert ign == {"/api/wallet/getUsdt", "/api/xin1.php", "/api/UnionChannel.aspx"}
+    assert need == {"/api/sessions/{sid}"}
+    assert "扫描" in [x for x in d["ignorable"] if x["path"] == "/api/xin1.php"][0]["hint"]
+
+    # top 聚合榜里不出现噪音路径
+    top_paths = {x["path"] for x in d["top"]}
+    assert "/api/wallet/getUsdt" not in top_paths
+    assert "/api/sessions/{sid}" in top_paths
 
 
 def test_users_total_is_snapshot_new_is_ranged(env, client):
@@ -432,7 +472,13 @@ def test_mine_is_scoped_to_owner(env, client):
 
 
 def test_status_transition_rules(env, client):
-    """流转表（字典 §4.3）：不允许回退。"""
+    """状态可以任意互转，**包括回退**（2026-11-19 起）。
+
+    原来这条断言的是"不允许回退（409）"，理由写在 `_TRANSITIONS` 上：允许回退
+    会让"处理耗时"失去意义。但那个统计没实现，而"手滑点成已处理就改不回来"
+    每天都在发生 —— 用户的原话是「误点后也无法更正」。所以规则反过来了：
+    可逆优先，错误码也退化成 400/404（不再有"状态冲突"这回事）。
+    """
     _login(client, USER_NAME)
     fid = client.post(
         "/api/user-feedback/", json={"category": "feature", "content": "希望能导出 Excel"}
@@ -442,15 +488,72 @@ def test_status_transition_rules(env, client):
     _login(admin, ADMIN_NAME)
 
     assert admin.patch(f"/api/admin/feedback/{fid}", json={"status": "done"}).status_code == 200
-    # done → doing 是回退，必须拒（409）
-    r = admin.patch(f"/api/admin/feedback/{fid}", json={"status": "doing"})
-    assert r.status_code == 409
-    # done → closed 合法（终态收口）
+    # done → doing 是回退：现在必须允许（误点的最主要场景）
+    assert admin.patch(f"/api/admin/feedback/{fid}", json={"status": "doing"}).status_code == 200
     assert admin.patch(f"/api/admin/feedback/{fid}", json={"status": "closed"}).status_code == 200
-    # closed 是终态
-    assert admin.patch(f"/api/admin/feedback/{fid}", json={"status": "open"}).status_code == 409
-    # 不存在的 id
-    assert admin.patch("/api/admin/feedback/999999", json={"status": "done"}).status_code == 409
+    # closed 不再是终态：点错了也要能捞回来
+    assert admin.patch(f"/api/admin/feedback/{fid}", json={"status": "open"}).status_code == 200
+    # 不存在的 id → 404（以前一律 409，但"这条不存在"本来就不是状态冲突）
+    assert admin.patch("/api/admin/feedback/999999", json={"status": "done"}).status_code == 404
+    # 状态值写错 → 400（请求本身不对）
+    assert admin.patch(f"/api/admin/feedback/{fid}", json={"status": "whatever"}).status_code == 400
+
+
+def test_two_admins_append_replies_with_author(env, client, monkeypatch):
+    """两个管理员先后回复：两条都在、各自带署名、用户侧能看到。
+
+    加了第二个管理员之后这是最容易坏的一处：老的 `reply` 字段只有一格，
+    后回的人静默覆盖前一个，页面上还写着"我的回复"。用户的要求是
+    「自己发的不能被修改，别人只能在下面增加」。
+    """
+    monkeypatch.setattr(config, "ADMIN_USERNAMES", [ADMIN_NAME, "devadmin2"])
+
+    _login(client, USER_NAME)
+    fid = client.post(
+        "/api/user-feedback/", json={"category": "bug", "content": "上传附件一直失败"}
+    ).json()["id"]
+
+    first = TestClient(__import__("main").app)
+    _login(first, ADMIN_NAME)
+    r1 = first.post(f"/api/admin/feedback/{fid}/reply", json={"reply": "第一条：已定位"})
+    assert r1.status_code == 200, r1.text
+
+    second = TestClient(__import__("main").app)
+    _login(second, "devadmin2")
+    r2 = second.post(f"/api/admin/feedback/{fid}/reply", json={"reply": "第二条：我来跟进"})
+    assert r2.status_code == 200, r2.text
+
+    # 返回体里就是完整线程（前端不用再拉一次列表）
+    assert [x["content"] for x in r2.json()["replies"]] == ["第一条：已定位", "第二条：我来跟进"]
+    assert [x["admin_name"] for x in r2.json()["replies"]] == [ADMIN_NAME, "devadmin2"]
+    assert [x["admin_uid"] for x in r2.json()["replies"]] == [
+        account.get_user_by_username(ADMIN_NAME)["id"],
+        account.get_user_by_username("devadmin2")["id"],
+    ]
+
+    # 用户侧（提意见的那个人）看到的是两条，且知道是谁回的
+    mine = client.get("/api/user-feedback/mine").json()["items"]
+    row = next(x for x in mine if x["id"] == fid)
+    assert [x["content"] for x in row["replies"]] == ["第一条：已定位", "第二条：我来跟进"]
+    assert row["reply"] == "第二条：我来跟进"  # 兼容字段指向最新一条
+
+    # 没有"改"这条路：方法都不给注册，改不动就是改不动
+    assert first.patch(f"/api/admin/feedback/{fid}/reply", json={"reply": "改一下"}).status_code == 405
+    assert first.delete(f"/api/admin/feedback/{fid}/reply").status_code == 405
+
+
+def test_empty_reply_rejected_at_api(env, client):
+    """空回复 400（老语义是"撤回"，不可撤回之后就成了噪声）。"""
+    _login(client, USER_NAME)
+    fid = client.post(
+        "/api/user-feedback/", json={"category": "ui", "content": "深色模式下看不清"}
+    ).json()["id"]
+
+    admin = TestClient(__import__("main").app)
+    _login(admin, ADMIN_NAME)
+    assert admin.post(f"/api/admin/feedback/{fid}/reply", json={"reply": "   "}).status_code == 400
+    # 不写字段也算空（default 去掉了，缺字段由 pydantic 拦成 422）
+    assert admin.post(f"/api/admin/feedback/{fid}/reply", json={}).status_code == 422
 
 
 def test_counts_always_contain_all_statuses(env, client):
@@ -464,7 +567,10 @@ def test_dict_is_single_source(env):
     """字典由后端下发，含分类/状态/流转/长度限制（字典 §4.1）。"""
     d = user_feedback.dict_payload()
     assert [c["value"] for c in d["categories"]] == ["bug", "answer", "feature", "ui", "other"]
-    assert d["transitions"]["closed"] == []
+    # 2026-11-19 起允许回退：每个状态都能转到"除自己以外"的三个状态。
+    # （原来这里断言 `closed == []`，即 closed 是终态 —— 已随"可更正"的需求作废）
+    for st in ("open", "doing", "done", "closed"):
+        assert set(d["transitions"][st]) == {"open", "doing", "done", "closed"} - {st}
     assert d["limits"]["min_content"] == 5
 
 
@@ -672,3 +778,28 @@ def test_ranking_items_carry_labels(env, client):
     labels = {it["path"]: it["label"] for it in r.json()["items"]}
     assert labels["/api/chat/stream"] == "对话 · 提问（逐字回复）"
     assert labels["/api/kb/{sid}/upload"] == "知识库 · 上传文件"
+
+
+# ==================== E. 人数解释：清理 ≠ 流失（2026-11-13）====================
+
+
+def test_overview_reports_purged_accounts(env, client):
+    """注册用户掉人数时，看板要能说清是「清理了测试号」而不是「用户跑了」。
+
+    2026-11-13 实况：用户看到注册用户一小时前还是 177、现在 169，以为真实用户
+    在流失；实际是当天修公式时开的 8 个验证账号被清掉了。只给 total 的话，
+    这个解释每次都要翻库才能回答，所以 `purged` 必须跟 total 一起下发。
+    """
+    _login(client, ADMIN_NAME)
+    before = client.get("/api/admin/overview?days=7").json()["users"]
+    assert before["purged"] == 0
+
+    keep = account.create_user("qa_purge_keep", PASSWORD)["id"]
+    gone = account.create_user("qa_purge_gone", PASSWORD)["id"]
+    assert account.delete_user(gone, reason="cleanup_qa") is True
+
+    after = client.get("/api/admin/overview?days=7").json()["users"]
+    assert after["purged"] == 1
+    # 快照口径不变：total 是删完之后的真实人数（keep 在、gone 没了）
+    assert after["total"] == before["total"] + 1
+    assert account.get_user(keep) is not None

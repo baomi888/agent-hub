@@ -1,0 +1,2262 @@
+/* ============================================================
+   论坛中心 · 贴吧三栏版（2026-11-14）
+
+   形式取自百度贴吧：左板块列表 / 中间宽幅信息流 / 右栏侧卡。
+   与 fm-* 的旧版是两套皮肤，不共用：旧版一行一帖、密度高；
+   这一版把每条帖当成一张"卡"来读 —— 头像、板块、标题、摘要、
+   回复预览、操作行，先看到内容再决定点不点进去。
+
+   为什么另起一个文件而不是改 forum.css：
+   话题详情页的楼层仍复用 library.css 的 .kb-post 系列，
+   而旧版列表的 .fm-* 规则散落在 1300 行里，边改边删极易误伤
+   详情页。新增前缀 tb- 与 fm- 并存，删旧版时只需整段移除。
+
+   三条已知坑（都在效果图阶段踩过）：
+     1. figure 的浏览器默认 margin 是 1em 40px —— 不清掉，
+        图片会被挤掉 80px 且整体右移，和标题对不齐。
+     2. flex 里 flex:1 与 margin:auto 互斥 —— 顶栏要真正居中
+        必须用 grid 的 1fr auto 1fr。
+     3. 中性灰底放在暖纸页面上会被读成偏青 —— 楼中楼底色
+        用暖金的低透明度，不用 --fill-* 的冷灰。
+   ============================================================ */
+
+/* ---------- 外壳 ----------
+   和 .fm-root / .lib-root 同一个坑：html、body 都是 overflow:hidden，
+   只写 min-height 的话容器被内容撑高、scrollHeight == clientHeight，
+   浏览器和容器都滚不了，整页"卡死"。 */
+.tb-root {
+  height: 100dvh;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  background: var(--bg-canvas);
+  color: var(--ink);
+}
+
+/* 页面里所有图都不带浏览器默认外边距 */
+.tb-root figure { margin: 0; }
+
+/* ---------- 顶栏 ---------- */
+.tb-top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  /* ★ 2026-11-14（iOS 内测）：黑透状态栏下，顶栏要自己让出刘海高度。
+     加在 .tb-top 而不是 .tb-top-in 上：这样背景色和 backdrop 模糊会一起
+     铺到状态栏底下，视觉上是「顶栏延伸进状态栏」，而不是顶栏上方露出一条
+     与页面同色的空白。default 模式下该值为 0，不影响现状。 */
+  padding-top: var(--app-safe-top);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg-canvas) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+/* 三列 1fr auto 1fr：中间那列才能真的落在视口中线上。
+   用 flex + margin:auto + flex:1 的话，flex:1 先把空间吃光了，
+   margin:auto 无空间可分，搜索框会被推到偏左 71px ——
+   顶栏看起来"重心偏"却说不出哪里偏。 */
+.tb-top-in {
+  display: grid;
+  max-width: 1320px;
+  height: 56px;
+  align-items: center;
+  gap: 16px;
+  grid-template-columns: 1fr minmax(0, 460px) 1fr;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.tb-logo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  color: var(--ink);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.tb-logo-mark {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--r-ctl);
+  background: var(--accent);
+  /* 方块里一律用「压在金底上的墨色」(#2A2113 / #231C11)，不跟 --ink 走：
+     深色主题下 --ink 是浅米，压亮金只有 2:1 —— 里面的图标会糊成一片。 */
+  color: var(--on-accent);
+  box-shadow: var(--shadow-1);
+  transition: filter 0.16s, transform 0.16s;
+}
+
+/* 站名是这一页的 h1，但外观要保持"logo 旁边那行字"：
+   h1 默认的 2em 字号和上下 margin 会把 56px 的顶栏直接撑爆 */
+.tb-logo-t {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* ---------- 回工作台：手机端才露出的那一段 ----------
+   桌面端这里只有「知穗论坛」四个字（站名即入口，是 Web 的通用惯例），
+   手机端站名让位给搜索框，于是「工作台」三个字 + 块里的左箭头接替它。
+
+   两个图标各自包一层 span，而不是给 <CornIcon> 直接挂 display:none ——
+   CornIcon 的 <svg style="display:block"> 是内联样式，会盖掉类里的
+   display，改不动。包一层是最省事的解法。 */
+.tb-home-t {
+  display: none;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.tb-mark-back {
+  display: none;
+}
+
+/* 它现在是个真的按钮，按下和悬停都得有反馈 ——
+   只有 cursor:pointer 的话，触摸屏上根本看不出点没点中。 */
+.tb-logo:hover .tb-home-t {
+  color: var(--ink);
+}
+.tb-logo:hover .tb-logo-mark {
+  filter: brightness(0.93);
+}
+.tb-logo:active .tb-logo-mark {
+  transform: translateY(1px);
+}
+
+/* 搜索框：不做成胶囊输入条，只做一条下划线式搜索 ——
+   顶栏里已经有主按钮，再加一个描边大框会和它抢注意力 */
+.tb-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--step-2);
+  transition: var(--t-color);
+}
+
+.tb-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.tb-search svg { flex: none; color: var(--text-3); }
+
+.tb-search input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  outline: none;
+}
+
+.tb-search input::placeholder { color: var(--text-3); }
+
+/* iOS Safari 聚焦 <16px 的输入框会放大整页且不还原。
+   a11y.css 里有全局兜底，这里再钉一次，避免以后有人改顺序时失效 */
+@media (max-width: 900px) {
+  .tb-search input { font-size: var(--fs-lg); }
+}
+
+.tb-top-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: end;
+}
+
+/* 详情页顶栏中间的面包屑。列表页这一格是搜索框，详情页没有搜索，
+   放"我在哪"比留一个空档有用 —— 从群里点进来的链接，第一眼要能
+   看出这是哪个站、哪个板块 */
+.tb-crumb {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  justify-self: center;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.tb-crumb a { color: var(--text-3); }
+.tb-crumb a:hover { color: var(--accent-ink); }
+
+.tb-crumb i {
+  font-style: normal;
+  opacity: 0.5;
+}
+
+.tb-crumb span {
+  overflow: hidden;
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-new {
+  display: inline-flex;
+  height: 34px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--t-color), transform 0.12s ease;
+}
+
+.tb-new:hover { background: #D28F2C; }
+.tb-new:active { transform: scale(0.97); }
+.tb-new:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- 三栏 ---------- */
+.tb-wrap {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  max-width: 1320px;
+  align-items: start;
+  gap: 20px;
+  grid-template-columns: 208px minmax(0, 1fr) 296px;
+  margin: 0 auto;
+  padding: 20px 24px 80px;
+}
+
+/* ---------- 左：板块 ---------- */
+.tb-rail {
+  position: sticky;
+  top: 76px;
+}
+
+/* 左右两栏同色、同描边、同一档阴影：它们是同一层的"家具"。
+   左栏若用 --step-0（比右栏深一档），看起来像一个被选中的大按钮，
+   而不是一条可以一直放着的列表 */
+.tb-rail-card {
+  padding: 10px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--step-2);
+  box-shadow: var(--shadow-1);
+}
+
+.tb-rail-h {
+  margin: 8px 8px 6px;
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.tb-rail-h:first-child { margin-top: 0; }
+
+.tb-bar {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-bar:hover { background: var(--fill-2); }
+
+.tb-bar.on {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px rgba(200, 137, 42, 0.28);
+}
+
+.tb-bar-ico {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--r-ctl);
+  background: var(--step-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.tb-bar.on .tb-bar-ico {
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1px rgba(200, 137, 42, 0.34);
+  /* 不用 --accent-ink：金色字压在金底上对比度只有 2.35:1，11px 的字那样等于看不清。
+     选中靠底色和描边表达，字保持墨色 */
+  color: var(--ink);
+}
+
+.tb-bar-n {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-bar.on .tb-bar-n { color: var(--ink); font-weight: 600; }
+
+.tb-bar-c {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 0 的计数压到最淡：六个板块里五个是 0 时，一列同样重的数字
+   会让"哪个板块真的有内容"要逐个去读 */
+.tb-bar-c.zero { opacity: 0.45; }
+
+/* 管理台角标：有活要干的时候才红 */
+.tb-bar-c.todo {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: rgba(164, 64, 47, 0.12);
+  color: var(--red-ink);
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* ---------- 中：信息流 ---------- */
+.tb-feed { min-width: 0; }
+
+/* 排序栏：下划线式 tab。
+   不用胶囊选中块 —— 左栏已经有一整套"选中=淡金底"的语言，
+   中间再出现一次会让人以为这一栏也能当筛选器长期挂着。
+   横线贴底，和下面的帖子列表共用一条基线 */
+.tb-sorts {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 6px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tb-sort {
+  position: relative;
+  padding: 7px 1px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-sort:hover { color: var(--ink); }
+
+.tb-sort.on { color: var(--ink); }
+
+.tb-sort.on::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  content: "";
+}
+
+.tb-sort-stat {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 一条帖子。首屏不放"规则横幅"：横幅横在第一条前面，
+   第一眼看到的是说明而不是别人的内容，而且它讲的和右栏是同一件事 ——
+   一处够了。"不用登录"交给右栏第一卡和发帖面板底部各说一次 */
+.tb-post {
+  padding: 18px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tb-post:last-child { border-bottom: 0; }
+
+/* 帖子头：头像 + 作者 + 板块 + 时间。
+   不做「关注」—— 没有账号就没有关注列表，硬加一个按钮只是摆设 */
+.tb-ph {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 9px;
+}
+
+.tb-av {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.tb-av img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 四种备选色，按昵称哈希取一个。同一个人每次都是同一个色 ——
+   随机取色的话刷新一次头像就换一个颜色，比全同色更乱 */
+.tb-av.alt1 { background: rgba(120, 148, 118, 0.22); color: #3F5A3B; }
+.tb-av.alt2 { background: rgba(122, 132, 160, 0.22); color: #444C68; }
+.tb-av.alt3 { background: rgba(176, 116, 96, 0.20); color: #6E3E30; }
+.tb-av.alt4 { background: rgba(112, 134, 128, 0.22); color: #3B5450; }
+
+.tb-who { min-width: 0; flex: 1; }
+
+.tb-who-n {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.tb-tag {
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--fill-2);
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+  font-weight: 400;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.tb-tag.gold {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.tb-tag.pin {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.tb-tag.soft {
+  border-color: var(--line);
+  background: var(--fill-2);
+  color: var(--text-2);
+}
+
+.tb-solved-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 2px 7px;
+  border: 1px solid rgba(200, 137, 42, 0.36);
+  border-radius: var(--r-pill);
+  background: rgba(200, 137, 42, 0.08);
+  color: var(--accent-ink);
+  font-size: var(--fs-badge);
+  font-weight: 600;
+}
+
+.tb-solved-badge.done {
+  border-color: rgba(67, 125, 91, 0.36);
+  background: rgba(67, 125, 91, 0.08);
+  color: #3f7655;
+}
+
+.tb-post-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+
+.tb-post-tags button,
+.tb-quick-tags button {
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--fill-2);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.tb-post-tags button { padding: 3px 8px; }
+.tb-post-tags button:hover,
+.tb-quick-tags button:hover,
+.tb-quick-tags button.on {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.tb-quick-tags {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  margin: 0 0 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tb-quick-tags::-webkit-scrollbar { display: none; }
+.tb-quick-tags > span { flex: none; color: var(--text-3); font-size: var(--fs-xs); }
+.tb-quick-tags button { flex: none; padding: 5px 9px; }
+
+.tb-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tb-preview-toggle {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.tb-preview-toggle[aria-pressed="true"] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.tb-compose-preview {
+  min-height: 116px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--fill-2);
+  color: var(--ink);
+  font-size: var(--fs-md);
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+.tb-who-m {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+}
+
+/* 板块名做成可点的：点一下就去那个板块。
+   写成金色而不是蓝链接 —— 站里没有第二个链接色，蓝色会像外链 */
+.tb-bar-inline {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  font-size: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tb-bar-inline:hover { text-decoration: underline; }
+
+/* 标题是这条帖子的"入口"。18px 才和图/摘要形成两个重心：
+   内容告诉你是什么，标题告诉你值不值得点。
+   限两行：不封顶的话长标题会把下面的内容整个推下去 */
+.tb-title {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 整条帖子可点：标题里放 <a>，覆盖层只补"点空白也能进"。
+   不用 <a> 包整张卡 —— 卡里还有板块按钮和来源库链接，
+   <a> 里嵌 <button> 是无效 HTML，点了会串 */
+.tb-title a { color: inherit; }
+
+.tb-title a:hover { color: var(--accent-ink); }
+
+/* 纯文字帖的摘要。标题封 2 行、摘要封 3 行 ——
+   列表里要读的是"这条在说什么"，不是读完全文；
+   字号差（18 / 15）刚好够分主次，不用再加色块 */
+.tb-text {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-md);
+  line-height: 1.75;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* 操作行。13px 才够当"这一条怎么办"的入口；
+   gap 交给按钮自己的内边距，点按区因此有 30px 高（手机上拇指够得着） */
+.tb-acts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.tb-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-act:hover { background: var(--fill-2); color: var(--accent-ink); }
+.tb-act:active { background: var(--fill-1); transform: scale(0.96); }
+
+/* 回复是这一条帖子上唯一的主动作，另外两个是附带动作 */
+.tb-act.reply { color: var(--accent-ink); font-weight: 600; }
+
+/* 来源库 chip 靠右：它回答的是"这条从哪来"，不是"这条怎么办" */
+.tb-act.src {
+  margin-left: auto;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--accent-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-act.src span { overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 公告横幅 ----------
+   和帖子列表分开：公告是"站方说的话"，帖子是"同学说的话"。
+   但也不做成另一个卡片 —— 它就在列表最上面，一屏之内不该有
+   两种卡片语言 */
+.tb-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-bottom: 12px;
+  padding: 11px 12px;
+  border: 1px solid rgba(200, 137, 42, 0.30);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+}
+
+.tb-notice-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  background: rgba(200, 137, 42, 0.18);
+  color: var(--accent-ink);
+  font-size: var(--fs-badge);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tb-notice-main { min-width: 0; flex: 1; }
+
+.tb-notice-t {
+  display: block;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-notice-t:hover { color: var(--accent-ink); }
+
+.tb-notice-m {
+  margin: 3px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+}
+
+.tb-notice-x {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-notice-x:hover { background: var(--fill-2); color: var(--ink); }
+
+/* ---------- 列表底部 ----------
+   "每屏 12 条、滚到底自动接上"是写给人看的实现说明，不该出现在界面上。
+   正在加载就转个圈，到底就说"到底了" */
+.tb-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 26px 22px 10px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.tb-loading::before {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 2px solid var(--fill-1);
+  border-top-color: var(--accent);
+  border-radius: var(--r-pill);
+  content: "";
+  animation: tb-spin 0.75s linear infinite;
+}
+
+@keyframes tb-spin { to { transform: rotate(360deg); } }
+
+/* 减少动效偏好下别转 —— 页面里一直转的东西很碍事 */
+@media (prefers-reduced-motion: reduce) {
+  .tb-loading::before { animation: none; }
+}
+
+.tb-end {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 22px 8px 8px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.tb-end::before,
+.tb-end::after {
+  width: 28px;
+  height: 1px;
+  background: var(--line);
+  content: "";
+}
+
+/* 列表底那句"另有 N 条公告在顶部"：它补的是左栏计数和行数对不上的账。
+   做成按钮而不是纯文字，因为不说"能点"就没人点 */
+.tb-end-up {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--accent-ink);
+  font-size: var(--fs-badge);
+  font-weight: 600;
+  /* 两侧是 flex:1 的延伸线，380 宽时把中间压到不足 120px ——
+     「另有 1 条公告在顶部」会被挤成两行，那一行的高度把"到底了"顶歪。
+     旧皮肤 .fm-end-up 有这一条，换成 tb-* 时漏了（断言搬过来才发现的）。 */
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-end-up:hover { background: var(--accent-soft); }
+
+/* 箭头指向「上」：CornIcon 的 arrow 是右箭头，直接用会和「在顶部」这句话打架
+   —— 点它其实是往上滚。旧皮肤 .fm-end-up 里转过，换 tb-* 时漏了。 */
+.tb-end-up svg { transform: rotate(-90deg); }
+
+/* 加载更早：一条幽灵按钮，不抢视觉 */
+.tb-more {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--step-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-more:hover { border-color: var(--line-strong); color: var(--ink); }
+.tb-more:disabled { opacity: 0.6; cursor: default; }
+
+/* ---------- 空态 ----------
+   空态要能接着做事，不是一句"还没有人发帖"就完了。
+   "搜不到"和"板块空着"是两种处境：前者要能退回全量，后者要能迈出第一步 */
+.tb-blank {
+  padding: 52px 20px 40px;
+  text-align: center;
+}
+
+.tb-blank-t {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+}
+
+.tb-blank-p {
+  margin: 8px 0 18px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+
+.tb-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--step-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-ghost:hover { background: var(--fill-2); color: var(--ink); }
+
+/* ---------- 右：侧卡 ---------- */
+.tb-side {
+  position: sticky;
+  top: 76px;
+  display: grid;
+  gap: 14px;
+}
+
+.tb-card {
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--step-2);
+  box-shadow: var(--shadow-1);
+}
+
+.tb-card-t {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.tb-card-t svg { flex: none; color: var(--accent); }
+
+.tb-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 这里不能用 flex —— li 里混着文字和 <b>，一 flex 就把它们拆成
+   三个并排的格子，句子被撕成"主 / 必须带图 / ，一句话说明可以不写"。
+   小圆点用绝对定位，不参与排版 */
+.tb-rules li {
+  position: relative;
+  padding: 5px 0 5px 12px;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.65;
+}
+
+.tb-rules li::before {
+  position: absolute;
+  top: 5px;
+  left: 1px;
+  color: var(--accent);
+  content: "·";
+  font-weight: 700;
+}
+
+.tb-rules b { color: var(--ink); font-weight: 600; }
+
+.tb-hot {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: h;
+}
+
+.tb-hot li { counter-increment: h; }
+
+.tb-hot a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 0;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.tb-hot a:hover { color: var(--accent-ink); }
+
+.tb-hot a::before {
+  flex: none;
+  width: 14px;
+  color: var(--text-3);
+  content: counter(h);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.tb-hot li:nth-child(-n + 3) a::before { color: var(--accent); }
+
+.tb-hot-t {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tb-today {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.75;
+}
+
+.tb-today b {
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 弹层底座 ----------
+   发帖、我发的帖、管理台共用一层遮罩。
+   不用 <dialog>：它的默认样式在 Safari 上要写一堆重置，
+   而且焦点陷阱在 React 里还是得自己补 */
+.tb-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(61, 47, 26, 0.42);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.tb-mask.on { opacity: 1; pointer-events: auto; }
+
+.tb-comp {
+  width: min(760px, 100%);
+  /* ★ 2026-11-23：100vh 在手机浏览器里是"地址栏收起时"的高度，
+   *   地址栏在的时候弹窗底部会被顶出屏幕（用户反馈"手机端弹窗不能完整显示"）。
+   *   dvh 跟着地址栏收放走，两者都写、dvh 在后，老浏览器自动回落到 vh。 */
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  /* iOS 惯性滚动 + 不被页面滚动链带动 */
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 18px 20px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--step-2);
+  box-shadow: 0 12px 40px rgba(60, 43, 18, 0.16);
+  transform: translateY(8px);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tb-mask.on .tb-comp { transform: none; }
+
+.tb-comp-h {
+  display: flex;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.tb-comp-h h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.tb-x {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-x:hover { background: var(--fill-2); color: var(--ink); }
+
+.tb-field { margin-top: 14px; }
+
+.tb-compose > .tb-field:first-child { margin-top: 0; }
+
+.tb-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.tb-label span { color: var(--text-3); font-size: var(--fs-badge); font-weight: 400; }
+
+.tb-input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--step-1);
+  color: var(--ink);
+  font-size: var(--fs-md);
+  outline: none;
+  transition: var(--t-color), box-shadow 0.14s ease;
+}
+
+.tb-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* textarea 默认是等宽字体和固定 2 行高。不写这两条，
+   输入框里的字会和上面标题不是同一套排版 */
+.tb-area {
+  min-height: 96px;
+  font-family: inherit;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+/* 字段说明。比 label 再轻一档 —— 它是"规则"，不是"要填的东西" */
+.tb-tip {
+  margin: 7px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+  line-height: 1.65;
+}
+
+/* 校验失败的提示（图没传上去、太张多了）。用红而不是加粗：
+   这一行本来就 11px，加粗在暖纸底上几乎看不出变化 */
+.tb-tip.warn { color: var(--red-ink); }
+
+/* ---------- 配图 ----------
+   列宽用 auto-fill 让浏览器自己算，不写死三列：面板在 390 的手机上只有 302 宽，
+   96×3 + 8×2 = 304，差 2px 就换行 —— 上一轮"加图方块掉到第二行"就是这个原因。
+   minmax(78px, 1fr) 让窄屏自动落到 3 列，宽屏自然铺 4 列，不会差几个像素。
+   方块之间不设行高，靠 aspect-ratio 撑成正方形。 */
+.tb-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 8px;
+  max-width: 352px;
+}
+
+.tb-pick {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--fill-2);
+}
+
+.tb-pick img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 删除按钮压深色底。图片什么颜色都有，白底按钮放到一张浅色照片上就消失了。
+   20px 是能点中的下限（iOS 建议 44，但缩略图只有 78px，再大就盖住图了） */
+.tb-pick-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(30, 22, 10, 0.62);
+  color: #fff;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-pick-x:hover { background: rgba(30, 22, 10, 0.85); }
+
+/* 上传中的占位。没有它的话，点了 9 张图会看到方块一个一个凭空出现，
+   中间那几秒像什么都没发生，用户会再点一次 */
+.tb-pick.ghost {
+  background: var(--fill-3);
+  animation: tb-breathe 1.1s ease-in-out infinite;
+}
+
+@keyframes tb-breathe {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tb-pick.ghost { animation: none; opacity: 0.7; }
+}
+
+.tb-pick.add {
+  display: grid;
+  place-items: center;
+  gap: 1px;
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+  line-height: 1;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-pick.add:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.tb-pick.add:disabled { cursor: default; opacity: 0.55; }
+
+/* ---------- 列表里的封面 ----------
+   只放第一张，不做九宫格：一屏能扫过的帖子数会从六七条压到两三条，
+   而列表的用途是"挑一条点进去"。想看全部，点进详情。 */
+.tb-cover {
+  position: relative;
+  display: block;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--fill-2);
+}
+
+.tb-cover img {
+  display: block;
+  width: 100%;
+  /* 封高上限用 vh 而不是死像素：横图在窄屏上按宽度铺满后能到 300 多高，
+     一条帖子就占掉半屏 */
+  max-height: min(240px, 42vh);
+  object-fit: cover;
+}
+
+.tb-cover-n {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: rgba(30, 22, 10, 0.62);
+  color: #fff;
+  font-size: var(--fs-badge);
+}
+
+.tb-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.tb-pill {
+  padding: 4px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: var(--fill-3);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-pill:hover { background: var(--fill-2); }
+
+/* 选中态和左栏选中的板块同一套（淡金底 + 1px 金描边）：
+   同一个"选中"概念，不该在两个地方长成两个样子。
+   border 保留 1px transparent —— 否则点一下盒子缩 1px，整行会跳 */
+.tb-pill.on {
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1px rgba(200, 137, 42, 0.34);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.tb-select {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--step-1);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  outline: none;
+}
+
+.tb-select:focus { border-color: var(--accent); }
+
+.tb-comp-f {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.tb-comp-tip {
+  margin: 10px 0 0;
+  color: var(--red-ink);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.tb-pub {
+  flex: none;
+  padding: 9px 22px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--t-color), transform 0.12s ease;
+}
+
+.tb-pub:disabled {
+  background: var(--fill-1);
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+
+.tb-pub:not(:disabled):active { transform: scale(0.97); }
+
+/* ---------- 状态徽章 ----------
+   先发后审没有"审核中" —— 发出去就是公开的，
+   作者侧只可能是「已发布」或「已下架」。多造一个中间态会让人以为要等 */
+.tb-state {
+  display: inline-flex;
+  flex: none;
+  height: 20px;
+  align-items: center;
+  padding: 0 7px;
+  border-radius: var(--radius-xs);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: var(--fs-badge);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.tb-state.bad { background: rgba(164, 64, 47, 0.11); color: var(--red-ink); }
+
+/* ---------- 我发的帖 ---------- */
+.tb-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: calc(100vh - 48px);
+  border-radius: var(--radius-lg);
+  background: var(--step-2);
+  box-shadow: 0 12px 40px rgba(60, 43, 18, 0.16);
+  transform: translateY(8px);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tb-mask.on .tb-sheet { transform: none; }
+
+.tb-sheet-h {
+  position: relative;
+  padding: 16px 50px 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* .tb-x 在 .tb-comp-h 里是靠 flex 被推到右边的，这两个容器不是 flex ——
+   不改成绝对定位，关闭按钮会掉到说明文字下面去 */
+.tb-sheet-h .tb-x,
+.tb-admin-h .tb-x { position: absolute; top: 12px; right: 12px; }
+
+.tb-sheet-h h2 { margin: 0; font-size: var(--fs-lg); font-weight: 600; }
+
+.tb-sheet-h p {
+  margin: 3px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+
+.tb-sheet-b { overflow: auto; }
+
+.tb-sheet-f {
+  padding: 11px 18px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--fill-4);
+}
+
+.tb-sheet-f p { margin: 0; color: var(--text-3); font-size: var(--fs-xs); line-height: 1.6; }
+.tb-sheet-f b { color: var(--text-2); font-weight: 600; }
+
+.tb-my { padding: 13px 18px; border-bottom: 1px solid var(--line); }
+.tb-my:last-child { border-bottom: 0; }
+
+.tb-my-h { display: flex; align-items: flex-start; gap: 8px; }
+
+.tb-my-h h3 {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.tb-my-h h3 a { color: inherit; }
+.tb-my-h h3 a:hover { color: var(--accent-ink); }
+
+.tb-my-m { margin: 4px 0 0; color: var(--text-3); font-size: var(--fs-xs); }
+
+/* 下架说明：暖红虚线框。别用中性灰底 —— 暖纸面上会读成偏青 */
+.tb-gone {
+  margin-top: 9px;
+  padding: 10px 11px;
+  border: 1px dashed rgba(164, 64, 47, 0.38);
+  border-radius: var(--radius-sm);
+  background: rgba(164, 64, 47, 0.055);
+}
+
+.tb-gone p { margin: 0; color: var(--text-2); font-size: var(--fs-xs); line-height: 1.6; }
+.tb-gone b { color: var(--red-ink); font-weight: 600; }
+.tb-gone .tb-gone-hint { margin-top: 3px; color: var(--text-3); }
+
+.tb-appeal {
+  margin-top: 9px;
+  padding: 5px 11px;
+  border: 1px solid rgba(164, 64, 47, 0.35);
+  border-radius: var(--radius-xs);
+  background: var(--step-2);
+  color: var(--red-ink);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-appeal:hover { background: rgba(164, 64, 47, 0.09); }
+.tb-appeal:disabled { opacity: 0.6; cursor: default; }
+
+/* ---------- 管理台 ---------- */
+.tb-admin {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100%);
+  max-height: calc(100vh - 48px);
+  border-radius: var(--radius-lg);
+  background: var(--step-2);
+  box-shadow: 0 12px 40px rgba(60, 43, 18, 0.16);
+  transform: translateY(8px);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tb-mask.on .tb-admin { transform: none; }
+
+.tb-admin-h { position: relative; padding: 16px 50px 12px 18px; }
+
+.tb-admin-h h2 { margin: 0; font-size: var(--fs-lg); font-weight: 600; }
+
+.tb-admin-h p {
+  margin: 3px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+
+.tb-adm-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tb-adm-tab {
+  padding: 7px 10px 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-adm-tab b { margin-left: 4px; color: var(--red-ink); font-weight: 600; }
+
+.tb-adm-tab.on { border-bottom-color: var(--accent); color: var(--ink); }
+
+.tb-adm-list { overflow: auto; padding: 4px 18px 14px; }
+
+.tb-adm-row { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.tb-adm-row:last-child { border-bottom: 0; }
+
+.tb-adm-top { display: flex; align-items: flex-start; gap: 10px; }
+
+.tb-adm-main { min-width: 0; flex: 1; }
+
+.tb-adm-main h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.tb-adm-main h3 a { color: inherit; }
+.tb-adm-main h3 a:hover { color: var(--accent-ink); }
+
+.tb-adm-m { margin: 3px 0 0; color: var(--text-3); font-size: var(--fs-xs); }
+
+.tb-adm-q {
+  margin: 6px 0 0;
+  padding: 7px 9px;
+  border-left: 2px solid rgba(200, 137, 42, 0.34);
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  background: var(--fill-3);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.tb-adm-acts { display: flex; flex: none; gap: 6px; }
+
+.tb-adm-ok,
+.tb-adm-no {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--radius-xs);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-adm-ok {
+  border: 1px solid var(--line-strong);
+  background: var(--step-2);
+  color: var(--text-2);
+}
+
+.tb-adm-ok:hover { background: var(--fill-2); color: var(--ink); }
+
+.tb-adm-no {
+  border: 1px solid transparent;
+  background: rgba(164, 64, 47, 0.10);
+  color: var(--red-ink);
+}
+
+.tb-adm-no:hover { background: rgba(164, 64, 47, 0.18); }
+
+/* 下架必须填原因 —— 不填原因的下架，作者只会觉得东西被吞了 */
+.tb-reasons {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.tb-adm-row.picking .tb-reasons { display: flex; }
+
+.tb-reason {
+  padding: 4px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--step-2);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-reason:hover { border-color: rgba(164, 64, 47, 0.4); color: var(--red-ink); }
+
+.tb-reason.on {
+  border-color: rgba(164, 64, 47, 0.55);
+  background: rgba(164, 64, 47, 0.10);
+  color: var(--red-ink);
+  font-weight: 600;
+}
+
+.tb-adm-go {
+  margin-left: auto;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--red-ink);
+  color: #FDFAF2;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  opacity: 0.4;
+  pointer-events: none;
+  transition: var(--t-color), opacity 0.14s ease;
+}
+
+.tb-adm-go.ready { opacity: 1; pointer-events: auto; }
+
+.tb-adm-row.done .tb-adm-acts,
+.tb-adm-row.done .tb-reasons { display: none; }
+
+.tb-adm-done {
+  margin: 8px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.tb-adm-done b { color: var(--red-ink); font-weight: 600; }
+
+.tb-adm-empty { padding: 34px 8px; color: var(--text-3); font-size: var(--fs-sm); text-align: center; }
+
+/* ---------- 详情页 ----------
+   楼层本身复用 library.css 的 .kb-post 系列（不复制样式，
+   否则以后调留言板的「我」标记，论坛这里会悄悄不跟着变）。
+   这里只补外壳与标题区 */
+.tb-detail {
+  /* 670 不是审美，是一行能放多少字。
+     正文在 `.kb-post-b` 里是 14px（不是 `.tb-detail` 继承下来的 16px ——
+     第一版按 16 算错过了，实测才知道）。版心减去容器 48 与楼层卡片 62
+     的内边距，可用宽 = 版心 − 110。
+       版心 900（改前）：可用 790 → 790/14 = 56.4 字/行
+       版心 670（现在）：可用 560 → 560/14 = 40.0 字/行
+     中文长文的舒服区是 30–40 字。超过 45 就开始丢行 ——
+     读到行尾找不到下一行的开头，得用手指点着读。
+     再宽的屏幕也不放大：670 是"40 字"这个目标的解，不是断点。 */
+  max-width: 670px;
+  margin: 0 auto;
+  padding: 22px 24px 80px;
+}
+
+.tb-dhead { margin-bottom: 6px; }
+
+.tb-dhead h1 {
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: var(--fs-title);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.tb-dtags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.tb-dbadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--radius-xs);
+  background: rgba(164, 64, 47, 0.10);
+  color: var(--red-ink);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+/* 下架后的说明块。别人看到的是这一块，作者多一行原因和一个申诉入口 */
+.tb-dgone {
+  margin: 16px 0 0;
+  padding: 16px 18px;
+  border: 1px dashed rgba(164, 64, 47, 0.38);
+  border-radius: var(--radius-md);
+  background: rgba(164, 64, 47, 0.055);
+}
+
+.tb-dgone h2 { margin: 0 0 6px; color: var(--red-ink); font-size: var(--fs-lg); font-weight: 700; }
+
+.tb-dgone p { margin: 0; color: var(--text-2); font-size: var(--fs-sm); line-height: 1.7; }
+
+.tb-dgone .tb-gone-hint { margin-top: 6px; color: var(--text-3); font-size: var(--fs-xs); }
+
+/* ---------- 详情页配图 ----------
+   1 张给整宽：竖构图放进两列会窄到看不清
+   2 张并排
+   3 张以上九宫格（9 张正好三行，是贴吧和朋友圈都验证过的密度） */
+.tb-dimgs {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.tb-dimgs.one { grid-template-columns: 1fr; }
+.tb-dimgs.two { grid-template-columns: 1fr 1fr; }
+.tb-dimgs.many { grid-template-columns: repeat(3, 1fr); }
+
+.tb-dimg {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--fill-2);
+  cursor: zoom-in;
+  transition: var(--t-color);
+}
+
+.tb-dimg img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 九宫格里统一成正方形，否则每行高度不一样，网格会参差。
+   单图和双图保持原始比例 —— 那时候没有对齐问题，裁成方图只会丢内容 */
+.tb-dimgs.many .tb-dimg { aspect-ratio: 1; }
+.tb-dimgs.one .tb-dimg img { max-height: min(520px, 62vh); object-fit: contain; }
+.tb-dimgs.two .tb-dimg img { max-height: min(320px, 42vh); }
+
+.tb-dimg:hover img { opacity: 0.94; }
+
+/* ---------- 灯箱 ---------- */
+.tb-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 92;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(18, 13, 6, 0.88);
+  cursor: zoom-out;
+}
+
+.tb-viewer img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--radius-sm);
+}
+
+/* 关闭按钮固定在右上角，不跟着图片尺寸跑 —— 图很宽时它会跑到画面外面 */
+.tb-viewer-x {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-viewer-x:hover { background: rgba(255, 255, 255, 0.26); }
+
+.tb-floors {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tb-reply {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.tb-reply-h {
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+
+/* ---------- 断点 ----------
+   1280 收起右栏（贴吧同样在窄屏先砍榜单）；
+   760 左栏转成顶部横向 chip —— 与论坛原有的手机形态一致 */
+@media (max-width: 1280px) {
+  .tb-wrap { grid-template-columns: 200px minmax(0, 1fr); }
+  .tb-side { display: none; }
+}
+
+@media (max-width: 760px) {
+  /* 手机上别再给搜索框固定 460 —— 两端都是 auto，中间吃掉剩下的 */
+  .tb-top-in {
+    gap: 10px;
+    padding: 0 14px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  /* 站名让位给「工作台」那三个字。
+     ★ 用 sr-only 而不是 display:none：列表页这句「知穗论坛」是整页唯一的
+       h1，display:none 会连同读屏器一起摘掉（视觉上看不出区别，所以这个
+       坑一直没被发现）。视觉上仍然是「看不见」，布局也不占位。 */
+  .tb-logo-t {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+  }
+
+  /* 方块里的图标换成左箭头：手机端这行只剩它一个图形，
+     「待办清单」既不像按钮也不指向主页。 */
+  .tb-mark-brand { display: none; }
+  .tb-mark-back { display: block; }
+  .tb-home-t { display: inline-block; }
+
+  .tb-new {
+    min-width: 40px;
+    min-height: 40px;
+    justify-content: center;
+    padding: 0 13px;
+  }
+
+  .tb-wrap {
+    display: block;
+    padding: 12px 12px 64px;
+  }
+
+  .tb-rail {
+    position: static;
+    margin-bottom: 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* 右边一条渐隐 = "还能往右拨"。不留这条，末尾半个 chip 会被当成排版错误。
+       44px 而不是 34px：chip 是描边胶囊，内容稀疏，太窄的渐变看不出来 */
+    mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+  }
+
+  .tb-rail.at-end {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .tb-rail::-webkit-scrollbar { display: none; }
+
+  /* 手机上不再用一个胶囊装住整排 chip —— 容器本身是胶囊、里面每个 chip
+     也是胶囊，双层圆角叠在一起像一长条搜索框。容器退成透明，描边交给每个 chip */
+  .tb-rail-card {
+    display: flex;
+    gap: 6px;
+    overflow: visible;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    white-space: nowrap;
+  }
+
+  .tb-rail-h,
+  .tb-bar-ico,
+  .tb-bar-c { display: none; }
+
+  .tb-bar {
+    width: auto;
+    flex: none;
+    padding: 4px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-pill);
+  }
+
+  .tb-bar.on { border-color: rgba(200, 137, 42, 0.42); box-shadow: none; }
+
+  .tb-bar-n { overflow: visible; font-size: var(--fs-xs); }
+
+  .tb-title { font-size: var(--fs-lg); }
+
+  .tb-quick-tags { margin-right: -12px; padding-right: 12px; }
+  .tb-post-tags { margin-top: 6px; }
+  .tb-acts { gap: 5px; }
+  .tb-acts .tb-act { min-height: 36px; padding: 0 8px; }
+  .tb-dsocial { flex-wrap: wrap; gap: 6px; }
+  .tb-dsocial .tb-act { min-height: 38px; padding: 0 10px; }
+
+  .tb-sorts { gap: 14px; }
+
+  .tb-sort-stat { font-size: var(--fs-badge); }
+
+  .tb-comp-f { flex-wrap: wrap; }
+  .tb-pub { width: 100%; order: 1; }
+
+  /* 弹层在手机上要贴着屏幕走：24px 的内边距会白白吃掉 48px 宽 */
+  .tb-mask { padding: 16px; }
+
+  .tb-sheet,
+  .tb-admin { max-height: calc(100vh - 32px); }
+
+  /* 管理台的行：标题和按钮挤一行会互相压，按钮整体掉到下一行铺满 */
+  .tb-adm-top { flex-wrap: wrap; }
+  .tb-adm-acts { width: 100%; }
+  .tb-adm-ok,
+  .tb-adm-no { height: 34px; flex: 1; }
+
+  .tb-detail { padding: 16px 14px 64px; }
+
+  .tb-dhead h1 { font-size: var(--fs-xl); }
+
+  /* 手机上操作行别再挂来源库 —— 三个按钮加一个库名在 390 宽会折成两行 */
+  .tb-act.src { max-width: 100%; margin-left: 0; }
+
+  /* 公告卡压成单行（2026-11-16）。
+     原来是 flex-wrap:wrap + main 撑满一行 → 三行（tag / 标题 / 时间），实测 99px；
+     390 宽首屏要到 329px 才见到第一个帖子，等于半屏是外壳。
+     ★ 不要把这三行理解成「sticky 顶栏里的三行」——.tb-top 常驻的只有 116
+       （59 刘海 + 56 那一行导航 + 1 边框），分类行与公告卡都在滚动流里，
+       滚一下就走了。能省的只有这张卡自己的高度。
+     实测：99 → 44px，首帖 329 → 274，首屏可见帖数 2 → 3。
+     取舍见 page.tsx 里那段注释：手机端藏时间、把宽度让给标题。 */
+  .tb-notice {
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+  }
+
+  /* tag 保持「铃铛 + 公告」两个字。试过只留图标：12px 铃铛在金色底上糊成一个小点，
+     反而要用户猜"这是什么"。两行字换来的识别度比那 30px 值。 */
+  .tb-notice-tag { padding: 3px 7px; }
+
+  .tb-notice-main {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-basis: auto; /* 覆盖上面那条 calc(100% - 33px)，否则它仍然独占一行 */
+    align-items: baseline;
+  }
+
+  .tb-notice-t { flex: 1; min-width: 0; }
+
+  /* 时间在手机上不显示。测过两种排法：
+     · 留在标题右边 → 标题只剩 224px（约 17 字，截在「AI 待办、…」），公告要说的事说了一半；
+     · 收起 → 标题 300px（约 22 字），能读到「…AI 待办、论坛与公开…」。
+     公告的价值是"这期说了什么"，不是"几点发的"；精确时间点进详情页就有。
+     桌面端不动（.tb-notice-m 在那边的两行布局里照旧）。 */
+  .tb-notice-m { display: none; }
+
+  /* 面包屑在手机上不再显示。
+     上一版只留最末一级（当前板块），理由是 390 宽放不下三级。留着才发现：
+     那一级和标题下面 40px 处的板块标签是**同一个词**——顶栏「站务公告」，
+     紧跟着标题下面又一行「站务公告 · 1 条回复」。手机上顶栏本来就没有
+     前两级可导航（logo 与「返回列表」都指向 /forum），它剩下的作用
+     只有把同一个词先说一遍。
+
+     ★ 用 visibility 而不是 display:none：顶栏是
+       `grid-template-columns: 1fr minmax(0,460px) 1fr` 三列对应
+       logo / 面包屑 / 右侧按钮。display:none 会把这一项从栅格里摘掉，
+       后面的「返回列表」自动补到第二列（460 那格），按钮就飘到中间偏左了。
+       visibility 保留占位，三个子项各在各列，两侧照样贴边。 */
+  .tb-crumb { visibility: hidden; }
+}
+
+/* ---------- 楼中楼预览（列表卡） ----------
+   一行、超出省略。**不做两行**：列表的用途是「扫」，一条变三行会让一屏
+   能看到的帖子数直接减半。作者名单独一段并限宽，否则一个长昵称会把正文
+   挤到只剩两个字。整行是链接，点哪儿都进详情。 */
+.tb-lzl {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin: 8px 0 0;
+  padding: 0 2px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.tb-lzl-by {
+  flex: none;
+  max-width: 6.5em;
+  overflow: hidden;
+  color: var(--accent-ink);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 全角冒号用伪元素加：放在 JSX 里会被算进可复制文本，
+   复制出去就变成「张三：xxx」这种带分隔符的名字 */
+.tb-lzl-by::after { content: "："; }
+
+.tb-lzl-b {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tb-lzl:hover .tb-lzl-b { color: var(--ink); }
+
+/* ---------- 举报面板 ----------
+   和灯箱同一层，但底色浅、卡片是纸色：举报要读文字，压在暗底上读起来累。
+   点遮罩关闭，点卡片不关（卡片内 stopPropagation）。 */
+.tb-report {
+  position: fixed;
+  inset: 0;
+  z-index: 93;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(18, 13, 6, 0.42);
+}
+
+.tb-report-in {
+  width: min(420px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  box-shadow: 0 18px 48px rgba(40, 30, 10, 0.18);
+}
+
+.tb-report-h {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tb-report-h b {
+  color: var(--ink);
+  font-size: var(--fs-md);
+}
+
+.tb-report-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.tb-report-x:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.tb-report-opts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0 0;
+}
+
+.tb-report-opt {
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.tb-report-opt:hover { border-color: var(--line-strong); }
+
+.tb-report-opt.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.tb-report-wait {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+  line-height: 1.6;
+}
+
+.tb-report-note {
+  margin: 12px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+  line-height: 1.65;
+}
+
+.tb-report-acts {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.tb-report-btn {
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.tb-report-btn.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.tb-report-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 390 宽下两列会把「辱骂或人身攻击」压成竖排 —— 一列更好读 */
+@media (max-width: 420px) {
+  .tb-report-opts { grid-template-columns: 1fr; }
+}
+
+/* 已举报：静态文字，不给点。灰掉而不是隐藏 —— 隐藏会让人怀疑
+   刚才那一下到底生效没有，然后去别的地方再点一次 */
+.kb-post-act.is-done {
+  color: var(--text-3);
+  cursor: default;
+}
+/* ---------- 底部导航让位（2026-11-16） ----------
+   论坛补挂了 ConsoleTabBar。高度必须在这里扣掉：
+   不扣的话滚到底时最后一条帖子永远压在导航底下，点不到（和待办页
+   .console-scroll 的 padding-bottom 是同一类问题，只是这里改高度更干净 ——
+   .tb-root 自己就是滚动容器，减高度后粘性顶栏的行为不变）。
+   ★ 断点用 900 而不是本文件主体的 760：.tabbar 在 ≤900 出现，
+     761–900 这段（大屏手机横屏 / 小平板竖屏）不改就会出现有导航、没让位。 */
+@media (max-width: 900px) {
+  .tb-root {
+    height: calc(100dvh - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ============ 发帖弹窗：窄屏铺满（2026-11-23） ============
+ *
+ * 用户反馈：「手机端的这个弹窗不能完整显示」。
+ * 根因有二：
+ *   ① .tb-comp 的 max-height 用的是 100vh —— 手机上 100vh 是"地址栏收起时"
+ *      的高度，地址栏在的时候弹窗底部会被顶出屏幕；
+ *   ② 遮罩 24px 内边距 + 48px 余量，在 390 宽的屏上白扔了 72px 高度，
+ *      配图区一撑就顶出可视区。
+ * 这里在窄屏把弹窗撑到近满屏、内部自己滚，并避开 iPhone 底部横条。
+ * 只动 .tb-mask / .tb-comp，不影响论坛其它弹层。
+ */
+@media (max-width: 760px) {
+  .tb-mask {
+    padding: 12px;
+    align-items: stretch;
+  }
+  .tb-comp {
+    width: 100%;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 14px 14px max(14px, env(safe-area-inset-bottom, 0px));
+    border-radius: var(--radius-md);
+  }
+}
+
+/* ==========================================================
+   论坛互动体系（2026-11-23）：点赞 / 收藏 / 通知铃铛
+   ========================================================== */
+
+/* 点赞/收藏按钮的"已点"态：金色实心。默认跟其它 tb-act 一致。 */
+.tb-act[aria-pressed="true"] { color: var(--accent-ink); }
+.tb-act[aria-pressed="true"]:hover { color: var(--accent-ink); }
+.tb-act:disabled { opacity: 0.55; cursor: default; }
+.tb-act:disabled:active { transform: none; }
+
+/* 顶栏通知铃铛 */
+.tb-bell {
+  position: relative;
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.tb-bell:hover { color: var(--accent-ink); border-color: var(--accent-line); }
+.tb-bell-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* 通知面板：顶栏下方的浮层。position:fixed 挂在顶栏下方，
+   不遮住正文 —— 列表照常可滚，点外面（正文）也能继续逛。 */
+.tb-notif {
+  position: fixed;
+  top: 60px;
+  right: 16px;
+  z-index: 60;
+  width: min(360px, calc(100vw - 32px));
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-2);
+}
+.tb-notif-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 10px;
+  font-size: var(--fs-sm);
+}
+.tb-notif-unread { color: var(--accent-ink); font-size: var(--fs-xs); }
+.tb-notif-empty {
+  padding: 12px 8px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+.tb-notif-list { list-style: none; margin: 0; padding: 0; }
+.tb-notif-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 8px;
+  border-radius: var(--radius-xs);
+  font-size: var(--fs-sm);
+}
+.tb-notif-list li:hover { background: var(--fill-2); }
+.tb-notif-list li.unread { background: var(--accent-soft); }
+.tb-notif-list a {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+.tb-notif-actor { flex: none; font-weight: 600; color: var(--ink); }
+.tb-notif-verb {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-notif-when { flex: none; color: var(--text-3); font-size: var(--fs-xs); }
+
+/* 详情页互动行：点赞 / 收藏 / 关注，紧跟在标题标签下 */
+.tb-dsocial {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+.tb-dsocial .tb-act {
+  font-size: var(--fs-sm);
+}
+.tb-follow-n {
+  margin-left: 2px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* @ 提醒提示：正文下方的辅助文字，登录用户可见 */
+.tb-mention-hint {
+  margin-left: 8px;
+  color: var(--text-3);
+}

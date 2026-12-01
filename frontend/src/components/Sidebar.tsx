@@ -1,34 +1,38 @@
 "use client";
 
-// 左侧会话列表栏：品牌区 + 新建对话 + 搜索框 + 按时间分组的会话 + 深色模式开关
+// 左侧会话列表栏：品牌区 + 新建对话 + 模块入口 + 搜索框 + 按时间分组的会话
 // 视觉：暖米黄书本风格 · 大圆角 · 柔阴影 · 金色点缀
-import { useMemo, useRef, useState, type RefObject } from "react";
+//
+// ★ 2026-11-22：底部的「字号」档位与「深色」开关从这里撤掉了（用户要求：
+//   底部只留「我的反馈」与账号块，把高度让给会话列表）。
+//   两项偏好本身没有下线 —— 设置页「本地偏好」里仍有同一个字号选择器与
+//   「深色纸面」开关，prefs / applyFontScale / data-fs / html.dark 全部照旧。
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject, type TouchEvent as ReactTouchEvent } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import MascotLogo from "./chat/MascotLogo";
 import CornIcon from "./CornIcon";
+import NavIcon from "./NavIcon";
 import UserAvatar from "./settings/UserAvatar";
-import type { Conversation, QuotaInfo } from "@/lib/types";
+import { railPrimary, railMore, NAV, isCurrentNav } from "@/lib/nav";
+import MyFeedbackLink from "./MyFeedbackLink";
+import type { Conversation } from "@/lib/types";
 import type { FontScale } from "@/lib/hooks/usePrefs";
-
-/** 工作台之外的四屏入口。图标排一行，避免再堆四个通栏按钮把侧栏撑满 */
-// 四屏入口。label 只用两个字：侧栏是 240px、移动端是抽屉，四个格子横排两行，
-// 字太长会把格子撑到换行；全称放 title，悬停能看到（也供读屏器读）。
-const CONSOLE_LINKS = [
-  { href: "/delegate", icon: "clock", label: "委托", full: "每日委托" },
-  { href: "/report", icon: "calendar", label: "总结", full: "每日总结" },
-  { href: "/checkin", icon: "star", label: "打卡", full: "打卡记录" },
-  { href: "/settings", icon: "settings", label: "设置", full: "设置" },
-];
 
 interface Props {
   sessions: Conversation[];
   activeSid: string | null;
   onSelect: (sid: string) => void;
   onCreate: () => void;
-  onOpenTemplates?: () => void;
   onRename: (sid: string, title: string) => void;
+  /** 置顶 / 取消置顶（传入目标状态，不是简单 toggle，便于乐观更新） */
+  onTogglePin?: (sid: string, pinned: boolean) => void;
   onDelete: (sid: string) => void;
   kbNameMap?: Record<string, string>;
+  /** ★ 2026-11-22：下面这四个入参仍然接收（调用方 page.tsx 不用改），
+   *  但侧栏底部不再渲染字号档位与深色开关 —— 那是用户明确要求删掉的两块 UI。
+   *  字号 / 主题的入口统一在设置页「本地偏好」，底层 prefs 逻辑一行没动。 */
   dark?: boolean;
   onToggleDark?: () => void;
   /** 聊天正文字号档位（小/标准/大），持久化在 prefs 里 */
@@ -48,43 +52,57 @@ interface Props {
   onRetryLoad?: () => void;
   /** 当前登录用户名（登录门放进来之后才有值）。用于 title 与首字母兜底 */
   username?: string;
+  /** 是否管理员：只有它决定「看板 / 工作流」这两项要不要出现在「更多」里。
+   *  后端仍会二次校验，这里只是不给入口（与 nav.ts 的 adminOnly 同一语义）。 */
+  isAdmin?: boolean;
+  /** 侧栏收起成 64px 图标轨（桌面端）。窄屏下是抽屉，恒为展开 */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
   /** 显示名：昵称优先，没设过就是 username。不传则直接用 username */
   displayName?: string;
   /** 头像值：""（首字母）/ "icon:<name>" / "img:<hash>" */
   avatar?: string;
-  /** 当前账号配额概览（含 unlimited 标记）；不传则不显示额度 */
-  quota?: Record<string, QuotaInfo>;
+  /** ★ 2026-11-18：额度那句（「今天还能问 N 次」）从这里撤了 ——
+      用户要求它只出现在设置页。账号名本身仍是看板入口。 */
+
   /** 打开「用量与反馈」看板（P2）。不传则账号块不可点 */
   onOpenUsage?: () => void;
   onLogout?: () => void;
+  /** ★ 2026-11-23：窄屏抽屉里任何"会离开这一页"的动作都要调它收起抽屉。
+   *  用户反馈：抽屉开着点「更多」浮层里的模块，能跳转，但抽屉还盖在新页面上，
+   *  非对话页连遮罩都没有 —— 整页像被对话列表固定死。宽屏下传空操作即可。 */
+  onNavigate?: () => void;
 }
 
 const toMs = (ts: number) => (ts < 1e12 ? ts * 1000 : ts);
 
-function quotaLine(q: Record<string, QuotaInfo>): string {
-  const fmt = (n: number) => (n === 0 ? "∞" : String(n));
-  const parts: string[] = [];
-  if (q["ask"]) parts.push(`今日问答 ${q["ask"].used}/${fmt(q["ask"].limit)}`);
-  if (q["embed"]) parts.push(`向量化 ${q["embed"].used}/${fmt(q["embed"].limit)}`);
-  return parts.join(" · ");
-}
+/** 设置页路径从共享清单派生，不在这里硬编码第二份（test_console_nav 钉死）。
+ *  找不到就退回 "/"——Navi 里设置项一定存在，这是理论兜底。 */
+const SETTINGS_HREF = NAV.find((it) => it.icon === "settings")?.href ?? "/";
+
 
 function groupSessions(list: Conversation[]) {
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const day = 24 * 3600 * 1000;
   const buckets: { label: string; items: Conversation[] }[] = [
+    { label: "置顶", items: [] },
     { label: "今天", items: [] },
     { label: "昨天", items: [] },
     { label: "近 7 天", items: [] },
     { label: "更早", items: [] },
   ];
   for (const c of list) {
+    // 置顶优先：钉住的会话只进「置顶」，不再按时间重复出现在「今天」等分组里
+    if (c.pinned) {
+      buckets[0].items.push(c);
+      continue;
+    }
     const t = toMs(c.updated_at || c.created_at || 0);
-    if (t >= startOfToday) buckets[0].items.push(c);
-    else if (t >= startOfToday - day) buckets[1].items.push(c);
-    else if (t >= startOfToday - 7 * day) buckets[2].items.push(c);
-    else buckets[3].items.push(c);
+    if (t >= startOfToday) buckets[1].items.push(c);
+    else if (t >= startOfToday - day) buckets[2].items.push(c);
+    else if (t >= startOfToday - 7 * day) buckets[3].items.push(c);
+    else buckets[4].items.push(c);
   }
   return buckets.filter((b) => b.items.length > 0);
 }
@@ -94,14 +112,12 @@ export default function Sidebar({
   activeSid,
   onSelect,
   onCreate,
-  onOpenTemplates,
   onRename,
+  onTogglePin,
   onDelete,
   kbNameMap,
-  dark = false,
-  onToggleDark,
-  fontScale = "m",
-  onFontScaleChange,
+  // dark / onToggleDark / fontScale / onFontScaleChange 不再解构 —— 底部不渲染了。
+  // Props 里仍然保留这四个字段，调用方 page.tsx 一行都不用改（见上方注释）。
   overlay = false,
   open = false,
   containerRef,
@@ -111,19 +127,31 @@ export default function Sidebar({
   username,
   displayName,
   avatar,
-  quota,
   onOpenUsage,
   onLogout,
+  onNavigate,
+  isAdmin = false,
+  collapsed = false,
+  onToggleCollapsed,
 }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
   // 删除是破坏性操作，点一下先进确认态，避免误删整段对话
   const [confirmDelId, setConfirmDelId] = useState<string | null>(null);
-  // 手机左滑删除：swipedId = 当前左滑露出删除钮的会话；touch 存进行中的手势（不进 state，避免逐帧重渲染）
+  // 手机左滑出操作区：swipedId = 当前左滑的会话；touch 存进行中的手势（不进 state，避免逐帧重渲染）
   const [swipedId, setSwipedId] = useState<string | null>(null);
-  const swipeTouch = useRef<{ id: string; x0: number; y0: number; el: HTMLElement; horizontal: boolean | null } | null>(null);
-  const SWIPE_W = 76; // 与 .session-swipe-del 宽度一致
+  // 当前路由：模块格要能标出"我在哪一页"（2026-11-22）。
+  // 之前 .side-entry[aria-current="page"] 的样式早就写好了，但没人设过这个属性。
+  const here = usePathname() ?? "/";
+  const swipeTouch = useRef<{ id: string; x0: number; y0: number; dx: number; el: HTMLElement | null; horizontal: boolean | null } | null>(null);
+  /** 最近一次横滑结束的时间：用来吞掉浏览器跟着补发的那一下 click */
+  const lastSwipeAt = useRef(0);
+  // 三格各 48px。原来 64px×3=192，在 264px 宽的手机抽屉里占掉 73%，
+  // 展开后标题几乎整条被按钮盖住（2026-11-26 用户截图反馈）。48 仍满足
+  // 44px 触控基准（硬约束 39），且给标题留出约 120px 可读区。
+  const SWIPE_W = 144; // 与 .session-swipe-acts 宽度一致（48 × 3）
+
 
   const startEdit = (c: Conversation) => {
     setEditingId(c.id);
@@ -143,60 +171,309 @@ export default function Sidebar({
     return groupSessions(filtered);
   }, [sessions, query]);
 
+  /**
+   * 纵向主导航（2026-11-22）：对话 / 资料库 / 论坛 / 待办 + 「更多」。
+   *
+   * 为什么不再用 12 格宫格：宫格把入口平均铺开，没有主次，还要吃掉 246px 高度 ——
+   * 会话列表被挤到只剩 96px。现在只留 4 个高频入口，其余 9 项进「更多」浮层。
+   * ★ 两份清单都来自 lib/nav.ts：adminOnly / desktopOnly 的语义在那边，
+   *   组件里再筛一遍，迟早会漂成"手机上怎么找不到 X"。
+   */
+  const primary = useMemo(() => railPrimary(), []);
+  const more = useMemo(() => railMore(isAdmin, overlay), [isAdmin, overlay]);
+
+  // 「更多」浮层：portal 到 body。
+  // 不能直接 absolute 挂在侧栏里 —— 桌面端 .side-left 为了"列表自己滚"设了
+  // overflow:hidden，浮层会被裁掉；窄屏抽屉更是整块 fixed。
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [morePos, setMorePos] = useState({ top: 0, left: 0, max: 420 });
+  /** 浮层的纵向锚点是「更多」按钮，横向锚点是整条侧栏（避免压住边框） */
+  const moreBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const toggleMore = useCallback(() => {
+    if (moreOpen) {
+      setMoreOpen(false);
+      return;
+    }
+    // 横向贴着**整条侧栏**的右缘（按钮有内边距，用它算会压住边框）；
+    // 纵向对齐「更多」那颗按钮。
+    const rail = containerRef?.current;
+    const btn = moreBtnRef.current;
+    if (rail && btn) {
+      const rr = rail.getBoundingClientRect();
+      const br = btn.getBoundingClientRect();
+      const margin = 12;
+      // 高度自适应：默认按内容，超出视口就在浮层内部滚，别让最后一项被截掉
+      const max = Math.max(200, window.innerHeight - margin * 2);
+      const estH = Math.min(max, more.length * 36 + 16);
+      const top = Math.min(Math.max(margin, br.top), window.innerHeight - estH - margin);
+      // ★ 横向也必须夹视口：390 宽的手机上抽屉右缘是 276，直接 +8 会让
+      // 184px 宽的浮层从 284 排到 468 —— 最后几个字被切在屏幕外。
+      // 用浮层的实际宽度（min-width 184 + padding/border，取 200 保守值）
+      // 反推最大 left，窄屏就贴右边缘留 12px 呼吸位。
+      const popW = 200;
+      const left = Math.max(margin, Math.min(rr.right + 8, window.innerWidth - popW - margin));
+      setMorePos({ top: Math.round(top), left: Math.round(left), max });
+    }
+    setMoreOpen(true);
+  }, [moreOpen, more.length, containerRef]);
+
+  // 切页自动收起交给「入口点击」：浮层开着时整屏有一层透明遮罩，
+  // 点不到底下的导航；菜单项自己也 onClick 关闭。所以这里不再用
+  // effect 监听 pathname —— 在 effect 里同步 setState 会多一轮渲染，
+  // React 的 lint 也会拦（而且浏览器后退时遮罩本来就在，点一下就收）。
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMoreOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [moreOpen]);
+
+  // ★ 窄屏抽屉左滑关闭（2026-11-23 用户反馈「不可以左滑消除」）。
+  //   抽屉是 translateX 出场的浮层，浏览器不会替它做边缘滑动，只能自己接管手势。
+  //   三条边界（每一条都踩过真实的坑）：
+  //   · 会话行有自己的左滑（改名/删除），手势起点落在行上必须让给行，
+  //     否则行滑不开、抽屉也在动 —— 一个手势两个主；
+  //   · 纵向滑动（滚会话列表）原样放行：斜着比一下就取消横滑判定；
+  //   · 拖完松手要吞掉浏览器补发的 click（同会话行 lastSwipeAt 那套），
+  //     否则松手那一下会误点抽屉里的链接直接跳页。
+  //   操作的元素从 e.currentTarget 取（handlers 就挂在 <aside> 上）存进 ref，
+  //   不经由 props 的 containerRef —— 新 react-hooks 规则禁止改 props 里的对象，
+  //   而且会话行的手势本来就是同一套写法。
+  const drawerTouch = useRef<{ x0: number; y0: number; dx: number; dragging: boolean; el: HTMLElement | null } | null>(null);
+  const drawerSwipeAt = useRef(0);
+  // 264px 宽的抽屉拖过 72px（约 1/4）就算"用户想走"，吸附关闭
+  const DRAG_CLOSE_PX = 72;
+
+  const onDrawerTouchStart = useCallback(
+    (e: ReactTouchEvent<HTMLElement>) => {
+      if (!overlay || !open) return;
+      if ((e.target as HTMLElement | null)?.closest?.(".session-swipe-wrap")) {
+        drawerTouch.current = null;
+        return;
+      }
+      const t = e.touches[0];
+      drawerTouch.current = {
+        x0: t.clientX,
+        y0: t.clientY,
+        dx: 0,
+        dragging: false,
+        el: e.currentTarget,
+      };
+    },
+    [overlay, open],
+  );
+
+  const onDrawerTouchMove = useCallback((e: ReactTouchEvent<HTMLElement>) => {
+    const st = drawerTouch.current;
+    if (!st || !st.el) return;
+    const t = e.touches[0];
+    const dx = t.clientX - st.x0;
+    const dy = t.clientY - st.y0;
+    if (!st.dragging) {
+      if (Math.abs(dx) < 10) return;
+      if (Math.abs(dx) <= Math.abs(dy)) {
+        drawerTouch.current = null;
+        return;
+      }
+      st.dragging = true;
+    }
+    // 只跟左滑（dx<=0）；右滑不把抽屉推出屏外
+    st.dx = Math.min(0, dx);
+    st.el.style.transition = "none";
+    st.el.style.transform = `translateX(${st.dx}px)`;
+  }, []);
+
+  const onDrawerTouchEnd = useCallback(() => {
+    const st = drawerTouch.current;
+    drawerTouch.current = null;
+    if (!st || !st.dragging) return;
+    if (st.el) {
+      // 先复位内联样式，让 CSS 的 transform/transition 接管回弹或出场
+      st.el.style.transition = "";
+      st.el.style.transform = "";
+    }
+    drawerSwipeAt.current = Date.now();
+    if (st.dx < -DRAG_CLOSE_PX) {
+      setMoreOpen(false);
+      onNavigate?.();
+    }
+  }, [onNavigate]);
+
+  const onDrawerTouchCancel = useCallback(() => {
+    // 手势被系统中断（来电/通知）时不会触发 touchend，内联 transform
+    // 会把抽屉留在半滑状态 —— 强制复位（同会话行的处理）。
+    const st = drawerTouch.current;
+    drawerTouch.current = null;
+    if (!st) return;
+    if (st.el) {
+      st.el.style.transition = "";
+      st.el.style.transform = "";
+    }
+  }, []);
+
+  // 左滑落幕后的 350ms 内，浏览器可能给松手位置补发一个 click ——
+  // 在捕获层吞掉，避免误触抽屉里的链接或底下的页面。
+  useEffect(() => {
+    if (!(overlay && open)) return;
+    const swallow = (e: MouseEvent) => {
+      if (Date.now() - drawerSwipeAt.current < 350) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener("click", swallow, true);
+    return () => document.removeEventListener("click", swallow, true);
+  }, [overlay, open]);
+
   return (
     <aside
       ref={containerRef}
       tabIndex={-1}
-      className={`side-left flex h-full shrink-0 flex-col px-4 py-5 ${open ? "open" : ""}`}
+      className={`side-left flex h-full shrink-0 flex-col px-4 py-5 ${
+        collapsed ? "is-collapsed" : ""
+      } ${open ? "open" : ""}`}
       inert={overlay && !open}
+      onTouchStart={onDrawerTouchStart}
+      onTouchMove={onDrawerTouchMove}
+      onTouchEnd={onDrawerTouchEnd}
+      onTouchCancel={onDrawerTouchCancel}
     >
-      {/* 品牌区：玉米穗 + 衬线标题 */}
-      <div className="flex items-center gap-2.5 px-1">
-        <MascotLogo className="h-9 w-9 shrink-0 object-contain" />
-        <div className="min-w-0">
+      {/* 品牌区：玉米穗 + 衬线标题 + 收起按钮 */}
+      <div className="rail-brand flex items-center gap-2.5 px-1">
+        <MascotLogo className="rail-logo h-9 w-9 shrink-0 object-contain" />
+        <div className="rail-brand-text min-w-0 flex-1">
           <h1 className="truncate font-serif text-fs-xl font-bold leading-tight text-ink">
             知穗Agent
           </h1>
-          <p className="brand-sub truncate">知识库 · 多对话 · 智能体</p>
+          {/* 2026-11-13：原来写「知识库 · 多对话 · 智能体」，在桌面就截成
+              「知识库 · 多对话 · 智能…」。三个词里有两个是功能罗列，
+              对第一次进来的人没有信息量；换成一句它替谁做什么。
+              ★ 长度按 190px 侧栏量过：这行最多 9 个汉字，多一个字就会被
+              `.truncate` 切掉尾巴（上一版写 12 个字，照样断）。 */}
+          <p className="brand-sub truncate">课件笔记，一问就答</p>
         </div>
+        {onToggleCollapsed && (
+          <button
+            type="button"
+            className="rail-collapse"
+            onClick={onToggleCollapsed}
+            title={collapsed ? "展开侧栏" : "收起侧栏"}
+            aria-label={collapsed ? "展开侧栏" : "收起侧栏"}
+            aria-pressed={collapsed}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d={collapsed ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} />
+            </svg>
+          </button>
+        )}
       </div>
 
       {/* 新建对话：深色圆角按钮（加号走手绘图标，替代全角「+」字符） */}
-      <button onClick={onCreate} className="btn-new mt-5 w-full">
+      <button onClick={onCreate} className="btn-new mt-5 w-full" title="新建对话">
         <span className="inline-flex items-center justify-center gap-1.5">
           <CornIcon name="plus" className="h-4 w-4" />
-          新建对话
+          <span className="rail-label">新建对话</span>
         </span>
       </button>
 
-      {/* 模板广场：平台化入口（描边次按钮，与新建对话形成主次） */}
-      {onOpenTemplates && (
-        <button onClick={onOpenTemplates} className="btn-import mt-2 w-full">
-          <span className="inline-flex items-center justify-center gap-1.5">
-            <CornIcon name="store" className="h-4 w-4" title="模板广场" />
-            模板广场
-          </span>
-        </button>
-      )}
-      {/* 四屏入口：每日委托 / 总结 / 打卡 / 设置。
-          图标在上、文字在下 —— 之前是四个纯图标方块，用户认不出是干什么的（10-14 反馈）。
-          2×2 而不是四个横排：横排时每格只有 45px 宽，放不下文字，热区也窄。
-          校园工具集已从这里移走，改挂在对话栏（它是"发消息前顺手用一下"的入口，
-          放在侧栏等于让它和会话列表抢轴线的注意力，也够不着使用场景）。 */}
-      <div className="mt-3 grid grid-cols-2 gap-1.5">
-        {CONSOLE_LINKS.map((it) => (
+      {/* 纵向主导航：4 个高频入口 + 「更多」。
+          宫格版（2026-11-15～11-21）把 12 个入口平均铺开，光导航就吃掉 246px，
+          会话列表被挤到 96px —— 用户的原话是"历史对话占比要加大"。
+          现在一行一个，图标左、文字右，点击区铺满整行。 */}
+      <nav className="rail-nav mt-3" aria-label="主要导航">
+        {primary.map((it) => (
           <Link
             key={it.href}
             href={it.href}
-            className="side-entry"
-            title={it.full}
-            aria-label={it.full}
+            className="rail-item"
+            title={it.label}
+            aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
+            // 窄屏抽屉里点模块入口，跳转后抽屉要让位（宽屏下是空操作）
+            onClick={() => onNavigate?.()}
           >
-            <CornIcon name={it.icon} className="h-[18px] w-[18px]" />
-            <span>{it.label}</span>
+            <span className="side-ico">
+              <NavIcon name={it.icon} className="side-entry-ico" />
+            </span>
+            <span className="rail-label">{it.label}</span>
           </Link>
         ))}
-      </div>
+        <button
+          type="button"
+          ref={moreBtnRef}
+          className={`rail-item${moreOpen ? " is-open" : ""}`}
+          onClick={toggleMore}
+          aria-haspopup="menu"
+          aria-expanded={moreOpen}
+          title="更多"
+        >
+          <span className="side-ico">
+            {/* ★ 2026-11-23 用户反馈「更多左边没有图标」：这个 svg 少了
+                side-entry-ico 尺寸类，其余入口都有。没有它 svg 没有宽高约束，
+                三个 r=1.4 的点在 26px 底衬里根本看不出形状 —— 视觉上就是一块空底衬。
+                补上和其他入口同一套尺寸，三个点才真的看得见。 */}
+            <svg className="side-entry-ico" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
+              <circle cx="5" cy="12" r="2" />
+              <circle cx="12" cy="12" r="2" />
+              <circle cx="19" cy="12" r="2" />
+            </svg>
+          </span>
+          <span className="rail-label">更多</span>
+          <svg className="rail-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
+      </nav>
+
+      {/* 「更多」浮层：portal 到 body。
+          为什么不用 absolute：桌面端 .side-left 为了"会话列表自己滚"设了
+          overflow:hidden，挂在里面的浮层会被裁掉；窄屏抽屉整块是 fixed，更没法挂。
+          位置按触发按钮的 rect 算，并夹在视口内；内容超出时浮层内部滚。 */}
+      {moreOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <>
+            <div className="rail-more-mask" onClick={() => setMoreOpen(false)} />
+            <div
+              className="rail-more"
+              role="menu"
+              aria-label="更多功能"
+              style={{ top: morePos.top, left: morePos.left, maxHeight: morePos.max }}
+            >
+              {more.map((it) => (
+                <Link
+                  key={it.href}
+                  href={it.href}
+                  role="menuitem"
+                  className="rail-more-item"
+                  aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    // 抽屉也要让位：用户点「更多」里的模块就是要离开这一页
+                    onNavigate?.();
+                  }}
+                >
+                  <span className="side-ico">
+                    <NavIcon name={it.icon} className="side-entry-ico" />
+                  </span>
+                  <span>{it.label}</span>
+                </Link>
+              ))}
+            </div>
+          </>,
+          document.body,
+        )}
 
       {/* 搜索框：大圆角 */}
       <div className="search mt-4">
@@ -250,29 +527,137 @@ export default function Sidebar({
               const active = c.id === activeSid;
               const swiped = swipedId === c.id;
               return (
-                <div key={c.id} className="session-swipe-wrap">
-                  {/* 底层删除钮：左滑后露出；点击进确认态（复用 confirmDelId 流程） */}
-                  <button
-                    type="button"
-                    className={`session-swipe-del${swiped ? " open" : ""}`}
-                    aria-label={`删除会话：${c.title}`}
-                    tabIndex={swiped ? 0 : -1}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setConfirmDelId(c.id);
-                      setSwipedId(null);
-                    }}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                    </svg>
-                    删除
-                  </button>
+                <div
+                  key={c.id}
+                  className={`session-swipe-wrap${swiped ? " is-swiped" : ""}`}
+                  onTouchStart={(e) => {
+                    const t = e.touches[0];
+                    swipeTouch.current = {
+                      id: c.id,
+                      x0: t.clientX,
+                      y0: t.clientY,
+                      dx: 0,
+                      // ★ 手势挂在 wrap（同时包含文字层和操作区）上，不是只挂
+                      //   .session：操作区展开时会盖住标题右侧，若手势只在文字层，
+                      //   从按钮上右滑的事件根本进不来 —— 用户表现就是
+                      //   「左滑能开，右滑收不回去」（2026-11-26 真机反馈）。
+                      el: e.currentTarget.querySelector(".session-swipe-acts") ?? null,
+                      horizontal: null,
+                    };
+                    if (swipedId && swipedId !== c.id) setSwipedId(null);
+                  }}
+                  onTouchMove={(e) => {
+                    const st = swipeTouch.current;
+                    if (!st || st.id !== c.id || !st.el) return;
+                    const t = e.touches[0];
+                    const dx = t.clientX - st.x0;
+                    const dy = t.clientY - st.y0;
+                    if (st.horizontal === null) {
+                      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                      st.horizontal = Math.abs(dx) > Math.abs(dy);
+                      if (!st.horizontal) {
+                        swipeTouch.current = null;
+                        return;
+                      }
+                    }
+                    if (!st.horizontal) return;
+                    st.dx = dx;
+                    // 位移量 off 仍是 0 → -SWIPE_W；操作区从「推到行外」走到「贴住右缘」
+                    const base = swiped ? -SWIPE_W : 0;
+                    const off = Math.max(-SWIPE_W, Math.min(0, base + dx));
+                    st.el.style.transition = "none";
+                    st.el.style.transform = `translateX(${SWIPE_W + off}px)`;
+                  }}
+                  onTouchEnd={() => {
+                    const st = swipeTouch.current;
+                    if (!st || st.id !== c.id || !st.el) return;
+                    st.el.style.transition = "";
+                    st.el.style.transform = "";
+                    swipeTouch.current = null;
+                    // 横向滑动过就记个时间点：onClick 会在 320ms 内忽略补发的 click
+                    if (st.horizontal) lastSwipeAt.current = Date.now();
+                    // 展开 / 收起按方向各用各的阈值。旧版拿 transform 落点统一判断，
+                    // 展开态右滑要满 96px 才收起，拇指小幅回扫会被判成「继续展开」，
+                    // 用户表现就是右滑收不回去（2026-11-26 真机反馈）。
+                    if (swiped) setSwipedId(st.dx > 40 ? null : c.id);
+                    else setSwipedId(st.dx <= -SWIPE_W / 3 ? c.id : null);
+                  }}
+                  onTouchCancel={() => {
+                    // 手势被系统中断（来电/通知/浏览器边缘返回手势）时不会触发 touchend，
+                    // 内联 transform 会留在半滑状态把这一行卡住 —— 这里强制复位。
+                    const st = swipeTouch.current;
+                    if (!st || st.id !== c.id || !st.el) return;
+                    st.el.style.transition = "";
+                    st.el.style.transform = "";
+                    swipeTouch.current = null;
+                  }}
+                >
+                  {/* 底层操作区：左滑后露出「置顶 / 改名 / 删除」。
+                      ★ 手机上原来只有删除：改名入口挂在 group-hover 上，触摸设备没有
+                      hover，那个按钮永远是 opacity-0 —— 表现就是「手机改不了对话名」
+                      （2026-11-04 用户反馈）。左滑是本页唯一已被用户发现的手势，
+                      所有行操作都挂在它下面，比再造一个手势更好记。 */}
+                  <div className={`session-swipe-acts${swiped ? " open" : ""}`}>
+                    <button
+                      type="button"
+                      className="session-swipe-btn is-pin"
+                      aria-label={`${c.pinned ? "取消置顶" : "置顶"}会话：${c.title}`}
+                      tabIndex={swiped ? 0 : -1}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onTogglePin?.(c.id, !c.pinned);
+                        // 置顶后行会换组，滑出的操作区必须立刻收回，
+                        // 否则它会留在原地悬在上一组会话上
+                        setSwipedId(null);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M9 3h6l-1 6 4 3v2H6v-2l4-3-1-6zM12 14v7" />
+                      </svg>
+                      {c.pinned ? "取消" : "置顶"}
+                    </button>
+                    <button
+                      type="button"
+                      className="session-swipe-btn is-rename"
+                      aria-label={`重命名会话：${c.title}`}
+                      tabIndex={swiped ? 0 : -1}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        // 先收滑出再进编辑，否则 input 会带着 -144px 位移出现
+                        setSwipedId(null);
+                        startEdit(c);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+                      </svg>
+                      改名
+                    </button>
+                    <button
+                      type="button"
+                      className="session-swipe-btn is-del"
+                      aria-label={`删除会话：${c.title}`}
+                      tabIndex={swiped ? 0 : -1}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmDelId(c.id);
+                        setSwipedId(null);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                      </svg>
+                      删除
+                    </button>
+                  </div>
                 <div
                   role="button"
                   tabIndex={0}
                   aria-current={active ? "true" : undefined}
                   onClick={() => {
+                    // 手势刚落幕时浏览器可能补一个 click（真机上滑得快就容易出现），
+                    // 那一下不该被当成点按 —— 会把刚滑开的行立刻收回，甚至误切会话。
+                    if (Date.now() - lastSwipeAt.current < 320) return;
                     // 已左滑的行：第一下点按只收回滑出，不误触选择
                     if (swiped) {
                       setSwipedId(null);
@@ -287,60 +672,6 @@ export default function Sidebar({
                     }
                   }}
                   className={`session group ${active ? "active" : ""}`}
-                  style={swiped ? { transform: `translateX(-${SWIPE_W}px)` } : undefined}
-                  onTouchStart={(e) => {
-                    const t = e.touches[0];
-                    swipeTouch.current = {
-                      id: c.id,
-                      x0: t.clientX,
-                      y0: t.clientY,
-                      el: e.currentTarget,
-                      horizontal: null,
-                    };
-                    if (swipedId && swipedId !== c.id) setSwipedId(null);
-                  }}
-                  onTouchMove={(e) => {
-                    const st = swipeTouch.current;
-                    if (!st || st.id !== c.id) return;
-                    const t = e.touches[0];
-                    const dx = t.clientX - st.x0;
-                    const dy = t.clientY - st.y0;
-                    if (st.horizontal === null) {
-                      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-                      st.horizontal = Math.abs(dx) > Math.abs(dy);
-                      if (!st.horizontal) {
-                        swipeTouch.current = null;
-                        return;
-                      }
-                    }
-                    if (!st.horizontal) return;
-                    // 从已滑开位置回拖也要连贯：起点补偿 -SWIPE_W
-                    const base = swiped ? -SWIPE_W : 0;
-                    const off = Math.max(-SWIPE_W, Math.min(0, base + dx));
-                    st.el.style.transition = "none";
-                    st.el.style.transform = `translateX(${off}px)`;
-                  }}
-                  onTouchEnd={() => {
-                    const st = swipeTouch.current;
-                    if (!st || st.id !== c.id) return;
-                    const m = /translateX\((-?[\d.]+)px\)/.exec(st.el.style.transform);
-                    const off = m ? parseFloat(m[1]) : 0;
-                    st.el.style.transition = "";
-                    st.el.style.transform = "";
-                    swipeTouch.current = null;
-                    // 滑过 1/3 阈值就吸附展开；几乎没动则视作点按回收
-                    if (off < -SWIPE_W / 3) setSwipedId(c.id);
-                    else if (swiped) setSwipedId(null);
-                  }}
-                  onTouchCancel={() => {
-                    // 手势被系统中断（来电/通知/浏览器边缘返回手势）时不会触发 touchend，
-                    // 内联 transform 会留在半滑状态把这一行卡住 —— 这里强制复位。
-                    const st = swipeTouch.current;
-                    if (!st || st.id !== c.id) return;
-                    st.el.style.transition = "";
-                    st.el.style.transform = "";
-                    swipeTouch.current = null;
-                  }}
                 >
                   {editingId === c.id ? (
                     <input
@@ -356,8 +687,31 @@ export default function Sidebar({
                   ) : (
                     <>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="session-name">{c.title}</span>
-                        <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                        <span className="session-name">
+                          {c.pinned && (
+                            <svg className="session-pin-mark" viewBox="0 0 24 24" aria-label="已置顶" aria-hidden="true">
+                              <path d="M9 3h6l-1 6 4 3v2H6v-2l4-3-1-6zM12 14v7" />
+                            </svg>
+                          )}
+                          {c.title}
+                        </span>
+                        {/* hover 才出现的小图标：桌面用。手机没有 hover —— 这里必须
+                            pointer-events-none，否则按钮虽然看不见却仍然可点，
+                            手指盲点在标题右侧会莫名进入编辑态。手机的入口走左滑。 */}
+                        <span className="session-hover-acts pointer-events-none flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
+                          <button
+                            title={c.pinned ? "取消置顶" : "置顶"}
+                            aria-label={`${c.pinned ? "取消置顶" : "置顶"}会话：${c.title}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onTogglePin?.(c.id, !c.pinned);
+                            }}
+                            className={`rounded p-0.5 transition-colors hover:bg-fill-2 ${c.pinned ? "text-accent" : "text-faint hover:text-accent"}`}
+                          >
+                            <svg viewBox="0 0 24 24" fill={c.pinned ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" className="h-3.5 w-3.5">
+                              <path d="M9 3h6l-1 6 4 3v2H6v-2l4-3-1-6zM12 14v7" />
+                            </svg>
+                          </button>
                           <button
                             title="重命名"
                             aria-label={`重命名会话：${c.title}`}
@@ -431,71 +785,39 @@ export default function Sidebar({
         ))}
       </nav>
 
-      {/* 底部：字号调节 + 深色模式开关 + 在线状态 */}
-      <div className="mt-3 border-t border-line pt-3">
-        {onFontScaleChange && (
-          <div className="fs-picker mb-2" role="group" aria-label="聊天字号">
-            <span className="fs-picker-label">字号</span>
-            <div className="fs-picker-opts">
-              {(
-                [
-                  { v: "m", label: "标准", title: "" },
-                  { v: "l", label: "大", title: "" },
-                  { v: "xl", label: "特大", title: "" },
-                  { v: "auto", label: "系统", title: "跟随浏览器默认字号设置" },
-                ] as const
-              ).map((o) => (
-                <button
-                  key={o.v}
-                  onClick={() => onFontScaleChange(o.v)}
-                  aria-pressed={fontScale === o.v}
-                  title={o.title || undefined}
-                  className={fontScale === o.v ? "active" : ""}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {onToggleDark && (
-          <button
-            onClick={onToggleDark}
-            title={dark ? "切换到浅色模式" : "切换到深色模式"}
-            aria-label={dark ? "切换到浅色模式" : "切换到深色模式"}
-            aria-pressed={dark}
-            className="theme-chip mb-2 w-full justify-center"
-          >
-            {dark ? (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-              </svg>
-            ) : (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z" />
-              </svg>
-            )}
-            <span>{dark ? "浅色" : "深色"}</span>
-          </button>
-        )}
-        <div className="status">
-          <span className="dot" />
-          <span className="truncate">在线 · deepseek-chat</span>
-        </div>
+      {/* 底部：我的反馈 + 当前账号（在线状态行 2026-11-18 删除；
+          字号档位与深色开关 2026-11-22 删除，见文件头注释） */}
+      <div className="rail-foot mt-3 border-t border-line pt-3">
+        {/* 「我的反馈」入口（2026-11-20）
+            原来用户只能到**设置页最底部**看自己反馈的处理进度，等于埋起来了；
+            提了意见没回音，他不会再提第二次。
+            放在侧栏底部而不是主导航：管理员一天看几十次反馈，普通用户
+            一年提 1–3 条，为一个低频功能在导航栏占一格不划算。
+            组件化是因为站内有两个侧栏（对话页 / 控制台），红点逻辑只能有一份。 */}
+        <MyFeedbackLink authed={!!username} variant="row" />
 
         {/* 当前账号 + 退出：多用户之后，知道自己"现在是誰"能省掉很多困惑 */}
         {username && (
-          <div className="mt-2 flex items-center gap-2 rounded-sm bg-fill-3 px-2.5 py-2">
+          <div className="sb-acct mt-2 flex items-center gap-2 rounded-sm bg-fill-3 px-2.5 py-2">
             {/* 头像统一走 UserAvatar：这里只传值，不判断"图片还是图标还是首字母" ——
-                三处各写一遍必然会漂移（换了头像侧栏没变，就是那么来的） */}
-            <UserAvatar avatar={avatar} name={displayName || username} className="h-6 w-6" />
+                三处各写一遍必然会漂移（换了头像侧栏没变，就是那么来的）。
+                2026-11-18：头像本身点开设置页；账号名仍是看板入口，两者互不覆盖。
+                UserAvatar 内部是 aria-hidden 的 span，可读名由这层 Link 提供。 */}
+            <Link
+              href={SETTINGS_HREF}
+              className="sb-avatar-link shrink-0"
+              title="打开设置"
+              aria-label="打开设置"
+              onClick={() => onNavigate?.()}
+            >
+              <UserAvatar avatar={avatar} name={displayName || username} className="h-6 w-6" />
+            </Link>
             <div className="min-w-0 flex-1">
               {/* 账号块可点开看板：额度不该只在超限时才被看见 */}
               {onOpenUsage ? (
                 <button
                   onClick={onOpenUsage}
-                  className="block w-full truncate rounded-xs text-left text-fs-sm text-ink transition hover:text-accent-ink"
+                  className="sb-acct-name block w-full truncate rounded-xs text-left text-fs-sm text-ink transition hover:text-accent-ink"
                   title={`${displayName || username} · 查看用量与反馈`}
                 >
                   {displayName || username}
@@ -505,23 +827,11 @@ export default function Sidebar({
                   {displayName || username}
                 </div>
               )}
-              {quota && (
-                <button
-                  onClick={onOpenUsage}
-                  disabled={!onOpenUsage}
-                  className="block w-full truncate rounded-xs text-left text-fs-xs text-muted transition enabled:hover:text-accent-ink disabled:cursor-default"
-                  title={onOpenUsage ? "查看用量与反馈" : undefined}
-                >
-                  {Object.values(quota).some((q) => q.unlimited)
-                    ? "无限额 · 管理员"
-                    : quotaLine(quota)}
-                </button>
-              )}
             </div>
             {onLogout && (
               <button
                 onClick={onLogout}
-                className="shrink-0 rounded-xs border border-line px-1.5 py-0.5 text-fs-xs text-muted transition hover:bg-fill-2 hover:text-ink"
+                className="sb-quit shrink-0 rounded-xs border border-line px-1.5 py-0.5 text-fs-xs text-muted transition hover:bg-fill-2 hover:text-ink"
                 title="退出登录"
               >
                 退出

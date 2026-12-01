@@ -18,13 +18,19 @@ import PageShell from "@/components/console/PageShell";
 import { useConsoleAccount } from "@/components/console/ConsoleLayout";
 import CornIcon from "@/components/CornIcon";
 import AvatarPicker from "@/components/settings/AvatarPicker";
+import InstallAppRow from "@/components/settings/InstallAppRow";
 import PasswordDialog from "@/components/settings/PasswordDialog";
+import ReminderQuick from "@/components/settings/ReminderQuick";
+import SecurityEmailSettings from "@/components/settings/SecurityEmailSettings";
+import WeChatSettings from "@/components/settings/WeChatSettings";
+import AlipaySettings from "@/components/settings/AlipaySettings";
 import UsernameDialog from "@/components/settings/UsernameDialog";
 import UserAvatar from "@/components/settings/UserAvatar";
-import FeedbackCard from "@/components/FeedbackCard";
 import TagPicker from "@/components/profile/TagPicker";
 import { Callout, NotReady, Seg, SkeletonLines, Switch } from "@/components/console/ui";
+import PrivacyDialog from "@/components/legal/PrivacyDialog";
 import { api } from "@/lib/api";
+import { logout as storeLogout } from "@/lib/authStore";
 import { openGuide } from "@/lib/guide";
 import { useAuth } from "@/lib/hooks/useAuth";
 import {
@@ -53,7 +59,9 @@ import type {
 /** 配额维度的中文名。顺序即展示顺序 */
 const QUOTA_META: { key: string; label: string; unit: string }[] = [
   { key: "ask", label: "问答", unit: "次" },
-  { key: "embed", label: "向量化", unit: "次" },
+  // 2026-11-13：「向量化」改成「资料建库」。用户做过的那件事是"把资料丢进来建库"
+  // （界面上其它地方就写「开始建库」），不是"把文本切块灌进向量库"。
+  { key: "embed", label: "资料建库", unit: "次" },
   { key: "auto", label: "自动（定时）", unit: "次" },
 ];
 
@@ -76,6 +84,10 @@ export default function SettingsPage() {
   const [usage, setUsage] = useState<ProbeState<UsageSummary>>({ state: "loading" });
   const [kbs, setKbs] = useState<KbInfo[]>([]);
   const [kbsLoading, setKbsLoading] = useState(true);
+  /* 隐私政策弹窗：设置页里那个「查看」按钮打开它。
+     不放 <Link href="/privacy">：从控制台跳去一张静态页再回来，侧栏状态、
+     滚动位置、正在填的表单全丢，读政策这么轻的一件事不该付这个代价。 */
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [tools, setTools] = useState<ProbeState<AgentTool[]>>({ state: "loading" });
   const [health, setHealth] = useState<ProbeState<ScheduleHealth>>({ state: "loading" });
   const [jobs, setJobs] = useState<ProbeState<ScheduleJob[]>>({ state: "loading" });
@@ -87,6 +99,11 @@ export default function SettingsPage() {
   // 兴趣标签：画像快照 + 是否展开选择器
   const [profile, setProfile] = useState<ProfileSnapshot | null>(null);
   const [tagEdit, setTagEdit] = useState(false);
+  // 自动沉淀（板块 D）：服务端开关，不是 localStorage —— 这件事发生在 worker 里，
+  // 没有浏览器参与。null = 还没读到，此时开关置灰（别让用户以为现在就是开的）
+  const [autoSediment, setAutoSediment] = useState<boolean | null>(null);
+  const [sedimentBusy, setSedimentBusy] = useState(false);
+  const [sedimentNote, setSedimentNote] = useState<string | null>(null);
 
   useEffect(() => {
     // 本地偏好在挂载后读，避免 SSR/CSR 首帧不一致。
@@ -121,6 +138,12 @@ export default function SettingsPage() {
       .myProfile()
       .then(setProfile)
       .catch(() => setProfile(null));
+    // 自动沉淀开关：后端 404（旧版本）时保持 null = 开关置灰，
+    // 而不是默认显示"已开启"——那是替用户撒谎
+    api
+      .getPrefs()
+      .then((p) => setAutoSediment(p.auto_sediment))
+      .catch(() => setAutoSediment(null));
   }, [authedId]);
 
   // 工具表 + 调度进程只给管理员拉：普通用户看不到这一列，
@@ -133,6 +156,22 @@ export default function SettingsPage() {
     api.schedule.health().then((d) => setHealth(toProbe(d))).catch((e) => setHealth(errProbe(e)));
     api.schedule.jobs().then((d) => setJobs(toProbe(d))).catch((e) => setJobs(errProbe(e)));
   }, [authedId, isAdmin]);
+
+  // 带 #tags 这类锚点跳过来时要滚到眼前。
+  //
+  // ★ 不能指望浏览器自己滚：本站 html/body 是 overflow:hidden，真正滚动的是
+  //   .console-scroll 这个内部容器，而浏览器的锚点默认只滚 document 滚动容器。
+  //   表现就是"跳过来了但停在页面顶部，看不到要看的东西"。
+  // ★ 晚一帧再滚：目标区块里常有要等接口才渲染的子组件，立刻滚会停在
+  //   "内容还没出现"时的高度，位置偏上一截。
+  useEffect(() => {
+    const id = window.location.hash.replace("#", "");
+    if (!id) return;
+    const timer = setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }, 320);
+    return () => clearTimeout(timer);
+  }, []);
 
   const onToggleDark = useCallback((next: boolean) => {
     writeTheme(next);
@@ -149,28 +188,43 @@ export default function SettingsPage() {
     setTopK(v);
   }, []);
 
-  const logout = useCallback(async () => {
+  /**
+   * 自动沉淀开关：先乐观更新，失败再翻回来并说清原因。
+   *
+   * 为什么要乐观：这是一个"开关"，用户点完期待立刻看到状态变化。
+   * 等一个来回（PUT + 重渲染）再动，会有半秒的"我点了吗"。
+   * 但失败必须翻回来 —— 否则用户以为关了，后台还在建库，这是最糟的一种谎。
+   */
+  const onToggleSediment = useCallback(async (next: boolean) => {
+    setAutoSediment(next);
+    setSedimentBusy(true);
+    setSedimentNote(null);
     try {
-      await api.logout();
-    } catch {
-      /* 退出失败也要回工作台：Cookie 可能已经过期 */
+      const saved = await api.setPrefs({ auto_sediment: next });
+      setAutoSediment(saved.auto_sediment);
+    } catch (e) {
+      setAutoSediment(!next);
+      setSedimentNote(
+        (e as Error)?.message ? `没改成：${(e as Error).message}` : "没改成，稍后再试"
+      );
+    } finally {
+      setSedimentBusy(false);
     }
+  }, []);
+
+  const logout = useCallback(async () => {
+    // 走 authStore 的 logout，不直接 api.logout：
+    // 单例里那份 me 必须一起清掉，否则跳到 "/" 的那一瞬工作台会先按"已登录"
+    // 渲染出来（缓存里的旧身份），等下一个接口 401 才收回 —— 正好是这次要消灭的闪。
+    await storeLogout();
     // 用路由跳转而不是 window.location：整页刷新会丢掉 Back 历史。
-    // 登出后回到工作台，那里的 useAuth 会重新探活 → 拿不到身份 → 自然收回登录门。
+    // 回工作台后 useAuth 读到的是 null → 直接给落地页。
     router.push("/");
     router.refresh();
   }, [router]);
 
   return (
-    <PageShell
-      eyebrow="你的偏好"
-      title="设置"
-      sub={
-        isAdmin
-          ? "账号、外观、检索、隐私、用量，以及知穗现在会哪些工具、后台任务有没有在跑。"
-          : "账号、外观、检索、隐私和用量。"
-      }
-    >
+    <PageShell title="设置">
       {/* 右列只有管理员有。只剩一列时不能再走 .grid2 的两条轨道 ——
           左列占 1.25fr、右边空着 1fr，整页像被撕掉一半。 */}
       <div className={isAdmin ? "grid2" : "grid2 one-col"}>
@@ -179,23 +233,42 @@ export default function SettingsPage() {
           <section>
             <p className="sec-label">账号</p>
             <AccountCard onLogout={logout} />
+            {/* 这条规则必须紧贴账号卡：它解释的是上面那张卡里的「登录名」，
+                原来排在下方的「再看一次上手说明」按钮之后，读起来像是在解释那个按钮。
+                句子的前半「密码、昵称、头像都能在这里改」是把卡里的字段念一遍，
+                2026-11-14 已删，只留布局看不见的那条规则。 */}
+            <p className="hint" style={{ marginTop: 10 }}>
+              {auth.me?.user.has_password === false ? "先绑定安全邮箱并设置密码，即可修改登录名。" : "改登录名要先验证一次密码。"}
+            </p>
             {/* 首次进平台那张上手说明只弹一次。入口放账号下面而不是另起一块：
                 它属于"我这个账号的事"，和改密码 / 退出登录同一类。 */}
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              style={{ marginTop: 10 }}
-              onClick={openGuide}
-              title="重新打开首次进入时的四步说明"
-            >
-              <CornIcon name="bulb" />
-              再看一次上手说明
-            </button>
-            {/* 这里原来写的是「「修改密码」还没做好，先置灰」——
-                密码功能上线后这句话就成了错的：按钮明明是亮的，页面却在说它没做。
-                现在改成一句真实的、用户可能真会问的话。 */}
-            <p className="hint">密码、昵称、头像都能在这里改。改登录名要验证一次密码。</p>
+            {/* ★ 2026-11-30：隐私入口这里是第二处，第一处在「资料与隐私」卡里。
+                为什么要有两处：那一段在设置页最底部（手机上大约在 2600px 处，
+                要滑三四屏），用户反馈"设置里根本看不到隐私政策"——入口找不到
+                等于没有。顶部这一处挨着账号信息，是"关于我这个账号"的第一屏。 */}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={openGuide}
+                title="重新打开首次进入时的四步说明"
+              >
+                <CornIcon name="bulb" />
+                再看一次上手说明
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setPrivacyOpen(true)}
+              >
+                隐私政策
+              </button>
+            </div>
           </section>
+
+          <SecurityEmailSettings key={authedId ?? "none"} />
+          <WeChatSettings key={`wechat-${authedId ?? "none"}`} />
+          <AlipaySettings key={`alipay-${authedId ?? "none"}`} />
 
           {/* 兴趣方向：30 条定稿词表（core/tag_taxonomy.py）。
               放在账号下面、外观上面 —— 它是"我是谁"的一部分，不是外观偏好。
@@ -228,8 +301,8 @@ export default function SettingsPage() {
               ) : profile.picks.length === 0 ? (
                 <>
                   <p className="hint" style={{ marginTop: 8 }}>
-                    还没选过。选 1~3 个方向后，模板广场会按你的兴趣排序，
-                    每日委托也会默认用对应方向 —— 省掉每次重新自我介绍。
+                    还没选过。选 1~3 个方向后，每日委托会默认用对应方向 ——
+                    省掉每次重新自我介绍。
                   </p>
                   <button
                     type="button"
@@ -269,13 +342,17 @@ export default function SettingsPage() {
                     </button>
                   </div>
                   {profile.categories.length > 0 && (
+                    /* 原来这里还写着「（权重 70）（权重 22）…。权重来自手选（每次 +3）
+                       与对话中自动识别的主题（每次 +1）」—— 那是把一个内部打分模型
+                       念给用户听：他既改不了它，也用不上它。留下的只有"重心是哪几个"，
+                       顺序本身已经表达了优先级（2026-11-16 说明文下沉）。 */
                     <p className="hint" style={{ marginTop: 8 }}>
                       当前重心：
                       {profile.categories
                         .slice(0, 3)
-                        .map((c) => `${c.category}（权重 ${c.weight}）`)
+                        .map((c) => c.category)
                         .join("、")}
-                      。权重来自手选（每次 +3）与对话中自动识别的主题（每次 +1）。
+                      。
                     </p>
                   )}
                 </>
@@ -302,14 +379,26 @@ export default function SettingsPage() {
                 <span style={{ fontSize: "var(--fs-lg)" }}>深色纸面</span>
                 <Switch checked={dark} onChange={onToggleDark} label="深色纸面" />
               </div>
-              <p className="hint">
-                整站文字（正文、标题、按钮）一起变，卡片和栏宽不动，所以调大不会把布局挤乱。
-                「跟随系统」用的是浏览器自己设的默认字号。
-              </p>
-              <p className="hint">
-                校园工具页（单词卡、课表、GPA）是独立的单页，<b>不跟随</b>这个档位。
-              </p>
+              {/* 原来这里还有两段说明：「整站文字一起变…调大不会把布局挤乱」和
+                  「校园工具页不跟随这个档位」。2026-11-17 删掉：
+                  前者是自证（调一下就知道），后者在用户真去点工具页那一档时会发现。
+                  设置页的每一行都该是一个控件，不是一段产品说明书。 */}
             </div>
+          </section>
+
+          <section>
+            <p className="sec-label">装成 App</p>
+            <InstallAppRow />
+          </section>
+
+          {/* 提醒（2026-11-11 搬走 → 2026-11-18 放回一个开关）：
+              搬走时这里只留一行灰字指路，用户看不懂（「这个用户不知道是什么意思」）。
+              现在给一张小卡：本机开关 + 一行状态 + 整行可点的「详细设置」。
+              设备清单 / 邮件兜底 / 课程日历 / 每日回顾 / 免打扰仍只在
+              「待办 → 设置」—— 那是"响几次、响哪些"，一年改一次。 */}
+          <section id="reminder">
+            <p className="sec-label">提醒</p>
+            <ReminderQuick />
           </section>
 
           <section>
@@ -327,16 +416,48 @@ export default function SettingsPage() {
               </div>
               <div className="divide" />
               <div style={{ fontSize: "var(--fs-md)" }}>资料怎么切</div>
-              <p className="hint" style={{ marginTop: 6 }}>
-                切片档位（精细 / 均衡 / 完整）是<b>按资料库</b>各自记的，在资料库面板里给每个库单独选 ——
-                教材和访谈实录本来就该用不同的切法，全局一套反而会互相迁就。
-              </p>
+              {/* 原来下面还有一段讲「按库各自记、教材和访谈该用不同切法」。
+                  它解释的是**为什么**这样设计，而用户这一屏只需要知道**在哪儿改**：
+                  按钮就在下面一行。2026-11-17 删。 */}
               {/* 指向独立的 /knowledge：切片档位是按库记的，得在库详情里设定；
                   以前这里跳 /?kb=1 只是把首页右栏抽屉拉开（现在那一页已经不是资料管理的主场了）。 */}
               <Link className="btn btn-ghost btn-sm" href="/knowledge" style={{ marginTop: 10 }}>
                 <CornIcon name="book" />
                 去资料库设定
               </Link>
+            </div>
+          </section>
+
+          <section>
+            <p className="sec-label">资料库沉淀</p>
+            <div className="card card-pad">
+              <div
+                className="row"
+                style={{ justifyContent: "space-between", alignItems: "center" }}
+              >
+                <div>
+                  <div style={{ fontSize: "var(--fs-lg)" }}>自动沉淀</div>
+                  {/* 一行副标题，不是一段说明：开关叫「自动沉淀」，
+                      不说清沉淀的是什么，它就不是一个能判断的开关。 */}
+                  <div className="meta">长对话压成知识句，存进「对话沉淀」</div>
+                </div>
+                <Switch
+                  checked={autoSediment ?? false}
+                  disabled={autoSediment === null || sedimentBusy}
+                  onChange={onToggleSediment}
+                  label="自动沉淀"
+                />
+              </div>
+              {autoSediment === null && (
+                <p className="hint">
+                  这一项现在读不到（后端版本较旧时会这样），先保持原状。
+                </p>
+              )}
+              {sedimentNote && (
+                <p className="hint" style={{ color: "var(--red-ink)" }}>
+                  {sedimentNote}
+                </p>
+              )}
             </div>
           </section>
 
@@ -354,7 +475,7 @@ export default function SettingsPage() {
                   <SkeletonLines widths={["60%", "44%"]} />
                 </div>
               ) : kbs.length === 0 ? (
-                <p className="hint">还没有资料库。上传讲义或论文后，在这里能看到它占了多少片段。</p>
+                <p className="hint">还没有资料库。上传后会显示每个库占多少片段。</p>
               ) : (
                 <div style={{ marginTop: 10 }}>
                   {kbs.map((k) => (
@@ -371,7 +492,7 @@ export default function SettingsPage() {
               <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: "var(--fs-md)" }}>数据留存</div>
-                  <div className="meta">对话会发给模型服务做推理；知识库与索引留在本机。</div>
+                  <div className="meta">对话会发给模型服务做推理；资料库与索引留在本机。</div>
                 </div>
                 <button
                   type="button"
@@ -382,15 +503,35 @@ export default function SettingsPage() {
                   清空我的数据
                 </button>
               </div>
-              <p className="hint">
-                「选择性索引」（只让勾选的资料进索引）与「一键清空」还没做好，先置灰 ——
-                放了开关却不生效，比不放更糟。
-              </p>
+              {/* 置灰的按钮必须有一句解释，否则用户以为坏了 —— 但只需说结果，
+                  不用把「放了开关却不生效比不放更糟」这种设计理由写给用户看。 */}
+              <p className="hint">「清空我的数据」还没开放。</p>
+              {/* 隐私政策入口：注销目前只能走邮件人工处理（没有自助入口），
+                  用户找不到政策页就找不到注销办法。入口必须在设置里，
+                  只在落地页页脚是不够的 —— 登录之后没人再回头看落地页。 */}
+              <div className="divide" />
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: "var(--fs-md)" }}>隐私政策</div>
+                  <div className="meta">收集哪些数据、交给谁、怎么申请注销，都写在这页。</div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setPrivacyOpen(true)}
+                >
+                  查看
+                </button>
+              </div>
             </div>
           </section>
 
-          <section>
-            <p className="sec-label">用量与反馈</p>
+          {/* 额度（2026-11-18）：从对话顶栏搬到这里。
+              用户的判断是「今天还能问你多少次」不该飘在聊天界面上，
+              而额度是「我这个账号还能用多少」的事 —— 它本来就属于设置。
+              对话区那个胶囊拆了，这里改说「还剩 N 次」，口径不变。 */}
+          <section id="quota">
+            <p className="sec-label">额度</p>
             <div className="card card-pad">
               {usage.state === "loading" && <SkeletonLines widths={["100%", "72%", "52%"]} />}
               {usage.state === "error" && (
@@ -403,12 +544,48 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* 反馈入口：产品建议要有落点。和上面的"用量"分开一节 ——
-              前者是"我用了多少"（只读），后者是"我要说什么"（可写），
-              混在一张卡片里用户会以为反馈是只读展示。 */}
+          {/* 反馈：设置页**只留入口**，不再内嵌提交框（2026-11-20 用户定）。
+              ★ 原来这里嵌着完整的 FeedbackCard —— 有分类按钮、有提交框、
+                有"我提过的"一长串。结果是同一个反馈功能长着三张脸：
+                主页弹窗一个样、设置页一个样、反馈中心又一个样，
+                用户根本不知道哪个才是"正式的"。
+              ★ 现在分工：提交在主页弹窗，看对话去 /my-feedback，
+                设置页只负责"让你找得到"。 */}
           <section>
             <p className="sec-label">反馈</p>
-            <FeedbackCard page="/settings" />
+            <div className="card card-pad">
+              <div className="fb-entry">
+                <div className="fb-entry-main">
+                  <b>我的反馈</b>
+                  <p className="meta">
+                    看看你提过的问题、我们的回复，以及处理到哪一步了。
+                  </p>
+                </div>
+                <Link href="/my-feedback" className="btn btn-primary btn-sm">
+                  打开
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          {/* 设备与显示（2026-11-30）。
+              为什么要有一个"给普通用户看的排查入口"：主屏幕 PWA 里**没有地址栏**，
+              用户根本没法自己打开 /diag —— 而这个页恰恰只有 PWA 里打开才测得准
+              （要和 Safari 里的数对比）。所以必须给一条站内路径通到它。
+              放在最底下、标题写"排查"：它是工具不是功能，不该抢视线。 */}
+          <section>
+            <p className="sec-label">排查</p>
+            <div className="card card-pad">
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: "var(--fs-md)" }}>设备与显示</div>
+                  <div className="meta">量一下浏览器底栏、安全区与窗口尺寸，用来排查显示问题。</div>
+                </div>
+                <Link href="/diag" className="btn btn-ghost btn-sm">
+                  打开
+                </Link>
+              </div>
+            </div>
           </section>
         </div>
 
@@ -472,6 +649,10 @@ export default function SettingsPage() {
         </div>
         )}
       </div>
+
+      {/* 隐私政策弹窗挂在 PageShell 内部：它用 createPortal 渲染到 body，
+          放在这里只是为了让它跟着本页生命周期一起卸载 */}
+      <PrivacyDialog open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </PageShell>
   );
 }
@@ -645,7 +826,9 @@ function AccountCard({ onLogout }: { onLogout: () => Promise<void> }) {
         )}
 
         {/* 登录名**常驻显示**，不折叠：这是"改完忘了自己叫什么"的唯一兜底。
-            账号 ID 只露前 8 位（完整值在 title 里），32 位 hex 摆在这里没人看得下去 */}
+            账号 ID 见卡片底部（2026-11-18 用户要求改为直接显示）：
+            报障时要靠它认账号，所以不能删；与其藏进「关于」要点一下才看得到，
+            不如直接摊在卡片底部一行，一眼就能抄走。 */}
         <div className="meta acct-sub">
           <span>
             登录名 <b className="acct-username">{me?.user.username ?? "—"}</b>
@@ -654,16 +837,11 @@ function AccountCard({ onLogout }: { onLogout: () => Promise<void> }) {
             type="button"
             className="acct-link"
             onClick={() => setNameOpen(true)}
+            disabled={me?.user.has_password === false}
             title="改登录名（要输密码，有次数上限）"
           >
             改
           </button>
-          <span className="acct-sep" aria-hidden="true">
-            ·
-          </span>
-          <span title={me?.user.id ? `账号 ID ${me.user.id}` : undefined}>
-            账号 ID {(me?.user.id ?? "").slice(0, 8) || "—"}
-          </span>
         </div>
 
         {note && (
@@ -675,11 +853,24 @@ function AccountCard({ onLogout }: { onLogout: () => Promise<void> }) {
 
       <div className="acct-actions">
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPwdOpen(true)}>
-          修改密码
+          {me?.user.has_password === false ? "设置密码" : "修改密码"}
         </button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => void onLogout()}>
           退出登录
         </button>
+      </div>
+
+      {/* 账号 ID 直接常驻显示（2026-11-18 用户要求：不用点「关于」才能展开）。
+          报障时对方要的就是这串，摊开摆在卡片底部一眼可见。
+          完整 32 位 + `user-select: all`：点一下就能整段选中复制，
+          不截前 8 位、也不靠 title 悬停（手机上没有 hover）。 */}
+      <div className="acct-about">
+        <p className="meta">
+          账号 ID{" "}
+          <span className="mono" style={{ userSelect: "all" }}>
+            {me?.user.id ?? "—"}
+          </span>
+        </p>
       </div>
 
       <AvatarPicker
@@ -723,7 +914,13 @@ function QuotaBars({ summary }: { summary: UsageSummary }) {
               <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
                 <span style={{ fontSize: "var(--fs-md)" }}>{m.label}</span>
                 <span className="meta">
-                  {unlimited ? "无限额" : `${q.used} / ${q.limit} ${m.unit}`}
+                  {/* 说「还剩几次」而不是「已用 3 / 60」：后者要心算，
+                      而用户来这一页问的就是「我还能问几次」。 */}
+                  {unlimited
+                    ? "无限额"
+                    : Math.max(0, q.limit - q.used) > 0
+                      ? `还剩 ${Math.max(0, q.limit - q.used)} ${m.unit}`
+                      : "今天的用完了"}
                 </span>
               </div>
               {!unlimited && (
@@ -735,11 +932,10 @@ function QuotaBars({ summary }: { summary: UsageSummary }) {
           );
         })}
       </div>
-      <p className="hint">
-        {summary.rate_per_minute > 0
-          ? `另有每分钟 ${summary.rate_per_minute} 次的上限。`
-          : "没有每分钟上限。"}
-        连着问得太快会被暂时挡住，页面上会直接告诉你还差多少秒，不会只转圈。
+      {/* 重置时刻是这里唯一必须写的说明：额度按自然日算，不问的人第二天
+          会以为额度用完了就一直不能用。多一个字都不用。 */}
+      <p className="hint" style={{ marginTop: 10 }}>
+        额度每天 0 点重置。
       </p>
     </>
   );

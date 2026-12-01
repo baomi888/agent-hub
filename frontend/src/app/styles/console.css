@@ -26,7 +26,13 @@
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   background: var(--bg-canvas);
-  padding: var(--space-24) var(--space-16) calc(var(--space-24) + env(safe-area-inset-bottom, 0px));
+  /* ★ 2026-11-14（iOS 内测）：顶部安全区。
+     只有 statusBarStyle 改成 black-translucent（内容延伸到状态栏下方）时
+     env(safe-area-inset-top) 才非 0；此时不补这 47px，页头会被刘海/状态栏压住。
+     在 default 模式下它恒为 0，加了也不会改变任何现有布局 —— 这是一条
+     「不改状态栏就无害、改了状态栏就必须有」的铺垫。 */
+  padding: calc(var(--space-24) + var(--app-safe-top)) var(--space-16)
+    calc(var(--space-24) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px));
 }
 @media (min-width: 640px) {
   .console-scroll {
@@ -40,18 +46,64 @@
   display: grid;
   /* 至少占满一屏：内容短的页面（知识库空态、还没生成总结的那天）如果只有 400px 高，
      一张薄卡贴在上沿、下面大片空纸，侧栏的背景也断在半腰 —— 看起来像没加载完。
-     减去的是 .console-scroll 的上下内边距（24 + 24），否则会多出一个滚动条。 */
-  min-height: calc(100dvh - 48px);
+     减去的是 .console-scroll 的上下内边距（24 + 24 + 顶部安全区），否则会多出一个滚动条。
+     安全区那项在 default 状态栏模式下恒为 0。 */
+  min-height: calc(100dvh - 48px - var(--app-safe-top));
   /* minmax(0, 1fr) 而不是 1fr：1fr 展开是 minmax(auto, 1fr)，而 auto 的下界
      取「本列所有网格项的 min-content」——移动端导航那六个不可断的中文条目会
      把列撑到 453px（视口只有 390），.console-page 跟着变宽、右边被裁。
      手机截图里表现为「修改密码」按钮少一截、检索档位最右一个看不见。 */
-  grid-template-columns: 196px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-1);
   overflow: hidden;
+}
+
+/* 宽屏侧栏一起放宽（与 layout.css 的 .side-left 272px 对齐）。
+   只放宽网格列而不放宽 .side-left 会露出 32px 的空条；
+   反过来则会压住内容区 —— 两处必须同值。 */
+@media (min-width: 1600px) {
+  .console-shell {
+    grid-template-columns: 272px minmax(0, 1fr);
+  }
+}
+
+/* 收起侧栏（2026-11-22）：网格列跟着变窄。
+   状态在外壳（ConsoleLayout），类名也挂在壳上 —— 只在 Sidebar 上收窄的话，
+   非对话页会留下 176px 的空列，看着像"内容没对齐"。
+   时长与 .side-left 的 width 过渡一致（0.22s），两边同时到位。 */
+.console-shell {
+  transition: grid-template-columns 0.22s ease;
+}
+.console-shell.is-rail-collapsed {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+/* 侧栏在壳里的高度（2026-11-22）
+   ---------------------------------
+   左栏从页面搬进外壳之后，它成了网格/弹性容器的一个子项：
+   `height:100%` 在"行高由内容决定"的网格里会退化成 auto —— 实测 /knowledge
+   时侧栏被内容撑到 1281px（视口 860），整页跟着出现一条多余的纵向滚动，
+   会话列表也不再自己滚（655px 全摊开）。
+   这里把桌面端钉成视口高：底部账号块留在底部，历史列表在自己的 655px 里滚。
+   ≤899 不适用 —— 那时它本来就是 fixed 抽屉（上下 12px），高度另有规则。 */
+@media (min-width: 900px) {
+  .console-shell > .side-left {
+    height: calc(100dvh - 48px - var(--app-safe-top));
+    max-height: calc(100dvh - 48px - var(--app-safe-top));
+    overflow: hidden;
+  }
+  .console-shell--chat > .side-left {
+    /* 左栏此前完全没有让位：外壳 padding:0、这里写死 100dvh，
+       logo 从 y=0 起排卡进玻璃带，而右栏靠 main.workbench-main 躲开了，
+       于是"左糊右清"。给左栏补上同一份安全区，两边顶边才齐平。
+       高度同步扣掉，否则底边超出外壳被 overflow:hidden 裁掉。 */
+    margin-top: var(--app-safe-top);
+    height: calc(100dvh - var(--app-safe-top));
+    max-height: calc(100dvh - var(--app-safe-top));
+  }
 }
 .console-nav {
   background: var(--bg-sidebar);
@@ -78,6 +130,11 @@
   align-items: center;
   gap: var(--space-8);
   padding: var(--space-8) var(--space-10);
+  /* 触控下限：导航是每页点十几次的地方，34px 高会让手指点在两行之间点错。
+     44 是项目自己的规矩，桌面这一侧四周都是空白，直接抬高度没有副作用。
+     手机那套 3 列网格暂不动 —— 那一块要整体换成底部 tab（第三批），
+     现在单独抬高只会把首屏再挤一屏。 */
+  min-height: 44px;
   border-radius: var(--radius-sm);
   font-size: var(--fs-md);
   color: var(--text-2);
@@ -85,11 +142,14 @@
   text-align: left;
   transition: var(--t-color);
 }
+/* 图标与文字同色（跟着导航项走），不单独压暗一档。
+   之前写死 --text-3，整列图标比旁边的字暗一截，看起来像"这几个功能不可用"；
+   而导航图标的任务是帮人扫读，不是退到背景里。 */
 .nav-item svg {
-  width: 18px;
-  height: 18px;
+  width: 19px;
+  height: 19px;
   flex: none;
-  color: var(--text-3);
+  color: currentColor;
 }
 .nav-item:hover {
   background: var(--fill-2);
@@ -102,7 +162,8 @@
   font-weight: 600;
 }
 .nav-item[aria-current="page"] svg {
-  color: var(--accent-ink);
+  /* 已经 color: currentColor，选中态由父级文字色统一管 —— 这条留着只是明确意图 */
+  color: inherit;
 }
 .nav-sec {
   font-size: var(--fs-xs);
@@ -110,6 +171,37 @@
   color: var(--text-3);
   padding: var(--space-16) var(--space-10) var(--space-6);
   font-weight: 600;
+}
+
+/* ---------- 手机底部 tab ----------
+   桌面上的导航是竖排侧栏，手机上是底部一条 —— 同一个 NAV 的两套排法，
+   任何时刻只该出现一套。所以这里默认全关，≤900 才开（见文件末尾的媒体查询）。
+   用 display 而不是条件渲染：条件渲染要靠 JS 量宽度，首屏会先画错再纠正。 */
+.tabbar,
+.tab-sheet,
+.tab-sheet-scrim {
+  display: none;
+}
+
+/* 底部 tab 的高度，只此一处。
+   ★ 它必须是一个变量，因为有三处要"让"出这个高度：
+       ① .console-scroll 的 padding-bottom（内容别被压住）
+       ② .console-shell 的 min-height（短页面别多出一条假滚动条）
+       ③ base.css 的 main.workbench-main 高度（首页整屏卡片）
+     三处各自写死 60/72 的话，哪天把 tab 做高一档，就会有一处忘了跟 ——
+     表现是"最后一条待办永远被挡住"或者"短页面永远能滚动一下"。
+     不含 iPhone home 条的安全区（那要各自叠 env()）。
+   ★ 2026-11-13 第二轮：60 → 50。用户反馈"底部导航占太多，主界面显得小"。
+     60 = 4+52+4 里有 8px 是纯留白，52 的命中区也高过需要的量。压到
+     3+44+3：44 是触控下限（再低手指点不准），省下的 10px 全给内容和输入框。
+     加 iPhone 安全区后总占 84px，正好与 iOS 原生 tab bar（49+34）持平。 */
+:root {
+  --tabbar-h: 50px; /* 3(上内边) + 44(命中区) + 3(下内边) */
+  /* 折叠后引导条的高度（不含安全区与 Safari 底栏）。
+     2026-11-30 用户第二次收口：只要**一个大箭头、居中**，不要"抓手+页名+箭头"
+     那一排，也不要整条带边框的栏 —— 它读起来还是"一条工具栏"，照样挡画面。
+     所以压到 24px、透明底，视觉上只剩底部一个箭头。 */
+  --tab-handle-h: 24px;
 }
 
 .console-page {
@@ -128,10 +220,40 @@
   flex-wrap: wrap;
 }
 .pg-head h2 {
+  /* flex 是为了图标与文字同一水平线：inline svg 的基线在底边，
+     用 vertical-align 对齐会沉半个字（第 40 批在 .rp-sec 上踩过一次）。 */
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
   font-family: var(--font-serif);
   font-size: var(--fs-title);
   font-weight: 600;
   line-height: var(--lh-tight);
+}
+/* 页头图标（2026-11-18）：宽度用 em，跟着标题字号自己缩放 ——
+   solo 页头（手机 28 / 桌面 32）得到 22 / 25，常规页头（20）得到 16，
+   不用为两种形态分别写死数值。颜色是强调墨，和 .sec-label 同一族。
+   图案来自 lib/nav：同一个功能在底栏、侧栏、页头必须是同一个图案。 */
+.pg-head h2 .pg-ic {
+  width: 0.78em;
+  height: 0.78em;
+  flex: none;
+  color: var(--accent-ink);
+}
+/* ---------- 页头「只有标题」形态（2026-11-17）----------
+   说明文全站退场后，页头就剩一个词。20px 挂在一整条空白上像漏加载了副标题，
+   所以这一档把标题放大到 --fs-page（26 / 手机 22），让它自己撑住这条带。
+   ★ 选择器写成 .pg-head.pg-head--solo：
+     .pg-head--compact h2{font-size:1.125rem} 在文件末尾的媒体查询里，
+     同特异性下它后写就赢，会把放大整个吞掉（真踩过：改完手机上还是 18px）。 */
+.pg-head.pg-head--solo h2 {
+  font-size: var(--fs-page);
+  letter-spacing: var(--ls-tight);
+}
+/* 标题单独一行时，页头底边与内容之间的节奏靠 padding 控制；这里只把
+   标题的行高收到紧一档，避免 26px 字撑出 40px 的空行 */
+.pg-head--solo {
+  align-items: center;
 }
 .pg-head .pg-sub {
   margin: var(--space-8) 0 0;
@@ -141,6 +263,48 @@
   /* 窄屏上这段一行只放得下 22~23 个字，默认换行会把最后两三个字单独甩到
      第二行（"…每条都标着出 / 处。"）。用 balance 让两行长度接近，
      读起来像本来就这么排的；桌面端只有一行时它不起作用。 */
+  text-wrap: balance;
+}
+/* 说明文下沉：页头只留一句主张，其余收进 ⓘ（2026-11-16 P1）。
+   原来四页各摊 2–4 行（60px 上下）在讲"这页是干什么的"，而那属于首次进入该听一次的事。
+   detail 由组件按需挂载，所以收起状态下面这里没有可量的高度。 */
+.info-note {
+  margin-top: var(--space-8);
+}
+.info-note-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}
+.info-note-row .pg-sub {
+  margin: 0;
+}
+.info-note-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+  border-radius: 50%;
+  transition: color 0.15s ease;
+}
+.info-note-btn:hover,
+.info-note-btn[aria-expanded="true"] {
+  color: var(--accent-ink);
+}
+.info-note-detail {
+  margin: var(--space-8) 0 0;
+  padding-left: var(--space-8);
+  border-left: 2px solid var(--line-strong);
+  font-size: var(--fs-md);
+  color: var(--text-2);
+  max-width: 64ch;
   text-wrap: balance;
 }
 .pg-actions {
@@ -176,8 +340,57 @@
     transform: none;
   }
 }
+
+/* 切一级 tab（底栏那三格之间）：**只淡入**，不要位移。
+   平级切换没有"进入"的方向，加了横移反而像进了一层。
+   160ms 比进二级页短一点：平级切换本来就应该更"无感"。 */
+.page-enter--tab {
+  animation: page-fade-in 0.16s ease-out backwards;
+}
+
+/* 进二级页：从右 8px 推入。方向感来自这 8px，不靠拉长时长。
+   ★ 幅度不许再放大：transform 在动画期间会把页面里 fixed 元素的定位基准
+     从视口改成这层 div（首页为此只动 opacity，见下面 .page-fade 的注释）。
+     8px 是"能看出方向"和"扯坏浮层"之间量出来的折中。 */
+.page-enter--push {
+  animation: page-enter-push 0.18s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+}
+@keyframes page-enter-push {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .page-enter {
+    animation: none;
+  }
+}
+
+/* ---------- 首页工作台的进场（page.tsx 里 <main class="workbench-main page-fade">）----------
+   为什么不直接用 .page-enter：那一条带了 2px 位移，而工作台里挂着一整排
+   position:fixed 的浮层（装到桌面提示、更新公告、上手说明、反馈弹窗）。
+   transform 在动画期间会把这些浮层的定位基准改成这个 main —— 只差 2px，
+   但它们自己也在播入场动画，两个位移叠起来看得出抖。
+   所以这里只动透明度：opacity 只创建层叠上下文，不创建 containing block。
+   时长比 .page-enter 更短（140ms）：工作台体量大，拖长了会显得"卡"。 */
+.page-fade {
+  animation: page-fade-in 0.14s ease-out backwards;
+}
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-fade {
     animation: none;
   }
 }
@@ -235,8 +448,10 @@
 .btn-sm {
   padding: 7px 12px;
   font-size: var(--fs-sm);
-  /* 小按钮不再往下缩：34px 是「桌面密度」与「点得中」的下限 */
-  min-height: 34px;
+  /* 34 → 38：34 是「桌面鼠标」的下限，但设置页这类按钮在手机上也点，
+     26–34px 高的按钮手指经常擦过去。38 不改变卡片密度观感，只是把
+     padding 吃掉的那几像素还给命中区 */
+  min-height: 38px;
 }
 .btn-danger {
   border-color: rgba(180, 71, 47, 0.35);
@@ -303,7 +518,7 @@
   gap: var(--space-5);
   font-size: var(--fs-xs);
   padding: var(--space-3) var(--space-8);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--fill-3);
   color: var(--text-2);
   white-space: nowrap;
@@ -352,6 +567,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-12);
 }
+
 .grid4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -365,7 +581,10 @@
   margin: 0 0 var(--space-10);
 }
 .hint {
-  font-size: var(--fs-xs);
+  /* 说明句走 sm 不走 xs：这一档承载的是**给人读的整句**，
+     13px 撑一整段话是上一轮「字太小」的原始出处（R5 硬规则：
+     超过 15 个字的句子不许用 xs，见 tokens.css 字号段） */
+  font-size: var(--fs-sm);
   color: var(--text-3);
   margin: var(--space-10) 0 0;
   line-height: var(--lh-body);
@@ -390,7 +609,7 @@
   height: 40px;
   border: none;
   background: none;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   position: relative;
   flex: none;
   padding: 0;
@@ -402,7 +621,7 @@
   top: 9px;
   width: 38px;
   height: 22px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--fill-1);
   border: 1px solid var(--line);
   transition: var(--t-color);
@@ -419,7 +638,9 @@
      深色主题下那是 #1A1610，滑块会变成深色压在金色轨道上（原型自带
      #FFFDF6 的 --paper，移植时不能照抄这个名字） */
   background: var(--step-2);
-  box-shadow: var(--shadow-1);
+  /* 关闭态的轨道是 --fill-1、滑块是 --step-2，两个都约等于纸色 ——
+     只靠一圈 1px --line 分不开。滑块用自己那档影子浮起来。 */
+  box-shadow: var(--knob-shadow);
   transition: transform 0.18s ease;
 }
 .switch[aria-checked="true"]::before {
@@ -474,6 +695,68 @@ textarea.input {
   resize: vertical;
   line-height: var(--lh-body);
 }
+
+/* 数字步进：− [6] + 。三个控件贴成一条、共享一圈描边，读成"一个控件"。
+   按钮视觉 40px 高（与输入框齐平），命中区用 ::after 补到 44px ——
+   手指点在边上那 2px 是最常见的误触来源。 */
+.num-step {
+  display: inline-flex;
+  align-items: stretch;
+}
+.num-step .num-step-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  border: 1px solid var(--input-border);
+  background: var(--step-2);
+  color: var(--text-2);
+  font-size: var(--fs-lg);
+  line-height: 1;
+  flex: none;
+  transition: var(--t-color);
+}
+.dark .num-step .num-step-btn {
+  background: var(--step-1);
+}
+.num-step .num-step-btn:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  border-right: 0;
+}
+.num-step .num-step-btn:last-child {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-left: 0;
+}
+.num-step .num-step-btn:hover:not(:disabled) {
+  background: var(--fill-3);
+  color: var(--text-1);
+}
+.num-step .num-step-btn:disabled {
+  color: var(--text-3);
+  opacity: 0.45;
+  cursor: default;
+}
+.num-step .num-step-btn::after {
+  content: "";
+  position: absolute;
+  inset: -2px -2px;
+}
+.num-step .num-step-in {
+  width: 56px;
+  text-align: center;
+  border-radius: 0;
+}
+/* 去掉原生上下箭头：56px 宽的框里再塞两条细三角，会和左右两个按钮抢视线 */
+.num-step .num-step-in::-webkit-outer-spin-button,
+.num-step .num-step-in::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.num-step .num-step-in {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
 .field + .field {
   margin-top: var(--space-14);
 }
@@ -489,7 +772,13 @@ textarea.input {
   overflow: hidden;
 }
 .seg button {
-  padding: var(--space-6) var(--space-12);
+  /* 44 高而不是 32：这是每个页面顶部的切换器，每天点几十次。
+     靠 min-height 而不是 ::after 补命中区 —— .seg 上有 overflow:hidden
+     （用来裁圆角），补出去的部分会被裁掉，做出来是个假的 44。 */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-12);
   font-size: var(--fs-sm);
   color: var(--text-2);
   transition: var(--t-color);
@@ -522,6 +811,14 @@ textarea.input {
   50% {
     opacity: 0.55;
   }
+}
+
+/* 列表型骨架的外层：摆一列卡片。间距比真实列表略紧（8 而不是 12），
+   因为骨架没有文字、视觉重量本来就轻，用真实间距会显得中间空 */
+.skel-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
 }
 
 /* ---------- 委托卡 ---------- */
@@ -610,7 +907,7 @@ textarea.input {
   font-style: normal;
   font-weight: 600;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--fill-2);
   color: var(--text-2);
   font-size: var(--fs-badge);
@@ -639,6 +936,97 @@ textarea.input {
    再给「开关 + 立即执行」两个动作。原来的行内塞了 4 个按钮 + 5 行文字，
    手机上单条 210px，三条就占满一屏还不一定看得全。
    桌面：信息 | 开关 | 动作 三列一行；手机：开关留在第一行右侧，动作整行落到第二行。 */
+/* ---------- 每日委托：单列页面（2026-11-17） ----------
+
+   原来是 grid2 两栏：左「我的委托 + 执行历史」、右「新建表单常驻」。
+   问题出在手机上 —— 两栏本来就会塌成一栏，于是顺序变成
+   「我的委托 → 执行历史（最多 50 行）→ 新建表单」，表单被推到三四屏之外。
+   现在收成一条纵列：我的委托 → 新建委托 → 执行历史。 */
+.del-page {
+  min-width: 0;
+}
+
+/* 表单在宽屏走两列：这一页是单列的，一个字段横跨 980px 太浪费，
+   「名称（3–32 字）」的输入框会长得像一段正文。
+   窄屏塌回一列（760 是两列还读得清的极限）。 */
+.del-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-14) var(--space-16);
+}
+.del-form-grid > * {
+  min-width: 0;
+}
+/* .field + .field 的 14px 上边距是给文档流写的，网格里会顶破 gap */
+.del-form-grid > .field + .field {
+  margin-top: 0;
+}
+.del-form-grid > .wide {
+  grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+  .del-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-14);
+  }
+}
+/* 弹窗底部的「取消 / 创建」：取消靠左、主按钮靠右，窄屏各占一半。
+   弹窗体已经在滚，这里不 fixed —— footer 由 DialogShell 固定在弹窗底部。 */
+.del-dlg-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-10);
+  width: 100%;
+}
+.del-dlg-foot .btn {
+  min-width: 104px;
+}
+@media (max-width: 480px) {
+  .del-dlg-foot .btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+/* 执行历史：默认只露 3 条，折叠开关 + 一行汇总（2026-11-17） */
+.del-hist-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+}
+.del-hist-sum {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.del-hist-list > .run--tight {
+  padding: 7px 0;
+  font-size: var(--fs-xs);
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: var(--space-10);
+}
+.del-hist-more {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-10);
+  padding: 9px 0;
+  border-top: 1px dashed var(--line);
+  font-size: var(--fs-sm);
+  color: var(--accent-ink);
+  background: none;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.del-hist-more:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 委托卡：信息 | 开关 | 动作 三列（桌面一行，手机动作落第二行） */
 .dele {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -727,19 +1115,9 @@ textarea.input {
   font-weight: 600;
 }
 
-/* 表单底部动作条。桌面就是卡片自带的一条底栏（右栏常驻表单，够用）。 */
-.form-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 3;
-  /* 18px 与 .card-pad 的水平内边距一致（那里是字面量，没有对应的 space 令牌）；
-     垂直用 -space-16 抵消卡片的上内边距，底部贴齐卡片圆角 */
-  margin: var(--space-16) -18px calc(-1 * var(--space-16));
-  padding: var(--space-12) 18px;
-  background: var(--card-bg);
-  border-top: 1px solid var(--line);
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-}
+/* 表单底部工具区（预览 / 删除），仍在弹窗里用。
+   .form-actions 固定动作条 2026-11-19 随表单改弹窗一并删除：它曾是手机上那条
+   position:fixed 钉在屏幕底的"黑条+按钮"。弹窗自带 footer，不再需要。 */
 .form-tools {
   display: flex;
   flex-wrap: wrap;
@@ -797,6 +1175,23 @@ textarea.input {
   color: var(--text-3);
   margin-top: var(--space-2);
 }
+/* 指标卡的口径角标（2026-11-14）。
+   「注册用户」和「待处理反馈」是当前快照，不跟随上方的时间范围 —— 这条信息原来
+   写成括号挂在标签后面，四张卡各挂一句，卡面被括号塞满。改成同一个角标，
+   规则只在页头说一次：「标『全量』的是当前快照」。
+   ★ 字号取 --fs-badge（11px），不要随手写 10px：全站角标只有一个档位。 */
+.stat-scope {
+  display: inline-block;
+  margin-left: var(--space-4);
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  font-size: var(--fs-badge);
+  line-height: 1.5;
+  color: var(--text-3);
+  white-space: nowrap;
+  vertical-align: 1px;
+}
 .hours {
   display: flex;
   align-items: flex-end;
@@ -807,7 +1202,7 @@ textarea.input {
 .hours i {
   flex: 1;
   background: var(--accent);
-  border-radius: 3px 3px 1px 1px;
+  border-radius: var(--r-ctl) var(--r-ctl) 0 0;
   min-height: 2px;
   opacity: 0.85;
 }
@@ -873,7 +1268,7 @@ textarea.input {
   font-size: var(--fs-xs);
   min-height: 26px;
   padding: var(--space-3) var(--space-8);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--accent-line);
   color: var(--accent-ink);
   background: var(--accent-soft);
@@ -1023,7 +1418,7 @@ textarea.input {
 .dots i {
   width: 16px;
   height: 16px;
-  border-radius: 5px;
+  border-radius: var(--r-pill);
   background: var(--fill-2);
   border: 1px solid var(--line);
 }
@@ -1088,7 +1483,7 @@ textarea.input {
 }
 .bar {
   height: 7px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--fill-2);
   overflow: hidden;
   margin-top: var(--space-7);
@@ -1097,7 +1492,7 @@ textarea.input {
   display: block;
   height: 100%;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 .bar i.hot {
   background: var(--red);
@@ -1149,6 +1544,9 @@ textarea.input {
 .acct-card {
   display: flex;
   align-items: center;
+  /* 允许换行：卡片底部那条可展开的「关于」占满整行（flex-basis: 100%），
+     不给 wrap 的话它会挤进这一行，把名字列压成一个字宽（2026-11-16 实测） */
+  flex-wrap: wrap;
   gap: var(--space-14);
 }
 .acct-actions {
@@ -1162,45 +1560,333 @@ textarea.input {
     grid-template-columns: minmax(0, 1fr);
   }
   .console-nav {
-    border-right: none;
-    border-bottom: 1px solid var(--line);
-    /* 手机上这块导航是"每次都要占的固定成本"：8 个入口按 3 列排是 3 行，
-       加上品牌区吃掉首屏三分之一（390×844 实测约 270px），真正的内容要往下滚才看得到。
-       改 4 列 2 行，并把品牌区和条目高度压掉一档 —— 省下的是首屏可见内容。
-       4 列在 390px 下每列约 83px，"每日委托""学习路径"这种 4 字标签放得下。 */
-    padding: var(--space-10);
+    /* 手机上整块让位给底部 tab（2026-11-13 第三批）。
+       换掉的是原来那套 3 列 × 3 行的网格：它把 9 个入口铺在内容上面，
+       光导航就占掉首屏 240px —— 手机上每次打开待办都要先滑过一遍导航。
+       竖排侧栏在 390px 宽度里没有任何立足空间，不缩小、不折叠，直接不渲染。 */
+    display: none;
   }
-  .nav-brand {
-    padding: var(--space-2) var(--space-4) var(--space-8);
-    gap: var(--space-6);
+  /* 把底部那条 tab 的高度从内容区里让出来，多留 12px 呼吸。
+     少算这一段的表现是：最后一条待办永远压在 tab 底下点不到。
+     + --vv-occlusion：tab 被 Safari 底栏顶起多少，内容就要多让多少，
+     否则抬起来的 tab 会改压住最后一屏内容。 */
+  .console-scroll {
+    padding-bottom: calc(
+      var(--tabbar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)
+    );
   }
-  .nav-brand .logo {
+  /* 「更多」面板打开时锁住底层滚动：两层都能滚的话，手指在面板上滑会把后面的页面
+     一起带着走，面板本身反而纹丝不动。 */
+  .console-scroll.is-locked {
+    overflow: hidden;
+  }
+  /* min-height 也要跟着扣：不扣的话，内容再短的页面（知识库空态）也会
+     多出整整一条 tab 的假滚动条。24 是 .console-scroll 的上内边距
+     （黑透状态栏模式下还要再扣顶部安全区）。 */
+  .console-shell {
+    min-height: calc(100dvh - 24px - var(--tabbar-h) - 12px - 24px - var(--app-safe-top));
+  }
+  .tabbar {
+    display: grid;
+    /* 列数 = TAB_PRIMARY_COUNT(3) + 「更多」= 4，两处必须对齐（tests 会红）。
+       2026-11-15：「学习路径」入口下线，tab 从 5 列回到 4 列。
+       上限 128px/列而不是纯 1fr：390 下 4 列各 97，够放两到四个字；
+       而 640–900 这段（大手机横屏、小平板竖屏）不限宽的话四个 tab 会被
+       拉成各 225px 的巨型按钮，一条横跨 899px 的底栏，看着不像导航像横幅。
+       128 是「中文两到四个字 + 图标」的舒适上限。
+       背景和上边框仍铺满全宽，只有内容是居中的 —— 换成整条 max-width 会
+       在两侧露出页面底，底部那条线突然断掉。 */
+    grid-template-columns: repeat(4, minmax(0, 128px));
+    justify-content: center;
+    position: fixed;
+    left: 0;
+    right: 0;
+    /* 浏览器（Safari）浮动底栏会压在页面之上，且不进 env()。
+       --vv-occlusion 由 ViewportOcclusion 用 visualViewport 现算，
+       PWA 里恒为 0，所以这条在 PWA 中等于原来的 bottom: 0 */
+    bottom: var(--vv-occlusion, 0px);
+    z-index: 40;
+    /* 用卡片色而不是 --panel：浅色下 --panel 和页面底是同一个米色，
+       整条 tab 只剩一根 1px 的线，看着像文字浮在内容上。抬一档才是"压在最上面的那一层"。 */
+    background: var(--card-bg);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -2px 10px -6px rgba(61, 47, 26, 0.28);
+    padding: 3px 6px calc(3px + env(safe-area-inset-bottom, 0px));
+  }
+  .dark .tabbar {
+    box-shadow: 0 -2px 10px -6px rgba(0, 0, 0, 0.6);
+  }
+  /* 首页专用：导航紧贴输入区，只能有一条分隔线。
+     投影去掉 —— 输入区与导航之间本来就没有间隙，-2px 偏移的阴影会在交界处
+     糊出一道深色，看着像两条边线叠在一起（就是 11-13 那次「切成两截」的观感）。
+     上边框保留：它是"这一层从这里开始"的信号，去掉后输入区和导航会糊成一片，
+     分不清哪块可点。 */
+  .tabbar--dock {
+    box-shadow: none;
+  }
+  .tabbar-item {
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    /* 12px 而不是 --fs-xs(13)：这一条标签只有 2–4 个字（对话/每日委托），
+       字号对"能不能读"几乎没影响，对"占多高"是直接的 —— 而用户要的正是后者。
+       再小到 11 就开始糊，12 是这一步的下限。 */
+    font-size: 0.75rem;
+    color: var(--text-3);
+    border-radius: var(--radius-sm);
+    transition: var(--t-color);
+  }
+  .tabbar-item span {
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  /* 选中态只给颜色和字重，不加金色底块：底部这一条已经有 5 个格子，
+     任何一块上色都会把其余四个衬成"不可点"。金色是留给"当前在哪"的。 */
+  .tabbar-item[aria-current="page"],
+  .tabbar-item[data-active="1"] {
+    color: var(--accent-ink);
+  }
+  .tabbar-item[aria-current="page"] span,
+  .tabbar-item[data-active="1"] span {
+    font-weight: 600;
+  }
+
+  /* ★ 折叠只作用于**首页那条**（.tabbar--dock），其他页维持原样 ——
+     用户 2026-11-30：「主页面的 tab 可以收起，其他页和之前一样」。
+
+     折叠后原位留一条**引导条**（.tab-handle）：中间一道抓手 + 当前页名 + 上箭头，
+     点一下或往上滑就展开完整底栏；展开后还能在弹层里「固定」或再收起。
+     不做右下角悬浮钮 —— 用户明确否掉了那个形态。 */
+  html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .tabbar--dock {
+    display: none;
+  }
+  /* 引导条本身要占位：首页的高度计算（fx.css 的 main 高度、chat.css 的
+     --chat-dock-chrome）都读 --tabbar-h，这里把它换成 30px + 安全区。 */
+  html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .console-shell--chat {
+    /* 安全区 + Safari 浮动底栏都要算进来，否则引导条会被压在栏下面点不到 */
+    --tabbar-h: calc(
+      var(--tab-handle-h) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)
+    );
+  }
+
+  .tab-handle {
+    display: none;
+  }
+  html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .tab-handle {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    height: calc(
+      var(--tab-handle-h) + env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px)
+    );
+    padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + var(--vv-occlusion, 0px));
+    align-items: center;
+    justify-content: center;
+    /* 只有一支箭头：没有底、没有边框、没有页名。
+       整条仍是热区（手指点哪儿都算），但视觉上不构成"一条栏"。 */
+    border: 0;
+    background: transparent;
+    color: var(--text-3);
+    cursor: pointer;
+    /* 上滑手势要吃掉默认滚动，否则手指一动就变成页面滚动 */
+    touch-action: none;
+  }
+  .tab-handle-chev {
     width: 22px;
     height: 22px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.72;
   }
-  .nav-brand b {
-    font-size: var(--fs-md);
+  .tab-handle:active .tab-handle-chev {
+    opacity: 1;
   }
-  .console-nav nav {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-4);
-    padding-bottom: 0;
-  }
-  .console-nav nav .nav-item {
-    width: 100%;
-    flex: none;
-    justify-content: center;
-    gap: var(--space-5);
-    padding: var(--space-7) var(--space-4);
-    font-size: var(--fs-sm);
-  }
-  .console-nav nav .nav-item svg {
-    width: 16px;
-    height: 16px;
-  }
-  .nav-sec {
+
+  /* 临时展开时条顶那道抓手：点它收起。做成按钮而不是装饰条 ——
+     4px 的线没人点得中，给它 48×18 的热区，中间才画 34×4 的线。 */
+  .tab-dock-grip {
     display: none;
+  }
+  html[data-tabbar-live="1"] .tab-dock-grip {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: -1px;
+    width: 48px;
+    height: 18px;
+    margin-left: -24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  html[data-tabbar-live="1"] .tab-dock-grip::after {
+    content: "";
+    display: block;
+    width: 34px;
+    height: 4px;
+    margin: 6px auto 0;
+    border-radius: var(--r-pill);
+    background: var(--fill-1);
+  }
+
+  /* 弹层底部的「固定 / 收起」出口 */
+  .tab-sheet-pin {
+    display: block;
+    width: 100%;
+    margin-top: var(--space-12);
+    padding: 11px var(--space-12);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: none;
+    font: inherit;
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .tab-sheet-pin:active {
+    background: var(--fill-1);
+  }
+
+  /* ---------- 「更多」面板 ---------- */
+  .tab-sheet-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(61, 47, 26, 0.32);
+    animation: tab-fade 0.16s ease both;
+  }
+  .tab-sheet {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 61;
+    max-height: 82dvh;
+    overflow-y: auto;
+    background: var(--card-bg);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -8px 28px rgba(61, 47, 26, 0.12);
+    padding: var(--space-8) var(--space-16) calc(var(--space-16) + env(safe-area-inset-bottom, 0px));
+    animation: tab-sheet-up 0.22s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+    outline: none;
+  }
+  .tab-sheet-grab {
+    width: 36px;
+    height: 4px;
+    border-radius: var(--r-pill);
+    background: var(--fill-1);
+    margin: 0 auto var(--space-10);
+  }
+  .tab-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: var(--space-10);
+  }
+  .tab-sheet-head b {
+    font-family: var(--font-serif);
+    font-size: var(--fs-lg);
+  }
+  /* 三列而不是两列：多出来的高度直接变成"少滑一屏"，
+     而 390 宽下每格约 106px，「学习路径」四个字放得下。 */
+  /* ★ 2026-11-15：三列 → **两列**。
+     三列时每格 114px，只放得下两个字加一个图标，第二行必然剩空格子
+     （管理员 4 项时剩 2 格、加「看板」后 5 项时剩 1 格）—— 量出来面板 276px 高里
+     只有 160px 是内容，其余是把手、标题和两片空白，这就是「二级导航过于空旷」。
+     两列每格 175px 刚好够「名称 + 一句用途」，且 4 项 = 2×2 填满、5 项 = 2+2+1。
+     用 flex-wrap 而不是 grid：grid 的末行项目会左对齐留空，
+     flex 配 justify-content:center 能让最后那一个居中，缺角不明显。 */
+  .tab-sheet-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-8);
+  }
+  /* 奇数项时，最后一项跨满整行（评审 C5 的第二个选项，2026-11-16）。
+     普通用户 6 项 = 2×3 本来就填满，`nth-child(even)` 不命中，一行不动；
+     管理员 7 项（多一个「看板」）时最后一项独占一格、右下空着一角，
+     看着像没做完 —— 让它跨满两列，读作"整行入口"而不是"缺一块"。
+     判"总数是奇数"用 `:last-child:nth-child(odd)`：奇数个时末项序号必为奇数。
+     ★ 不走"改三列"那条：2026-11-15 量过，三列每格 114px，
+       「名称 + 一句用途」放不下，比空格子更难看（见上面那段注释）。 */
+  .tab-sheet-item:last-child:nth-child(odd) {
+    flex-basis: 100%;
+  }
+  .tab-sheet-item {
+    /* (100% - 1 个 gap) / 2 —— 两列等宽，gap 是 8，所以扣 4 */
+    flex: 0 0 calc(50% - var(--space-4));
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-10);
+    min-height: 58px;
+    padding: 0 var(--space-12);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--line);
+    background: var(--fill-4);
+    text-align: left;
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+    transition: var(--t-color);
+  }
+  /* 图标不参与压缩：文字一长，flex 会先挤图标，20px 被挤到 14px 就变形了 */
+  .tab-sheet-item .tab-sheet-ico {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
+  /* 文字块：名称在上、用途在下，两行都单行截断。
+     min-width:0 是必须的 —— 少了它 flex 子项的最小宽度等于内容宽度，
+     溢出不会触发省略号，而是把整个格子撑破。 */
+  .tab-sheet-tx {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+  }
+  .tab-sheet-tx b {
+    font-weight: 500;
+    font-size: var(--fs-sm);
+    line-height: 1.25;
+    color: var(--text-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tab-sheet-tx em {
+    font-style: normal;
+    /* 13px（--fs-xs）而不是 11px 的 --fs-badge：那个令牌的注释写的是
+       「只放 1–2 个字或数字」，而这里是 6–8 个字的说明句，用角标字号读不清。
+       两列 175px 一格，扣掉图标和内边距还有 121px，13px 放得下 9 个中文字。 */
+    font-size: var(--fs-xs);
+    line-height: 1.3;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tab-sheet-item[aria-current="page"] {
+    color: var(--accent-ink);
+    border-color: var(--accent-line);
+    background: var(--accent-soft);
+  }
+  /* 当前页那一格：名称跟着强调色走，用途仍退在后面 ——
+     两行都用强调色会让"我在哪"和"这是干什么的"糊成一句 */
+  .tab-sheet-item[aria-current="page"] .tab-sheet-tx b {
+    color: var(--accent-ink);
   }
   .console-page {
     padding: var(--space-16) var(--space-14) var(--space-32);
@@ -1252,6 +1938,12 @@ textarea.input {
   .acct-card .acct-actions .btn {
     width: 100%;
   }
+  /* 「关于」同上：grid 里必须显式跨满两列。
+     ★ 别指望自动排布 —— `.acct-card > div` 被钉在第 2 列，而 <details> 不是 div，
+       会被塞进 auto 列，名字列当场被压成一个字宽（2026-11-16 踩过） */
+  .acct-card .acct-about {
+    grid-column: 1 / -1;
+  }
   /* 委托行：开关留在第一行右侧，动作整行落到第二行。
      390 屏上卡片内容宽只有 ~250px，名称后面再挂一个 34px 开关，
      长名字（「每隔两小时提醒喝水」）会被压成两行 —— 见 10-30 截图。 */
@@ -1280,26 +1972,6 @@ textarea.input {
      挤成两行，而它只是绝对时刻的另一种说法。窄屏让位给绝对时刻。 */
   .dele-remain {
     display: none;
-  }
-  /* 窄屏：表单可见时把动作条钉在视口底部（fixed）。
-     桌面不钉 —— 右栏常驻表单，一条横跨 1280px 的底栏比按钮本身更碍事。 */
-  .form-actions.is-fixed {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    margin: 0;
-    padding: var(--space-10) var(--space-14) calc(var(--space-10) + env(safe-area-inset-bottom, 0px));
-    background: var(--card-bg);
-    border-top: 1px solid var(--line);
-    border-radius: 0;
-    box-shadow: 0 -8px 18px rgba(80, 60, 30, 0.07);
-    z-index: 40;
-  }
-  /* 钉住后底部会盖住表单末尾那句提示 —— 用 :has 给页面补出等高留白。
-     不支持 :has 的浏览器只是少一点留白，不挡功能。 */
-  .console-page:has(.form-actions.is-fixed) {
-    padding-bottom: 96px;
   }
   /* 反馈分类胶囊：5 个按钮都是 white-space:nowrap，总宽 348 > 可视 290，
      外层 .seg 又是 overflow:hidden —— 第 5 个「其他」直接被裁掉一半（实测右溢 59px），
@@ -1350,7 +2022,8 @@ textarea.input {
 
 /* ============ 反馈的开发者回复（看板 / 用户侧共用）============
    形态上像"写在纸边的批注"：左侧一道金线 + 淡金底，不做成气泡对话框。
-   理由：这里是工单的一条结果，不是聊天气泡；做成气泡会让人以为还能你来我往。 */
+   理由：这是工单上的处理记录，不是聊天；做成气泡会让人以为能在这里回话，
+   而回复是单向的（用户只能看，不能在这个位置回复）。 */
 .fb-reply {
   margin-top: 6px;
   padding: 7px 10px 8px;
@@ -1371,6 +2044,65 @@ textarea.input {
   white-space: pre-wrap;
   /* 用户可能贴很长的 URL 或一长串英文，不换行会把卡片撑破 */
   overflow-wrap: anywhere;
+}
+
+/* 用户自己的补充：不用金色。金色在这个产品里一直表示"官方/权威"，
+   用户自己说的话用同一块金色，会让人以为这条是开发者回的
+   （而「有官方回复了」正是用户打开这张卡要确认的事）。 */
+.fb-reply.mine {
+  border-left-color: var(--line);
+  background: var(--fill-3);
+}
+.fb-reply.mine .fb-reply-head {
+  color: var(--text-3);
+}
+
+/* 「补充说明」按钮 + 展开的输入框（2026-11-19）。
+   按钮默认低调：每条反馈都配一个高对比按钮，5 条并排会让"看回复"这件事
+   被一堆可点元素盖住。 */
+.fb-ask-btn {
+  margin-top: 6px;
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.fb-ask-btn:hover {
+  color: var(--ink);
+}
+.fb-ask {
+  margin-top: var(--space-8);
+  display: grid;
+  gap: 6px;
+}
+.fb-ask textarea {
+  width: 100%;
+  resize: none;
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.fb-ask-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-8);
+}
+
+/* 多条回复（2026-11-17 起可以追加，见 core/user_feedback.add_reply）。
+   外面包一层只用它管间距：连续两条如果各带 6px 上边距，中间会空出 12px，
+   看着像两件不相干的事；4px 是一句话换行的呼吸感。
+   刻意不加分隔线 —— 左边那道金线已经划出"这条是官方回复"的边界了。 */
+.fb-thread {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fb-thread .fb-reply {
+  margin-top: 0;
 }
 
 /* ============ 学习路径页 ·「这条路是什么」说明卡 ============
@@ -1492,7 +2224,7 @@ textarea.input {
   padding: 12px 13px 13px;
   text-align: left;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   font: inherit;
   cursor: pointer;
   transition: var(--t-color);
@@ -1537,7 +2269,7 @@ textarea.input {
   align-self: end;
   display: block;
   height: 2px;
-  border-radius: 2px;
+  border-radius: var(--r-pill);
   background: var(--fill-1);
   overflow: hidden;
 }
@@ -1636,5 +2368,5820 @@ textarea.input {
   .lv-bar,
   .lv-foot {
     display: none;
+  }
+}
+
+/* ==================================================================
+   提醒中心 /reminders（2026-11-10）
+   ------------------------------------------------------------------
+   这一块只服务提醒页，命名统一 rem-*，不碰 .card / .field / .seg
+   这些全站类 —— 上一批的问题是页面里有两套控件语言，修法应当是
+   「并到已有的那套」，不是再造第三套。
+
+   1. 卡片 93px → 68px：左时间列 / 标题+元信息 / 一个「⋯」，四个动作全进菜单
+   2. 24 小时时间轴：按分钟定位，当前时刻一条竖线，节点可点跳到卡片
+   3. 抽屉沿规格「来源 → 触发 → 动作 → 送达」重排，底部一行预览
+   ================================================================== */
+
+/* ---------- 紧凑卡片 ---------- */
+.rem-card {
+  position: relative;
+  display: grid;
+  /* 第 3 列是「还有多久」，窄屏不显示（display:none 后 auto 列宽为 0，
+     ⋯ 仍然停在最右）—— 用 grid 而不是 flex，是为了让所有卡片的时间列
+     和标题起点严格对齐，扫读时才有一条直的左边界。 */
+  grid-template-columns: 50px minmax(0, 1fr) auto 26px;
+  align-items: center;
+  gap: var(--space-10);
+  padding: var(--space-10) var(--space-12);
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  transition: var(--t-color), border-color 0.16s;
+}
+/* 「还有 3 小时 12 分」只在够宽时出现：卡片窄于 620px 时两行内容已占满，
+   再塞一句倒计时会把标题挤成省略号，那是拿主要信息换次要信息。 */
+.rem-rest {
+  display: none;
+  grid-column: 3;
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.rem-card:hover {
+  border-color: var(--line-strong);
+}
+/* 暂停 / 来源已关：整张卡降透明度，比在标题后面挂一个灰标签更省地方 */
+.rem-card[data-off="1"] {
+  opacity: 0.55;
+}
+/* 从时间轴跳过来时闪一下，否则滚动之后看不出是哪条 */
+.rem-card[data-flash="1"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft, rgba(200, 137, 42, 0.18));
+}
+
+.rem-when {
+  grid-column: 1;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+.rem-when small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.rem-main {
+  grid-column: 2;
+  min-width: 0;
+}
+/* 类型图标与标题同一行：图标在左、标题吃掉剩下的宽度。
+   图标不占勾选框那一格 —— 那一格是 44px 的"完成"热区，塞进去就是两个
+   完全不同的动作挤在一个点上。 */
+.rem-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.rem-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  /* 图标自带的白填在深色卡上比标题还亮，压一档让它退到文字后面：
+     这一列是"认得出来"，不是"看得见" */
+  opacity: 0.92;
+}
+.rem-head .rem-title {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+/* 抽屉里的清单选择：图标 18px（比列表小一档，右边还要塞下下拉框） */
+.rem-listpick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.rem-listpick .rem-mark {
+  width: 18px;
+  height: 18px;
+}
+.rem-listpick select {
+  flex: 1;
+  min-width: 0;
+}
+/* 图标选择器：一排小方格，选中态只换描边和淡底，不换图形本身。
+   ★ 不给每个图标单独配色：13 个色块摆一起会变成调色盘，
+     而这一排要传达的是"形状不同"，不是"颜色不同"。 */
+.rem-iconpick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rem-iconpick-b {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--text-2);
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+/* 自动档用虚线：它不是一个具体图标，是一条"按清单猜"的规则。
+   实线会让它看起来和旁边那些平级，而它其实是个兜底。 */
+.rem-iconpick-b[data-auto="1"] {
+  border-style: dashed;
+}
+.rem-iconpick-b[data-on="1"] {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}
+.rem-iconpick-b:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rem-iconpick-b {
+    transition: none;
+  }
+}
+/* 标题本身就是「改这条」的入口：它是全页最高频动作，藏在菜单里等于让人多点一次。
+   button 撑满整行是为了点击热区，不是视觉上要一块按钮。 */
+.rem-title {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.rem-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rem-meta {
+  margin: 2px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rem-meta b {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.rem-morebtn {
+  grid-column: 4;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: var(--radius-xs);
+  color: var(--text-3);
+  font-size: 15px;
+  line-height: 1;
+  letter-spacing: 1px;
+}
+.rem-morebtn:hover,
+.rem-morebtn[aria-expanded="true"] {
+  background: var(--step-2);
+  color: var(--text-1);
+}
+
+/* 点空白关菜单：用一层透明遮罩，省掉 document 级的 click 监听（少一个 effect） */
+.rem-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+.rem-menu {
+  position: absolute;
+  top: calc(100% - 2px);
+  right: 0;
+  z-index: 21;
+  min-width: 176px;
+  padding: var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-2);
+}
+.rem-menu button {
+  display: block;
+  width: 100%;
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-xs);
+  text-align: left;
+  font-size: var(--fs-md);
+  color: var(--text-1);
+}
+.rem-menu button:hover {
+  background: var(--step-2);
+}
+.rem-menu button[data-danger="1"] {
+  color: var(--red-ink);
+}
+.rem-menu p {
+  padding: var(--space-6) var(--space-10) var(--space-4);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rem-menu hr {
+  margin: var(--space-4) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- 图标 / 等级面板（卡片上就地改）----------
+   与「⋯」菜单同一套定位：贴在卡片下沿、右对齐、带一层透明遮罩。
+   ★ 图标一律不给独立配色（会变调色盘）；颜色留给下面的等级 ——
+     同一张面板里只能有一个地方用颜色说话。 */
+.rem-stylepop {
+  position: absolute;
+  top: calc(100% - 2px);
+  right: 0;
+  z-index: 21;
+  width: min(304px, calc(100vw - 28px));
+  padding: var(--space-10);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-2);
+}
+.rem-stylepop-hd {
+  margin: 0 0 var(--space-6);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rem-stylepop-hd + .rem-stylepop-hd,
+.rem-stylepop-levels {
+  margin-top: var(--space-10);
+}
+.rem-stylepop-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+.rem-iconbtn {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  color: var(--text-2);
+  transition: var(--t-color);
+}
+.rem-iconbtn:hover {
+  border-color: var(--line-strong);
+  background: var(--fill-2);
+}
+.rem-iconbtn[data-on="1"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.rem-iconbtn > svg {
+  width: 20px;
+  height: 20px;
+}
+/* 「自动」是一颗字按钮：它不是第 13 个图标，而是"不用选" */
+.rem-iconbtn-auto {
+  width: auto;
+  padding: 0 var(--space-10);
+  font-size: var(--fs-xs);
+}
+.rem-stylepop-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+.rem-levelbtn {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: var(--space-6);
+  padding: 0 var(--space-10);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-md);
+  color: var(--text-2);
+  transition: var(--t-color);
+}
+.rem-levelbtn > i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+.rem-levelbtn[data-level="1"] > i {
+  background: var(--info);
+}
+.rem-levelbtn[data-level="2"] > i {
+  background: var(--accent);
+}
+.rem-levelbtn[data-level="3"] > i {
+  background: var(--red);
+}
+.rem-levelbtn[data-on="1"] {
+  border-color: var(--line-strong);
+  background: var(--step-2);
+  color: var(--text-1);
+}
+
+/* ---------- 一天的进度带 ----------
+   一条有厚度的带子，从上往下三层：事件（实心墨点）／带子本体（已过金染 + 静默斜纹 +
+   小时刻度）／刻度数字。上一版是一条 1px 细线加几个 7px 空心圆，970px 宽的卡里
+   那 66px 高的空间除了一根线什么都没说。
+   高度账：胶囊 0–18 / 游标 22–52 / 带子 30–52 / 刻度数字 55–69 / 容器 70。 */
+/* 轴卡的内边距比通用 .card-pad（16px）紧一档：这张卡里只有「胶囊 / 带子 / 数字」
+   三层，用通行的 16px 会让它比下面两张提醒卡加起来还高 —— 全页最大的白装最细的内容 */
+.rem-axiscard {
+  /* 与快速添加之间留一口气。写在 CSS 里而不是 JSX 的 mt-4：
+     轴卡的类名是测试契约的一部分（`card rem-axiscard` 两个类，不加尾巴）。 */
+  margin-top: var(--space-16);
+  padding: 8px 18px 6px;
+}
+.rem-tape {
+  position: relative;
+  height: 60px;
+  margin-top: var(--space-8);
+}
+/* 带子本体：一整块「挖进纸里的面」，不是一条线。
+   三层叠出来的凹槽：① 一圈 1px 暗边给出轮廓 ② 上缘 2px 内阴影压在顶上
+   ③ 下缘 1px 纸色高光当「唇」—— 挖出来的槽上暗下亮，贴上去的条没有这个关系。
+   底色在 step-0 上再压一层 6% 的暖墨平涂（不是渐变，渐变在 22px 里会分出色带），
+   和卡片拉开一档明度：实测 1x 下原来只差 16/255，眯眼就散成一条淡带。 */
+.rem-tape-body {
+  position: absolute;
+  top: 22px;
+  right: 0;
+  left: 0;
+  height: 22px;
+  overflow: hidden;
+  border-radius: var(--r-ctl);
+  background-color: var(--step-0);
+  background-image: linear-gradient(rgba(61, 47, 26, 0.06), rgba(61, 47, 26, 0.06));
+  box-shadow:
+    inset 0 0 0 1px rgba(61, 47, 26, 0.1),
+    inset 0 2px 5px rgba(61, 47, 26, 0.2),
+    inset 0 -1px 0 rgba(255, 253, 246, 0.85),
+    0 1px 0 rgba(255, 253, 246, 0.85);
+}
+/* 这里**故意没有**「已过一段从左端起染」的填充。
+   试过两版：淡金渐染、加一条贴底的水位线 —— 两条都被读成媒体播放器的已播放进度条，
+   因为它的形状就是「从最左端开始填、推进端正好是游标」。而这条轴要回答的是
+   「今天几点有事」，不是「今天过去了多少」（后者由游标上的时间胶囊回答）。
+   去掉这层之后，眼睛第一眼落在事件点上，整条带子回到「一天的刻度尺」。 */
+/* 小时刻度做成尺子，三档各占一个重量：
+     斜纹 0.13（最轻） < 整点短划 0.3（能数出来） < 6 小时线 0.42 + 1.5px（明显更重）
+   上一版三档都在 0.2 上下、同为 1px，只有高度差 —— 1x 下读成带子下缘的一点灰噪，
+   尺子的层级根本不存在。24 道都贯穿又不行：18px 高的带子里会变成条形码。 */
+.rem-tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 7px;
+  background: rgba(61, 47, 26, 0.34);
+}
+.rem-tick[data-major="1"] {
+  top: 0;
+  width: 1.5px;
+  height: 100%;
+  background: rgba(61, 47, 26, 0.42);
+}
+/* 落在静默段里的刻度要压到几乎看不见。
+   整点线是贯穿整条带子的，它压过斜纹时会被读成「轴在这里断了一截」——
+   上一轮评审说的就是这条。压淡之后静默段读起来是一整片连续的面，
+   刻度只是隐约可见的参考，不再是把带子切开的一道口子。 */
+.rem-tick[data-quiet="1"] {
+  background: rgba(61, 47, 26, 0.11);
+}
+/* 静默时段：斜纹。「这一段到点也不响」是这个产品独有的一条信息，值得占一层。
+   两侧各一道 1px 边线：只有斜纹时它读作「一片脏纹理」，有起止才读作「这个区间」。
+   斜纹本身退到三档里最轻的一档（0.13）—— 它占了 28% 的宽度和 100% 的高度，
+   面积本来就大，alpha 再高就会抢在事件点前面 */
+.rem-tape-quiet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-right: 1px solid rgba(61, 47, 26, 0.24);
+  border-left: 1px solid rgba(61, 47, 26, 0.24);
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(61, 47, 26, 0.1) 0 1.5px,
+    transparent 1.5px 7px
+  );
+}
+/* 刻度数字：只标 0/6/12/18/24。12px 是全站最小的一档，再小就不该出现在轴上 */
+.rem-tape-hours {
+  position: absolute;
+  top: 46px;
+  right: 0;
+  left: 0;
+  height: 14px;
+  font-family: var(--font-serif);
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.rem-tape-hours span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.rem-tape-hours span:first-child {
+  transform: none;
+}
+.rem-tape-hours span:last-child {
+  transform: translateX(-100%);
+}
+
+/* 静默图例：斜纹样张 + 起止时间。
+   没有这一行，斜纹就只是一块来路不明的底纹 —— 上一轮评审的原话。
+   字号用全站最小的一档：它是注解，不是信息主体，不该和 0/6/12/18/24 抢注意力。
+   放在 `.rem-tape` 外面（`rem-tape` 的 60px 高度是量过的契约），
+   所以这里是正常流里的块，不是绝对定位。 */
+.rem-tape-wrap {
+  position: relative;
+}
+.rem-tape-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  margin: var(--space-4) 0 0;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+/* 样张：从带子上"抠下来的那一小块"—— 同底色、同角度、同比它粗一档的线。
+   16×10 那版实测两种主题下都读不出是斜纹（截图放大才看出来），
+   因为 1.5px 的线在 7px 间距里缩到 2/3 就糊成灰底了。 */
+.rem-legend-hatch {
+  flex-shrink: 0;
+  width: 20px;
+  height: 12px;
+  border: 1px solid rgba(61, 47, 26, 0.18);
+  border-radius: var(--r-ctl);
+  background-color: var(--step-0);
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(61, 47, 26, 0.22) 0 2px,
+    transparent 2px 6px
+  );
+}
+/* 深色下斜纹要换黑：暖墨 alpha 在近黑上差不到 1/255，等于没画（时间轴踩过这个坑） */
+.dark .rem-legend-hatch {
+  border-color: rgba(255, 255, 255, 0.14);
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(0, 0, 0, 0.62) 0 2px,
+    transparent 2px 6px
+  );
+}
+.rem-tape-legend .rem-legend-more {
+  display: none;
+}
+@media (min-width: 640px) {
+  .rem-tape-legend .rem-legend-more {
+    display: inline;
+  }
+}
+
+/* 齿孔：每条提醒一枚，骑在带子上。齿孔只给「今天还没到点」的那几条 ——
+   早于此刻的提醒被服务端推到明天、归进「本周」，不会出现在这条轴上 */
+.rem-ev {
+  position: absolute;
+  top: 30px;
+  z-index: 2;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+/* 实心墨点，不是空心圈 —— 这条轴上「今天有几件事」是主角，「过去多少」是背景。
+   空心圈只有 1px 的环，视觉重量比它身后的金染还低，那是上一版的问题所在。
+   --ink 在浅色下是墨、深色下是米白，一套值两套主题都成立 */
+.rem-ev i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2.5px var(--card-bg);
+  transition:
+    width 0.12s ease,
+    height 0.12s ease,
+    background-color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+/* 轴上的两种形状：待办 = 圆点（可以勾掉），联动提醒 = 菱形（只能推迟）。
+   同一条轴上混着两类对象，形状是唯一能一眼分清的信号；
+   0.82 的缩放是为了让菱形的对角线（×1.41）和圆点直径看起来一样重。 */
+.rem-ev[data-kind="event"] i {
+  border-radius: var(--r-pill);
+  transform: rotate(45deg) scale(0.82);
+}
+
+/* 已经过去的时刻：仍然实心，但退到 40%。不改成空心圈 ——
+   空心是"待办未完成"在别处的语汇（卡片左侧那个 ○），搬到轴上会混淆；
+   而且全空心的轴正是上一版被判"视觉重量太低"的原因。
+   现在"深 = 还没到、淡 = 已经过去"，同一套墨色，只有一个维度在变。 */
+.rem-ev[data-past="1"] i {
+  opacity: 0.4;
+}
+
+/* 同一分钟并了多条：外面再套一圈。
+   不然"这一枚代表 3 条"和"这一枚代表 1 条"长得一模一样，
+   只有悬停才看得出「+2」—— 而悬停是手机上没有的动作。 */
+.rem-ev[data-many="1"] i {
+  box-shadow:
+    0 0 0 2px var(--card-bg),
+    0 0 0 3.5px var(--ink);
+}
+.rem-ev[data-many="1"][data-past="1"] i {
+  box-shadow:
+    0 0 0 2px var(--card-bg),
+    0 0 0 3.5px var(--ink);
+  opacity: 0.4;
+}
+
+/* 悬停只放大、不换色：金是全轴「现在」的专用语汇，用在悬停上会把「金=此刻」稀释掉 */
+.rem-ev:hover i {
+  width: 13px;
+  height: 13px;
+}
+.rem-ev:focus-visible {
+  outline: none;
+}
+.rem-ev:focus-visible i {
+  width: 13px;
+  height: 13px;
+  box-shadow:
+    0 0 0 2.5px var(--card-bg),
+    0 0 0 4.5px var(--accent);
+}
+/* 悬停才浮出「12:30 · 午休」。常驻标签在 40px 一个刻度的密度下必然连成 `10:2712:30` */
+.rem-ev b {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-8);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--text-1);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 2px);
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+  pointer-events: none;
+}
+/* 气泡底下一个指向激活点的小三角 —— 没有它，密集段里不知道这块字属于哪一枚。
+   第一版用 border-top 画实心三角、颜色取卡片纸色，压在同一张纸上等于没画；
+   改成 45° 的小方块：只有朝外的两条边描线，和气泡自身的描边接成一体 */
+.rem-ev b::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -5px;
+  margin-left: -4px;
+  border-right: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--card-bg);
+  transform: rotate(45deg);
+  content: "";
+}
+
+/* 悬停某一条时让出「现在」的胶囊：两者并排同高时会连成
+   「12:51 15:00 专注 25 分钟」一串，读起来像同一句话。
+   只在悬停期间让步，鼠标离开立刻回来 —— 用的是 :has，浏览器不支持就退化成两个都在（不至于坏） */
+.rem-tape:has(.rem-ev:hover) .rem-now {
+  opacity: 0;
+}
+/* 提示块要压过游标线，否则金线会从字中间穿过去 */
+.rem-ev:hover,
+.rem-ev:focus-visible {
+  z-index: 5;
+}
+.rem-ev:hover b,
+.rem-ev:focus-visible b {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.rem-ev b em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+/* 深色下气泡的底色和带子同属一个明度阶梯，那道描边是它唯一的边界 */
+.dark .rem-ev b {
+  border-color: var(--line-strong);
+  background: var(--step-2);
+}
+.dark .rem-ev b::after {
+  border-top-color: var(--step-2);
+}
+.rem-ev-title {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rem-ev-more {
+  color: var(--text-3);
+}
+/* 气泡里的「还有 1 小时 20 分 / 已过 40 分钟」。
+   齿孔只有 11px 放不下字，但这句是扫轴时最想知道的东西，所以挂在悬停气泡里。 */
+.rem-ev-delta {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 现在：一条 1.5px 金线穿过带子，顶上一个时间胶囊。全轴只有它是实心浮起来的 */
+/* 游标只画在带子那 22px 里（22–44），不再往上探 8px —— 那截金色小棍悬在带子上方，
+   和胶囊之间又空着，读起来像两根东西。现在胶囊 → 三角 → 带子里的线是一条连续的指针。
+   z-index 压到事件点（2）之下：14:47 和 15:00 只差 13 分钟（8.7px），金线原来从圆点
+   旁边擦过去，两者会连成一个形。压在下面之后，线读成「从圆点背后穿过去」。 */
+.rem-now {
+  position: absolute;
+  top: 22px;
+  bottom: 16px;
+  z-index: 1;
+  width: 1.5px;
+  background: var(--accent);
+  transform: translateX(-50%);
+}
+.rem-now::after {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  border-top: 5px solid var(--accent);
+  border-right: 4px solid transparent;
+  border-left: 4px solid transparent;
+  content: "";
+  transform: translateX(-50%);
+}
+.rem-now b {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  padding: 0 var(--space-6);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-xs);
+  background: var(--ink);
+  box-shadow: var(--shadow-1);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.35;
+  transition: opacity 0.12s ease;
+  color: var(--card-bg);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+/* 深色：内阴影压在深纸上只剩「更黑」，底下那道纸色高光却会变成一条刺眼的白边；
+   斜纹的暖墨 alpha 在 #1A1610 上等于没画，得翻成米白 */
+/* 深色下带子不能比卡片更暗：卡片已经是 L*13.7，再往下压到 L*7.5 只差 6 个明度，
+   在近黑的底色上等于没画（实拍里右半截完全融进卡片）。所以深色这里翻个方向：
+   带子比卡片**亮一档**，靠顶部那道更重的黑内阴影维持「挖进去」。
+   受光关系必须和浅色一致 —— 上暗、下亮。上一版给整圈加了 1px 米白边框，
+   结果顶边（57）比基底（50）还亮，深色里这块读成了「发光的凸条」，和浅色正相反。
+   现在去掉那圈边框，只留底部一道「唇」：两个主题的凹凸方向就此对齐。 */
+.dark .rem-tape-body {
+  background: rgba(237, 224, 196, 0.07);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.6),
+    inset 0 -1px 0 rgba(237, 224, 196, 0.18),
+    0 1px 0 rgba(255, 253, 246, 0.04);
+}
+/* 深色下斜纹也要是「更暗」的那种线（和浅色同一个语义）。暖墨 alpha 在近黑上等于
+   没画，所以换成黑色；区界的两道边线则翻成米白 —— 边线是「边界」，不和纹理抢 */
+.dark .rem-tape-quiet {
+  border-color: rgba(237, 224, 196, 0.22);
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(0, 0, 0, 0.28) 0 1.5px,
+    transparent 1.5px 6px
+  );
+}
+/* 深色下刻度数字用次级正文色：--text-3(#A08B66) 在衬线笔画下掉到 4.8:1，
+   缩到 480px 就只剩几条金线，24 小时的骨架就没了 */
+.dark .rem-tape-hours {
+  color: var(--text-2);
+}
+/* 刻度线是暖墨 alpha，在 #1A1610 上等于没画 —— 深色下必须翻成米白，
+   否则 6 小时那四道分隔线整条消失，带子只剩一片黑 */
+.dark .rem-tick {
+  background: rgba(237, 224, 196, 0.22);
+}
+.dark .rem-tick[data-major="1"] {
+  background: rgba(237, 224, 196, 0.34);
+}
+.dark .rem-tape-quiet {
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(237, 224, 196, 0.09) 0 1.5px,
+    transparent 1.5px 7px
+  );
+}
+
+/* ---------- 推送健康条 ----------
+   只在「这台设备收不到」时出现（推送正常时整块不在 DOM）。
+   左侧一道 3px 警告色比整条刷黄克制：它是一条提示，不是一个警报。 */
+.rem-health {
+  display: flex;
+  align-items: flex-start;
+  /* 2026-11-13：允许折行。390 宽下这一行是「图标 + 三行字 + 去设置」，
+     按钮原来可以被压到 40px 宽，"去设置"被拆成"去设 / 置"两行。 */
+  flex-wrap: wrap;
+  gap: var(--space-10);
+  margin-bottom: var(--space-12);
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--warning-ink);
+  border-radius: var(--radius-sm);
+  background: var(--fill-3);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+/* 文字块自己收缩换行，别把按钮挤变形 */
+.rem-health > div {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+/* 按钮不参与收缩：三个字的动作标签被拆行比"没地方放"更糟 */
+.rem-health > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.rem-health > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--warning-ink);
+}
+.rem-health b {
+  display: block;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.rem-health span {
+  display: block;
+  margin-top: 2px;
+}
+.rem-health > a {
+  flex: 0 0 auto;
+  align-self: center;
+  white-space: nowrap;
+}
+
+/* ---------- 范围 tab（今天 / 接下来 / 全部 / 已完成）----------
+   计数跟在文字后面只是 12px 灰字，不用徽章底：四个 tab 各挂一个色块，
+   整行会变成四个互不相干的胶囊。 */
+.rem-tabs {
+  display: flex;
+  gap: var(--space-4);
+  margin-bottom: var(--space-12);
+  padding-bottom: 2px;
+  overflow-x: auto;
+}
+.rem-tabs button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: 44px;
+  padding: 0 var(--space-12);
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: transparent;
+  font-size: var(--fs-md);
+  color: var(--text-2);
+  transition: var(--t-color);
+}
+.rem-tabs button:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+/* 选中的 tab 用极淡金底 + 金描边：金色只标「你现在在看这里」 */
+.rem-tabs button[aria-pressed="true"] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.rem-tabcount {
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.rem-tabs button[aria-pressed="true"] .rem-tabcount {
+  /* 2026-11-13：跟着退回次级。选中态已经由 tab 的淡金底 + 金描边表达了，
+     计数再金一次就是同一个意思说两遍。 */
+  color: var(--text-2);
+}
+
+/* ---------- 下一件 ----------
+   整页唯一的焦点块：左边一道 3px 金线 + 20px 衬线时刻，扫一眼就知道「现在最该看它」。
+   没有候选时整块不渲染（页面里由 nextUp 判空），不留空 hero。 */
+.rem-next {
+  margin-bottom: var(--space-12);
+  padding: var(--space-14) var(--space-16);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-1);
+}
+.rem-next-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.rem-next-when {
+  font-family: var(--font-serif);
+  font-size: var(--fs-title);
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.rem-next-rest {
+  font-size: var(--fs-xs);
+  /* ★ 2026-11-13：默认改成次级文字，只有「30 分钟内」才转金（data-soon）。
+     原来它一直是 --accent-ink，于是"还有 9 小时 16 分"这种远字号也占着金色，
+     和「当前选中」「主操作」抢同一个强调位。远的时候它只是元信息，
+     近了才值得拉响 —— 这也是这张卡唯一的动态强调。 */
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+/* 半小时以内：这是全页唯一"会变"的强调，转金才有意义 */
+.rem-next-rest[data-soon="1"] {
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+.rem-next-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin: var(--space-6) 0 0;
+  font-size: var(--fs-xl);
+  font-weight: 500;
+  line-height: var(--lh-tight);
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+/* hero 卡只有一张，图标可以给到 26 —— 与 fs-xl 的标题同高，看着像"这条的封面" */
+.rem-next-mark {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+.rem-next-title > span:last-child {
+  min-width: 0;
+}
+.rem-next-meta {
+  margin: 2px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rem-next-acts {
+  display: flex;
+  gap: var(--space-8);
+  margin-top: var(--space-10);
+}
+.rem-next-acts .btn-import {
+  min-height: 44px;
+  padding: 0 var(--space-16);
+}
+/* 卡内的主操作：与 .btn-new 同一种实心墨底，只是小一号 ——
+   页头的新建按钮是整页主操作，这里是「这张卡上最该点的那一下」。 */
+.rem-next-main {
+  min-height: 44px;
+  padding: 0 var(--space-20);
+  border-radius: var(--radius-sm);
+  background: var(--solid);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--solid-text);
+  box-shadow: var(--shadow-1);
+  transition: var(--t-color);
+}
+.rem-next-main:hover {
+  background: var(--accent);
+}
+
+/* ---------- 页头的两个新建入口（2026-11-17） ----------
+
+   待办与提醒是同一层的两种东西：一个勾得掉、一个只是到点响一声。
+   以前只有「+ 新建」一个按钮（建待办），提醒的入口是列表最底下一行灰字
+   （「只要到时间提醒，不用勾完成？」）—— 用户既不知道那行能点，也不知道
+   这页还能建提醒。现在两个入口并排：同高、同宽节奏、同图标位，
+   只靠「＋ / 铃」和标签区分，谁也不比谁低一级。
+
+   ★ 标签两套：宽屏「新建待办 / 新建提醒」，≤900 只留「待办 / 提醒」。
+     390 下页头一行要同时放下标题、列表/设置、两个按钮，四个字会把它挤成两行。 */
+.rem-head-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  /* ★ 不参与挤压：320 宽时「标题 + 列表/设置 + 两个新建」放不下，
+     默认行为是把每个 flex 子项都压一点 —— 结果 seg 被压到 46px，
+     两个按钮各占一行，「列表」和「设置」竖着叠成 90 高（真踩过）。
+     这里让整块操作区宁可换到第二行，也不许内部变形。 */
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.rem-head-acts .seg,
+.rem-new {
+  flex: none;
+}
+/* 两颗新建按钮成对换行（320 宽时才有机会用到） */
+.rem-new-pair {
+  display: flex;
+  gap: var(--space-8);
+  flex: none;
+}
+.rem-new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 34px;
+  padding: 0 var(--space-14);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctl);
+  background: var(--card-bg);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.rem-new svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-ink);
+}
+.rem-new:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.rem-new:active {
+  background: var(--fill-3);
+}
+.rem-new-short {
+  display: none;
+}
+@media (max-width: 900px) {
+  /* 36 高：贴边只剩纵向余量，横向已经排满；热区由 touch.css 的伪元素补到 44 */
+  .rem-new {
+    height: 36px;
+    padding: 0 var(--space-12);
+  }
+}
+/* ★ 短标签只留给 ≤375 的手机（2026-11-17 实测四档后定的）。
+   390 这一档放全称「新建待办 / 新建提醒」**不多占一行**（页头 104.2，
+   和短标签时一模一样）；360 会多占一行（104→148）；430 从一行变两行。
+   取舍：承认在 430 上多一行，换 390/412 这些主流宽度上「这是一颗新建按钮」
+   说得清清楚楚 —— 用户上一版的原话就是"不知道哪里能新建"。
+   375 以下（320/360）四个字会把操作区挤到第三行，且两颗按钮会拆开，才退回二字。 */
+@media (max-width: 375px) {
+  .rem-new-full {
+    display: none;
+  }
+  .rem-new-short {
+    display: inline;
+  }
+}
+
+/* ---------- 快速添加 ---------- */
+.rem-quick {
+  margin-bottom: var(--space-12);
+}
+.rem-quick form {
+  display: flex;
+  gap: var(--space-8);
+}
+.rem-quick .input {
+  flex: 1;
+  min-width: 0;
+}
+.rem-quick .btn-import {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 var(--space-14);
+}
+/* 第三批把添加入口合并成一条，放在列表上方。原来它长在列表最底下，
+   空列表时那句官方文案还写着"在下面一行直接写" —— 而"下面"在屏幕外。 */
+.rem-quick--top {
+  margin-top: var(--space-16);
+  margin-bottom: var(--space-12);
+}
+/* 「整理」是次按钮：和「添加」同款描边，但更窄，靠图标区分功能。
+   不另造一种颜色 —— 同一条里两个按钮，谁更常用应该由位置和宽度说，
+   不该由第三种颜色说。 */
+.rem-quick-ai {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 44px;
+  padding: 0 var(--space-12);
+}
+.rem-quick-spark {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-ink);
+}
+/* 窄屏把两个按钮的内边距收窄，把宽度还给输入框 ——
+   输入框才是这里唯一写字的地方。 */
+@media (max-width: 420px) {
+  .rem-quick form {
+    gap: var(--space-6);
+  }
+  .rem-quick .btn-import {
+    padding: 0 var(--space-10);
+  }
+}
+/* 「要提前提醒吗」三选一。这是**建议**不是表单：不选就等于不提醒，
+   所以它用一条淡底横条，而不是再弹一层。 */
+.rem-quickchip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+  margin-top: var(--space-8);
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-sm);
+  background: var(--fill-3);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.rem-quickchip button {
+  min-height: 44px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-md);
+  color: var(--ink);
+  transition: var(--t-color);
+}
+.rem-quickchip button:hover {
+  background: var(--fill-2);
+}
+
+/* ---------- 待办行 ----------
+   与提醒卡共用 .rem-card 的骨架（同底色 / 同圆角 / 同 hover），
+   只在最左多一格 checkbox —— 「有没有完成态」是两类对象的唯一硬差别。
+
+   ★ 必须**逐个重新指定 grid-column**：.rem-when / .rem-main / .rem-morebtn
+     在基础布局里写死了 1 / 2 / 4（第 1 列本来放时间）。待办在最前面插了
+     checkbox，只改 grid-template-columns 不够——自动排布会让主内容掉进
+     44px 那一列，标题被截成「背 4…」，行高还被撑到 120px。 */
+.rem-task {
+  /* 第 2 列**保持 44 不动**：时间列现在要写「08:00 提醒」，靠在这一列里换行
+     放下，不去挤标题 —— 390 下标题本来只剩 5~6 个字，再让 20px 就变成
+     「早上…」三个字（2026-11-17 实测）。 */
+  grid-template-columns: 44px 44px minmax(0, 1fr) 26px;
+}
+.rem-task .rem-check {
+  grid-column: 1;
+}
+.rem-task .rem-when {
+  grid-column: 2;
+}
+.rem-task .rem-main {
+  grid-column: 3;
+}
+.rem-task .rem-morebtn {
+  grid-column: 4;
+}
+/* 颜色只表达紧急程度（设计规范：不做来源配色）。四档里 **0 普通不着色** ——
+   一旦普通也上色，四档就变成四种标签，满屏彩条反而看不出哪条真的急。
+   取色：日常=信息蓝 / 重要=主金 / 紧急=语义红，全是既有 token，
+   深色主题跟着 tokens 一起变，不在这里写死色值。 */
+.rem-task[data-priority="1"] {
+  border-left: 3px solid var(--info);
+}
+.rem-task[data-priority="2"] {
+  border-left: 3px solid var(--accent);
+}
+.rem-task[data-priority="3"] {
+  border-left: 3px solid var(--red);
+}
+
+/* 等级标记：标题右侧的「圆点 + 文字」，既是展示也是入口。
+   ★ 为什么不能只靠左边那条色条：2px 宽在 390px 的手机上几乎看不见，
+     全列表扫过去仍然是一片同色卡片，用户会直接得出「没有等级功能」。
+     所以等级必须有一处**读得出来**的落点，而且未设等级时也占位（灰字「普通」）——
+     不留白，用户才知道这个维度存在、并且点得开。
+   ★ 圆点用 currentColor：一个变量同时决定点色和字色，不再维护两套映射。 */
+.rem-pritag {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text-3);
+  transition: var(--t-color);
+}
+/* 24px 高的胶囊在手机上按不准：伪元素把热区往外扩到约 44px 高，
+   不参与布局，所以标题的宽度一分都不会少。 */
+.rem-pritag::after {
+  content: "";
+  position: absolute;
+  inset: -10px -6px;
+}
+.rem-pritag > i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.rem-pritag[data-p="1"] {
+  /* ★ 2026-11-13 修的是**用错令牌**，不是色值：--info 是"当底色用"的深蓝
+     （tokens.css 注释写着"白字 7.17:1"），直接拿来当 12px 文字压在 --fill-3 上
+     只有 3.1:1，低于 AA 的 4.5。同一套分工里 --red / --red-ink 是分开的，
+     蓝色这一组漏了 —— 文字该用 --info-ink。 */
+  color: var(--info-ink);
+  background: var(--fill-3);
+}
+.rem-pritag[data-p="2"] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.rem-pritag[data-p="3"] {
+  color: var(--red-ink);
+  background: var(--fill-2);
+  font-weight: 600;
+}
+.rem-pritag:hover:not([data-static="1"]):not(:disabled) {
+  background: var(--fill-2);
+}
+.rem-pritag[data-open="1"] {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+.rem-pritag[data-static="1"],
+.rem-pritag:disabled {
+  cursor: default;
+}
+.rem-pritag:disabled::after {
+  content: none;
+}
+
+/* 勾完之后这张卡**留在原地**：划一道线、淡下去，等用户决定删不删。
+   上一版是直接从列表里删掉，于是「做完了」这件事在界面上没有发生过。 */
+.rem-task[data-done="1"] {
+  opacity: 0.68;
+}
+.rem-task[data-done="1"] .rem-title {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: var(--text-3);
+  color: var(--text-3);
+}
+.rem-task[data-done="1"] .rem-when {
+  color: var(--text-3);
+}
+
+/* 卡片上的图标从装饰升级成按钮：点它换图标 / 改等级。
+   视觉仍是 20px，热区撑到 44 高；宽度只给 34 —— 再宽就会把标题挤走，
+   而标题才是这一行的主角。 */
+.rem-markbtn {
+  flex: none;
+  display: grid;
+  width: 34px;
+  height: 44px;
+  margin-left: -7px;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  transition: var(--t-color);
+}
+.rem-markbtn:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+.rem-markbtn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.rem-markbtn > svg {
+  width: 20px;
+  height: 20px;
+  opacity: 0.92;
+}
+
+/* 已完成卡片上的「删除」：勾完之后唯一的下一步，不再收进 ⋯ 菜单 */
+.rem-donebtn {
+  display: grid;
+  width: 34px;
+  height: 44px;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-3);
+  transition: var(--t-color);
+}
+.rem-donebtn:hover {
+  background: var(--fill-2);
+  color: var(--red-ink);
+}
+.rem-check {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--card-bg);
+}
+/* 视觉 18px、热区 44px：手机上点不中就是点不中，没有 hover 可以补救 */
+.rem-check > span {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--card-bg);
+  transition: var(--t-color);
+}
+.rem-check:hover > span {
+  border-color: var(--ink);
+}
+.rem-check[aria-checked="true"] > span {
+  border-color: var(--success);
+  background: var(--success);
+}
+.rem-check:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+/* 「⋯」视觉 26px，热区 44px（规范 §5.3 允许视觉小、热区大） */
+.rem-morebtn {
+  position: relative;
+}
+.rem-morebtn::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+/* 标题是最高频入口，但它只有 20px 高：用伪元素把热区补到 44，
+   而不是把行高撑开 —— 12 条列表里每条多 12px 就是 144px。 */
+.rem-title {
+  position: relative;
+}
+.rem-title::after {
+  content: "";
+  position: absolute;
+  inset: -12px 0 -6px;
+}
+
+/* 今天响没响 / 为什么没响。正常「待响」不挂标签，只有异常才出现 ——
+   每行都顶一个状态，标签本身就变成了噪音。 */
+.rem-state {
+  color: var(--text-3);
+}
+.rem-state[data-tone="warn"] {
+  color: var(--warning-ink);
+}
+/* 「不提醒」本身是个按钮：点它进抽屉设提醒。
+   视觉上做成"看起来能点"的文字（下划线 + 热区），但不能像链接那样蓝 ——
+   这一行里它首先是状态，其次才是入口。热区靠伪元素往上下扩，
+   meta 行只有 12px 高，真按在字上是按不准的。 */
+.rem-state-btn {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.rem-state-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+.rem-state-btn:hover {
+  color: var(--accent-ink);
+}
+
+/* ---------- 分组小标题 ---------- */
+.rem-grouphead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-bottom: var(--space-8);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.rem-grouphead > span {
+  font-weight: 400;
+  color: var(--text-3);
+}
+.rem-groupmore {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 var(--space-8);
+  font-size: var(--fs-xs);
+  /* 2026-11-13：由 --accent-ink 改成 --text-2。它是"换个视图看"的次入口，
+     不是选中也不是主操作；金色留给 tab 的当前选中，它一黄就把选中态盖住了。 */
+  color: var(--text-2);
+}
+.rem-groupmore:hover {
+  text-decoration: underline;
+}
+
+/* ---------- 两个区：待办 / 提醒 ----------
+   以前是「今天 · 待办」「今天 · 定时提醒」混排，空的那一组直接不渲染；
+   用户在「今天」看到一片空白，只能切到「全部」才确认自己的待办还在。
+   现在两个区**永远都在**（0 条也有一行说明），标题上带一个颜色小方块，
+   让「这一屏有两大类东西」一眼可见 —— 颜色只做区分，不做第二套语义。 */
+.rem-sect {
+  margin-top: var(--space-16);
+}
+.rem-sect-hd {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  margin-bottom: var(--space-8);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--line);
+}
+.rem-sect-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--text-1);
+}
+.rem-sect-title::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+}
+.rem-sect[data-kind="rem"] .rem-sect-title::before {
+  background: var(--info);
+  border-radius: 50%;
+}
+.rem-sect-n {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rem-sect-empty {
+  padding: var(--space-10) 0 var(--space-4);
+  font-size: var(--fs-md);
+  color: var(--text-3);
+}
+.rem-sect-empty p {
+  margin: 0;
+}
+.rem-sect-hint {
+  margin-top: var(--space-10) !important;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rem-sect-hint + div {
+  margin-top: var(--space-6);
+}
+/* 区内分段：比区标题小一档，且不画分隔线 —— 两层线会显得页面碎 */
+.rem-sub + .rem-sub {
+  margin-top: var(--space-12);
+}
+.rem-subhd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin: 0 0 var(--space-6);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.rem-subhd > span {
+  font-weight: 400;
+}
+
+/* 轴卡上那行字：只说「这是今天」+「有几个时间点」，
+   不再重复 tab 名 —— 轴不随 tab 变，跟着 tab 命名会误导。 */
+.rem-axis-hd {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rem-axis-hd b {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+/* ---------- 倒计时（task.due_at 的视图，不是第二套数据）----------
+   一列「还剩几天 / 标题 / 日期」，靠 1px 分隔线连成一块，
+   不要每行一张卡片 —— 那会变成和待办列表抢注意力的第二份清单。 */
+.rem-count {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+}
+.rem-count-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-10);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-8) var(--space-12);
+  border-top: 1px solid var(--line);
+  text-align: left;
+  transition: var(--t-color);
+}
+.rem-count-row:first-child {
+  border-top: 0;
+}
+.rem-count-row:hover {
+  background: var(--fill-3);
+}
+.rem-count-row b {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  /* 2026-11-13：由 --accent-ink 改成 --text-2。这里一行有 3–5 条倒计时，
+     每行的天数都金一次，一列下去就是一条金带 —— 那列数字是**数据**，
+     不是"选中"。越近越急这件事由排序本身表达（按 due 升序）。 */
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.rem-count-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-md);
+  color: var(--text-1);
+}
+.rem-count-date {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 抽屉里的「最近送达」 ----------
+   这一块是整个页面最能建立信任的地方：用户不需要理解 cron，
+   只需要知道「为什么没响」。所以异常那几行要带原因，不是只标红。 */
+.rem-fires {
+  margin-top: var(--space-4);
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--line);
+}
+.rem-fires summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.rem-fires ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rem-fires li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: var(--space-8);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.rem-fires li:first-child {
+  border-top: 0;
+}
+.rem-fire-time {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.rem-fires li[data-tone="ok"] .rem-fire-text {
+  color: var(--success-ink);
+}
+.rem-fires li[data-tone="warn"] .rem-fire-text {
+  color: var(--warning-ink);
+}
+.rem-fire-empty {
+  margin: var(--space-6) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* ---------- 抽屉里的两个时间块（截止 / 提醒）----------
+   两块各自带边框，中间那句「只设截止时间不会响」写在**提醒块**里：
+   它解释的是「为什么这里没开」，不是一句通用提示。 */
+.rem-timeblock {
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.rem-remindhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.rem-remindhead .rem-step {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.rem-noSound {
+  margin: var(--space-8) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--warning-ink);
+}
+.rem-clear {
+  min-height: 44px;
+  margin-top: var(--space-4);
+  padding: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rem-clear:hover {
+  color: var(--red-ink);
+  text-decoration: underline;
+}
+/* 循环待办（提醒并入待办）：截止块底部的「重复」选择 */
+.rem-recurrence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin-top: var(--space-10);
+}
+.rem-recurrence .f {
+  display: block;
+}
+
+/* ---------- 删除确认 ---------- */
+.rem-confirm {
+  width: 100%;
+  max-width: 380px;
+  padding: var(--space-20);
+}
+.rem-confirm h3 {
+  font-family: var(--font-serif);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+.rem-confirm p {
+  margin-top: var(--space-8);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+}
+.rem-confirm-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-8);
+  margin-top: var(--space-16);
+}
+.rem-confirm-acts .btn-import {
+  min-height: 44px;
+  padding: 0 var(--space-16);
+}
+/* 危险操作只用红描边 + 红字：红底白字在深色主题下会掉到 2.9:1 */
+.rem-danger {
+  min-height: 44px;
+  padding: 0 var(--space-20);
+  border: 1px solid var(--red);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-md);
+  color: var(--red-ink);
+  transition: var(--t-color);
+}
+.rem-danger:hover {
+  background: var(--fill-1);
+}
+.rem-danger:disabled {
+  opacity: 0.5;
+}
+
+/* 原来这里还有一条 .rem-footlink（列表底部那行「只要到时间提醒…」的灰字链接）。
+   2026-11-17 那行整块删了，样式一并删掉 —— 留着一个没有对象的类，
+   下次有人看到会以为它还挂在某处。 */
+.rem-emptyline {
+  padding: var(--space-16) 0;
+  text-align: center;
+  font-size: var(--fs-md);
+  color: var(--text-3);
+}
+
+/* ---------- 抽屉 ---------- */
+/* 分组小标题：告诉用户「这一段在问什么」，比把 5 个字段平铺更像在填一张表 */
+.rem-step {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-6);
+  margin-bottom: var(--space-8);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-1);
+}
+.rem-step i {
+  font-style: normal;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--text-3);
+}
+/* 来源不可改时说清楚为什么，而不是把它变成一个灰掉的下拉框 */
+.rem-ro {
+  margin: 0;
+  padding: var(--space-8) var(--space-12);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-md);
+  color: var(--text-2);
+}
+/* 「怎么送达」是说明，不是控件：去掉输入框的外形，才不会看着像能选 */
+.rem-deliver {
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-sm);
+  background: var(--step-2);
+}
+.rem-deliver b {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.rem-deliver span {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+/* 底部预览 + 按钮：粘在滚动容器底部，滚到哪都能看见「这条到底是怎样的」 */
+/* 抽屉：内容区自己滚，底部预览条永远停在自己那一段且**不遮内容**。
+   原来只靠 .rem-preview 的 `position: sticky` 兜底 —— 内容超过一屏时它会
+   压在上面最后一个字段上，390 下看起来就像备注框被裁掉一半。
+   改成「卡片 flex 纵向 + 内容区 flex:1 滚动」后，footer 是真正的最后一段。 */
+.rem-drawer-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rem-dbody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.rem-preview {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  padding: var(--space-12) var(--space-16);
+  border-top: 1px solid var(--line);
+  background: var(--card-bg);
+}
+.rem-preview p {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rem-preview p b {
+  font-weight: 500;
+  color: var(--text-1);
+}
+.rem-preview-acts {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-8);
+}
+/* 抽屉底部的按钮比页头的主按钮小一档：它跟在一行预览文字后面，
+   40px 高会把这条压成一块色块，抢掉预览本身。 */
+.rem-preview .btn-new,
+.rem-preview .btn-import {
+  padding: var(--space-8) var(--space-14);
+  font-size: var(--fs-md);
+}
+
+/* 「提醒时做什么」下面那行解释。
+   它跟着选中项变，是**做选择用的**，所以不能塞进 hover 提示（手机上没 hover），
+   也不能做成灰色小字里的灰色小字 —— 用正文色偏淡一档，但字号不缩到看不见。 */
+.rem-actionhint {
+  margin: 4px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+/* 上课提醒卡的三条前提。用列表而不是一段话：它们是并列的「不然就不响」，
+   堆成一段必然被跳读，而任何一条漏掉的结果都是"订了却没反应"。 */
+/* 平台说明：iOS 与安卓看到的是两段完全不同的话，所以它不能并进标题，
+   否则用户会以为「两种方法都要做」。 */
+.rem-calplat {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+}
+
+/* 差一步/已拒绝这类「你能自己解决」的提示。左竖线而不是整块底色：
+   整块底色会把卡片切成上下两段，看起来像两个独立功能。 */
+.rem-calwarn {
+  margin: var(--space-8) 0 0;
+  padding-left: var(--space-10);
+  border-left: 3px solid var(--warning);
+  color: var(--warning-ink);
+  font-size: var(--fs-xs);
+  line-height: 1.65;
+}
+
+/* 接下来几次：时间在前、课名占满、提前量收尾。
+   三列都放一行是因为手机上「下一次 11月16日 07:40 高等数学」读起来是一句话，
+   拆成两行反而要回头找哪个时间和哪个课名配对。 */
+.rem-calnext {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-6);
+}
+.rem-calnext > li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  min-width: 0;
+}
+.rem-calnext b {
+  flex: none;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+.rem-calnext span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rem-calnext i {
+  flex: none;
+  color: var(--text-3);
+  font-style: normal;
+}
+.rem-calempty {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+/* 备选的日历入口默认折起来。它和上面的开关是两件事，
+   摊开会让「我已经开了提醒，为什么还有两个按钮」。 */
+.rem-caldetails > summary {
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.rem-calnotes {
+  margin: 0;
+  padding-left: 1.1em;
+  list-style: disc;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+}
+.rem-calnotes > li + li {
+  margin-top: var(--space-2);
+}
+/* 这两个链接是 <a>，视觉高度 34px 够小，手指要 44px：
+   往上下各借 6px 扩热区，不改变排版（和图标按钮同一套做法）。 */
+.rem-calcard .btn {
+  position: relative;
+}
+.rem-calcard .btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px -2px;
+}
+
+/* 来源开关：单列时「名字左 / 开关右」最好扫；两列时列尾会相邻，
+   两个开关贴在一起就分不清归属，所以改成「固定名字宽 + 开关紧随其后」。 */
+.rem-srclist {
+  display: grid;
+  gap: var(--space-4) var(--space-24);
+}
+.rem-src {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+@media (max-width: 900px) {
+  .rem-srclist {
+    gap: var(--space-2);
+  }
+}
+@media (min-width: 901px) {
+  .rem-srclist {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rem-src {
+    justify-content: flex-start;
+  }
+  .rem-src > span {
+    flex: 0 0 92px;
+  }
+}
+
+/* ---------- 手机 ---------- */
+@media (max-width: 900px) {
+  /* 卡片再让 4px：390 下一屏能多露半张，比压字号划算 */
+  .rem-card {
+    grid-template-columns: 46px minmax(0, 1fr) auto 26px;
+    padding: var(--space-8) var(--space-10);
+    gap: var(--space-8);
+  }
+  /* 待办行多一格 checkbox：时间列让到 40px，390 下标题仍有 230px 左右。
+     钟点写不下就在这一列里换行（不再往外挤标题）。 */
+  .rem-task {
+    grid-template-columns: 44px 40px minmax(0, 1fr) 26px;
+  }
+  /* 「下一件」在手机上纵向排：时刻一行、标题一行、操作一行，高度不超过 132px */
+  .rem-next {
+    padding: var(--space-12);
+  }
+  .rem-next-title {
+    font-size: var(--fs-lg);
+  }
+  .rem-count-row {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    gap: var(--space-8);
+    padding: var(--space-8) var(--space-10);
+  }
+  /* 四个 tab 在 390 下刚好排满，计数跟着缩小一档（padding 而不是字号） */
+  .rem-tabs button {
+    padding: 0 var(--space-10);
+  }
+  .rem-quick form {
+    gap: var(--space-6);
+  }
+  .rem-quickchip {
+    gap: var(--space-4);
+  }
+  /* 手机上轴只回答「今天忙不忙、现在走到哪」：齿孔和带子留着，刻度砍到 6 小时一道、
+     数字砍到 0/12/24 —— 390 宽里 1 小时只值 16px，每小时一道线会糊成一片灰。
+     具体几点由卡片左侧给；悬停提示在触屏上本来也不成立。 */
+  .rem-tick[data-major="0"] {
+    display: none;
+  }
+  /* 手机：胶囊 0–18 / 带子 20–38 / 数字 40–54 / 容器 56，和桌面同一套排法 */
+  .rem-tape {
+    height: 56px;
+    margin-top: var(--space-8);
+  }
+  .rem-tape-body {
+    top: 20px;
+    height: 18px;
+  }
+  /* 320 宽里 19:00–22:00 四点只隔 9px：齿孔和外圈都收一档，不然四个白圈会连成一串。
+     可点区跟着收到 14px —— 这个宽度在 320 下仍会和邻居重叠约 5px，
+     但那已经是「点偏了跳到相邻卡片」，代价是滚一下；轴本来就是辅助入口，主入口是下面的卡片 */
+  .rem-ev {
+    top: 20px;
+    width: 14px;
+    height: 18px;
+  }
+  .rem-ev i {
+    width: 6px;
+    height: 6px;
+    box-shadow: 0 0 0 1px var(--card-bg);
+  }
+  .rem-now {
+    top: 20px;
+    bottom: 18px;
+  }
+  .rem-tape-hours {
+    top: 40px;
+  }
+  .rem-tape-hours span:nth-child(2),
+  .rem-tape-hours span:nth-child(4) {
+    display: none;
+  }
+  .rem-ev b {
+    display: none;
+  }
+  .rem-preview {
+    padding: var(--space-10) var(--space-12);
+  }
+  /* 抽屉在手机上贴底：底部的预览条与按钮组一起下沉，拇指够得着 */
+  .rem-drawer-card {
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  /* 页头瘦身（PageShell compact）：只给量过的页面用，默认不生效。
+     390 下原来「眉题 + 标题 + 两行说明 + 操作」要 160px，现在是 96 上下。
+     ★ 2026-11-14：眉题全站退场（只剩 dashboard / flow 两个 admin 调试面有，
+       而它们都不用 compact），所以「藏眉题」那条规则已经没有对象，一并删掉。
+       现在这一档只做两件事：说明限两行（-19）、标题压到 18px（-6）。 */
+  .pg-head--compact {
+    align-items: center;
+    gap: var(--space-8);
+    padding-bottom: var(--space-10);
+  }
+  .pg-head--compact > div:first-child {
+    min-width: 0;
+  }
+  .pg-head--compact h2 {
+    font-size: 1.125rem;
+  }
+  /* 独标题：手机上 28px。比桌面小一档，但仍要明显大于 20px 的面板标题 ——
+     页头是这一屏唯一的"这是哪儿"，不该比卡片标题还弱。 */
+  .pg-head.pg-head--solo h2 {
+    font-size: 1.75rem;
+  }
+  .pg-head--compact .pg-sub {
+    margin-top: 2px;
+    /* 2026-11-13：原来是 nowrap + ellipsis，390 下这句被切成
+       「…课表、打卡的提醒会自动排…」—— 恰好在"会自动排好"那里断，读者不知道
+       排的是什么。改成最多两行：够短就一行，长也只是多一行 12px，不用省略号。 */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: var(--fs-xs);
+  }
+}
+
+/* 「还有 3 小时」只在 ≥1200 的屏上出现：那个宽度下卡片两行内容之外
+   才真的空出 300px，不放点东西就是浪费；1024 下挤进去会把标题挤成省略号。 */
+@media (min-width: 1200px) {
+  .rem-rest {
+    display: block;
+  }
+}
+
+/* ==================== 多选 / 排序 / 批量（2026-11-10 第二波） ====================
+
+   这一段的共同前提：**三类操作互斥**。整页只维护一个 `mode`，
+   所以这里的样式也只描述「此刻是哪个模式」，不做「同时多选又排序」的组合态。
+
+   两种模式都用同一套 44px 热区（`.rem-toolbtn` / `.rem-grip` / `.rem-bulkbtn`）：
+   视觉可以小，热区不能省 —— 它是本页唯一「点错了会改数据」的一排按钮。 */
+
+.rem-toolrow,
+.rem-selbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+}
+/* 正常模式：入口靠右。它不抢 tab 的位置，也不在左边开一个空洞 */
+.rem-toolrow {
+  justify-content: flex-end;
+}
+/* 两种模式的操作条：左边一句「现在是什么状态」，右边是这一模式的出口 */
+.rem-selbar {
+  padding: var(--space-6) var(--space-8) var(--space-6) var(--space-12);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--step-1);
+}
+.rem-selbar b {
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text-1);
+}
+.rem-toolbtn {
+  flex: none;
+  min-height: 44px;
+  padding: 0 var(--space-12);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  transition: var(--t-color);
+}
+.rem-toolbtn:hover {
+  background: var(--step-2);
+  color: var(--text-1);
+}
+.rem-toolbtn[data-primary="1"] {
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.rem-toolbtn[data-primary="1"]:hover {
+  background: var(--accent-soft);
+}
+.rem-toolbtn:disabled {
+  opacity: 0.5;
+}
+
+/* ---------- 选择模式：同一个位置换形状 ----------
+   方形 = 选中、圆形 = 完成。两个 checkbox 并排一定会被读混，
+   所以这里只有一格，靠形状和底部分别说明它此刻代表什么。 */
+.rem-task[data-pick="1"] .rem-check > span {
+  border-radius: var(--radius-xs);
+}
+.rem-task[data-picked="1"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.rem-task[data-picked="1"] .rem-check > span {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+/* ---------- 排序模式 ----------
+   列顺序与正常待办行完全一致（把手↔勾选框、时间、标题），只是把「勾选」
+   换成「把手」。进排序模式时整行的骨架不能跳 —— 跳了会让人觉得
+   "列表被重新排过一次了"，而这正是此刻最不该发生的事。 */
+.rem-sortrow {
+  grid-template-columns: 44px 44px minmax(0, 1fr);
+  user-select: none;
+}
+.rem-sortrow .rem-when {
+  grid-column: 2;
+}
+.rem-sortrow .rem-main {
+  grid-column: 3;
+}
+/* 正在拖的那一行要「浮起来」：不做视觉反馈的话，手指按住一行往上推，
+   屏幕只是在别的行之间跳，用户会以为是列表卡了 */
+.rem-sortrow[data-dragging="1"] {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-2);
+  opacity: 0.9;
+}
+/* 把手。★ `touch-action: none` 是拖拽能在手机上工作的**前提**：
+   少了它，手指一按就先触发页面滚动，`pointermove` 根本不会来。 */
+.rem-grip {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-3);
+  cursor: grab;
+  touch-action: none;
+  transition: var(--t-color);
+}
+.rem-grip:hover {
+  background: var(--step-2);
+  color: var(--text-1);
+}
+.rem-grip:active {
+  cursor: grabbing;
+}
+.rem-grip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* 2 列 × 3 个点，用径向渐变画：图标库里没有「把手」，emoji 又会带自己的颜色 */
+.rem-grip-dots {
+  width: 12px;
+  height: 18px;
+  background-image: radial-gradient(
+    circle at 1.5px 1.5px,
+    currentColor 1.5px,
+    transparent 1.7px
+  );
+  background-size: 6px 6px;
+}
+
+/* ---------- 批量操作条 ---------- */
+/* 只在「选中了东西」时才出现。空着也挂一条底栏会一直盖住列表最后一行，
+   而它此刻没有任何可做的事。 */
+.rem-bulkbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--space-12) + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: min(560px, calc(100vw - 24px));
+  padding: var(--space-6);
+  transform: translateX(-50%);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-2);
+}
+.rem-bulkn {
+  min-width: 26px;
+  padding: 0 var(--space-4);
+  text-align: center;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-ink);
+}
+.rem-bulkbtn {
+  flex: none;
+  min-height: 44px;
+  padding: 0 var(--space-10);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-md);
+  color: var(--text-1);
+  transition: var(--t-color);
+}
+.rem-bulkbtn:hover {
+  background: var(--step-2);
+}
+/* 主操作 = 实心墨底（与 .rem-next-main / .btn-primary 同一条规则） */
+.rem-bulkbtn[data-primary="1"] {
+  background: var(--solid);
+  font-weight: 500;
+  color: var(--solid-text);
+}
+.rem-bulkbtn[data-primary="1"]:hover {
+  background: var(--accent);
+  color: var(--solid-text);
+}
+.rem-bulkbtn[data-danger="1"] {
+  color: var(--red-ink);
+}
+.rem-bulkbtn:disabled {
+  opacity: 0.5;
+}
+.rem-bulkmove {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rem-bulkmove select {
+  min-height: 44px;
+  max-width: 84px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  color: var(--text-1);
+}
+
+@media (max-width: 900px) {
+  /* 390 下塞不下「移到」两个字：清单名本身（收件箱/作业/考试）已经说明了去向 */
+  .rem-bulkmove > span {
+    display: none;
+  }
+  .rem-bulkmove select {
+    max-width: 76px;
+  }
+  .rem-bulkbtn {
+    padding: 0 var(--space-8);
+    font-size: var(--fs-sm);
+  }
+  /* 与正常待办行同一套窄屏列宽（勾选 44 / 时间 40），换模式时列不跳 */
+  .rem-sortrow {
+    grid-template-columns: 44px 40px minmax(0, 1fr);
+  }
+}
+
+/* 批量操作条是 fixed 的，会压住列表最后一行 —— 它出现时给页面补出等高留白
+   （与手机上 .form-actions.is-fixed 同一个做法）。不补的话，最后一个待办
+   永远有一半在底栏下面，而它恰恰是「刚才没看全、想再确认一下」的那一条。 */
+.console-page:has(.rem-bulkbar) {
+  padding-bottom: 92px;
+}
+
+/* 深色下 `--solid`（#2E2618）与 `--card-bg` 几乎同色，实心主按钮会读成
+   一行普通文字 —— 底栏这种"一眼要找到主操作"的位置不能接受。
+   这里换金底深字（就是 .btn-primary:hover 的配色），只作用于这一处。 */
+.dark .rem-bulkbtn[data-primary="1"] {
+  background: var(--accent);
+  color: #22190a;
+}
+
+/* ==================== 一句话整理抽屉（v13 工具型 · Phase A）====================
+
+   坐标系和别的抽屉不同：**不是居中 modal**，而是桌面右贴边 520px 的整高面板 /
+   手机整屏从底部铺上来。
+
+   三段是**硬约束**，不是排版偏好：
+     ① .rem-cap-top    固定，不参与滚动 —— 标题 / 一句说明 / 关闭 任何时候都要在
+     ② .rem-cap-body   flex:1 + overflow-y:auto —— 结果再多也只滚这一块
+     ③ .rem-cap-dock   固定底部 —— 输入栏永远在同一位置，这是"工具感"的来源
+
+   2026-11-10 第二版推翻了"中间一张纸"：纸上下各空 200px，示例句和信任说明被挤进
+   纸里，底部没有东西承重视线，整屏读起来像一张空表格。承重的必须是**贴底输入栏**，
+   中间那块只负责显示"现在有什么 / 马上会出现什么"。
+
+   两条容易踩的：
+   1. 面板要自己吃掉滚动（三段 flex + min-height:0），否则手机上 composer 会被
+      内容顶出屏幕；
+   2. 遮罩的透明度不能只写一个值：暖墨 22% 在近黑底上等于没遮，深色要换纯黑。 */
+
+.rem-cap-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  /* 22% → 32%（11 日第二轮）。22% 在浅米底上压不住任何东西：背景正文照样读得清，
+     弹窗看着像页面被切掉一块，而不是浮在页面上。模态的第一句语法就是"后面暗、前面亮"。
+     没再往上加：再深下去遮罩会变成一块灰板，跟暖米基调打架。 */
+  background: rgba(61, 47, 26, 0.32);
+  animation: rem-cap-fade 0.2s ease both;
+}
+.dark .rem-cap-scrim {
+  background: rgba(0, 0, 0, 0.52);
+}
+
+.rem-cap-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 100%);
+  min-height: 0;
+  background: var(--card-bg);
+  border-left: 1px solid var(--line);
+  box-shadow: -18px 0 44px rgba(61, 47, 26, 0.1);
+  animation: rem-cap-slide 0.24s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  /* 深色主题里 --accent-ink 本身就是金，金圆上再画金勾/金菱形等于空点 */
+  --cap-on-accent: #22190a;
+}
+.dark .rem-cap-drawer {
+  background: var(--surface);
+  box-shadow: -18px 0 44px rgba(0, 0, 0, 0.44);
+}
+
+/* ---------- ① 顶部（不滚） ---------- */
+
+.rem-cap-top {
+  position: relative;
+  flex: 0 0 auto;
+  padding: var(--space-16) var(--space-20) var(--space-14);
+  border-bottom: 1px solid var(--line);
+}
+
+.rem-cap-head {
+  min-width: 0;
+  padding-right: 44px;
+}
+
+.rem-cap-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  color: var(--text-1);
+}
+.rem-cap-sub {
+  margin: var(--space-6) 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+.rem-cap-close {
+  position: absolute;
+  top: var(--space-14);
+  right: var(--space-16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background var(--t-color), color var(--t-color);
+}
+.rem-cap-close:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+.rem-cap-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+/* ---------- ② 整理区（唯一滚动的部分） ---------- */
+
+.rem-cap-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-14);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-16) var(--space-20);
+}
+
+/* ----- 空态演示：一句话 → 拆出来的样子 -----
+   2026-11-11 第三轮。前两轮都在同一个暖色里调明度，用户看图一句话点破：
+   「画框和背景色一模一样，就像糊在一起」。
+
+   原因是硬的：卡底和抽屉底当时**都是 --card-bg 同一个值**，唯一的边界是
+   1px / 10% 的暖墨线。同一个色相里，ΔL* 再调也就三四个点，人眼在浅底上分不出，
+   只能靠描边硬撑 —— 而那根线本身也只有 10% 浓度。
+
+   这一轮不再调明度，换**色相**：卡换成淡蓝便签（--memo-*），抽屉保持暖米纸。
+   冷暖是对立项，不靠明度也比得出来；卡里再放暖白行卡，卡内又多一层冷暖。
+   整体仍然是「纸」的语言，只是多了一张贴上去的便签。 */
+
+.rem-cap-empty {
+  /* 上下 auto：内容不足一屏时把余量对半分到两头。溢出时 auto 自动退化成 0，照常滚动。
+     为什么不改成"贴顶 + 底部贴 dock"：那样上下两组会断开，中间一个几百像素的大洞，
+     比现在更难读。居中的问题靠**内容加厚**解决（见下面 hello / demo），不靠挪位置。 */
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+/* 顶部组：图标 + 名字 + 一句主张。
+   三行的字号是 56 → 17 → 22，最后一行最大 —— 倒过来排，
+   主张就成了图标的注释，那它就不配占那块地方。 */
+.rem-cap-hello {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-14);
+  text-align: center;
+}
+
+/* 品牌行：字形沿用首页（衬线 + 700 + --ls-tight），形态不沿用 ——
+   首页是 26px 的小 logo 缩在导航栏里，这里给足 56px，因为图标手里
+   举着一张待办清单，那是这个产品才有的东西，缩到 26px 就看不见了。
+
+   **纵排而不是横排**（11-11 第二轮）。横排时图标 56、字 17，比例 3.3:1；
+   首页那对是 26:17 = 1.5:1 —— 同一套字，换个比例就散了，字看着像挂在图标旁边。
+   横排要成立得把字放到 37px，那就比主张还大。纵排绕开了这个比较：
+   图标是图标、名字是名字，上下各自成立。 */
+.rem-cap-brand {
+  align-self: center;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-6);
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: var(--ls-tight);
+  color: var(--text-1);
+}
+
+.rem-cap-brand-mark {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+
+/* 空态的主张。全屏第二大的字（标题 20px 之下、正文 12px 之上）——
+   上一版整屏只有 20px 和 12px 两档，中间是空的，所以无论塞多少内容都"没有层次"。
+   用衬线是因为它在说一句人话，不是一句功能。 */
+.rem-cap-lead {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.375rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: var(--ls-tight);
+  color: var(--text-1);
+}
+
+/* 底部组：预演卡 + 一句说明。跟着输入栏走，跟"要打字"这件事同构。 */
+.rem-cap-demo-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+.rem-cap-demo {
+  /* 整张卡可点（填入原话，不发请求）。所以它必须是按钮的行为：
+     光标、hover、键盘焦点、按下反馈，一样不能少 —— 否则用户看不出它能点。 */
+  display: block;
+  width: 100%;
+  padding: var(--space-16);
+  /* 淡蓝便签贴在暖米抽屉上（11-11 第三轮）。
+     上一版卡底写的是 --card-bg，和抽屉底**完全同一个值**，只剩一条 10% 暖墨线撑着边界
+     —— 那就是用户说的「画框和背景色一模一样，糊在一起」。同色相下再怎么调明度，
+     1px 的线都救不了。这里换的不只是深浅，是**色相**：暖纸 + 冷便签，
+     两个通道同时拉开（ΔL* 4.9 + 色相差约 200°），远看近看都分得开。
+     为什么是蓝而不是别的：蓝金是互补对，跟玉米金放一起最跳又不脏；
+     而且它在这张图里是有分工的 —— 冷色 = 还没整理的原话，暖色 = 已经理好的清单。 */
+  border: 1px solid var(--memo-line);
+  border-radius: var(--r-card);
+  background: var(--memo-bg);
+  box-shadow: var(--memo-shadow);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--t-color),
+    box-shadow var(--t-move),
+    transform var(--t-move);
+}
+.rem-cap-demo:hover {
+  border-color: var(--memo-ink);
+  box-shadow: var(--memo-shadow-hover);
+  /* 往上浮 2px 而不是原地变色：这张卡是「便签」，便签被手指碰会翘一下。
+     只变色的话，在蓝底上肉眼几乎看不出 hover 生效了。 */
+  transform: translateY(-2px);
+}
+.rem-cap-demo:active {
+  transform: translateY(0);
+}
+/* 减弱动效：hover 的位移去掉，改成只换边框色和阴影。
+   卡片整块上浮对前庭敏感的人是实打实的不适，不是"动画好看不好看"的问题。 */
+@media (prefers-reduced-motion: reduce) {
+  .rem-cap-demo:hover {
+    transform: none;
+  }
+}
+.rem-cap-demo:focus-visible {
+  outline: 2px solid var(--memo-ink);
+  outline-offset: 2px;
+}
+
+.rem-cap-demo-said {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+/* 标签不参与换行：它一折行，"你说"就跑到第二行去了，读起来像两句话。
+   用便签的冷色 —— 这一行是「用户的原话」，不是产品的结论，颜色上先分家。 */
+.rem-cap-demo-tag {
+  flex: none;
+  padding-top: 1px;
+  font-size: var(--fs-badge);
+  font-weight: 600;
+  color: var(--memo-ink);
+  letter-spacing: 0.06em;
+}
+
+.rem-cap-demo-sep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 8px;
+  font-size: var(--fs-badge);
+  color: var(--memo-ink);
+  letter-spacing: 0.04em;
+}
+
+/* 后面拉一条渐隐的线：把「原话」和「结果」在视觉上真切开。
+   不画满整行 —— 满行会变成表格的分隔线，渐隐才是「从这里开始不一样」。
+   跟卡底同色系、只比它深一档，所以它读起来是纸上的折痕，不是一条 UI 边框。 */
+.rem-cap-demo-sep::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--memo-line), transparent);
+}
+
+.rem-cap-demo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 行卡是**暖白**，落在冷底上 —— 卡内又出现一次冷暖分层：
+   便签（冷）→ 贴在上面的三条小纸条（暖）。上一版是卡亮行暗、同一个暖色里差 3 个点，
+   凑近了才看得出；这一版是靠色相直接分开，扫一眼就有里外。 */
+.rem-cap-demo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--card-bg);
+  box-shadow: 0 1px 1px rgba(45, 72, 104, 0.04);
+}
+
+/* 勾选圈 / 菱形，跟结果态的时间轴同一个语义：待办能勾完，日程只能推迟。
+   演示里出现第三种形状，用户对照真实结果时就少一次"这俩是一回事吗"。 */
+.rem-cap-demo-node {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--line-strong);
+}
+.rem-cap-demo-node[data-kind="task"] {
+  border-radius: 50%;
+}
+.rem-cap-demo-node[data-kind="reminder"] {
+  border-radius: var(--r-pill);
+  transform: rotate(45deg);
+}
+
+/* 时间用等宽数字：两行的冒号对齐，眼睛能顺着扫下来 */
+.rem-cap-demo-when {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rem-cap-demo-what {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-md);
+  color: var(--text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 说明搬到卡外：在卡里它跟「整理成 三条」挤在一起，读起来像第四行结果 */
+.rem-cap-demo-foot {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  text-align: center;
+}
+
+
+/* ----- 整理中 ----- */
+
+/* "你说的"是证据卡，不是聊天气泡：左金线 + 原文 + 时间，没有头像、没有气泡尾巴 */
+.rem-cap-srcquote {
+  padding: var(--space-12) var(--space-14);
+  border-left: 2px solid var(--accent-line);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--fill-1);
+}
+.rem-cap-srcquote-k {
+  display: block;
+  margin-bottom: var(--space-5);
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+}
+.rem-cap-srcquote p {
+  margin: 0;
+  /* 13px → 20px，和结果态的原话卡同一档（那边 22px）。
+     这一块出现在"整理中"，正是用户刚从 31px 的全屏语音层退出来的那一刻 ——
+     字号如果在这里塌到 13px，会读成"我的话说完了，现在轮到 AI"，
+     而他其实只是在等 1–3 秒。 */
+  font-size: 1.25rem;
+  line-height: 1.7;
+  color: var(--text-1);
+  word-break: break-word;
+}
+.rem-cap-srcquote-meta {
+  display: block;
+  margin-top: var(--space-6);
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+}
+
+.rem-cap-proc {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rem-cap-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.rem-cap-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-3);
+  animation: rem-cap-bounce 1.1s ease-in-out infinite;
+}
+.rem-cap-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.rem-cap-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* ----- 失败 / 0 条：都要有出口，不给空白页 ----- */
+
+.rem-cap-fail,
+.rem-cap-zero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
+  padding: var(--space-16);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--fill-1);
+}
+.rem-cap-fail-ttl,
+.rem-cap-zero-ttl {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.rem-cap-fail-note,
+.rem-cap-zero-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+  color: var(--text-2);
+}
+/* 「为什么失败」比「怎么办」更该先看见：429 要等、502 要换说法，
+   两种情况用户该做的事完全不同，不能只给一句"没整理出来" */
+.rem-cap-fail-why {
+  margin: 0 0 var(--space-6);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  font-weight: 600;
+  color: var(--text-1);
+}
+.rem-cap-fail-acts {
+  display: flex;
+  gap: var(--space-8);
+  margin-top: var(--space-4);
+}
+.rem-cap-fail-retry {
+  margin-top: var(--space-4);
+}
+/* 没加上时贴在那一行下面的原因。只在真的发生过一次提交之后出现，
+   所以用 --bad 系里最轻的一档：它是解释，不是警报横幅 */
+.rem-cap-issue {
+  margin: var(--space-4) 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  font-weight: 600;
+  color: var(--red-ink);
+}
+
+/* ----- 缺时间：就地补一个时刻 -----
+   「缺少时间」原先只是个标签。标了却不给出口，用户唯一的动作是取消勾选 ——
+   等于告诉他"你说错了"，还不给改的机会。入口挂在缺时间的那一行上：
+   点开就地填，填完这一行自己变成「可直接加入」。 */
+
+.rem-cap-fix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.rem-cap-fix-btn {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  font-weight: 600;
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+/* 视觉上还是一行小字，但触控区上下各撑 14px：文字行高约 19px，撑完 >44，
+   手指按得中（和「不提醒」那个入口同一个做法） */
+.rem-cap-fix-btn::before {
+  content: "";
+  position: absolute;
+  inset: -14px -8px;
+}
+.rem-cap-fix-btn:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 4px;
+  border-radius: var(--radius-xs);
+}
+
+.rem-cap-fix-panel {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+  margin-top: var(--space-4);
+  padding: var(--space-8) var(--space-10);
+  border-left: 2px solid var(--line-strong);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--fill-1);
+}
+
+.rem-cap-fix-input {
+  flex: 1 1 108px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.rem-cap-fix-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.rem-cap-fix-ok {
+  min-height: 44px;
+  padding: 0 var(--space-14);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+  color: var(--text-1);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.rem-cap-fix-ok:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.rem-cap-fix-hint,
+.rem-cap-fix-err {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+.rem-cap-fix-hint {
+  color: var(--text-3);
+}
+.rem-cap-fix-err {
+  font-weight: 600;
+  color: var(--red-ink);
+}
+
+@media (max-width: 900px) {
+  /* iOS 聚焦 font-size < 16px 的输入框会把整页放大、且不还原（见 a11y.css）。
+     那边有通配兜底，这里显式再来一份：抽屉自己不该指望别处的规则。 */
+  .rem-cap-fix-input {
+    font-size: 16px;
+  }
+}
+.rem-cap-zero .rem-cap-primary,
+.rem-cap-zero-retry {
+  margin-top: var(--space-4);
+}
+
+/* ----- 结果：汇总条 ----- */
+
+.rem-cap-summarybar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-10);
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-sm);
+  background: var(--fill-2);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.rem-cap-summarybar-warn {
+  color: var(--warning-ink);
+  white-space: nowrap;
+}
+
+/* 注意力路由：有需确认就把人带过去，而不是只报个数让他自己找（§4.4） */
+.rem-cap-route {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  width: 100%;
+  min-height: 38px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-sm);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition: background var(--t-color), border-color var(--t-color);
+}
+.rem-cap-route:hover {
+  border-color: var(--accent);
+}
+.rem-cap-route:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ----- 结果：你说的 ----- */
+
+.rem-cap-src {
+  padding: var(--space-12) var(--space-14);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--fill-1);
+}
+.rem-cap-src-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.rem-cap-src-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.rem-cap-src-toggle:hover {
+  color: var(--text-1);
+}
+.rem-cap-caret {
+  width: 0;
+  height: 0;
+  border-left: 4px solid currentColor;
+  border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent;
+  transition: transform var(--t-move);
+}
+.rem-cap-caret[data-open="1"] {
+  transform: rotate(90deg);
+}
+.rem-cap-quote {
+  margin: var(--space-8) 0 0;
+  /* ★ 13px → 22px（2026-11-11 第三次改）。
+     用户的原话是这一屏的**证据**，不是脚注。上一版把它压成 13px 的一小段，
+     于是流式大屏上刚看过 31px 的大字，一转头同一句话缩成了注释 ——
+     观感上像"AI 听完就把我的话收走了"，用户只能对着几条结论点头。
+     22px 是全屏层的 31px 之外最近的一档：它已经退出"只做一件事"的状态，
+     下面还有条目要看，再大就把条目挤出第一屏。 */
+  font-size: 1.375rem;
+  line-height: 1.75;
+  color: var(--text-1);
+  word-break: break-word;
+}
+.rem-cap-srcmark {
+  padding: 1px 2px;
+  border-radius: var(--r-ctl);
+  border-bottom: 1px dashed var(--accent-line);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background var(--t-color), border-color var(--t-color);
+}
+.rem-cap-srcmark[data-on="1"] {
+  border-bottom-color: transparent;
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}
+.rem-cap-srcno {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  margin-left: 2px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  font-size: var(--fs-badge);
+  line-height: 1;
+  color: var(--accent-ink);
+  /* 上标在大字里会飘到底线外，改成"跟随文字的小圆牌" */
+  vertical-align: baseline;
+  transform: translateY(-2px);
+}
+.rem-cap-src-acts {
+  display: flex;
+  gap: var(--space-8);
+  margin-top: var(--space-10);
+}
+
+/* ----- 结果：逐条检查 ----- */
+
+.rem-cap-axishd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.rem-cap-axishd h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.rem-cap-axishd span {
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+}
+
+/* 一条轴。左栏日期/钟点，中间节点，右边是事。
+   顺序本身就是"已经理清了"的证据，所以不按天分成一堆卡片。 */
+.rem-cap-axis {
+  --cap-gutter: 52px;
+  --cap-nodecol: 24px;
+  --cap-node-center: 19px;
+  display: flex;
+  flex-direction: column;
+}
+.rem-cap-axisrow {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--cap-gutter) var(--cap-nodecol) minmax(0, 1fr);
+  align-items: start;
+  padding: var(--space-10) 0;
+}
+.rem-cap-axisrow::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--cap-gutter) + var(--cap-nodecol) / 2);
+  width: 1px;
+  /* --line 在纸底上是 rgba(...,0.10)，等于没画；轴必须用 --line-strong */
+  background: var(--line-strong);
+}
+.rem-cap-axisrow:first-child::before {
+  top: var(--cap-node-center);
+}
+.rem-cap-axisrow:last-child::before {
+  bottom: calc(100% - var(--cap-node-center));
+}
+
+.rem-cap-axiswhen {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 1px;
+  padding-right: var(--space-10);
+  text-align: right;
+}
+.rem-cap-axisday {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.rem-cap-axistime {
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 待办 = 圆（能勾完）；日程 = 菱形（只能推迟/暂停/关来源）。
+   两种形状是这两类对象在界面上唯一的区别，不许混。 */
+.rem-cap-nodewrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--cap-nodecol);
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+/* 视觉 17px 不改，热区补到 44（与 .rem-morebtn 同做法） */
+.rem-cap-nodewrap::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.rem-cap-node {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--card-bg);
+  transition: background var(--t-color), border-color var(--t-color);
+}
+.rem-cap-node[data-on="1"] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.rem-cap-node[data-kind="reminder"] {
+  border-radius: var(--r-ctl);
+  transform: rotate(45deg);
+}
+.rem-cap-node[data-kind="reminder"][data-on="1"] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.rem-cap-node svg {
+  color: var(--cap-on-accent);
+}
+.rem-cap-nodewrap:hover .rem-cap-node {
+  border-color: var(--accent);
+}
+.rem-cap-nodewrap:hover .rem-cap-node[data-kind="reminder"] {
+  border-color: var(--accent);
+}
+.rem-cap-nodewrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -8px;
+}
+
+.rem-cap-axisbody {
+  min-width: 0;
+  padding-top: 1px;
+}
+.rem-cap-axisttl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+  margin: 0;
+  /* 2026-11-11：13px → 17px。这一屏的全部内容就是几条待办，13px 在手机上
+     要凑近才看得清。17px 是「一屏还能看到 5-6 条」的上限，再大就变成
+     一次只能看三条。 */
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--text-1);
+}
+.rem-cap-axisnote {
+  margin: var(--space-3) 0 0;
+  /* 10px → 13px：10px 的「22:00 截止」在户外光下基本看不见 */
+  font-size: var(--fs-md);
+  line-height: 1.55;
+  color: var(--text-3);
+}
+
+/* 卡片底部的两个"就地改"：换类型 / 换图标。
+   ★ 刻意做成次级按钮（无底色、只有描边）：这一屏的主按钮是底栏的「加入 N 条」，
+     这里再抢一次视觉，用户会以为要先在这儿确认什么。 */
+.rem-cap-axisacts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-4);
+}
+.rem-cap-kind,
+.rem-cap-iconbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-md);
+  color: var(--text-3);
+  transition:
+    border-color 120ms ease,
+    color 120ms ease,
+    background 120ms ease;
+}
+.rem-cap-kind[data-kind="task"] {
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+}
+/* 换向箭头用更淡的一档：它是"点一下会变成另一个"，不是内容的一部分 */
+.rem-cap-kind-swap {
+  color: var(--text-3);
+  opacity: 0.7;
+}
+.rem-cap-kind:hover:not(:disabled),
+.rem-cap-iconbtn:hover {
+  border-color: var(--line-strong);
+  color: var(--text-1);
+}
+.rem-cap-kind:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.rem-cap-iconbtn[data-on="1"] {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.rem-cap-kind:focus-visible,
+.rem-cap-iconbtn:focus-visible,
+.rem-cap-iconpick-b:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* 展开的标题编辑框。和图标面板同一档视觉：浅底 + 细边，不抢主按钮 */
+.rem-cap-titleedit-box {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.rem-cap-titleedit {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctl);
+  background: var(--card-bg);
+  font: inherit;
+  /* 和卡片标题同一档字号：编辑时字不能突然变小，否则像是在改另一件事 */
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--text-1);
+}
+.rem-cap-titleedit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.rem-cap-titleedit-hint {
+  margin: 6px 0 0;
+  font-size: var(--fs-md);
+  color: var(--text-3);
+}
+
+/* 展开的图标面板：和上面的胶囊左对齐，铺满卡片宽度 */
+.rem-cap-iconpick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.rem-cap-iconpick-b {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  color: var(--text-2);
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+.rem-cap-iconpick-b[data-auto="1"] {
+  border-style: dashed;
+}
+.rem-cap-iconpick-b[data-on="1"] {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rem-cap-kind,
+  .rem-cap-iconbtn,
+  .rem-cap-iconpick-b {
+    transition: none;
+  }
+}
+
+/* 每条的状态：可直接加入 / 需要确认 / 缺少时间 / 加入失败。
+   只是一个小 pill，不要做成大面积色块。 */
+.rem-cap-flag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--r-ctl);
+  font-size: var(--fs-badge);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.rem-cap-flag[data-tone="ok"],
+.rem-cap-flag[data-tone="muted"] {
+  background: var(--fill-2);
+  color: var(--text-3);
+}
+.rem-cap-flag[data-tone="ask"] {
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}
+.rem-cap-flag[data-tone="bad"] {
+  background: var(--fill-2);
+  color: var(--color-red-ink);
+}
+
+/* 编号按原话出现顺序，排在行尾当脚注。点它回看那一句。
+   2026-11-11：从灰方框改成圆形徽章 —— 它对应的是「这句话在原话里的第几句」，
+   是这一屏的第二重要信息（第一是标题），不该长得像个十万块注脚。 */
+.rem-cap-no {
+  position: relative;
+  margin-left: auto;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+/* 视觉 18px 不改，热区补到 38（±10px 命中） */
+.rem-cap-no::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.rem-cap-no:hover {
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}
+
+/* 不变量 #1：只设截止不会响。
+   上一版是整屏一行黄色提示，用户读完仍不知道「不提醒」指什么 ——
+   把它改成那一行自己的状态词，点开才展开后果说明。 */
+.rem-cap-nrmd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-8);
+  margin-top: var(--space-4);
+}
+.rem-cap-nrmd-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--text-2);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+/* 视觉 20px，热区撑到 44（手机） */
+.rem-cap-nrmd-btn::before {
+  content: "";
+  position: absolute;
+  inset: -12px -8px;
+}
+.rem-cap-nrmd-btn:hover {
+  color: var(--text-1);
+}
+.rem-cap-nrmd-btn:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 4px;
+  border-radius: var(--radius-xs);
+}
+.rem-cap-nrmd-caret {
+  font-size: var(--fs-badge);
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+.rem-cap-nrmd-btn[aria-expanded="true"] .rem-cap-nrmd-caret {
+  transform: rotate(180deg);
+}
+.rem-cap-nrmd-panel {
+  flex: 1 1 100%;
+  margin: 0;
+  padding: var(--space-6) var(--space-10);
+  border-left: 2px solid var(--line-strong);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--fill-1);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rem-cap-nrmd-caret {
+    transition: none;
+  }
+}
+
+.rem-cap-ask {
+  margin-top: var(--space-8);
+  padding: var(--space-10) var(--space-12);
+  border-left: 2px solid var(--accent-line);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--fill-1);
+}
+.rem-cap-ask-q {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--text-1);
+}
+.rem-cap-ask .rem-cap-chips {
+  margin-top: var(--space-8);
+}
+
+.rem-cap-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+.rem-cap-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--fill-2);
+  font: inherit;
+  font-size: var(--fs-badge);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.rem-cap-chip-btn {
+  cursor: pointer;
+  transition: background var(--t-color), border-color var(--t-color), color var(--t-color);
+}
+.rem-cap-chip-btn:hover {
+  background: var(--fill-3);
+  color: var(--ink);
+}
+.rem-cap-chip-btn[data-on="1"] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}
+.rem-cap-chip-btn:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---------- ③ 底部 ---------- */
+
+.rem-cap-dock {
+  flex: 0 0 auto;
+  padding: var(--space-12) var(--space-20) max(var(--space-14), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--card-bg);
+}
+.dark .rem-cap-dock {
+  background: var(--surface);
+}
+
+/* 示例句不再在底栏（11 日第二轮）。空态那张演示卡本身可点，
+   「一键试一句」的能力并到了卡上，底栏只剩输入框。 */
+
+
+.rem-cap-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-6);
+  padding: 5px 5px 5px 6px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--r-card);
+  background: var(--fill-1);
+  transition: border-color var(--t-color), background var(--t-color);
+}
+.rem-cap-composer:focus-within {
+  border-color: var(--accent);
+  background: var(--card-bg);
+}
+.rem-cap-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 96px;
+  padding: 9px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-lg);
+  line-height: 1.5;
+  color: var(--text-1);
+  resize: none;
+}
+/* a11y.css 给全局 input:focus-visible 画了 2px 方框，输入框靠外层金边表示焦点
+   （与 auth.css 同一个先例），这里要把它关掉，否则会出现双层描边 */
+.rem-cap-input:focus,
+.rem-cap-input:focus-visible {
+  outline: none;
+}
+.rem-cap-input::placeholder {
+  color: var(--text-3);
+}
+/* 整理中锁住输入：字要还在、颜色退一档，但不能灰成"禁用控件"那种死灰 */
+.rem-cap-input:disabled {
+  color: var(--text-2);
+  -webkit-text-fill-color: var(--text-2);
+  opacity: 1;
+}
+.rem-cap-mic,
+.rem-cap-send {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background var(--t-color), opacity var(--t-color);
+}
+.rem-cap-mic {
+  background: transparent;
+  color: var(--text-2);
+}
+.rem-cap-mic:hover {
+  background: var(--fill-3);
+}
+/* 录音中：按钮里是方块（停止），不是麦克风。两个动作不能长同一个样子 ——
+   变红只是辅助，形状变了才不会误点。 */
+.rem-cap-mic[data-rec="1"] {
+  color: var(--red-ink);
+  animation: rem-cap-mic-pulse 1.6s ease-in-out infinite;
+}
+.rem-cap-mic:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.rem-cap-mic-stop {
+  width: 11px;
+  height: 11px;
+  border-radius: var(--r-ctl);
+  background: currentColor;
+}
+@keyframes rem-cap-mic-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rem-cap-mic[data-rec="1"] {
+    animation: none;
+  }
+}
+
+/* 录音/听写状态行：只在真的在录时出现，平时不占位 */
+.rem-cap-voice {
+  margin: 0 0 var(--space-8);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.rem-cap-send {
+  background: var(--accent);
+  color: var(--cap-on-accent);
+}
+.rem-cap-send:hover {
+  background: var(--accent);
+  filter: brightness(1.04);
+}
+.rem-cap-send:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+/* ---------- ③ 底部：结果态 ---------- */
+
+.rem-cap-dock--result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.rem-cap-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-10);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.rem-cap-summary b {
+  font-weight: 500;
+  color: var(--text-1);
+}
+.rem-cap-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  cursor: pointer;
+}
+.rem-cap-link:hover {
+  color: var(--text-1);
+  text-decoration: underline;
+}
+.rem-cap-acts {
+  display: flex;
+  gap: var(--space-8);
+}
+.rem-cap-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background var(--t-color), color var(--t-color), border-color var(--t-color);
+}
+.rem-cap-ghost:hover {
+  background: var(--fill-3);
+  color: var(--ink);
+}
+.rem-cap-acts-ghost {
+  flex: 0 0 auto;
+}
+.rem-cap-primary {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-height: 40px;
+  padding: 0 var(--space-14);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--card-bg);
+  cursor: pointer;
+  transition: background var(--t-color), opacity var(--t-color);
+}
+.rem-cap-primary:hover {
+  background: var(--accent);
+}
+.rem-cap-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* 深色下 --ink 是浅色，主按钮要反过来用金底墨字 */
+.dark .rem-cap-primary {
+  background: var(--accent);
+  color: var(--cap-on-accent);
+}
+.dark .rem-cap-primary:hover {
+  filter: brightness(1.06);
+}
+
+.rem-cap-failbar {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--color-red-ink);
+}
+
+/* ---------- 动画（reduced-motion 下整组关掉） ---------- */
+
+@keyframes rem-cap-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* 手机底部 tab 的「更多」面板：遮罩淡入 + 面板上滑。
+   上滑距离只有 24px —— 从屏幕外整个飞进来会让打开动作显得很重，
+   而这是一个"顺手展开一下"的次要面板。 */
+@keyframes tab-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes tab-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes rem-cap-slide {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes rem-cap-up {
+  from {
+    transform: translateY(24px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes rem-cap-bounce {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+/* ---------- 窄屏：抽屉改成底部铺 ---------- */
+@media (max-width: 900px) {
+  .rem-cap-drawer {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 92dvh;
+    border-top: 1px solid var(--line-strong);
+    border-left: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: 0 -14px 38px var(--fill-1);
+    animation: rem-cap-up 0.28s cubic-bezier(0.22, 0.8, 0.22, 1) both;
+  }
+  /* 抓手上那一道：告诉手指"这块能拖下去"（拖动本身还没做，Phase D 再说） */
+  .rem-cap-top { padding: var(--space-16) var(--space-16) var(--space-12); }
+  .rem-cap-top::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 38px;
+    height: 4px;
+    border-radius: var(--r-pill);
+    background: var(--line-strong);
+    transform: translateX(-50%);
+  }
+  .rem-cap-title { font-size: 21px; }
+  .rem-cap-body { padding: var(--space-14) var(--space-16); }
+  .rem-cap-dock { padding: var(--space-10) var(--space-16) max(var(--space-12), env(safe-area-inset-bottom)); }
+  /* iOS Safari 聚焦 <16px 的输入框会放大整页且不还原 */
+  .rem-cap-input { font-size: 16px; }
+  .rem-cap-mic,
+  .rem-cap-send { width: 44px; height: 44px; }
+  .rem-cap-chip-btn { min-height: 44px; }
+  .rem-cap-ghost { min-height: 44px; }
+  .rem-cap-primary { min-height: 46px; }
+  .rem-cap-axis { --cap-gutter: 48px; }
+  /* 390 下「开始 →」会把示例句挤掉一半，入口本身已经说了要做什么 */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rem-cap-drawer,
+  .rem-cap-scrim,
+  .rem-cap-proc { animation: none; }
+  .rem-cap-dots i { animation: none; }
+}
+
+/* ==========================================================================
+   语音全屏态（2026-11-11）
+   --------------------------------------------------------------------------
+   参考的是 TimeMind 的做法：按下麦克风之后整屏只做一件事 —— 把你说的字放到
+   28px，让你自己看得见有没有说错。底栏那个 40px 高的输入框做不了这件事。
+
+   这一层用 absolute 盖住抽屉本身（.rem-cap-drawer 是 position: fixed，
+   它天然是包含块），不盖整屏：侧栏和页面还在，用户知道自己在哪。
+   ========================================================================== */
+
+.rem-cap-live {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--card-bg);
+}
+.dark .rem-cap-live {
+  background: var(--surface);
+}
+
+.rem-cap-live-head {
+  flex: 0 0 auto;
+  padding: 26px 24px 0;
+}
+.rem-cap-live-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-md);
+  letter-spacing: var(--ls-wide);
+  color: var(--text-3);
+}
+/* 录音中在 kicker 前面点一个会呼吸的金点 —— 这是"正在收声音"的唯一动态信号，
+   波形只证明"有声音进来"，不证明"在录"。 */
+.rem-cap-live[data-phase="listening"] .rem-cap-live-kicker::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: rem-live-pulse 1.4s ease-in-out infinite;
+}
+.rem-cap-live-tip {
+  margin: 10px 0 0;
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+.rem-cap-live-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 24px 8px;
+}
+/* 逐字上屏的那段话。行高 1.65 是给中文留的：1.5 在 28px 下两行会贴在一起，
+   读起来像一整块。 */
+.rem-cap-live-text {
+  margin: 0;
+  font-size: clamp(24px, 7vw, 30px);
+  line-height: 1.65;
+  letter-spacing: 0.01em;
+  color: var(--text-1);
+  word-break: break-word;
+}
+/* 正在说的那半句。用次级色而不是斜体或下划线：
+   它在下一秒就会被替换成新内容，斜体/下划线在这么大的字号下太吵，
+   而颜色深浅是"稳定 vs 还可能变"最自然的表达。 */
+.rem-cap-live-heard {
+  color: var(--text-2);
+}
+.rem-cap-live-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  background: var(--accent);
+  vertical-align: -0.16em;
+  animation: rem-live-caret 1s steps(2, start) infinite;
+}
+
+/* 转写请求在路上时的三个点。不写"正在识别"这种字：那一态没有任何信息量，
+   用户只需要知道"还在动"。 */
+.rem-cap-live-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+}
+.rem-cap-live-wait i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.28;
+  animation: rem-live-dot 1.1s ease-in-out infinite;
+}
+.rem-cap-live-wait i:nth-child(2) { animation-delay: 0.16s; }
+.rem-cap-live-wait i:nth-child(3) { animation-delay: 0.32s; }
+
+/* ---------- 底部胶囊：× | 波形 | 计时 | ✓ ---------- */
+
+.rem-cap-live-dock {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 16px max(16px, env(safe-area-inset-bottom));
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--fill-2);
+}
+.rem-cap-live-x,
+.rem-cap-live-ok {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--card-bg);
+  color: var(--text-2);
+  cursor: pointer;
+}
+/* 视觉 38，热区 44：手指按偏 3px 也点得到 */
+.rem-cap-live-x::before,
+.rem-cap-live-ok::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+}
+.rem-cap-live-ok {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--cap-on-accent, #22190a);
+}
+.rem-cap-live-ok:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.rem-cap-live-x:hover { background: var(--fill-1); }
+.rem-cap-live-clock {
+  flex: none;
+  min-width: 40px;
+  text-align: right;
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+/* 波形：40 根柱子，左旧右新。overflow hidden 让新柱子从右边"挤"进来。 */
+.rem-cap-live-wave {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  overflow: hidden;
+}
+.rem-cap-live-wave i {
+  flex: none;
+  width: 3px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  /* 只过渡高度，且要短：80ms 比采样间隔（70ms）略长，看起来是连续的；
+     长了会变成"缓慢起伏"，跟声音对不上。 */
+  transition: height 80ms linear;
+}
+
+@keyframes rem-live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.82); }
+}
+@keyframes rem-live-caret {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+@keyframes rem-live-dot {
+  0%, 100% { opacity: 0.28; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-3px); }
+}
+
+@media (max-width: 900px) {
+  .rem-cap-live-head { padding: 20px 18px 0; }
+  .rem-cap-live-body { padding: 18px 18px 6px; }
+  .rem-cap-live-dock { margin: 0 12px max(12px, env(safe-area-inset-bottom)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rem-cap-live[data-phase="listening"] .rem-cap-live-kicker::before,
+  .rem-cap-live-caret,
+  .rem-cap-live-wait i { animation: none; }
+  .rem-cap-live-wave i { transition: none; }
+}
+
+/* ---------- 四六级「建立我的备考档案」----------
+   2026-11-13：这张卡上唯一的主操作。原来是一枚 12px、8px 内边距的墨底小块，
+   在深色下墨底 #2E2618 压在卡片 #292217 上几乎看不出边界 —— 形状和对比度
+   两头都不成立，用户填完 5 行还得"找"最后一步。
+   这里改成金底 + --on-accent 深字（两套主题同向，实测 4.9:1 / 6.6:1），
+   与校园页主按钮是同一个解法；整张卡只有这一处金色实底。 */
+.cet-submit {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-lg);
+  padding: 0 var(--space-20);
+}
+.cet-submit:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, black);
+}
+
+/* ---------- 设置页「提醒」小卡（2026-11-18） ---------- */
+/* 页脚是这张卡唯一的出口：左边报设备数，右边一步进详细设置。
+   整行可点（min-height 44），因为它原本是一句 12 字的灰字 ——
+   用户读完了也不知道能点。 */
+.rem-quick-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  min-height: 44px;
+  margin-top: var(--space-12);
+  padding-top: var(--space-10);
+  border-top: 1px dashed var(--line);
+  text-decoration: none;
+  color: var(--text-3);
+}
+/* 320 宽时左边那行字会顶到右边：「2 台设备已开启提醒 详细设置 ›」两段
+   一起挤在 288px 里。允许换行，但**出口不许被压窄** —— flex:none。 */
+.rem-quick-foot .meta {
+  min-width: 0;
+}
+.rem-quick-foot .rem-quick-more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--fs-md);
+  color: var(--accent-ink);
+}
+.rem-quick-foot:hover .rem-quick-more,
+.rem-quick-foot:focus-visible .rem-quick-more {
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+}
+
+/* ================= 合并外壳：对话页（2026-11-18） =================
+   背景：`/`（对话）原来和 (console) 是两个路由组、两套 layout、两个滚动容器，
+   只有底栏是同一个组件。用户的原话是「从对话到功能模块整体割裂感较强」——
+   点进打卡的感觉是换了一个 App，不是翻了一页。这一批把 `/` 搬进 (console)，
+   外壳只剩一份（components/console/ConsoleLayout.tsx）。
+   下面三条是"满屏工作台"这件事必需的例外，别的页面一条都不用动。 */
+
+/* ① 外壳这一层不滚动、不铺卡片。对话自己的 .chat-scroll 管消息区，
+      外壳再滚就会把输入区一起滚走。
+      `isolation: isolate` 让「底栏 40 < 遮罩 60 < 抽屉/面板 70」在这一个
+      层叠上下文里比大小 —— 底栏现在挂在外壳层（不再在 main 里），
+      没有它就会被 main 的层级关系挡在外面（见 base.css 的 z-index 注释）。 */
+.console-scroll--chat {
+  /* ★ 2026-12-01（iPad PWA 玻璃条）：顶部安全区**不能加在这一层**。
+     对话页的两栏是各自让位的：
+       · 右栏：main.workbench-main 自带 margin-top: var(--app-safe-top)
+               （base.css / fx.css，22 处让位之一）；
+       · 左栏：.console-shell--chat > .side-left 单独让位（见下方规则）。
+     曾在这里补过一次 padding-top，结果右栏吃到两遍（112px），
+     顶栏被推下去、和左边不齐，还空出一大条。左栏只吃到一遍，
+     于是"一边糊、一边空"。安全区必须每栏恰好一次，不能在外层统一补。 */
+  padding: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* ② 一张纸铺满，不要卡片边框/圆角/投影：对话是满屏工作台，不是"纸上的卡片"。
+      min-height 归零 —— 父级已经给足高度，再叠一份 min-height 会把底栏顶出去。 */
+.console-shell--chat {
+  display: flex;
+  /* 外壳维持整屏高：顶部让位由左右两栏各自吃一次（见上面的说明），
+     这里再扣一次就会让两栏的底边一起缩短，输入框沉下去。 */
+  height: 100dvh;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow: visible;
+}
+
+/* ③ 内容区不吃外壳的 22/26/30 内边距：对话的三栏（Sidebar / 消息 / 资料库）
+      自己带 .chat-px，外面再套一层就窄一圈。 */
+.console-page--chat {
+  height: 100%;
+  padding: 0;
+  min-width: 0;
+  /* 2026-11-22：左栏由外壳渲染（见 ConsoleLayout），内容区是它的 flex 兄弟。
+     不加这一条的话，内容区宽度由内容决定，长回答会把整页顶出横向滚动。 */
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* ==========================================================
+   数据看板图表件（2026-11-18 重构）
+   ----------------------------------------------------------
+   为什么不引图表库：这是内网自用的看板，只有柱状、横条、堆叠条三种形状，
+   引一个 40KB 的库换来同一屏里一套和别人不一样的坐标轴与配色，不值。
+   三种形状都能用 div + 百分比拼出来，颜色全走令牌 —— 深色模式不用另写一份。
+
+   ★ 只用 --fs-xs / --fs-sm / --fs-badge 三档字号，只用 --r-card / --r-ctl /
+     --r-pill 三档圆角（硬约束 41 / 45）。
+   ========================================================== */
+
+/* ---------- ① 逐日柱状图 ----------
+   .dash-chart 是新的外层：网格线铺在柱区背后（顶部对齐到柱顶数值槽以下），
+   .dash-cols 仍只管柱子本身，改柱子不用动网格。 */
+.dash-chart {
+  position: relative;
+}
+.dash-grid {
+  position: absolute;
+  /* 顶部让开 20px 柱顶数值槽（和 .dash-col-track 的 padding-top 一致），
+     底部让开日期行（--fs-badge + gap），网格只覆盖真正的柱区。 */
+  top: 20px;
+  bottom: calc(var(--fs-badge) + var(--space-4));
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.dash-grid i {
+  display: block;
+  border-top: 1px dashed var(--line);
+}
+/* 基线实线，比上面三条虚线重一档：它是 0 的参照，不是刻度 */
+.dash-grid i:last-child {
+  border-top: 1px solid var(--line-strong);
+}
+.dash-cols {
+  position: relative; /* 让柱子盖在网格线之上，而不是被线穿过 */
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: end;
+  height: 128px;
+}
+/* 每根柱是一整列：上半截柱子、下半截日期。柱底统一贴齐，比较靠高度看。 */
+.dash-col {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.dash-col-track {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  /* 给柱顶数值留出的槽位。没有这 16px，最高的那根柱的数字会顶出容器被裁掉
+     —— 而它恰好是最该被读到的那一个（峰值）。 */
+  padding-top: 20px;
+}
+/* 柱体容器：高度由数据决定，成功段在上、失败段压底。
+   ★ 宽度封顶 32px：整列宽 100% + 大圆角会渲染成一个**椭圆**
+     （2026-11-18 第一版就是这样，7 根柱子看着像 7 个鸡蛋）。 */
+.dash-col-bar {
+  position: relative;
+  width: 100%;
+  max-width: 32px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 2px;
+}
+.dash-col-track i {
+  display: block;
+  width: 100%;
+  background: var(--accent);
+  border-radius: var(--r-ctl) var(--r-ctl) 0 0;
+  min-height: 2px;
+}
+.dash-col-track i.bad {
+  background: var(--red);
+}
+/* 峰值柱：成功段压深一档（金 → 深金），一眼看出哪天最高。
+   失败段不动，红色不能被主题色盖掉。零值柱也不算峰值。 */
+.dash-col.peak .dash-col-track i:not(.bad):not(.zero) {
+  background: var(--accent-ink);
+}
+/* 深色主题里 --accent-ink 被故意抬到与 --accent 同值（都是文字可读色，
+   见 tokens.css 深色段）—— 峰值柱会和普通柱完全同色，高亮整个失效
+   （2026-11-19 线上实测 peak == norm == rgb(224,160,58)）。深色下改用
+   奶油亮色 --ink，让峰值从一片金里跳出来；浅色不动（深金在纸底足够跳）。 */
+html.dark .dash-col.peak .dash-col-track i:not(.bad):not(.zero) {
+  background: var(--ink);
+}
+/* 0 值那天也留一条底线，否则"没有数据"和"那天不存在"分不清 */
+.dash-col-track i.zero {
+  background: var(--fill-2);
+}
+/* ---------- 柱顶数值 ----------
+   三个约束一起决定了这个写法定：
+   ① **不压柱子**：放在 bar 的 100% 之上（bottom:100%），柱体本身一像素不占；
+   ② **不压邻列**：居中 + nowrap，列宽 ≥44px、4 位数 11px 约 26px，两侧各剩 9px；
+   ③ **不被裁**：溢出的是 track 的 padding-top 区（上一段的 16px），不是容器外。
+   pointer-events:none 让它不抢鼠标 —— 但父级 .dash-col 的 title 提示还在。 */
+.dash-col-val {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 2px;
+  font-size: var(--fs-badge);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* 0 的数值再淡一档：它和"有调用但很小"要能一眼分开 */
+.dash-col-val.zero {
+  color: var(--text-3);
+}
+/* 峰值数字和峰值柱同为深金、加粗，但仍只用现成字号令牌（不放大字） */
+.dash-col-val.peak {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.dash-col-x {
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+  text-align: center;
+  white-space: nowrap;
+  /* ★ 去掉 overflow:hidden：30 天窄卡里它会把 MM-DD 裁成「1( 」这种半字
+     （2026-11-19 图2实测）。日期现在只标两位「日」，不会溢出邻列。 */
+}
+
+/* ---------- ② 横向排行条（功能榜 / 用户榜共用） ---------- */
+.dash-hbars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.dash-hbar {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) minmax(60px, 1.05fr) 72px;
+  gap: var(--space-8);
+  align-items: center;
+  font-size: var(--fs-sm);
+}
+.dash-hbar-rank {
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* 前三名的名次给一点金色 —— 只给数字上色，不加徽章不加粗（硬约束 41：不靠字号分层） */
+.dash-hbar.top .dash-hbar-rank {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.dash-hbar-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.dash-hbar-name em {
+  display: block;
+  font-style: normal;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-hbar-track {
+  height: 8px;
+  background: var(--fill-3);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+.dash-hbar-track i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: var(--r-pill);
+  min-width: 3px;
+}
+.dash-hbar-track i.bad {
+  background: var(--red);
+}
+.dash-hbar-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.dash-hbar-val em {
+  display: block;
+  font-style: normal;
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+}
+
+/* ---------- ③ 口径堆叠条 + 图例 ---------- */
+.dash-split {
+  display: flex;
+  height: 14px;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  background: var(--fill-3);
+}
+.dash-split i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+}
+/* 颜色只做一件事：把"真实用户"从其余四类里拎出来。
+   所以真实是实金，被动是半透明金（同源），内部/已注销/未登录走三级灰 ——
+   五个互不相同的色相在这里既没有语义、又会在深色下糊成一片。 */
+.dash-split i.s-real {
+  background: var(--accent);
+}
+.dash-split i.s-passive {
+  background: var(--accent);
+  opacity: 0.45;
+}
+.dash-split i.s-internal {
+  background: var(--text-3);
+  opacity: 0.5;
+}
+.dash-split i.s-orphan {
+  background: var(--text-3);
+  opacity: 0.3;
+}
+.dash-split i.s-anon {
+  background: var(--text-3);
+  opacity: 0.16;
+}
+.dash-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-14);
+  margin: var(--space-10) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dash-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  min-width: 0;
+}
+.dash-legend .swatch {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  /* 圆形而不是 3px 圆角：圆角只有三档（12 / 10 / 999 或 50%），
+     10px 方块配 --r-ctl 会变成一个正圆，那就干脆写明 50%（硬约束 45）。 */
+  border-radius: 50%;
+}
+.dash-legend .swatch.s-real {
+  background: var(--accent);
+}
+.dash-legend .swatch.s-passive {
+  background: var(--accent);
+  opacity: 0.45;
+}
+.dash-legend .swatch.s-internal {
+  background: var(--text-3);
+  opacity: 0.5;
+}
+.dash-legend .swatch.s-orphan {
+  background: var(--text-3);
+  opacity: 0.3;
+}
+.dash-legend .swatch.s-anon {
+  background: var(--text-3);
+  opacity: 0.16;
+}
+.dash-legend .n {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* ---------- ④ 折叠块（内部账号清单） ---------- */
+/* 用原生 <details>：折叠是浏览器自带的能力，用 state 自己实现要多写
+   aria、键盘、动画三件事，而且一旦 JS 没 hydrate 就永远打不开。 */
+.dash-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  cursor: pointer;
+  list-style: none;
+  padding: var(--space-4) 0;
+  font-size: var(--fs-sm);
+  color: var(--ink);
+}
+.dash-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.dash-fold > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-ctl);
+}
+/* 三角形用边框画，不用 ▸ 字符：那个字符 LXGW 子集里没有，会逐字回退成宋体 */
+.dash-fold > summary .caret {
+  width: 0;
+  height: 0;
+  border-left: 5px solid var(--text-3);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 0.15s ease;
+  flex: 0 0 auto;
+}
+.dash-fold[open] > summary .caret {
+  transform: rotate(90deg);
+}
+.dash-fold > summary .meta {
+  margin-left: auto;
+}
+.dash-fold-body {
+  padding-top: var(--space-6);
+}
+
+/* ---------- ⑤ 区块头：标题 + 右侧合计 ---------- */
+.dash-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-10);
+  flex-wrap: wrap;
+}
+.dash-head .meta {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 手机：名次列留 14px，条缩到 56px，数值列不换行；
+   宽度不够时把「条」换到第二行整行通栏，而不是把名字挤成省略号。 */
+@media (max-width: 640px) {
+  .dash-hbar {
+    grid-template-columns: 16px minmax(0, 1fr) 64px;
+    grid-template-areas:
+      "rank name val"
+      ".    track track";
+    row-gap: var(--space-6);
+  }
+  .dash-hbar-rank {
+    grid-area: rank;
+  }
+  .dash-hbar-name {
+    grid-area: name;
+  }
+  .dash-hbar-track {
+    grid-area: track;
+  }
+  .dash-hbar-val {
+    grid-area: val;
+  }
+  .dash-cols {
+    height: 104px;
+  }
+  .dash-legend {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 带右侧操作按钮的排行行（用户榜的「标内部」）。
+   只在用户榜用：功能榜没有动作可做，多一列等于把条压窄一圈。 */
+.dash-hbar.has-act {
+  grid-template-columns: 18px minmax(0, 1fr) minmax(48px, 0.85fr) 60px 62px;
+}
+.dash-hbar-act {
+  justify-self: end;
+}
+@media (max-width: 640px) {
+  .dash-hbar.has-act {
+    grid-template-columns: 16px minmax(0, 1fr) 56px;
+    grid-template-areas:
+      "rank name val"
+      ".    track act";
+  }
+  .dash-hbar-act {
+    grid-area: act;
+    justify-self: end;
+  }
+}
+
+/* ==========================================================
+   企业级数据面板的信息分层（2026-11-18 第二轮）
+   ----------------------------------------------------------
+   一张"像企业看板"的页面，靠的不是配色，是**每块内容都有头**：
+   卡片头（标题 + 口径/单位）、榜单列头、趋势的峰值刻度。
+   缺了这些，条形图再准，读的人也不知道自己在看哪一天的什么。
+   ========================================================== */
+
+/* ---------- ⑥ 卡片头 ---------- */
+.dash-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-10);
+  padding-bottom: var(--space-8);
+  margin-bottom: var(--space-12);
+  border-bottom: 1px solid var(--line);
+}
+.dash-card-head h3 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: var(--ls-mid, 0);
+}
+.dash-card-head .meta {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- ⑦ 榜单列头 ----------
+   复用 .dash-hbar 的栅格（这样列头和数据永远对齐），只换字色与分隔线。
+   手机上列头直接收起：那一档已经把「条」挪到第二行，列头反而对不上。 */
+.dash-hbar.dash-hbar-th {
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--space-2);
+}
+.dash-hbar.dash-hbar-th .dash-hbar-rank,
+.dash-hbar.dash-hbar-th .dash-hbar-val,
+.dash-hbar.dash-hbar-th .dash-hbar-name {
+  color: var(--text-3);
+  font-weight: 400;
+}
+.dash-hbar.dash-hbar-th.top .dash-hbar-rank {
+  color: var(--text-3);
+  font-weight: 400;
+}
+@media (max-width: 640px) {
+  .dash-hbar.dash-hbar-th {
+    display: none;
+  }
+}
+
+/* ---------- ⑧ 空状态 ----------
+   真实用户为 0 是**正常状态**（刚上线、或全都还没对话过），
+   但一块纯白的卡片会让人以为加载失败。虚线框 + 一句话交代清楚。 */
+.dash-empty {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-card);
+  padding: var(--space-14);
+  text-align: center;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+/* ---------- ⑨ 数值区的大字（面板第一眼要看的三四个数） ---------- */
+/* 只给"这一屏最重要的那个数"用，不大面积放大 —— 全站基准仍是 13px（硬约束 41）。 */
+.dash-kpi-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-6);
+}
+.dash-kpi-row .unit {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+/* 手机上柱宽再收一档：390 宽 7 根柱时每列只有 50px，
+   44px 的柱几乎首尾相接，看着像一条色带而不是趋势（2026-11-18 实测）。 */
+@media (max-width: 640px) {
+  .dash-col-track i {
+    max-width: 22px;
+  }
+  /* 区块头在窄屏换行时，"全量（含内部…）" 不该被推到最右 —— 那会让
+     标题和口径分居两端，读起来像两件事。 */
+  .dash-head .meta {
+    margin-left: 0;
+  }
+}
+
+/* ==========================================================
+   用户反馈 · 会话视图（2026-11-18 第二次改形）
+   ----------------------------------------------------------
+   形态参照 IM（用户原话「像微信的回复」），但只取它解决实际问题的部分：
+     · 左边列表回答「谁在说话、说到哪了」
+     · 右边对话回答「我和他之间说过什么」
+     · 气泡靠**左右**分人，不靠头像大小或颜色 —— 手机上一眼就能分辨
+   不做的：已读回执、正在输入、撤回。这些在三个管理员的自用后台里没有收益，
+   而每一条都要多一个状态字段和一次轮询。
+
+   ★ 圆角只用 --r-card / --r-ctl / 50%（硬约束 45）；
+   ★ 字号只用 --fs-xs / --fs-sm / --fs-badge（硬约束 41）。
+   ========================================================== */
+
+/* ---------- 四张状态卡改成可点的筛选 ---------- */
+.fbim-kpi {
+  text-align: left;
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.fbim-kpi:hover {
+  border-color: var(--line-strong);
+}
+.fbim-kpi.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* ---------- 三张图 ---------- */
+.fbim-charts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-10);
+}
+.fbim-donut {
+  position: relative;
+  /* 2026-11-20 定稿：环 + 下方色块网格两段式。
+     环本身固定 150，整块吃满卡片宽度，不再为"环外放文字"留边 ——
+     那一栏太窄（约 312px），环外放中文标签必然溢出。 */
+  width: 100%;
+  margin: 0;
+}
+.fbim-donut svg {
+  display: block;
+  width: 150px;
+  height: 150px;
+  margin: 2px auto 8px;
+}
+.fbim-donut-c {
+  /* ★ 2026-11-20 修正：原来是 inset:0 —— 铺满整个 .fbim-donut（含下方标签区，
+     高度 230），于是"13 / 区间内"被垂直居中到了**环的下半段**上，
+     正好压在蓝色那一小段（回答不满意，只有 1 条）上面。
+     现在锚定到环本体的方框（顶部居中 150×150，和 svg 尺寸一），
+     文字只落在环心里。尺寸与 .fbim-donut svg 的 150 保持一致。 */
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  width: 150px;
+  height: 150px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: none;
+}
+.fbim-donut-c b {
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.fbim-donut-c span {
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+}
+
+/* ---------- 分类色块 + 名称（2026-11-20 定稿） ----------
+   环图上那一段是什么颜色，下面对应的那条就挂一个同色小块，紧挨着名称。
+   两列网格：五类刚好两列，标签短的不会把行撑歪。 */
+.fbim-cat-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+}
+.fbim-cat-grid li {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.fbim-cat-grid .sw {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%; /* 9px 色板小圆点（正圆例外，非档位） */
+  /* ★ 必须用 --cat-ink，不能用 currentColor：
+     上面 .fbim-cat-grid li 把 color 设成了 --text-2（行文字色），
+     而 cat-* 类只提供了 --cat-ink 变量 —— 用 currentColor 会取到
+     行文字色，五个色块全变成同一个深灰（截图自查抓到的）。 */
+  background: var(--cat-ink);
+}
+.fbim-cat-grid .lb {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fbim-cat-grid .n {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  font-weight: 600;
+}
+/* 0 条的类别压暗：不是"不存在"，只是这次没有 */
+.fbim-cat-grid li.is-zero {
+  opacity: 0.55;
+}
+.fbim-cat-grid li.is-zero .n {
+  font-weight: 400;
+  color: var(--text-3);
+}
+.fbim-donut-sum {
+  margin-top: 2px;
+  text-align: center;
+}
+.fbim-donut-sum {
+  font-variant-numeric: tabular-nums;
+}
+.fbim-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+.fbim-legend li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-6);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.fbim-legend .sw {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.fbim-legend .n {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.fbim-spark svg {
+  display: block;
+  width: 100%;
+  height: 72px;
+}
+.fbim-spark-x {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+  margin-top: 4px;
+}
+
+/* ---------- 分类五色（2026-11-20） ----------
+   一个类名同时定义 -fill（图形）与 -ink（文字），组件里只写 cat-bug / cat-ui…
+   两件事在这里一次说清：环图扇区用 currentColor 取 fill，图例与斜杠取各自变量。
+   颜色值全部来自 tokens.css 的 --cat-*，深色主题自动跟着换。 */
+.cat-bug {
+  color: var(--cat-bug);
+  --cat-ink: var(--cat-bug-ink);
+}
+.cat-answer {
+  color: var(--cat-answer);
+  --cat-ink: var(--cat-answer-ink);
+}
+.cat-feature {
+  color: var(--cat-feature);
+  --cat-ink: var(--cat-feature-ink);
+}
+.cat-ui {
+  color: var(--cat-ui);
+  --cat-ink: var(--cat-ui-ink);
+}
+.cat-other {
+  color: var(--cat-other);
+  --cat-ink: var(--cat-other-ink);
+}
+
+/* 图例：色块用 fill，文字仍用中性墨 —— 五色只做"认出是哪一类"，
+   不把整行字染成彩色（那会变成五个彩条，读起来更累）。 */
+.fbim-legend .sw {
+  background: currentColor;
+}
+.fbim-legend .n i {
+  display: inline-block;
+  margin-left: 5px;
+  font-style: normal;
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+  min-width: 26px;
+  text-align: right;
+}
+
+/* ---------- 反馈卡头上的分类：斜杠色块 + 分类名（2026-11-20） ----------
+   替换原来那个蓝底胶囊（`.ctag info`）：胶囊五类同色，看不出区别；
+   用户要的是"一条斜杠，旁边写是出错了还是功能建议"。
+   斜杠用 i 画、宽 3px、高 1em 上下各收 1px，圆角取自 --r-pill ——
+   不做成纯矩形是因为 1 条只有 3px 宽，直角在深色底上会糊成一道脏线。 */
+.fbim-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--cat-ink);
+  white-space: nowrap;
+}
+.fbim-cat i {
+  display: inline-block;
+  width: 3px;
+  height: 13px;
+  border-radius: var(--r-pill);
+  background: currentColor;
+  flex: none;
+}
+
+/* ---------- 每日新增：带坐标轴的折线 ----------
+   左边一列是纵轴刻度，右边是绘图区；横轴刻度压在绘图区下方。
+   绘图区高度固定，宽度吃满卡片 —— 所以刻度标签用 HTML 绝对定位，
+   不画进被 `preserveAspectRatio="none"` 拉伸的 SVG 里（会被压扁）。 */
+.fbim-trend {
+  margin-top: 6px;
+}
+.fbim-trend-plot {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  /* 显式行高而不是 height：height 会让两个 grid 项按内容撑高
+     （.fbim-trend-canvas 里全是绝对定位 + 100% 高度，量不出内容高） */
+  grid-template-rows: 132px;
+  gap: 6px;
+}
+.fbim-trend-y {
+  position: relative;
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.fbim-trend-y span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  line-height: 1;
+}
+.fbim-trend-canvas {
+  position: relative;
+  /* ★ 必须显式给高度（2026-11-20 截图自查）：
+     网格线是绝对定位的 <i>，SVG 是 height:100%（相对本元素），
+     所以本元素**没有任何内容撑高**；只靠 grid 行高 132px 时，grid 项
+     默认 stretch 会把它拉到行高，可它自己再算出 100% 又变成循环 ——
+     Chromium 实测直接塌成 svg 的天然尺寸 250×250，把横轴刻度和小结
+     压在了图形里。写死高度就是切断这条循环。 */
+  height: 100%;
+  min-height: 132px;
+  border-bottom: 1px solid var(--line-strong);
+  border-left: 1px solid var(--line-strong);
+}
+.fbim-trend-canvas svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.fbim-trend-canvas .gl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dashed var(--line);
+}
+/* 数值点：非零日期才标，避免 30 个 0 把图糊满。
+   b 是数字，外面这层只负责定位与那个小圆点。 */
+.fbim-trend-canvas .pt {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--card-bg);
+}
+.fbim-trend-canvas .pt b {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translate(-50%, -3px);
+  font-size: var(--fs-badge);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-ink);
+  line-height: 1;
+}
+.fbim-trend-x {
+  position: relative;
+  height: 18px;
+  margin: 6px 0 0 24px;
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.fbim-trend-x span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+/* 首尾两个刻度不越出绘图区：端点靠两端对齐而不是居中 */
+.fbim-trend-x span:first-child {
+  transform: translateX(0);
+}
+.fbim-trend-x span:last-child {
+  transform: translateX(-100%);
+}
+/* 只有一个点时首尾都是它，上一条 translateX(0) 会盖掉居中 —— 这种情况直接居中 */
+.fbim-trend-x span:only-child {
+  transform: translateX(-50%);
+}
+/* 小结行：跟在折线下面。
+   ★ 2026-11-20 截图自查抓到的真问题：原来写 inline style marginTop:8，
+     而图本身在 .fbim-trend 里是 132px 高的绝对定位绘图区，横轴刻度压在
+     绘图区外 18px，小结行就跟刻度叠在了一起（第一张图里"区间内 13 条"
+     正好压在 10-22 上）。现在显式给足顶部间距，并让刻度行垫在下面。 */
+.fbim-trend-sum {
+  margin-top: 10px;
+  line-height: 1.5;
+}
+.fbim-trend-sum b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 会话列表里的状态点（2026-11-20） ----------
+   列表第一眼要回答"这人还有事没办吗"，所以除数字角标外加一个状态点：
+   待处理=朱红实心（最急）、处理中=靛蓝描边空心中（在做）、都办完了=灰点。
+   颜色借用分类五色里语义最接近的两支（红=故障待修、蓝=进行中），
+   不新增令牌 —— 这两个色本来就为"需要动作"和"正在处理"准备着。 */
+.fbim-item-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+}
+.fbim-item-st .d {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+.fbim-item-st .d.open {
+  background: var(--cat-bug);
+}
+.fbim-item-st .d.doing {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--cat-answer);
+}
+.fbim-item-st .d.idle {
+  background: var(--line-strong);
+}
+
+.fbim-bars {
+  display: grid;
+  gap: var(--space-8);
+}
+.fbim-bar {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: var(--space-6);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.fbim-bar .track {
+  height: 8px;
+  background: var(--fill-3);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+.fbim-bar .track i {
+  display: block;
+  height: 100%;
+  background: var(--text-3);
+  border-radius: var(--r-pill);
+  min-width: 2px;
+}
+.fbim-bar .track i.warn {
+  background: var(--accent);
+}
+.fbim-bar .track i.info {
+  background: var(--accent);
+  opacity: 0.6;
+}
+.fbim-bar .track i.ok {
+  background: var(--text-3);
+  opacity: 0.55;
+}
+.fbim-bar .n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* ---------- 会话主体：两栏 ---------- */
+.fbim {
+  display: grid;
+  grid-template-columns: 288px minmax(0, 1fr);
+  height: 560px;
+  padding: 0;
+  overflow: hidden;
+}
+.fbim-list {
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  min-height: 0;
+}
+.fbim-list-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  /* ★ 2026-11-20 修复深色看不清字：原值是 --tile-paper（固定浅纸 #F5F0E1，
+     那是给吉祥物底座用的，不跟主题走）。深色模式下卡片仍是浅底，
+     而文字 --ink 已经变成浅色 → 浅字压浅底，整块看不见（用户 11-20 反馈）。
+     改用 --card-bg：浅色 #FDFAF2、深色 #362E1D，和文字同向变化。 */
+  background: var(--card-bg);
+  z-index: 1;
+}
+.fbim-list-head .meta {
+  margin-left: auto;
+}
+.fbim-item {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.fbim-item:hover {
+  background: var(--fill-3);
+}
+.fbim-item.on {
+  background: var(--accent-soft);
+}
+.fbim-item-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.fbim-item-top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-6);
+}
+.fbim-item-top .nm {
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fbim-item-top .tm {
+  margin-left: auto;
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.fbim-item-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fbim-item-sub em {
+  font-style: normal;
+  color: var(--accent-ink);
+}
+.fbim-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--red);
+  color: #fff;
+  font-size: var(--fs-badge);
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 头像 ---------- */
+/* 默认尺寸在这里给，不靠调用方的内联 style：
+   管理员消息那一侧的 span 没有传 size，少了这条就会被 flex 压成 14×23
+   （2026-11-18 实测：右侧头像是个竖着的细条）。 */
+.fbim-face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: var(--fs-sm);
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.fbim-face.me-face {
+  background: var(--fill-2);
+  color: var(--text-2);
+}
+img.fbim-face {
+  object-fit: cover;
+}
+
+/* ---------- 右侧对话 ---------- */
+.fbim-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.fbim-idle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.fbim-idle svg {
+  width: 34px;
+  height: 34px;
+  opacity: 0.35;
+}
+.fbim-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+.fbim-back {
+  display: none;
+}
+.fbim-head-main {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.fbim-head-main b {
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fbim-head-acts {
+  margin-left: auto;
+  display: flex;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.fbim-msgs {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-height: 0;
+  /* 比卡片底再深一档（fill-2 而不是 fill-3）：用户气泡是米白纸色，
+     和 fill-3 只差 3% 的棕，屏幕上一眼分不出气泡边界（2026-11-18 截图确认）。 */
+  background: var(--fill-2);
+}
+.fbim-row {
+  display: flex;
+  gap: var(--space-8);
+  align-items: flex-start;
+}
+.fbim-row.right {
+  justify-content: flex-end;
+}
+.fbim-col {
+  display: grid;
+  gap: 4px;
+  max-width: min(78%, 560px);
+  min-width: 0;
+}
+.fbim-row.right .fbim-col {
+  justify-items: end;
+}
+.fbim-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+  flex-wrap: wrap;
+}
+/* 管理员那条的「时间 + 署名」不许折行：折了会在气泡上方多出一行，
+   而右边只有 6 个字的宽度，读起来像两条不同的消息（2026-11-18 手机实测）。 */
+.fbim-meta.right {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+.fbim-meta .tm {
+  margin-left: 2px;
+}
+.fbim-meta .who {
+  color: var(--text-2);
+}
+.fbim-bubble {
+  padding: 8px 11px;
+  border-radius: var(--r-card);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+/* 用户（对方）：左、浅灰底。管理员（我方）：右、金色淡底。
+   两种都是浅底 —— 深色气泡在深色模式下会变成"两块黑洞"，而这里
+   要的是"一眼看出谁说的"，左右对齐已经做到了这件事。 */
+.fbim-bubble.them {
+  /* 同上：跟着主题走的气泡底，不用固定的浅纸色 */
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.fbim-bubble.me {
+  background: var(--accent-tint);
+  color: var(--ink);
+}
+.fbim-sub {
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+}
+
+/* ---------- 一条反馈一张卡（2026-11-19）----------
+   形态来自用户的原话：「想把某条标记为已处理时只能按反馈时间统一操作，
+   误点后也无法更正」。所以状态控件和回复框都长在卡里，fid 一路带到后端。
+
+   为什么不做成聊天流：聊天流的默认假设是"只有一个话题在推进"，而这里
+   一个人同时开着三四个不相干的问题，按时间平铺之后，读的人根本分不清
+   这条回复在答哪一句。 */
+.fbim-ticket {
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  /* 同上：深色模式下必须是深卡，否则 --ink 浅字压浅底看不见 */
+  background: var(--card-bg);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+/* 展开回复的那一张加一道边：一屏四五张卡，只有它在接收键盘输入 */
+.fbim-ticket.replying {
+  border-color: var(--accent, #b8863b);
+  box-shadow: 0 0 0 3px var(--accent-tint, rgba(184, 134, 59, 0.12));
+}
+.fbim-ticket-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+}
+.fbim-ticket-head .tm {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+/* 回复链：一条竖线 + 缩进 = "下面这些都还属于上面那句话"。
+   不用缩进一大截：卡本来就窄，缩多了每行只剩几个字。 */
+.fbim-chain {
+  display: grid;
+  gap: 6px;
+  margin-left: 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+.fbim-reply {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+}
+.fbim-reply-meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-6);
+  font-size: var(--fs-badge);
+  color: var(--text-2);
+}
+.fbim-reply-meta .tm {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.fbim-bubble.sm {
+  padding: 7px 10px;
+  font-size: var(--fs-xs);
+}
+/* 卡内的小气泡不再左右分人：卡片只有 300~500 宽，左右一摆就断成两行。
+   谁是管理员靠上面的署名 + 底色，够用。 */
+.fbim-reply.them .fbim-bubble.sm {
+  background: var(--fill-3);
+  border: 1px dashed var(--line);
+}
+.fbim-reply.me .fbim-bubble.sm {
+  background: var(--accent-tint, rgba(184, 134, 59, 0.12));
+  border: 1px solid transparent;
+}
+.fbim-ticket-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+.fbim-st {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+/* 状态按钮是"四个可点目标 + 一个现状"，不是单选分段控件：
+   点当前那个应当是幂等的空操作，而 Seg 会把"再点一次"变成取消选择。 */
+.fbim-st-btn {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-2);
+  border-radius: var(--r-ctl);
+  padding: 3px 9px;
+  font-size: var(--fs-badge);
+  line-height: 1.5;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+.fbim-st-btn:hover:not(:disabled) {
+  border-color: var(--accent, #b8863b);
+  color: var(--ink);
+}
+/* 四个状态只用一种强调色，不按状态分四种颜色：
+   颜色是用来指"哪个是现在"的，语义由按钮文字承担。 */
+.fbim-st-btn.on {
+  background: var(--accent-tint, rgba(184, 134, 59, 0.12));
+  border-color: var(--accent, #b8863b);
+  color: var(--ink);
+  font-weight: 600;
+}
+.fbim-st-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.fbim-reply-btn {
+  margin-left: auto;
+}
+.fbim-reply-box {
+  display: grid;
+  gap: 6px;
+  border-top: 1px dashed var(--line);
+  padding-top: var(--space-8);
+}
+.fbim-reply-box textarea {
+  width: 100%;
+  resize: none;
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+
+.fbim-composer {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--line);
+  padding: 10px 14px;
+  display: grid;
+  gap: 6px;
+  background: var(--card-bg);
+}
+.fbim-composer textarea {
+  width: 100%;
+  resize: none;
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.fbim-send {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-8);
+}
+
+/* ---------- 窄屏：列表与对话二选一 ---------- */
+@media (max-width: 760px) {
+  .fbim-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fbim {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .fbim-list {
+    border-right: 0;
+    max-height: 62vh;
+  }
+  .fbim-main {
+    display: none;
+  }
+  /* has-thread = 已经点进某个人：把列表让出去 */
+  .fbim.has-thread .fbim-list {
+    display: none;
+  }
+  /* 统计区也一起让：四张卡 + 三张图在 390 上将近四屏高，
+     不收起的话点进会话要先滚四屏才看到第一句话（整页截图才量得到）。 */
+  .fbim-page.has-thread > .grid4,
+  .fbim-page.has-thread > .fbim-charts {
+    display: none;
+  }
+  .fbim.has-thread .fbim-main {
+    display: flex;
+    min-height: 62vh;
+  }
+  .fbim-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    flex: 0 0 auto;
+  }
+  /* 头部在 390 宽放不下「返回 + 头像 + 名字 + 三个流转按钮」一行：
+     让按钮组整体落到第二行，而不是把名字挤成两个字加省略号。 */
+  .fbim-head {
+    flex-wrap: wrap;
+    row-gap: var(--space-6);
+  }
+  .fbim-head-acts {
+    flex: 1 0 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+  .fbim-msgs {
+    min-height: 320px;
+  }
+  .fbim-col {
+    max-width: 86%;
+  }
+}
+
+/* 反馈页导出日期范围（2026-11-19 重做成苹果式分组控件）。
+   ★ 原来是两个带框的原生 date input：中文 Safari 把值渲染成「2026年11月18日」，
+     138px 的框里明显溢出；没选日期时又只剩两个空白框，看不出默认其实是「不限」。
+     现在是一张浅底分组卡，小标题 + 短日期文本，空值直接写「不限」；
+     原生 input 透明铺满整格，只负责唤起系统日期选择器（键盘/读屏仍落在它身上）。
+   ★ 不给 input 写 font-size：移动端 a11y.css 用 !important 把输入框压到 ≥16px，
+     但这里是透明层，视觉字号由 .fbim-date-text 决定。 */
+.fbim-export {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.fbim-export-range {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-8);
+  padding: 7px 12px;
+  background: var(--fill-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  min-width: 0;
+}
+.fbim-date {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 92px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.fbim-date-cap {
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 1.2;
+}
+.fbim-date-val {
+  position: relative;
+  display: block;
+  min-height: 20px;
+}
+.fbim-date-text {
+  display: block;
+  color: var(--text-1);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.fbim-date-text.is-empty {
+  color: var(--text-3);
+  font-weight: 400;
+}
+/* 透明覆盖层：视觉全交给上面的短文本，点/敲/读屏都落在原生 date 上。 */
+.fbim-date-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.fbim-date:focus-within .fbim-date-val {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-ctl);
+}
+.fbim-export-sep {
+  align-self: center;
+  color: var(--text-3);
+}
+.fbim-export-btn {
+  margin-left: auto;
+}
+@media (max-width: 760px) {
+  /* 窄屏：分组卡与导出按钮各占整行，按钮变成主操作。
+     ★ min-width:0 必须留：flex item 默认 min-content，一组固定宽控件能把
+       .pg-actions 撑到比视口还宽，而外层 overflow 让 scrollWidth 仍报 390 ——
+       常规溢出检测抓不到，只能逐元素量 right。 */
+  .pg-actions {
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .fbim-export {
+    width: 100%;
+    max-width: 100%;
+  }
+  .fbim-export-range {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .fbim-date {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .fbim-export-btn {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
+/* ==================== 待办日历视图（2026-11-19） ====================
+   按 outputs/待办日历视图设计稿_v1.html 实现。颜色全部 var() 引令牌，
+   圆角只用三档（卡片 12 / 控件 10 / 胶囊 999），字号不放大（13 基准）。 */
+
+/* 视图切换：与页头「列表 / 设置」同族，但独占一行 */
+.rem-viewseg {
+  display: flex;
+  gap: 3px;
+  background: var(--step-0);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+  margin-bottom: var(--space-12);
+}
+.rem-viewseg button {
+  flex: 1;
+  min-height: 38px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  background: transparent;
+  border: none;
+  border-radius: var(--r-ctl);
+  cursor: pointer;
+  transition: 0.14s;
+}
+.rem-viewseg button[aria-pressed="true"] {
+  background: var(--step-2);
+  color: var(--accent-ink);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(61, 47, 26, 0.08);
+}
+
+.rem-cal-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+/* ----- 月历 ----- */
+.rem-cal-card {
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--space-12);
+}
+.rem-cal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-8);
+}
+.rem-cal-nav b {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.rem-cal-nav-r {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.rem-cal-step {
+  min-width: 32px;
+  min-height: 32px;
+  font-size: var(--fs-lg);
+  color: var(--accent-ink);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.rem-cal-todaybtn {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: var(--fs-xs);
+  color: var(--text-1);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+}
+.rem-cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: var(--fs-badge);
+  color: var(--text-3);
+  margin-bottom: 4px;
+}
+.rem-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px 0;
+}
+.rem-cal-cell {
+  position: relative;
+  height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-xs);
+  color: var(--text-1);
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  transition: 0.14s;
+}
+.rem-cal-cell:hover {
+  background: var(--fill-2, rgba(61, 47, 26, 0.07));
+}
+.rem-cal-cell.mut {
+  cursor: default;
+}
+.rem-cal-cell.mut:hover {
+  background: transparent;
+}
+/* 今天：只描边不填色，与「选中」区分 */
+.rem-cal-cell .rem-cal-num {
+  position: relative;
+  z-index: 2;
+  line-height: 1.2;
+}
+.rem-cal-cell.today .rem-cal-num {
+  border: 1px solid var(--accent);
+  border-radius: var(--r-pill);
+  padding: 1px 6px;
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+/* 选中：实底金，今天与选中叠加时描边让位 */
+.rem-cal-cell.sel {
+  background: var(--accent);
+}
+.rem-cal-cell.sel .rem-cal-num {
+  color: var(--on-accent);
+  font-weight: 500;
+}
+.rem-cal-cell.sel.today .rem-cal-num {
+  border-color: transparent;
+  color: var(--on-accent);
+}
+/* 短横条：压在数字下方 7px，16×3 玉米金；含重要/紧急转红 */
+.rem-cal-bar {
+  position: absolute;
+  bottom: 7px;
+  width: 16px;
+  height: 3px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  z-index: 2;
+}
+.rem-cal-bar.hi {
+  background: var(--red);
+}
+.rem-cal-cell.sel .rem-cal-bar {
+  background: var(--on-accent);
+}
+.rem-cal-cell.sel .rem-cal-bar.hi {
+  background: #7a2010;
+}
+
+/* ----- 当日清单 ----- */
+.rem-cal-agenda {
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--space-12);
+}
+.rem-cal-ag-hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--space-8);
+}
+.rem-cal-ag-hd b {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.rem-cal-ag-hd span {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rem-cal-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.rem-cal-empty {
+  text-align: center;
+  padding: var(--space-20) var(--space-10) var(--space-24);
+}
+.rem-cal-empty p {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.rem-cal-empty-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  margin-top: var(--space-4);
+}
+.rem-cal-undated {
+  margin-top: var(--space-12);
+  padding-top: var(--space-8);
+  border-top: 1px dashed var(--line);
+}
+.rem-cal-undated > button {
+  min-height: 44px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+/* 桌面端格子里压的那条标题：手机上窄格不显示 */
+.rem-cal-title {
+  display: none;
+}
+
+/* 桌面端：左月历 + 右当日并排（设计稿 §03），小屏单列折叠 */
+@media (min-width: 901px) {
+  .rem-cal-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    align-items: start;
+  }
+  .rem-cal-cell {
+    height: 58px;
+  }
+  .rem-cal-cell .rem-cal-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.3;
+    word-break: break-all;
+    font-size: var(--fs-badge);
+    color: var(--text-3);
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .rem-cal-cell.sel .rem-cal-title {
+    color: var(--on-accent);
+  }
+}
+
+/* ★ 单列规则放在整个文件最后：本轮新增的反馈页样式（约 900 行）把它挤出了末尾，
+   `test_shell_merge::test_quota_card_collapses_on_phone` 用"末尾 10% 内"当判据，
+   直接红了 —— 红得对，因为它下面确实还有更晚的 `.grid3, .grid4 { repeat(2, ...) }`。
+   以后新增样式请插在这段之前，别插在它后面。 */
+@media (max-width: 900px) {
+  .grid3 {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

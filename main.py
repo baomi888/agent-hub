@@ -22,32 +22,79 @@ from fastapi.responses import JSONResponse
 
 from api.admin import router as admin_router
 from api.agent import router as agent_router
+from api.alipay_login import router as alipay_login_router
 from api.auth import router as auth_router
+from api.calendar import router as calendar_router
+from api.campus import router as campus_router
+from api.capture import router as capture_router
+from api.capture import ws_router as capture_ws_router
 from api.cet import router as cet_router
 from api.chat import router as chat_router
 from api.checkin import router as checkin_router
+from api.course_reminder import router as course_reminder_router
 from api.delegate import router as delegate_router
+from api.email_login import router as email_login_router
 from api.feedback import router as feedback_router
 from api.focus import router as focus_router
+from api.forum import router as forum_router
 from api.geo import router as geo_router
 from api.hybrid import router as hybrid_router
 from api.kb import router as kb_router
+from api.kb_proposals import router as kb_proposals_router
+from api.mail import router as mail_router
 from api.metrics import router as metrics_router
+from api.password_reset import router as password_reset_router
 from api.path import router as path_router
+from api.prefs import router as prefs_router
 from api.profile import router as profile_router
 from api.prompt_evo import router as prompt_evo_router
+from api.push import router as push_router
 from api.query import router as query_router
+from api.registration import router as registration_router
+from api.remind import router as remind_router
+from api.reminders import router as reminders_router
 from api.report import router as report_router
 from api.schedule import router as schedule_router
+from api.security_email import router as security_email_router
 from api.sessions import router as sessions_router
+
+# 待办（2026-11-10）：tasks 表 + CRUD + linked reminder。
+# 与 reminders 分两张表：提醒是「投递规则」，待办是「用户意图」，生命周期不同。
+from api.tasks import router as tasks_router
 from api.templates import router as templates_router
+from api.today import router as today_router
 from api.usage import router as usage_router
 from api.user_feedback import router as user_feedback_router
-from core import account, apilog, config, llm_gate, quota
+from api.wechat_login import router as wechat_login_router
+from core import account, apilog, config, llm_gate, maintenance, quota, reminder_core, verify_tag
 from core import router as route_engine
 from kb import pipelines
+from kb.rag_core import SUPPORTED_EXT as KB_SUPPORTED_EXT
 from service import avatar as avatar_store
-from service import daily
+from service import daily, forum_image
+
+
+async def _forum_img_sweep_loop() -> None:
+    """每 6 小时清一次没人认领的论坛配图。
+
+    **为什么必须有这个循环**：用户选了图、面板关掉、最后没发帖 —— 文件已经落盘，
+    但没有任何 `kb_posts.images` 引用它。一张 400KB，攒久了会把 21GB 吃出洞，
+    而且这种泄漏在数据库里完全看不出来（没有行、没有记录，只有磁盘上的文件）。
+
+    首轮延迟 10 分钟再跑：启动时正忙着预热 chroma 和路由，别在这时候抢磁盘 IO。
+    保留期 24 小时 —— 用户可能开着面板去翻资料，半小时后才回来发。
+    """
+    await asyncio.sleep(600)
+    while True:
+        try:
+            n = await asyncio.to_thread(forum_image.cleanup_orphans, 24)
+            if n:
+                print(f"[配图清理] 删除 {n} 个未被引用的图片")
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 —— 清理失败不能拖垮服务
+            print(f"[启动警告] 配图清理失败（6 小时后重试）：{e}")
+        await asyncio.sleep(6 * 3600)
 
 
 async def _apilog_flush_loop() -> None:
@@ -87,6 +134,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await asyncio.to_thread(daily._ensure_daily_tables)
     except Exception as e:  # noqa: BLE001
         print(f"[启动警告] 数据表迁移失败（首次访问时会自动重试）：{e}")
+    # 提醒中心的四张表 + 老「每日提醒」迁移。**必须在启动时跑一次**：
+    # 迁移要把 `reminder_prefs` 和活订阅搬成 reminders 行，而 worker 的第一次
+    # tick 可能比第一个 HTTP 请求更早；晚跑一分钟的代价是那一分钟该响的提醒不响。
+    # 同样只告警不阻断：懒执行那条路会在首次访问时重试。
+    try:
+        await asyncio.to_thread(reminder_core.ensure)
+    except Exception as e:  # noqa: BLE001
+        print(f"[启动警告] 提醒中心建表/迁移失败（首次访问时会自动重试）：{e}")
     missing = config.validate()
     if missing:
         print(f"[启动警告] 配置缺失：{'；'.join(missing)}")
@@ -117,14 +172,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         print(f"[启动警告] 管理员配置自检失败：{e}")
     # API 调用采集的定时落库：低流量下没有它，最后几条会一直卡在内存缓冲里
     flush_task = asyncio.create_task(_apilog_flush_loop())
+    sweep_task = asyncio.create_task(_forum_img_sweep_loop())
     try:
         yield
     finally:
         flush_task.cancel()
-        try:
-            await flush_task
-        except asyncio.CancelledError:
-            pass
+        sweep_task.cancel()
+        for t in (flush_task, sweep_task):
+            try:
+                await t
+            except asyncio.CancelledError:
+                pass
         # 退出前最后落一次：否则正常停机时缓冲里那几十条就丢了
         try:
             await asyncio.to_thread(apilog.flush)
@@ -166,8 +224,17 @@ if config.CORS_ALLOW_LOCALHOST:
 # 其余四个业务 router 都在各自文件里挂了 dependencies=[Depends(get_current_user)]，
 # 做成"默认要登录"——新增端点时忘了写鉴权，默认也是安全的那一侧。
 app.include_router(auth_router, prefix="/api/auth", tags=["认证"])
+app.include_router(registration_router, prefix="/api/auth", tags=["注册邮箱验证"])
+app.include_router(password_reset_router, prefix="/api/auth", tags=["邮箱找回密码"])
+app.include_router(email_login_router, prefix="/api/auth", tags=["邮箱验证码登录"])
+app.include_router(security_email_router, prefix="/api/auth", tags=["账号安全"])
+app.include_router(wechat_login_router, prefix="/api/auth", tags=["微信网站登录"])
+app.include_router(alipay_login_router, prefix="/api/auth", tags=["支付宝网站登录"])
 # Agent 编排的元数据端点（工具清单 / 延迟发现）：只读代码里的 TOOL_META，不执行工具
 app.include_router(agent_router, prefix="/api/agent", tags=["Agent 编排"])
+# 建库建议的确认/忽略必须在 kb_router **之前**挂：kb_router 里有 /{kb_id}/xxx
+# 这类带路径参数的路由，先挂它的话 /api/kb/proposals/<id>/confirm 存在被误匹配的风险
+app.include_router(kb_proposals_router, prefix="/api/kb/proposals", tags=["知识库沉淀"])
 app.include_router(kb_router, prefix="/api/kb", tags=["知识库"])
 app.include_router(sessions_router, prefix="/api/sessions", tags=["会话"])
 app.include_router(chat_router, prefix="/api/chat", tags=["问答"])
@@ -185,6 +252,26 @@ app.include_router(schedule_router, prefix="/api/schedule", tags=["调度"])
 app.include_router(report_router, prefix="/api/report", tags=["每日总结"])
 app.include_router(checkin_router, prefix="/api/checkin", tags=["打卡"])
 app.include_router(delegate_router, prefix="/api/delegate", tags=["每日委托"])
+# 今日一屏：首屏「今天」那条的取数口。只读、只裁剪，口径全部复用 service，
+# 不新增第二套算法（打卡天数/今日任务/下次委托都来自上面几个模块的同一批函数）
+app.include_router(today_router, prefix="/api/today", tags=["今日一屏"])
+app.include_router(push_router, prefix="/api/push", tags=["推送提醒"])
+# 邮件兜底通道。安卓的 Web Push 走 Google FCM、国内连不通，邮件是那边唯一
+# 能收到的提醒方式。语义是补位：推送零投递时才发信。
+app.include_router(mail_router, prefix="/api/mail", tags=["邮件提醒"])
+app.include_router(calendar_router, prefix="/api/calendar", tags=["日历提醒"])
+# 上课提醒（iOS 走这里的弹窗；安卓仍走上面那份 courses.ics）
+app.include_router(course_reminder_router, prefix="/api/course-reminder", tags=["上课提醒"])
+# 提醒时刻：一个值同时管 Web Push 与日历事件的起点，所以不挂在上面两组里
+app.include_router(remind_router, prefix="/api", tags=["提醒时刻"])
+# 提醒中心（独立模块）：提醒项 CRUD / 今日概览 / 来源开关 / 时间偏好 / 触发流水。
+# 与 /api/remind 的边界：那条只管「每日回顾这一个时刻」（老契约，日历还在读），
+# 新的通用提醒全在这里。两者共用 reminders 表里 source='system' 的那一行。
+app.include_router(reminders_router, prefix="/api/reminders", tags=["提醒中心"])
+# 待办：/api/tasks（today / upcoming / all / completed + summary + CRUD + 完成）
+app.include_router(tasks_router, prefix="/api/tasks", tags=["待办"])
+# 校园工具集快照上云：整份覆盖，updated_at 新者胜（规格 2.3）
+app.include_router(campus_router, prefix="/api/campus", tags=["校园快照"])
 # 混合架构（工作流 × 自主 Agent）：工作流定义 / 切换规则 / 执行记录与人工切换
 app.include_router(hybrid_router, prefix="/api/hybrid", tags=["混合执行"])
 # Prompt 自进化（GEPA）：候选列表 / 指标对比 / promote / rollback / 手动触发。
@@ -208,9 +295,20 @@ app.include_router(path_router, prefix="/api/path", tags=["学习路径"])
 app.include_router(profile_router, prefix="/api/profile", tags=["用户画像"])
 # 检索词增强（roadmap B3）：预览"把口语词换成标准词"的结果，只读、不写库、不调模型
 app.include_router(query_router, prefix="/api/query", tags=["检索词增强"])
+# 用户偏好（板块 D）：自动沉淀 / 检索无库时提示建库。两个开关，一读一写
+app.include_router(prefs_router, prefix="/api/prefs", tags=["用户偏好"])
 # 校园工具集 · 番茄钟专注记录同步（B6）：会话幂等追加 + 任务后写胜。
 # 只存「学什么、多久」，不存任何对话内容
 app.include_router(focus_router, prefix="/api/campus/focus", tags=["校园工具集"])
+# 论坛中心（2026-11-14）：跟公开知识库的留言板共用 kb_posts 一张表，靠 cat 分线
+# —— cat 非空才算论坛话题，库里的留言不搬上广场（理由见 core/forum.py 顶部）。
+app.include_router(forum_router, prefix="/api/forum", tags=["论坛中心"])
+# 一句话整理（v13 · Phase B）：一句话 → 待办/提醒 proposal。
+# **只读 + 调模型，不写库**；写库在 Phase C 由前端逐条调 /api/tasks 与 /api/reminders
+app.include_router(capture_router, prefix="/api/capture", tags=["AI 整理"])
+# 实时语音转写（WebSocket）。单独挂是因为它不能带 `get_current_user` 那个
+# HTTP 依赖（参数类型是 Request，在 WS 路由里注不进去），鉴权在函数体里做。
+app.include_router(capture_ws_router, prefix="/api/capture", tags=["AI 整理"])
 
 
 # ---------- 修复：前后端尾部斜杠不一致导致的重定向黑洞 ----------
@@ -391,7 +489,20 @@ async def collect_api_call(request: Request, call_next: Callable[[Request], Any]
         try:
             dur_ms = int((time.perf_counter() - t0) * 1000)
             uid = str(getattr(request.state, "uid", "") or "") or None
-            if apilog.record(request.method, _route_template(request), code, dur_ms, uid):
+            # 自动化验证流量打标，两层判据（见 core/verify_tag.py）：
+            #   ① `X-Verify: 1` + 身份（内部账号/管理员）同时成立才采信 ——
+            #      普通用户加这个头不会生效，否则任何人都能让自己从统计里消失；
+            #   ② 客户端 UA 本身就是无头浏览器/脚本 —— 不需要声明也不需要身份。
+            #      11-15 的污染（真人账号被截图脚本带出 12772 次调用）就是
+            #      因为截图走的是浏览器导航，加不了自定义头。
+            ua = request.headers.get("user-agent")
+            client = verify_tag.classify_ua(ua)
+            verify = 1 if verify_tag.is_verify(
+                request.headers.get(verify_tag.VERIFY_HEADER), uid, ua
+            ) else 0
+            if apilog.record(
+                request.method, _route_template(request), code, dur_ms, uid, verify, client
+            ):
                 _spawn_flush()
         except Exception:  # noqa: BLE001 —— 采集失败绝不能让请求失败
             pass
@@ -455,8 +566,23 @@ async def get_defaults() -> dict:
         "chunk_size": config.CHUNK_SIZE_DEFAULT,
         "chunk_overlap": config.CHUNK_OVERLAP_DEFAULT,
         "top_k": config.TOP_K_DEFAULT,
-        "supported_extensions": [".txt", ".md", ".pdf"],
+        # 前端上传框的 accept 直接读这里；与知识库白名单共用同一份声明，
+        # 免得"接口说支持、上传又被拒"（rag_core.SUPPORTED_EXT）。
+        "supported_extensions": list(KB_SUPPORTED_EXT),
     }
+
+
+@app.get("/api/maintenance")
+async def get_maintenance() -> dict:
+    """全站维护开关：给前端弹窗轮询用。
+
+    刻意**不加登录鉴权**：维护窗口里连登录页都要能看到提示，未登录用户
+    同样需要知道"不是我的网坏了，是系统在更新"。响应里没有任何敏感信息。
+
+    读标记文件是同步 IO，包进 to_thread 避免阻塞事件循环（这个项目的高并发
+    约定见上面 /api/config/defaults 的注释）。
+    """
+    return await asyncio.to_thread(maintenance.status)
 
 
 @app.get("/health")

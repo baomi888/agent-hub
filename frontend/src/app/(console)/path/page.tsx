@@ -180,6 +180,9 @@ export default function PathPage() {
   // 登录态守卫：身份确认前不发请求（与 /checkin 同一套写法）
   useEffect(() => {
     if (!authedId) return;
+    // 同 /cet：load 首行同步置 loading 是有意的（骨架屏立刻出现），
+    // 拉接口本体在 await 之后。见该页 load 的注释。
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [authedId, load]);
 
@@ -187,9 +190,9 @@ export default function PathPage() {
 
   return (
     <PageShell
-      eyebrow="学习路径"
       title="12 关，一关一关过"
-      sub="从「把资料放进来」走到「让它每天替你跑」——走完这 12 关，知穗才算真的配成你自己的。"
+      // 页头说明退场（2026-11-17）：这一页本身就是一条路径，12 关的关卡标题
+      // 已经把这句"从哪走到哪"说完了。
       actions={
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {p && (

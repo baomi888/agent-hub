@@ -23,6 +23,11 @@ kb_id 在**创建时**就带上 owner 的哈希：`md5(owner|名称)[:12]`。
 由 tools/migrate_owner.py 显式指派给某个账号后才恢复。
 好处是完全不用动 Chroma 里的 collection（没法改名，硬改要重算），
 也不会出现"先登录的人顺手认领了别人的库"。
+
+站内公开（2026-11-13）：库主可以把库标记为公开，登记在 data/kb_public.json。
+公开只放开一件事：全站登录用户可以把这个库挂进对话做**只读检索**。
+文件清单、上传、删除、重建等路径仍然只认 owner，与公开与否无关——
+所以放行点必须显式传 allow_public=True，写路径漏传就是老行为，不会误放开。
 """
 
 import hashlib
@@ -30,11 +35,12 @@ import json
 import logging
 import os
 import re
+import shutil
 import threading
 import time
 
 from core import config
-from kb.rag_core import RagPipeline, chroma_client
+from kb.rag_core import RagPipeline, _extract_topics_one, chroma_client
 
 # ---------- 全局注册表 ----------
 # { kb_id: RagPipeline }
@@ -47,6 +53,21 @@ _KB_NAMES: dict[str, str] = {}
 _KB_LOCKS: dict[str, threading.RLock] = {}
 # { kb_id: owner_id }  —— 归属表。没有记录 = 无主（改造前的老库），谁都访问不到
 _KB_OWNERS: dict[str, str] = {}
+# { kb_id: {"on": True, "desc": str, "at": int} } —— 公开库登记表。
+# 在表里 = 全站登录用户可只读检索（广场上能被人挑走挂进对话）。
+# 语义仍然是"集合"：站内公开只有开/关两态，一张扁平表让"这个库公开吗"
+# 永远是一次 O(1) 查询，不用解析结构。desc / at 只是广场用的展示信息，
+# 不参与任何权限判断 —— 判定只看 kb_id 在不在表里。
+_KB_PUBLIC: dict[str, dict] = {}
+# 上次读盘时两个注册表文件的 mtime（None = 还没读过）。
+# ★ 为什么需要：板块 D 起后台 worker 也会建库（自动沉淀），它写的是同两个 json，
+#   而 API 进程与 worker 是**两个服务**。原来"只在内存表为空时读一次"意味着
+#   worker 建的库在 API 进程里永远不存在 —— 用户点进资料库看到的还是老列表，
+#   重启后端才冒出来（11-01"存进去了但看不见"的同一个家族）。
+#   用 mtime 判重：命中时只 stat 一次，不解析 json。
+_KB_NAMES_MTIME: float | None = None
+_KB_OWNERS_MTIME: float | None = None
+_KB_PUBLIC_MTIME: float | None = None
 
 # 保护上面五个全局容器。用 RLock：内部函数会互相调用（add_file_records → get_or_create），
 # 普通 Lock 会在第二次 acquire 时把自己锁死
@@ -54,6 +75,15 @@ _REGISTRY_LOCK = threading.RLock()
 
 # Chroma collection 合法字符：字母数字 . _ -，首尾必须字母数字，长度 3-63
 _SAFE_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{1,61}[a-zA-Z0-9]$")
+
+# 官方公开知识库的归属 id（2026-11-13）。
+#
+# 它**不是**一个登录账号——用户表里没有这个人，也不需要给它设密码。
+# 只在 kb_owners 表里占一个 owner 值，换来三个好处：
+#   1. 官方库天然不出现在任何真实用户的"我的知识库"列表里；
+#   2. 归属校验、公开登记、检索挂载全部沿用既有逻辑，一行特判都不用加；
+#   3. 导入脚本可以随时以这个身份重跑（幂等），不依赖谁的密码。
+OFFICIAL_OWNER = "official"
 
 
 class NotOwned(Exception):
@@ -76,6 +106,11 @@ def _files_path() -> str:
 def _owners_path() -> str:
     """归属表持久化路径。"""
     return os.path.join(config.PROJECT_ROOT, "data", "kb_owners.json")
+
+
+def _public_path() -> str:
+    """公开库登记表持久化路径。"""
+    return os.path.join(config.PROJECT_ROOT, "data", "kb_public.json")
 
 
 # os.replace 在 Windows 上撞见"有人正开着目标文件"会抛 PermissionError
@@ -159,9 +194,18 @@ def _save_files() -> None:
         logging.getLogger(__name__).warning("文件清单落盘失败（重启后记录会丢）：%s", e)
 
 
+def _mt(path: str) -> float:
+    """文件 mtime；不存在返回 0。调用方需持有 _REGISTRY_LOCK。"""
+    try:
+        return os.stat(path).st_mtime
+    except OSError:
+        return 0.0
+
+
 def _load_names() -> None:
     """从磁盘加载中文名映射。调用方需持有 _REGISTRY_LOCK。"""
-    global _KB_NAMES
+    global _KB_NAMES, _KB_NAMES_MTIME
+    _KB_NAMES_MTIME = _mt(_names_path())
     try:
         with open(_names_path(), encoding="utf-8") as f:
             _KB_NAMES = json.load(f)
@@ -171,15 +215,25 @@ def _load_names() -> None:
 
 def _save_names() -> None:
     """持久化中文名映射（原子写）。调用方需持有 _REGISTRY_LOCK。"""
+    global _KB_NAMES_MTIME
     try:
         _atomic_write_json(_names_path(), _KB_NAMES)
+        # 写完就认下这个 mtime，免得下一次读立刻又白读一遍
+        _KB_NAMES_MTIME = _mt(_names_path())
     except Exception as e:
         logging.getLogger(__name__).warning("知识库名映射落盘失败：%s", e)
 
 
+def _reload_names_if_changed() -> None:
+    """别的进程改过注册表就重读。调用方需持有 _REGISTRY_LOCK。"""
+    if _KB_NAMES_MTIME is None or _mt(_names_path()) != _KB_NAMES_MTIME:
+        _load_names()
+
+
 def _load_owners() -> None:
     """从磁盘加载归属表。调用方需持有 _REGISTRY_LOCK。"""
-    global _KB_OWNERS
+    global _KB_OWNERS, _KB_OWNERS_MTIME
+    _KB_OWNERS_MTIME = _mt(_owners_path())
     try:
         with open(_owners_path(), encoding="utf-8") as f:
             data = json.load(f)
@@ -194,26 +248,194 @@ def _load_owners() -> None:
 
 def _save_owners() -> None:
     """持久化归属表（原子写）。调用方需持有 _REGISTRY_LOCK。"""
+    global _KB_OWNERS_MTIME
     try:
         _atomic_write_json(_owners_path(), _KB_OWNERS)
+        _KB_OWNERS_MTIME = _mt(_owners_path())
     except Exception as e:
         logging.getLogger(__name__).warning("知识库归属表落盘失败：%s", e)
+
+
+def _reload_owners_if_changed() -> None:
+    """别的进程改过归属表就重读。调用方需持有 _REGISTRY_LOCK。"""
+    if _KB_OWNERS_MTIME is None or _mt(_owners_path()) != _KB_OWNERS_MTIME:
+        _load_owners()
+
+
+def _load_public() -> None:
+    """从磁盘加载公开库登记表。调用方需持有 _REGISTRY_LOCK。
+
+    两种格式都认（2026-11-13 广场化时扩的元信息）：
+      - 旧：{"kb_x": true}                                     ← 只有开关
+      - 新：{"kb_x": {"on": true, "desc": "…", "at": 1763…}}    ← 带简介与分享时间
+    读进内存一律是后者，写出去也只会是后者 —— 所以升级不需要迁移脚本，
+    第一次有人碰这张表时旧条目自然被补成新结构。
+    旧条目没有 at，广场上按"很久以前"处理（前端不显示"刚分享"这种假信息）。
+    """
+    global _KB_PUBLIC, _KB_PUBLIC_MTIME
+    _KB_PUBLIC_MTIME = _mt(_public_path())
+    try:
+        with open(_public_path(), encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        _KB_PUBLIC = {}
+        return
+    if not isinstance(data, dict):
+        _KB_PUBLIC = {}
+        return
+    loaded: dict[str, dict] = {}
+    for k, v in data.items():
+        if not isinstance(k, str):
+            continue
+        if isinstance(v, dict):
+            if not v.get("on"):
+                continue
+            loaded[k] = {
+                "on": True,
+                "desc": str(v.get("desc") or ""),
+                "at": int(v.get("at") or 0),
+                # 官方库（2026-11-13）：站点自建的课程资料库。**只有它**允许
+                # 非库主看到文件清单并下载原文——那些资料本来就是公开课程材料；
+                # 用户自己分享的库永远只给数量，不给人翻文件。
+                "official": bool(v.get("official")),
+            }
+        elif v:
+            loaded[k] = {"on": True, "desc": "", "at": 0, "official": False}
+    _KB_PUBLIC = loaded
+
+
+def _save_public() -> None:
+    """持久化公开库登记表（原子写）。调用方需持有 _REGISTRY_LOCK。"""
+    global _KB_PUBLIC_MTIME
+    try:
+        _atomic_write_json(_public_path(), _KB_PUBLIC)
+        _KB_PUBLIC_MTIME = _mt(_public_path())
+    except Exception as e:
+        logging.getLogger(__name__).warning("公开库登记表落盘失败：%s", e)
+
+
+def _reload_public_if_changed() -> None:
+    """别的进程改过公开登记表就重读。调用方需持有 _REGISTRY_LOCK。"""
+    if _KB_PUBLIC_MTIME is None or _mt(_public_path()) != _KB_PUBLIC_MTIME:
+        _load_public()
 
 
 def owner_of(kb_id: str) -> str | None:
     """该知识库属于谁；无主返回 None。"""
     with _REGISTRY_LOCK:
-        if not _KB_OWNERS:
-            _load_owners()
+        _reload_owners_if_changed()
         return _KB_OWNERS.get(kb_id)
 
 
 def owned_kb_ids(owner: str) -> set[str]:
     """该用户拥有的全部 kb_id。"""
     with _REGISTRY_LOCK:
-        if not _KB_OWNERS:
-            _load_owners()
+        _reload_owners_if_changed()
         return {k for k, v in _KB_OWNERS.items() if v == owner}
+
+
+def is_public(kb_id: str) -> bool:
+    """该库是否已对全站登录用户公开（只读检索）。"""
+    with _REGISTRY_LOCK:
+        _reload_public_if_changed()
+        return kb_id in _KB_PUBLIC
+
+
+def is_official(kb_id: str) -> bool:
+    """该库是否是站点自建的官方课程库（公开且带 official 标记）。
+
+    两个条件都要：官方标记只在公开登记表里，收回公开就整条删掉，
+    所以"标记还在"本身就蕴含"还公开着"。这里仍然把两件事分开读，
+    是为了让调用方一眼看出门禁依赖的是哪两个前提。
+    """
+    with _REGISTRY_LOCK:
+        _reload_public_if_changed()
+        meta = _KB_PUBLIC.get(kb_id)
+        return bool(meta and meta.get("official") and meta.get("on"))
+
+
+def set_public(
+    owner: str,
+    kb_id: str,
+    on: bool,
+    desc: str | None = None,
+    official: bool | None = None,
+    access: str | None = None,
+) -> dict:
+    """把库标记为公开 / 收回公开，可顺带写一句简介与访问方式。只有库主有权切换。
+
+    `access` 是公开后**别人能拿它做什么**（2026-11-13 用户要求，两种）：
+      - `"preview"`（默认）→ 别人可以看文件清单、在线预览，但不能下载原件；
+      - `"download"`      → 再加一项"下载原件"。
+    两者都能检索、都能看清单 —— 区别只在最后那一下"存到本地"。
+    没传（None）就不动，老库读出空值时调用方按 `"preview"` 处理：
+    新增能力（能看清单）是用户明确要的，但"能下载"必须由库主自己点开。
+
+    `desc` 三态，别搞混：
+      - None（默认）→ 不动已有简介。收回公开时前端一般不传，别把用户写的话抹了。
+      - ""          → 清空简介（广场上回落成"这个库还没写简介"）。
+      - 非空串       → 覆盖。
+
+    `official` 三态（只有导入脚本会传）：
+      - None → 保持原样（普通用户分享走这条，永远拿不到官方标记）。
+      - True → 标为官方库，之后非库主也能列文件清单、下载原文。
+      - False → 取消官方标记。
+    ★ 收敛点就在这里：官方身份**只能**由服务端脚本写入，接口层（
+      `/visibility`）从不透传这个字段，所以用户没办法把自己的库伪装成官方。
+    返回写进去的那条元信息，省得调用方再读一次盘。
+    """
+    if owner_of(kb_id) != owner:
+        raise NotOwned(kb_id)
+    with _REGISTRY_LOCK:
+        _reload_public_if_changed()
+        if on:
+            meta = dict(_KB_PUBLIC.get(kb_id) or {})
+            if desc is not None:
+                meta["desc"] = desc
+            if official is not None:
+                meta["official"] = bool(official)
+            if access is not None:
+                # 白名单收口：调用方可能来自请求体，任何非法值都当"仅观看"，
+                # 绝不能让一个手滑的字符串变成"可下载"
+                meta["access"] = "download" if access == "download" else "preview"
+            meta["on"] = True
+            meta.setdefault("desc", "")
+            meta.setdefault("official", False)
+            # 老库没有这个字段：默认仅观看（可预览、不可下载），
+            # 要开下载得库主自己点。
+            #
+            # ★ 官方库例外：它的资料本来就是要发给所有人用的（导入脚本从不传 access）。
+            #   按"仅观看"落盘的话，广场卡片会写「仅观看」，而详情页因为 official
+            #   又允许下载 —— 同一个库两处说法。显式传了 access 的仍以传的为准。
+            meta.setdefault("access", "download" if meta["official"] else "preview")
+            # 只在第一次公开时记时间；改简介不该让"分享于"变成今天
+            if not meta.get("at"):
+                meta["at"] = int(time.time())
+            _KB_PUBLIC[kb_id] = meta
+        else:
+            # 整条删掉，不留 on=False 的壳。代价是简介一起没了，再分享要重写；
+            # 但留着壳意味着「在表里 ≠ 公开」，is_public / list_public 每个读点
+            # 都要再判一次 on —— 漏一处就是把私有库当公开，这条不能拿便利换。
+            _KB_PUBLIC.pop(kb_id, None)
+            meta = {"on": False, "desc": "", "at": 0, "official": False, "access": "preview"}
+        _save_public()
+        return meta
+
+
+def _access_of(meta: dict) -> str:
+    """登记表里的访问方式；老数据（没这个字段）按最保守的"仅观看"。"""
+    return "download" if meta.get("access") == "download" else "preview"
+
+
+def public_meta(kb_id: str) -> dict:
+    """公开登记表里该库的那条元信息；没公开（或已收回）返回空字典。
+
+    给 API 层读简介/官方标记用。之前这类读取直接摸 `_KB_PUBLIC` + 私有锁，
+    等于把"登记表的内部结构"泄漏给了调用方——换个存储就得改两处。
+    """
+    with _REGISTRY_LOCK:
+        _reload_public_if_changed()
+        return dict(_KB_PUBLIC.get(kb_id) or {})
 
 
 def name_of(kb_id: str | None) -> str | None:
@@ -226,8 +448,7 @@ def name_of(kb_id: str | None) -> str | None:
     if not kb_id:
         return None
     with _REGISTRY_LOCK:
-        if not _KB_NAMES:
-            _load_names()
+        _reload_names_if_changed()
         return _KB_NAMES.get(kb_id)
 
 
@@ -296,9 +517,37 @@ def new_kb_id(owner: str, name: str) -> str:
 # ==================== CRUD ====================
 
 
+def find_by_name(owner: str, name: str) -> str | None:
+    """这个人的库里有叫这个名字的吗？返回 kb_id。
+
+    为什么要它：同名库应当**更新**而不是新建（用户要求"自己的公开库可以更新，
+    但不能乱改别人的"）。kb_id 是 owner+name 的哈希，理论上同名必然同 id，
+    但历史数据里可能有改名留下的旧记录，所以按名字再查一遍更稳。
+    """
+    target = (name or "").strip()
+    if not target:
+        return None
+    with _REGISTRY_LOCK:
+        _load_names()
+        _load_owners()
+        for kid, owner_id in _KB_OWNERS.items():
+            if owner_id == owner and (_KB_NAMES.get(kid) or "").strip() == target:
+                return kid
+    return None
+
+
 def create_kb(owner: str, name: str) -> tuple[str, str]:
-    """登记一个知识库（中文名亦可），返回 (kb_id, display_name)。"""
+    """登记一个知识库（中文名亦可），返回 (kb_id, display_name)。
+
+    ★ 同一个人重复建同名库 → 返回**已有的那个**，不新建。
+      这是"同学更新自己的公开库"能成立的前提：他再传一批资料到同名库，
+      别人收藏的那张卡指向的还是同一个 kb_id，不会变成两个各有一半资料的库。
+      不同用户建同名库仍然各是各的（kb_id 里混了 owner）。
+    """
     name = (name or "").strip()
+    existing = find_by_name(owner, name)
+    if existing:
+        return existing, name
     kb_id = new_kb_id(owner, name)
     with _REGISTRY_LOCK:
         # 先重读磁盘：同名库可能刚被另一个进程/线程建过，直接覆盖会把它的记录冲掉
@@ -323,20 +572,23 @@ def _get_or_create_raw(kb_id: str) -> RagPipeline:
         return _PIPELINES[kb_id]
 
 
-def get_or_create(owner: str, kb_id: str) -> RagPipeline:
-    """按 kb_id 获取 RagPipeline，不存在则新建。**不是自己的库直接抛 NotOwned**。
+def get_or_create(owner: str, kb_id: str, *, allow_public: bool = False) -> RagPipeline:
+    """按 kb_id 获取 RagPipeline，不存在则新建。**无权访问直接抛 NotOwned**。
 
     owner 放在第一个位置、没有默认值，和 core.session 一个道理：
     漏改的调用点会直接 TypeError，而不是悄悄拿到别人的库。
+
+    allow_public 只给「跨用户只读检索」的调用点用（公开库挂进对话）。
+    写路径不传它就是默认 False——漏改不会误放开，只会维持原拒绝行为。
     """
-    if owner_of(kb_id) != owner:
+    if owner_of(kb_id) != owner and not (allow_public and is_public(kb_id)):
         raise NotOwned(kb_id)
     return _get_or_create_raw(kb_id)
 
 
-def exists(owner: str, kb_id: str) -> bool:
-    """磁盘上是否存在这个知识库（且属于该用户）。"""
-    if owner_of(kb_id) != owner:
+def exists(owner: str, kb_id: str, *, allow_public: bool = False) -> bool:
+    """磁盘上是否存在这个知识库（且属于该用户，或已公开且 allow_public）。"""
+    if owner_of(kb_id) != owner and not (allow_public and is_public(kb_id)):
         return False
     with _REGISTRY_LOCK:
         if kb_id not in _PIPELINES:
@@ -357,10 +609,14 @@ def delete_kb(owner: str, kb_id: str) -> bool:
         _KB_FILES.pop(kb_id, None)
         _KB_NAMES.pop(kb_id, None)
         _KB_OWNERS.pop(kb_id, None)
+        # 库都没了，公开标记不能残留：否则 list_public 会一直跳过它（有 owner 才显示），
+        # 但同名新库（kb_id 不同）不受影响——这里清的是 id 级的登记
+        _KB_PUBLIC.pop(kb_id, None)
         _KB_LOCKS.pop(kb_id, None)
         _save_files()
         _save_names()
         _save_owners()
+        _save_public()
     # 原始文件一起清掉，否则删库后磁盘上还留着副本
     try:
         import shutil
@@ -369,6 +625,40 @@ def delete_kb(owner: str, kb_id: str) -> bool:
     except Exception:
         pass
     return True
+
+
+def purge_account_kb(owner: str, kb_id: str) -> None:
+    """停机注销专用：严格报告清理失败，允许按持久化清单重试。
+
+    不复用 RagPipeline.delete() 的静默容错；没有已加载的 pipeline 也要删磁盘库。
+    调用者必须先停止 API / worker，跨进程 JSON 写入不能只靠本进程 RLock 保护。
+    """
+    from pathlib import Path
+
+    from core.account_deletion import _read_registry, _remove
+    from kb.rag_core import _cache_invalidate
+
+    if not _SAFE_ID_RE.fullmatch(kb_id):
+        raise ValueError("资料库标识不合法")
+    with _REGISTRY_LOCK:
+        registries = {name: _read_registry(name) for name in ("owners", "names", "files", "public")}
+        actual = registries["owners"].get(kb_id)
+        if actual is not None and actual != owner:
+            raise ValueError("不能清理其他用户的资料库")
+        client = chroma_client()
+        if kb_id in {c.name if hasattr(c, "name") else str(c) for c in client.list_collections()}:
+            client.delete_collection(kb_id)  # 不吞掉磁盘错误；失败后保留清理任务。
+        _cache_invalidate(kb_id)
+        _remove(Path(config.DATA_DIR) / "kb_sources", kb_id, directory=True)
+        paths = {"owners": _owners_path, "names": _names_path, "files": _files_path, "public": _public_path}
+        for name, values in registries.items():
+            values.pop(kb_id, None)
+            _atomic_write_json(paths[name](), values)
+        _PIPELINES.pop(kb_id, None)
+        _KB_FILES.pop(kb_id, None)
+        _KB_NAMES.pop(kb_id, None)
+        _KB_OWNERS.pop(kb_id, None)
+        _KB_PUBLIC.pop(kb_id, None)
 
 
 def list_all(owner: str) -> list[dict]:
@@ -389,6 +679,11 @@ def list_all(owner: str) -> list[dict]:
     # 整段加锁：循环里会 _get_or_create_raw 往注册表塞东西，
     # 不加锁的话并发遍历时 dict 被改动会直接抛 RuntimeError
     with _REGISTRY_LOCK:
+        # 名字表也要先对齐磁盘：worker 建的库名字存在同一个 json 里，
+        # 不刷新的话列表里会出现"名字 = kb_id"这种半生不熟的一行
+        _reload_names_if_changed()
+        # 公开标记同样可能被别的进程（worker/另一个 API 实例）改过
+        _reload_public_if_changed()
         for col_name in all_collections:
             if not col_name.startswith("kb_"):
                 continue
@@ -408,6 +703,14 @@ def list_all(owner: str) -> list[dict]:
                     "name": _KB_NAMES.get(kb_id, kb_id),  # 无映射时回退到 kb_id
                     "chunks": pipe.count(),
                     "files": files,
+                    # 前端渲染「公开」标识与开关初态用；公开与否不影响这里能看到什么
+                    "public": kb_id in _KB_PUBLIC,
+                    # 广场上那句简介。只在公开期间有 —— 收回时整条登记会被删掉
+                    # （见 set_public：不留 on=False 的壳，避免读点漏判）
+                    "public_desc": (_KB_PUBLIC.get(kb_id) or {}).get("desc", ""),
+                    # 仅观看还是可下载。只在公开期间有意义；没设置的按"仅观看"给，
+                    # 前端据此把开关摆在正确的那一档
+                    "public_access": _access_of(_KB_PUBLIC.get(kb_id) or {}),
                 }
             )
 
@@ -421,6 +724,162 @@ def list_all(owner: str) -> list[dict]:
                     "name": _KB_NAMES.get(kb_id, kb_id),
                     "chunks": 0,
                     "files": get_files(owner, kb_id),
+                    "public": kb_id in _KB_PUBLIC,
+                    "public_desc": (_KB_PUBLIC.get(kb_id) or {}).get("desc", ""),
+                    "public_access": _access_of(_KB_PUBLIC.get(kb_id) or {}),
+                }
+            )
+    return result
+
+
+# fork 用的切片参数：与导入脚本一致（500/50）。不从源库读参数，
+# 因为片段的切法只影响检索粒度，不改变内容；统一一套更容易排查。
+FORK_CHUNK = 500
+FORK_OVERLAP = 50
+
+
+def fork_public(owner: str, src_kb_id: str, name: str | None = None) -> dict:
+    """把一个公开库复制成**自己的**库（"在官方库基础上加自己的资料"）。
+
+    为什么是复制而不是"引用"：检索链路是「一个会话 → 一个 kb_id → 一个
+    collection」。引用式（一次查两个库）要改检索、改提示词里的出处标注、
+    改会话绑定，改动面比复制大得多，而且用户看到的效果一样。
+
+    语义：
+      - 复制原文件 + 原版 PDF 预览件，重建向量（不共享 collection，
+        否则用户往自己的库里传东西会把官方库改脏）；
+      - 同名库**复用**（`create_kb` 已经这么做）：第二次复制是"更新"，
+        不会堆出第二个库，别人收藏的卡片也还指向同一个 kb_id；
+      - 只读源库：调用方必须先确认它是公开库（API 层用 `_public_detail_or_404`）。
+
+    解析失败的文件登记 0 段但原件照样复制 —— 和导入脚本同一个策略：
+    用户能下载到原件，比"整批失败"有用。
+    """
+    src_owner = owner_of(src_kb_id)
+    if not src_owner:
+        raise NotOwned(src_kb_id)
+    src_name = (name_of(src_kb_id) or src_kb_id).strip() or src_kb_id
+    target_name = (name or src_name).strip() or src_name
+
+    kid, display = create_kb(owner, target_name)
+    if owner_of(kid) != owner:
+        raise NotOwned(kid)
+
+    src_pipe = get_or_create(src_owner, src_kb_id, allow_public=True)
+    src_files = list_files_view(src_owner, src_kb_id, src_pipe)
+    ensure_source_dir(kid)
+
+    records: list[dict] = []
+    chunks_total = 0
+    for rec in src_files:
+        rel = rec.get("name") or ""
+        if not rel:
+            continue
+        src_path = source_path(src_kb_id, rel)
+        if not os.path.exists(src_path):
+            continue
+        dest = source_path(kid, rel)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.copy2(src_path, dest)
+
+        # 原版 PDF 预览件一起带过来：不带的话，复制出来的库点预览只能看抽出来的
+        # 纯文字，公式全是〔公式〕占位 —— 用户会以为复制丢了东西。
+        preview = rec.get("preview") or ""
+        if preview:
+            src_prev = source_path(src_kb_id, preview)
+            if os.path.exists(src_prev):
+                dprev = source_path(kid, preview)
+                os.makedirs(os.path.dirname(dprev), exist_ok=True)
+                shutil.copy2(src_prev, dprev)
+
+        try:
+            with kb_lock(kid):
+                pipe = get_or_create(owner, kid)
+                chunks = pipe.build_index(
+                    FORK_CHUNK,
+                    FORK_OVERLAP,
+                    [dest],
+                    mode="append",
+                    source_names=[rel],
+                )
+        except Exception:  # noqa: BLE001 —— 单个文件解析失败不该让整次复制失败
+            chunks = 0
+        chunks_total += int(chunks or 0)
+        records.append(
+            {
+                "name": rel,
+                "chunks": int(chunks or 0),
+                "added_at": int(time.time()),
+                "origin": "fork",
+                "size": os.path.getsize(dest),
+                "ext": os.path.splitext(rel)[1].lower().lstrip("."),
+                "preview": preview,
+            }
+        )
+
+    if records:
+        add_file_records(owner, kid, records)
+    return {
+        "kb_id": kid,
+        "name": display,
+        "files": len(records),
+        "chunks": chunks_total,
+        # 源库一共多少份、复制过来多少份：界面要能说清"少的那几份是什么情况"
+        "from_files": len(src_files),
+        "from_kb_id": src_kb_id,
+    }
+
+
+def list_public() -> list[dict]:
+    """全站公开库概要，供其他用户在广场里挑一个挂进对话检索。
+
+    除检索必需的 kb_id / 名称 / 片段数，再给一点**展示用**元信息
+    （简介、文件数、作者、分享时间）—— 只有库名和片段数的话，用户没法判断
+    这个库值不值得挂，广场就退化成一张列表。
+
+    但**文件清单仍然不给**：那是库主的东西，这里只回数量。
+    归属表里已经没有记录的（库删了、公开标记残留）直接跳过 ——
+    没有 owner 的公开库谁也检索不了，列出来只会让人点了挂载却一直空转。
+    """
+    with _REGISTRY_LOCK:
+        _reload_public_if_changed()
+        _reload_owners_if_changed()
+        _reload_names_if_changed()
+        # 文件清单是懒加载的（只有上传/删除/预览时才读盘），广场要文件数就得先补上。
+        # 代价是每次列广场读一次 kb_files.json：几十 KB 的小文件，比显示 0 份资料诚实。
+        _load_files()
+        result = []
+        for kb_id, meta in _KB_PUBLIC.items():
+            owner = _KB_OWNERS.get(kb_id)
+            if not owner:
+                continue
+            pipe = _get_or_create_raw(kb_id)
+            if pipe._vs is None:
+                pipe.get_or_open()
+            result.append(
+                {
+                    "kb_id": kb_id,
+                    "name": _KB_NAMES.get(kb_id, kb_id),
+                    "chunks": pipe.count(),
+                    "files": len(_KB_FILES.get(kb_id) or []),
+                    # owner 只给 id，显示名由 API 层补 —— 这一层不认识账户体系
+                    "owner": owner,
+                    "desc": meta.get("desc") or "",
+                    "at": int(meta.get("at") or 0),
+                    # 官方课程库：前端据此分两个分区，并允许点进去看文件
+                    "official": bool(meta.get("official")),
+                    # 别人能拿它做什么：preview=只能在线看，download=还能存原件。
+                    # 老数据没有这个字段，按最保守的"仅观看"给。
+                    #
+                    # ★ 官方库恒为 download：它的 access 从来没人设置过（导入脚本不传），
+                    #   按上面那行会算成 preview，而详情页与收藏列表都按"官方→可下载"
+                    #   处理 —— 两处口径不一致，广场卡片迟早显示成"仅观看"。
+                    #   归一化放在这里，而不是让每个调用方各判一次 official。
+                    "access": (
+                        "download"
+                        if meta.get("official") or meta.get("access") == "download"
+                        else "preview"
+                    ),
                 }
             )
     return result
@@ -558,6 +1017,45 @@ def get_file_names(owner: str, kb_id: str) -> list[str]:
         return [x.get("name", "") for x in _KB_FILES.get(kb_id, [])]
 
 
+def backfill_topics(owner: str, kb_id: str, sources: list[str]) -> int:
+    """后台补抽主题标签并回写 metadata（上传返回后调用，失败静默）。
+
+    2026-11-18：主题抽取原本串在上传主链路里（每来源一次 DeepSeek 调用，
+    最长 60s×2 重试），是"上传慢"的一大来源。改为入库时跳过（build_index 的
+    defer_topics），返回后再由后台任务调本函数补抽——用户不再等这段 LLM 时间。
+
+    **最终一致性**：补抽完成前，新片段的 metadata 没有 topics，检索时个性化
+    偏置（_bias_rerank）对这些片段不生效；补抽后自动生效。这是静默降级，
+    与主题抽取本来的"失败不影响入库"设计一致。
+
+    每个来源用一次 kb_lock，与同库的上传/rebuild/删文件互斥，避免并发写同一
+    collection。返回实际补抽的来源数（只统计成功写入标签的）。
+    """
+    if not getattr(config, "TOPIC_EXTRACT_ENABLED", True) or not sources:
+        return 0
+    done = 0
+    for src in sources:
+        if not src:
+            continue
+        try:
+            pipe = get_or_create(owner, kb_id)
+            with kb_lock(kb_id):
+                ids, head = pipe.preview_and_ids(src)
+                if not ids or not head.strip():
+                    continue
+                tags = _extract_topics_one(head)
+                if not tags:
+                    continue
+                tstr = "|" + "|".join(tags) + "|"
+                if pipe.update_source_topics(ids, tstr):
+                    done += 1
+        except Exception as e:  # noqa: BLE001 —— 补抽是锦上添花，绝不影响主流程
+            logging.getLogger(__name__).warning(
+                "backfill_topics failed kb=%s src=%s: %s", kb_id, src, e
+            )
+    return done
+
+
 def list_files_view(owner: str, kb_id: str, pipe: "RagPipeline") -> list[dict]:
     """资料列表的完整视图 = 登记表在前 + 向量库里没登记过的 source 在后。
 
@@ -601,6 +1099,8 @@ def get_status(owner: str, kb_id: str) -> dict | None:
         if kb_id not in _PIPELINES:
             return None
         pipe = _PIPELINES[kb_id]
+        _reload_public_if_changed()
+        is_pub = kb_id in _KB_PUBLIC
     chunks = pipe.peek()
     params = pipe._params
     return {
@@ -610,6 +1110,8 @@ def get_status(owner: str, kb_id: str) -> dict | None:
         "chunk_overlap": params[1] if params else None,
         # 同样走合并视图：单库状态页也要能看见对话沉淀进来的资料
         "files": list_files_view(owner, kb_id, pipe),
+        # 与 list_all 的 public 字段同口径：状态页也要渲染公开标识
+        "public": is_pub,
     }
 
 
@@ -625,6 +1127,7 @@ def warmup() -> None:
     _load_names()
     _load_files()
     _load_owners()
+    _load_public()
     try:
         for col in chroma_client().list_collections():
             col_name = col.name

@@ -14,14 +14,30 @@
 /* 建库建议卡片：消息流里的一条"系统提议"，视觉上要和回答区分开，
    所以单独一份样式；它出现在 chat 区，排在 chat.css / kb.css 之后。 */
 @import "./styles/proposal.css";
+/* 高风险工具确认卡：复用 proposal.css 的 .kbp-* 骨架，只补顶线颜色与参数块。
+   必须排在 proposal.css 之后 —— 它覆盖的是 .apr-card::before 这类同元素规则。 */
+@import "./styles/approval.css";
 @import "./styles/console.css";
 /* 上手说明弹窗：全站一次性浮层，按钮借用 console.css 的 .btn 系列，
    所以必须排在它后面（同类名同特异性时后写的胜） */
 @import "./styles/guide.css";
+/* 「装到桌面」独立说明页（/install）：借 .btn 系列，必须排在 console.css 之后 */
+@import "./styles/install-tour.css";
+/* 落地页（未登录访问 /）：同样借 .btn 系列，排在 console.css / install-tour.css 之后。
+   它内部还嵌了一段 /install 的教程组件，所以必须排在 install-tour.css 后面才盖得住 */
+@import "./styles/landing.css";
 /* 反馈弹窗：内嵌 FeedbackCard，同样借 .btn / .seg 系列，排在 console.css 之后 */
 @import "./styles/feedback.css";
 @import "./styles/hybrid.css";
+/* 「我的反馈」用户页（/my-feedback）：借 .card / .btn / cat-* 系列，
+   必须排在 console.css 之后（cat-* 与 --r-card 都在那边定义） */
+@import "./styles/my-feedback.css";
+/* 首页"反馈有回音"提示条 + 侧栏入口红点：同样借 .card/.btn 系列，排在后面 */
+@import "./styles/feedback-notice.css";
 @import "./styles/refs.css";
+/* 联网来源（胶囊 + 卡片浮层）：与 refs.css 同属"引用"域，但形态不同
+   （一个看原文、一个开网页），单独一份便于整块调；必须排在 refs.css 之后。 */
+@import "./styles/webSources.css";
 @import "./styles/interactions.css";
 /* 登录门：独立一屏，不参与工作台的三栏布局，单独一份样式便于整块改版 */
 @import "./styles/auth.css";
@@ -29,6 +45,18 @@
 @import "./styles/summary.css";
 /* 知识库独立页（/knowledge）：与首页右栏的资料库抽屉是两套形态 */
 @import "./styles/kbpage.css";
+/* 公开知识库广场（/library）：浏览态，卡片墙 + 搜索 + 分享弹层。
+   与 kbpage 是两件事（一个管理工作台、一个挑现成的），所以不并进去 */
+@import "./styles/library.css";
+/* 论坛中心（/forum）：三栏广场 + 帖子详情。
+   只有这一套皮肤。旧的 `.fm-*` 那套（32KB / 162 条选择器）已于 2026-11-14 删除：
+   列表页第 17 轮换 tb-、详情页随后也换掉，之后扫描确认 src 里**零个** fm- 类名，
+   再把 162 条选择器逐条过了一遍 —— 全部以 `.fm-` 开头，没有一条全局覆盖，
+   `fm-drop` / `fm-rise` 两个 keyframes 也只被 fm-* 自己引用。留着它不会报错，
+   只会让下一个人以为论坛还有第二套皮肤要同步维护。
+   位置仍有讲究：必须排在 library.css 之后 —— 楼层复用 library.css 的 `.kb-post`
+   系列，`.tb-detail .kb-post` 这类覆盖靠同优先级"后到者赢" */
+@import "./styles/forum-tb.css";
 /* 放在 kb 系列之后：它复用 .pv-card 骨架，只覆盖宽度，同优先级靠顺序生效 */
 @import "./styles/sediment.css";
 @import "./styles/layout.css";
@@ -38,9 +66,23 @@
 @import "./styles/turnnav.css";
 @import "./styles/a11y.css";
 @import "./styles/mascot.css";
+@import "./styles/boot.css";
 /* 更新公告：全屏强制页，不参与任何页面布局，放最后一块，避免被别处的
    同名类或全局 input/button 规则改掉 */
 @import "./styles/announce.css";
+/* 系统维护中：全屏强制窗，层级必须高于公告（120 > 110），
+   因此紧跟 announce.css；挂在根布局，与页面样式无依赖 */
+@import "./styles/maintenance.css";
 /* 账号自助（头像选择 / 改密码 / 改登录名）：借 .btn 与 .auth-input，
    所以排在 console.css / auth.css 之后，专有类名都是 .acct-* 前缀，不会外溢 */
 @import "./styles/account.css";
+/* 隐私政策页（/privacy）：独立 .lg-* 命名空间，只借 tokens 的纸色与 --r-card，
+   不与既有类重叠；放在 touch.css 之前是为了让"补热区"那条仍然是最后一块 */
+@import "./styles/legal.css";
+/* 设备探针页（/diag）：临时页，.dg-* 独立命名空间。色带要满幅，所以不能借
+   任何带内边距的容器类，整页样式自足 */
+@import "./styles/diag.css";
+/* 触控热区（≤900 把可点元素补到 44pt，视觉不变）。必须排在最后：
+   它给 .btn / .tb-bar / .acct-* 这些**已经存在**的类加伪元素，
+   排在前面会被后加载的一方按同优先级覆盖掉。 */
+@import "./styles/touch.css";

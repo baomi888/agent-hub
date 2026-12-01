@@ -6,16 +6,54 @@
   flex: 1;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* ★ 2026-11-15 第 18 批：**垂直居中 → 上对齐**。
+     居中时实测：390×844 上吉祥物上方空 148、卡片下方空 147；768×1024 是 183/186。
+     也就是一屏里近 370px 不承载任何信息，内容被挤成悬在中间的一条横带，
+     而真正需要空间的卡片反倒是全屏最紧的东西（手机 68px、说明文字被迫 display:none）。
+     上对齐后两块空并成一块，落在「内容」与「输入框」之间 —— 那是输入区该有的呼吸，
+     读起来是"内容在上、输入在下"，不是"内容悬在半空"。
+     空多少交给 --wel-top（下一段就是它的值），不写死，矮窗自然收小。
+     ★ 也不再需要 justify-content: safe center —— 那条是为了"居中且溢出时别两头切"，
+       上对齐天然没有这个问题。 */
+  justify-content: flex-start;
+  /* 空多少交给 --wel-top：跟视口高度走（9vh），不写死。
+     ★ 上限 96：768×1024 那种"很高但内容只有 360px"的屏幕，上对齐 + 贴顶会留下
+       200px 的下半屏空场；高度档 <=919 那一档另给 32（见文末），
+       于是"高屏略微下沉、矮屏贴近顶部"，两头都不空。 */
+  --wel-top: clamp(24px, 9vh, 96px);
   /* R3 字号 +1px 之后，原来 20px 的上下留白会把首屏顶出 15px。
      按方案里的口径用**间距**补偿而不是把字退回去：留白 20 → 12 */
-  padding: 12px 0;
+  padding: var(--wel-top) 0 12px;
   text-align: center;
   /* Logo 与标题后方一层极淡的暖金光晕，让首屏有个柔和的视觉锚点
      （大半径 + 晚收尾，避免出现边缘可辨的"云块"） */
   background: radial-gradient(640px 380px at 50% 16%, var(--accent-soft) 0%, transparent 72%);
   /* 一次协调的首屏入场：整块一起上浮淡入，不做错峰 */
   animation: fadeUp 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+  /* 首屏吉祥物尺寸：三端各一档，矮窗再让一档。
+     ★ 2026-11-14 第七批：原来 JSX 里写死 h-[52px]，随后被下面两个
+       max-height 档覆盖成 44 / 38，等于桌面端永远是 44 —— 一个值三处写，
+       改哪儿都对不上。现在只留这一个变量，JSX 里不再出现尺寸。 */
+  --hero-mark: 48px;
+}
+@media (min-width: 768px) {
+  .welcome { --hero-mark: 52px; }
+}
+@media (min-width: 1280px) {
+  .welcome { --hero-mark: 56px; }
+}
+.welcome .hero-logo {
+  width: var(--hero-mark);
+  height: var(--hero-mark);
+  object-fit: contain;
+}
+/* 矮窗优先于宽档：1080×629 那种笔记本窗口里，56px 的吉祥物会把输入框顶出首屏。
+   顺序不能反 —— 两条特异性相同，后写的胜。 */
+@media (max-height: 800px) {
+  .welcome { --hero-mark: 40px; }
+}
+@media (max-height: 720px) {
+  .welcome { --hero-mark: 38px; }
 }
 
 /* ============ 首屏 Hero 签名区 ============ */
@@ -72,48 +110,6 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'%3E%3Cpath d='M2 6 Q 22 1.5 46 4.5 T 74 4 T 98 3' fill='none' stroke='%23E0A03A' stroke-width='2.2' stroke-linecap='round' opacity='.75'/%3E%3C/svg%3E");
 }
 
-/* 示例句：像贴在纸边上的便签条（眉题在上、问题在下，三列等宽对齐） */
-.welcome-eg {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  padding: 10px 13px;
-  font-size: var(--fs-md);
-  line-height: var(--lh-body);
-  color: var(--text-1);
-  background: var(--card-bg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  box-shadow: 0 1px 2px rgba(80, 60, 30, 0.05);
-  cursor: pointer;
-  text-align: center;
-  transition: var(--t-color);
-}
-/* 便签条 hover 不再上浮：纸不会被鼠标顶起来。只换边框与底色 */
-.welcome-eg:hover {
-  border-color: var(--accent);
-  background: var(--fill-2);
-}
-/* 长句在便签内截断：纵向 flex 里必须显式 min-width:0，否则 flex 子项
-   默认 min-width:auto 不收缩，文字会顶破卡片边界 */
-.welcome-eg .q {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-}
-.welcome-eg-hint {
-  flex: none;
-  font-family: var(--font-serif);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: var(--ls-wide);
-  color: var(--accent-ink);
-}
-
 /* 弱化的第二行：进料入口 */
 .welcome-link {
   background: none;
@@ -152,6 +148,17 @@
 .welcome-section-head .eyebrow {
   flex: none;
 }
+/* ★ 2026-11-15：把眉题自带的两条 26px 短线在这一档收掉。
+   它们来自 `.welcome .eyebrow::before/::after`（那是给 Hero 眉题做"页眉装饰"的，
+   两侧对称才成立），但分区标题里只有左边一条短线、右边接的是 .rule ——
+   实测 1440：标题文字左缘 402，卡片网格左缘 366，**恒定内缩 36px**
+   （26px 线 + 10px gap），既不对齐卡片也不对齐页面文字轴；
+   同时左边线 26px、右边 .rule 467px，左右悬殊像没画完。
+   收掉之后标题直接压在 --chat-px 这条轴上，右侧 .rule 从文字尾延伸。 */
+.welcome-section-head .eyebrow::before,
+.welcome-section-head .eyebrow::after {
+  display: none;
+}
 .welcome-section-head .rule {
   flex: 1;
   height: 1px;
@@ -170,7 +177,11 @@
      不要再各写一份 width/height —— 竖排时代三处写死过 36/24/24，
      改一处忘两处，档位之间就对不上了。 */
 .entry-card {
-  --ec-icon: 40px;
+  /* ★ 2026-11-15 第 18 批：图标 / 圆角 / 标签三样改成 3 档单调递增（30·36·44 / 12·14·14 / 14·15·16），
+     原来只有两档且中档比大档还大一截的写法：
+       ≤639 圆角 12、图标 30；≥640 圆角 16、图标 44 —— 640 处一次跳 14px。
+     断点是"换档"，换档要有方向；两档之间差 14px 的跳变说明中间那档是拍出来的。 */
+  --ec-icon: 36px;
   --ec-gap: 11px;
   display: flex;
   flex-direction: row;
@@ -181,7 +192,7 @@
   padding: 11px 14px;
   background: var(--card-bg);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--r-card);
   box-shadow: 0 1px 2px rgba(80, 60, 30, 0.05);
   cursor: pointer;
   transition: var(--t-color), var(--t-move);
@@ -225,7 +236,8 @@
 }
 .entry-card .ec-label {
   font-family: var(--font-serif);
-  font-size: var(--fs-lg);
+  /* 15px（中间档）：14 / 15 / 16 三档，与图标、圆角同向 —— 大屏只抬一档，不跳两档 */
+  font-size: var(--fs-md);
   font-weight: 700;
   color: var(--ink);
   line-height: var(--lh-tight);
@@ -260,41 +272,79 @@
   transform: rotate(45deg) translate(2px, -2px);
 }
 
-/* 桌面三列并排，单卡变窄，图标给足 44 才撑得住视觉重量 */
-@media (min-width: 640px) {
+/* 桌面三列并排，单卡变窄 —— 大屏再抬一档图标（44）撑住视觉重量。
+   中间档（640–1279）走基类的 36：三档 30 / 36 / 44，图标与圆角都往上走一个方向。 */
+@media (min-width: 1280px) {
   .entry-card { --ec-icon: 44px; }
   .entry-card .ec-icon svg { width: 26px; height: 26px; }
+  .entry-card .ec-label { font-size: var(--fs-lg); }
 }
 
-/* 辅路入口：一次性动作，一行小胶囊。
-   外形与对话栏那个「校园工具集」(.tools-link) 一致 —— 同一类东西用同一套壳。 */
-.entry-mini {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-6);
-  padding: 5px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--fill-3);
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: var(--t-color);
+/* 手机（≤639）：横排卡改成**竖排小格**，三列不放说明文字。
+   ★ 2026-11-15：主操作区从 3 项变 6 项之后，390 宽下如果还是「一行一张全宽大卡」，
+     六张就是 6×58 = 348px，输入框会被顶出首屏 —— 这正是 10-30 那批花力气解决的问题。
+   ★ 三列而不是两列：两组各 3 项，三列才是「一组一整行」。两列会把 3 项分成
+     2+1，第二行右边永远空着（用户这次报的就是这种空缺）。
+   ★ 单格 107×68：宽够放五个汉字（「公开知识库」5×13=65px），高过 44 的触控下限。 */
+@media (max-width: 639px) {
+  .entry-card {
+    --ec-icon: 30px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    /* 68 → 76（2026-11-15 第 18 批）：首屏改成上对齐之后空出来的高度给了这里 ——
+       一格 72.6 是当时全屏最矮的可点目标（比输入框还矮），而说明文字又被逼着藏起来。
+       只加高不加字：76 仍然一行放得下六格，390×844 完全不滚动。 */
+    min-height: 76px;
+    padding: 9px 4px;
+    border-radius: var(--r-card);
+    text-align: center;
+  }
+  .entry-card .ec-icon svg { width: 20px; height: 20px; }
+  /* flex:none 让文字块按内容宽度居中；不禁用 min-width:0 也不会溢出（nowrap 不在这一档用） */
+  .entry-card .ec-text { flex: none; align-items: center; gap: 0; }
+  .entry-card .ec-label { font-size: var(--fs-sm); letter-spacing: 0; }
+  /* 说明文字在 107px 里会折成两行、把格子撑到 90px+，整屏又放不下 ——
+     它的作用在桌面（"工具集到底装了什么"），手机上标签本身已经说清 */
+  .entry-card .ec-hint { display: none; }
+  /* 竖排之后右箭头没有落点（文字在下、图标在上），留着只会顶在右上角 */
+  .entry-card::after { display: none; }
+  /* 手机点按没有 hover，用不上浮：位移在触屏上会变成"点了以后整块跳一下" */
+  .entry-card:hover { transform: none; }
 }
-.entry-mini svg {
-  flex: none;
-  color: var(--text-3);
+
+/* 第二组（常去的地方）：**换一种形态**，不是给第一组打个折。
+   第一组是"知穗替你做"（抬起的一张卡），第二组是"你自己去翻"（平铺在纸面上）。
+   ★ 2026-11-15 改：上一版是"底色透明 + 边框保留"，而边框与第一组**是同一条**
+     rgba(61,47,26,.1)，同尺寸、同圆角、只差有没有填充 —— 在纸纹底上读成
+     "未启用 / 禁用"，不是"次要"；深色下两组都只剩描边，区分彻底消失。
+     现在按"无框列表项"做：去掉边框与底色，只留图标底衬与文字，
+     层级由"卡面（抬起）"对"纸面（平铺）"来说，不再靠边框深浅。
+     图标底衬保留 --fill-2：没有它，这一组就只剩三行漂浮的文字。
+     悬停沿用统一的「金描边 + 淡底」，但不抬起 —— 它本来就是贴在纸上的。 */
+.welcome-daily.is-soft .entry-card {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
-.entry-mini:hover,
-.entry-mini:focus-visible {
-  color: var(--ink);
-  border-color: var(--accent);
+.welcome-daily.is-soft .entry-card .ec-icon {
   background: var(--fill-2);
-  outline: none;
+  color: var(--ink);
 }
-.entry-mini:hover svg,
-.entry-mini:focus-visible svg {
+.welcome-daily.is-soft .entry-card:hover,
+.welcome-daily.is-soft .entry-card:focus-visible {
+  background: var(--fill-2);
+  /* ★ 必须显式写：上面那条静态规则的 `.welcome-daily.is-soft .entry-card`
+     特异性(0,3,0)高于 `.entry-card:hover`(0,2,0)，会把金描边一起压成 transparent ——
+     于是悬停只剩一层淡底，而第一组悬停是"金边 + 淡底"。线上实测确认过这一点。 */
+  border-color: var(--accent);
+  transform: none;
+  box-shadow: none;
+}
+.welcome-daily.is-soft .entry-card:hover .ec-icon,
+.welcome-daily.is-soft .entry-card:focus-visible .ec-icon {
+  background: var(--accent-soft);
   color: var(--accent-ink);
 }
 
@@ -339,7 +389,7 @@
   flex: none;
   padding: 3px 9px;
   border: 1px solid var(--accent-line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--card-bg);
   font: inherit;
   font-size: var(--fs-xs);
@@ -390,6 +440,19 @@
   font-size: var(--fs-sm);
   color: var(--text-3);
 }
+/* 手机：这一整行不显示（2026-11-07）。
+   里面是两样东西 ——「先查资料，再联网」的说明，和「Enter 发送 · ↑ 上一条 ·
+   Esc 清空」的快捷键。后半句在手机上根本没有对应按键（没有物理键盘，
+   也不会有 Esc）；前半句在能力药丸已经常驻、一眼能看到开启状态之后也只是
+   复述。DeepSeek 这类产品的输入框下面就是干净的，用户的原话是
+   「下面那些文字全部删去，会简洁一点」。
+   ★ 桌面端保留：键盘用户要靠它知道 ↑ 能翻历史。判据用 900px（和
+     a11y.css 的移动端分档同一档），不是 560px —— 平板横屏也没有物理键盘。 */
+@media (max-width: 900px) {
+  .input-hint {
+    display: none;
+  }
+}
 
 /* ============ 按窗口高度分档：先保证「一屏放得全」 ============
    ★ 起因（2026-10-28 用户截图）：1080×629 的笔记本窗口打开首页，看到的是
@@ -402,38 +465,43 @@
    ★ 层级规矩：这两段必须放在文件末尾 —— 它们和上面的基样式特异性相同，
      写在前面会被覆盖（第一版就这么翻车，量出来的高度一个都没变）。 */
 
-/* 溢出时不要裁掉顶部：justify-content:center 在内容高于容器时会把两头都切掉，
-   safe 关键字让它退化成 flex-start。老浏览器读不到第二行，退回普通 center。 */
-.welcome {
-  justify-content: center;
-  justify-content: safe center;
-}
-
 /* 档 A（≤919px）：窗口已放不下完整版。
-   让掉三样最占地方、又不是"必须第一眼看到"的东西：
-     · 三句示例（点一句就能问，但它只是辅助；模板广场仍是常驻入口）
-     · 页脚那句信任文案
-     · 「让知穗每天做点什么」的分区小标题（三张卡自己有标题）
-   留下的正好是用户那张目标截图的东西：吉祥物 / 眉题 / 标题 / 副标题 /
-   三步引导 / 三张日更大卡 / 一行小胶囊。 */
+   2026-11-15 之后这一档要收的只剩页脚：
+     · 页脚那句信任文案（"问完的每一句，都能翻回原文"）
+   ★ 分区小标题**不再隐藏**。它原来被删是因为首屏要同时放三张大卡 + 一行胶囊
+     + 三句示例，塞不下；现在那两样都撤了，换成两组各三格，实测 390×844 上
+     还剩 100px 余量 —— 而两组之间的关系正是靠这两个小标题说清的，
+     藏掉之后六格会变成一坨没有分层的方块。 */
 @media (max-height: 919px) {
-  .welcome { padding: 10px 0 6px; }
-  .welcome .hero-logo { height: 44px; width: 44px; margin-bottom: 2px; }
-  .hero-title { font-size: calc(var(--hero-fs, 34px) * 0.88); }
+  /* --wel-top 跟着收，否则上面那条 padding 简写会把基类的 clamp 覆盖成 10px ——
+     两个值都要从一个变量出，不然"某一档忘了跟着改"就是下一次的偏移。
+     ★ 2026-11-15：这一档收的是"再大就顶出屏"的部分，不是把留白清零。
+       第一版写死 10px，实测吉祥物离顶栏只剩 7px —— 上对齐不等于贴边。
+       4vh / 上下限 20–32：844 与 900 都是 32，768 是 30.7，矮窗自然收小。 */
+  .welcome { --wel-top: clamp(20px, 4vh, 32px); padding: var(--wel-top) 0 6px; }
+  .welcome .hero-logo { margin-bottom: 2px; }
   .welcome-sub { margin-top: 4px; }
   /* 这条仍服务于 /path 页的「这条路是什么」提示卡（复用了 .onboard 外壳）；
      首页的引导条已删，不再有第二步 */
   .onboard { margin-top: 12px; padding: 9px 12px 10px; }
-  .welcome-daily { margin-top: 10px; }
-  .welcome-section-head { display: none; }
+  .welcome-daily { margin-top: 8px; }
   /* 横排后这里不能再只收 gap（那会变成图标与文字贴在一起 3px）：
      省高度改从上下 padding 出。
      ★ 图标在两个高度档里都**不再降档**：横排已经把单卡从 106 压到 58，
        再回去压图标等于把刚做出来的"放大图标"又抵消掉。 */
   .entry-card { --ec-gap: 10px; padding: 8px 13px; }
-  .welcome-mini { margin-top: 8px; }
-  .welcome-egs,
   .welcome-foot { display: none; }
+}
+
+/* 标题收一档的门槛单独一条（≤860px），不跟上面的 ≤919 共用。
+   上面那一档收的是留白与页脚，性质是"排版变紧"；标题缩到 0.88 是"字变小"。
+   原先它挂在 ≤919 上，于是 900 高的桌面（还剩 140px 余量）也被波及：
+   实测 1440×900 的 h1 = 31.9px，比 768×1024 的 36.3px 还小 4.4px —— 屏幕越大标题越小。
+   门槛按"真的放不下"的窗口（≤860：1366×768 / 1080×629 那类）来定。
+   ★ 刻意不采纳"h1 定 30/34/38 三档"的写法：--hero-fs 是用户字号档位的派生值
+     （--msg-fs × 2.2667），写死三档等于让"调大字号"这项设置对标题失效。 */
+@media (max-height: 860px) {
+  .hero-title { font-size: calc(var(--hero-fs, 34px) * 0.88); }
 }
 
 /* 档 B（≤720px）：再让一层 —— 给 1080×629 那种小窗口用。
@@ -445,8 +513,11 @@
   /* R3 字号 +1px 后这一档又差 14px。全部从留白里出，一个字都不往回压 ——
      「字太小」本来就是这一档最容易犯的错，把字退回去等于把需求做反 */
   .chat-measure:has(.welcome) { padding-top: 4px; padding-bottom: 2px; }
-  .welcome { padding: 2px 0 0; }
-  .welcome .hero-logo { height: 38px; width: 38px; margin-bottom: 2px; }
+  /* 2px → 8px：垂直居中的年代这个值只是"内边距"，看不出差别；
+     改成上对齐之后它直接等于"吉祥物离顶栏多远"，2px 会让吉祥物贴在顶栏下沿。
+     8 是这一档还付得起的上限（375×667 上仍有 43px 余量）。 */
+  .welcome { --wel-top: 8px; padding: var(--wel-top) 0 0; }
+  .welcome .hero-logo { margin-bottom: 2px; }
   /* 眉题不再单独压字号：它已经落在 --fs-xs（13px）的下限上，
      再压就破 R3 的「可读文字不小于 13px」。这一档只收留白 */
   .welcome .eyebrow { margin-bottom: 1px; }
@@ -462,9 +533,335 @@
   .welcome-daily { margin-top: 6px; }
   /* 档 B（1080×629 那种小窗口）：横排已经替这一档省掉一百多像素，
      图标不必再压到 24（竖排时代的极限值，横排下会小到认不出） */
-  .entry-card { --ec-icon: 34px; --ec-gap: 9px; padding: 7px 11px; border-radius: var(--radius-md); }
+  .entry-card { --ec-icon: 34px; --ec-gap: 9px; padding: 7px 11px; border-radius: var(--r-card); }
   .entry-card .ec-icon svg { width: 20px; height: 20px; }
   .entry-card .ec-label { font-size: var(--fs-md); }
-  .entry-mini { padding: 2px 10px; }
-  .welcome-mini { margin-top: 4px; }
+}
+
+/* ---------- 「今天」条（首屏唯一按天变的内容） ----------
+   放在三张日更大卡**上面**：它是「今天该干什么」，那三张是「能干什么」，
+   眼前的事要排在前头。
+   高度按两行文字定（约 56px）：390 宽下 main + sub 各一行不折行，
+   加上它就等于把首屏往下推 56px —— 这是可接受的，因为被替换掉的是
+   三句示例（EXAMPLES 只对"还没想好问什么"的新用户有价值，而今天条
+   恰恰只对"已经在用"的人出现，两者基本不重叠）。 */
+.today-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 9px 12px;
+  text-align: left;
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 1px 2px rgba(80, 60, 30, 0.05);
+  transition: var(--t-color);
+}
+.today-strip:hover,
+.today-strip:focus-within {
+  border-color: var(--accent-line);
+}
+
+.today-strip .ts-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.today-strip .ts-mark svg {
+  width: 17px;
+  height: 17px;
+}
+
+.today-strip .ts-body {
+  flex: 1;
+  min-width: 0; /* 长标题必须在条内截断，不许把首屏顶宽（移动端会横向溢出） */
+}
+
+.today-strip .ts-main {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.today-strip .ts-sub {
+  margin: 2px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 右侧那颗「去做」：金底浅、字用 accent-ink，是整条里唯一的可点焦点。
+   不做成整条可点 —— 副句里有委托名，用户可能只想读不想走。 */
+.today-strip .ts-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+  transition: var(--t-color);
+}
+.today-strip .ts-go:hover {
+  background: var(--accent-tint);
+}
+.today-strip .ts-go svg {
+  width: 13px;
+  height: 13px;
+}
+.today-strip .ts-go:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- 每日提醒入口（今天条下一行） ----------
+   为什么只有 34px 高：首屏刚被今天条占了 54px，再加一条 46px 的卡片
+   会让 390×844 上的首屏开始滚动，而这块内容的价值远低于"一进来就看见
+   该干什么"。压成一行、且关掉后永久不再出现，是它的合理预算。
+   层次也要低于今天条：今天条是"现在去做"，这条只是"要不要被提醒"，
+   所以不给背景、不给边框，只有一枚图标和一粒小按钮。 */
+.push-nudge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+  /* 左边 19px 让 16px 的铃铛中心落在 27px 处 —— 正好与今天条那颗 30px 圆标
+     （padding 12 + 半径 15）的中心对齐。两行字的起点也随之对齐。
+     不写 text-align: left 的话会继承欢迎页的居中对齐，两行字各自居中，看着像排版坏了。 */
+  /* 右边 12px 与今天条的 padding 一致：两条的右侧控件（「用日历」/「去做」）
+     右边缘必须落在同一条竖线上，否则差几像素会看着像没对齐。 */
+  padding: 3px 12px 3px 19px;
+  text-align: left;
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--text-3);
+  border-radius: var(--radius-sm);
+}
+
+.push-nudge .pn-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.push-nudge .pn-ic svg {
+  width: 15px;
+  height: 15px;
+}
+/* 不可用/失败态：把图标降成灰，避免"金色铃铛 = 一切正常"的误读 */
+.push-nudge .pn-ic--mute {
+  color: var(--text-3);
+  opacity: 0.7;
+}
+
+.push-nudge .pn-txt {
+  flex: 1;
+  min-width: 0; /* 长文案必须在这里截断，否则会把小按钮挤出屏幕（移动端横向溢出） */
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.push-nudge .pn-main {
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.push-nudge .pn-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 已开启：主文案换成墨色 + 前面不留按钮，只用一行链接关掉 */
+.push-nudge--on .pn-main {
+  color: var(--ink);
+}
+
+.push-nudge .pn-btn {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.push-nudge .pn-btn:hover {
+  background: var(--accent-tint);
+}
+/* pn-btn 也用在 <a> 上（失败态的「用日历」跳到设置页）。
+   a 默认带下划线、且是 inline，直接套按钮样式会看起来像个带框的链接。
+   失败态那颗必须是按钮 —— 同一屏上方「去做」是金底按钮，这里若是灰字，
+   用户会把它读成说明文字，而不是"点这里能解决"。 */
+.push-nudge a.pn-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.push-nudge .pn-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* 文字链接（关掉 / 知道了）：不抢按钮位，但仍要够大能点 */
+.push-nudge .pn-link {
+  flex: 0 0 auto;
+  padding: 3px 4px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.push-nudge .pn-link:hover {
+  color: var(--ink);
+}
+
+/* 「不再提示」的关闭键。
+   ★ 2026-11-15 第 18 批：原来 22×20 的裸字形 + opacity .35。
+     两个问题：① 直径不到 24 的触控下限，而它离「打开提醒」只有 8px ——
+     最小的目标紧贴最大的按钮，是最容易误触的组合；② 35% 的墨色叠在纸上
+     等效亮度约 #B4A88F，非文字对比度 1.7:1（控件下限 3:1），淡到像装饰。
+     现在：28×28 命中区 + 与按钮 12px 间距 + 用 --text-3 全值（不叠 opacity）。
+     右缘仍是 nudge 的 12px 内缩，和上面那条「去做」落在同一条竖线上。 */
+.push-nudge .pn-x {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-left: 4px; /* nudge 的 gap 8 + 这 4 = 与按钮 12px */
+  padding: 0;
+  font-size: 17px;
+  line-height: 1;
+  color: var(--text-3);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.push-nudge .pn-x:hover {
+  color: var(--ink);
+  background: var(--fill-2);
+}
+
+.push-nudge .pn-btn:focus-visible,
+.push-nudge .pn-link:focus-visible,
+.push-nudge .pn-x:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- 首屏「继续上次」（2026-11-16） ----------
+   位置：六格入口之下、输入框之上。为什么是这个位置、为什么只有一行，
+   见 components/chat/ResumeStrip.tsx 顶部（含 118px 的实测账）。
+
+   高度账（393×852，安全区 59/34）：六格最后一卡底边 528、输入区顶边 658，
+   中间 118px；本块 = 标题 21 + 间距 8 + 行 40 = 69，剩 43px 呼吸。
+   ★ 别往里加第二行：两行要 152px，首页会多出 34px 滚动 —— 把"浪费空白"
+     换成了"必须滚动"。更多历史在侧栏里都在。 */
+.resume-strip {
+  margin-top: 14px;
+}
+
+.resume-strip .welcome-section-head {
+  margin-bottom: 8px;
+}
+
+/* 浅底 + 细边 + 极淡投影，与 .today-strip 同一套（首屏两个"带内容的条"
+   必须长得像同一族，否则读者会以为是两种不同的东西） */
+.resume-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 1px 2px rgba(80, 60, 30, 0.05);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.resume-row:hover {
+  border-color: var(--accent-line);
+}
+.resume-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.resume-row .rr-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+/* 标题吃掉所有剩余宽度并在条内截断：id 是随机的长串标题也绝不能把首屏顶宽
+   （移动端一横向溢出，整页就能左右晃） */
+.resume-row .rr-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 时间不参与压缩：它是"要不要继续"的判断依据之一（"昨天"和"10-24"是两种感觉） */
+.resume-row .rr-meta {
+  flex: 0 0 auto;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.resume-row .rr-go {
+  flex: 0 0 auto;
+  color: var(--text-3);
 }

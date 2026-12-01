@@ -1,6 +1,6 @@
 "use client";
 
-// 控制台外壳（持久化版）：侧栏 + 登录门 + 滚动容器。
+// 应用外壳：**全局唯一的侧栏** + 登录门 + 滚动容器。
 //
 // 为什么从 ConsoleShell 拆出来：原先 8 个页面各自渲染一份 ConsoleShell，
 // 于是每次点左侧导航都是「整块卸载 → 整块重新挂载」：
@@ -8,53 +8,41 @@
 //   · 新页面自己那份 useAuth 又从 loading 开始，页面先白一帧再出内容；
 //   · 滚动位置丢掉，且每次都要重新算侧栏布局。
 // 现在外壳进 app/(console)/layout.tsx，Next 在同一个 layout 内切换 page 时**只换 children**，
-// 侧栏是同一个 DOM 实例，从根上不会闪。页面内容由 (console)/template.tsx 做一次淡入，
-// 观感与 DeepSeek 侧栏切页一致。
+// 侧栏是同一个 DOM 实例，从根上不会闪。页面内容由 (console)/template.tsx 做一次淡入。
 //
-// 与之配套的约定：
-//   · 页面只负责页头 + 内容（PageShell），不再关心侧栏与登录门；
-//   · 当前页由 pathname 推导，页面不用再手传 active（过去 /?kb=1 那种歧义随独立
-//     知识库页一起消失了）。
-import Link from "next/link";
+// ★ 2026-11-22（方案 B）：侧栏从对话页搬到这里，成为**所有页面共用**的那一份。
+//   以前对话页用的是 components/Sidebar，其它页用的是 .console-nav —— 两条左栏、
+//   两套入口，换页像换了个应用。现在只剩一份：
+//     · 会话列表与消息状态在 ChatProvider（layout 层），比页面活得久；
+//     · 生成中的回答不会因为"点去论坛"而断——接收方在外壳，不在页面；
+//     · 历史列表的滚动位置、搜索词、选中态天然保留（组件没卸载）。
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import AuthGate from "../AuthGate";
-import CornIcon from "../CornIcon";
+import { AuthLoading } from "../boot/BootSplash";
+import Sidebar from "../Sidebar";
+import UsagePanel from "../UsagePanel";
+import ConsoleTabBar from "./ConsoleTabBar";
+import ViewportOcclusion from "./ViewportOcclusion";
 import GuideModal from "../guide/GuideModal";
 import AnnounceModal from "../announce/AnnounceModal";
+import BindEmailHint from "../BindEmailHint";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useRailStore } from "@/components/shell/ChatProvider";
+import { getRailCollapsed, getRailCollapsedServer, subscribeRail, toggleRailCollapsed } from "@/lib/railPref";
 import type { MeOut } from "@/lib/types";
-
-interface NavItem {
-  href: string;
-  icon: string;
-  label: string;
-  /** 只有开发者看得到（后端仍会二次校验，这里只是不给入口） */
-  adminOnly?: boolean;
-}
-
-const NAV: NavItem[] = [
-  { href: "/", icon: "notes", label: "对话" },
-  // 知识库是**独立页面**（2026-10-30）。原先它指向 /?kb=1，和「对话」落到同一个路由，
-  // 只是首页右栏抽屉被拉开 —— 用户的原话是"点击对话和点击知识库都是一样的跳转"。
-  { href: "/knowledge", icon: "book", label: "知识库" },
-  { href: "/delegate", icon: "clock", label: "每日委托" },
-  { href: "/report", icon: "calendar", label: "总结" },
-  { href: "/checkin", icon: "star", label: "打卡" },
-  // 四六级备考工作区：计划 / 词汇本 / 模考分数（申报书 B3 的专项模块入口）
-  { href: "/cet", icon: "globe", label: "四六级" },
-  // 关卡式学习路径：12 关由真实学习数据判定（申报书 3.4 / 2.8）
-  { href: "/path", icon: "target", label: "学习路径" },
-  // 混合架构：工作流定义 + 切换规则。**这是开发者调试面，不是用户功能**
-  // —— 界面上摊着 UUID、任务 id、日志入口和可编辑的 JSON 定义。
-  // 2026-10-27 内测反馈："这个为啥要给用户看"。与 /dashboard 同一性质，因此同样加 adminOnly。
-  // 注意：这只是不给误点的机会，不是安全边界（真隐藏需要后端也返 404，本期没做）。
-  { href: "/flow", icon: "target", label: "工作流", adminOnly: true },
-  // 数据看板：开发者看"有多少人、在调什么接口、反馈堆了多少"。
-  // 只在 is_admin 时渲染入口 —— 但**真正的权限在后端**（非管理员返回 404，见 api/admin.py）。
-  { href: "/dashboard", icon: "briefcase", label: "看板", adminOnly: true },
-  { href: "/settings", icon: "settings", label: "设置" },
-];
 
 /**
  * 登录信息往下传一层。
@@ -74,31 +62,168 @@ export interface ConsoleAccount {
 }
 
 // 默认值给空实现而不是 null：Context 是对象，消费者解构时不会因为 null 崩掉。
-// （这里的默认值只在没有 Provider 时生效，实际永远是 Provider 包着。）
 const UserCtx = createContext<ConsoleAccount>({ me: null, refresh: async () => {} });
 
-/**
- * 只关心"当前是谁"时用这个。返回值形状与改造前一致，老的调用点一行都不用改。
- */
 export function useConsoleUser(): MeOut | null {
   return useContext(UserCtx).me;
 }
 
-/**
- * 需要在改完资料后刷新登录态时用这个。
- *
- * ⚠️ 与 useConsoleUser 一样，**只能在 ConsoleLayout 的子组件里调用**。
- * 页面组件是 layout 的父级，在它函数体里读到的是默认值（me=null）——
- * 这是本项目踩过两次的坑（/cet、/path 永远停在"正在加载"）。
- */
 export function useConsoleAccount(): ConsoleAccount {
   return useContext(UserCtx);
 }
+
+/**
+ * 外壳的 UI 状态：手机抽屉的开合。
+ *
+ * 为什么也要往下传：对话页要渲染遮罩、要处理 Esc、输入区上方那个汉堡键要能
+ * 打开抽屉 —— 这三件事都发生在页面里，但抽屉的持有者是外壳。
+ */
+export interface ShellUi {
+  /** 窄屏抽屉是否展开（宽屏下恒 false：那一栏本来就常驻） */
+  sidebarOpen: boolean;
+  openSidebar: () => void;
+  closeSidebar: () => void;
+  /** 抽屉容器：打开时接管焦点 */
+  sidebarRef: RefObject<HTMLElement | null>;
+  /** 当前是不是对话页（满屏工作台） */
+  isChat: boolean;
+  /** 是否窄屏（≤899）：决定要不要用抽屉形态 */
+  narrow: boolean;
+}
+
+const ShellCtx = createContext<ShellUi>({
+  sidebarOpen: false,
+  openSidebar: () => {},
+  closeSidebar: () => {},
+  sidebarRef: { current: null },
+  isChat: false,
+  narrow: false,
+});
+
+export function useShell(): ShellUi {
+  return useContext(ShellCtx);
+}
+
+/** 与 page.tsx 同一套断点：≤899 是窄屏（抽屉 + 底部 tab） */
+function useNarrow(): boolean {
+  const subscribe = useCallback((cb: () => void) => {
+    const mq = window.matchMedia("(max-width: 899px)");
+    mq.addEventListener("change", cb);
+    return () => mq.removeEventListener("change", cb);
+  }, []);
+  const get = useCallback(() => window.matchMedia("(max-width: 899px)").matches, []);
+  return useSyncExternalStore(subscribe, get, () => false);
+}
+
+/**
+ * 侧栏插槽。
+ *
+ * ★ 为什么单独一个 memo 组件：流式回答每来一个 token 都会让 ChatProvider 重渲染，
+ *   而 Provider 的 children（本组件）如果直接写在里面会被一起重算。
+ *   memo + 只从 useRailStore 取数据 = **流式期间这里一次都不重渲染**。
+ *   （"保持挂载"只保证不被销毁，不保证不重算 —— 这两件事必须分清。）
+ */
+const Rail = memo(function Rail({
+  overlay,
+  open,
+  collapsed,
+  onToggleCollapsed,
+  containerRef,
+  username,
+  displayName,
+  avatar,
+  isAdmin,
+  onOpenUsage,
+  onLogout,
+  onCloseRail,
+}: {
+  overlay: boolean;
+  open: boolean;
+  collapsed: boolean;
+  onToggleCollapsed?: () => void;
+  containerRef: RefObject<HTMLElement | null>;
+  username?: string;
+  displayName?: string;
+  avatar?: string;
+  isAdmin?: boolean;
+  onOpenUsage: () => void;
+  onLogout: () => void;
+  /** 窄屏抽屉里点完会话/新建后收起（宽屏下是空操作） */
+  onCloseRail: () => void;
+}) {
+  const rail = useRailStore();
+
+  const onCreate = useCallback(() => {
+    void rail.createSession();
+    onCloseRail();
+  }, [rail, onCloseRail]);
+  const onSelect = useCallback(
+    (sid: string) => {
+      rail.selectSession(sid);
+      // 抽屉是"选会话"的地方，选完该让位（宽屏下 onCloseRail 是空操作）
+      onCloseRail();
+    },
+    [rail, onCloseRail],
+  );
+
+  return (
+    <Sidebar
+      sessions={rail.sessions}
+      activeSid={rail.activeSid}
+      onSelect={onSelect}
+      onCreate={onCreate}
+      onRename={rail.renameSession}
+      onTogglePin={rail.togglePin}
+      onDelete={rail.deleteSession}
+      kbNameMap={rail.kbNames}
+      loading={rail.loading}
+      loadError={rail.loadError}
+      onRetryLoad={rail.reloadSessions}
+      username={username}
+      displayName={displayName}
+      avatar={avatar}
+      isAdmin={isAdmin}
+      onOpenUsage={onOpenUsage}
+      onLogout={onLogout}
+      overlay={overlay}
+      open={open}
+      collapsed={collapsed}
+      onToggleCollapsed={onToggleCollapsed}
+      containerRef={containerRef}
+      // ★ 2026-11-23：抽屉里任何"跳去别的页面"的链接（模块入口/更多浮层/头像）
+      //   都要顺带收起抽屉 —— 与选会话、新建对话同一条出路。
+      onNavigate={onCloseRail}
+    />
+  );
+});
 
 export default function ConsoleLayout({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const pathname = usePathname();
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  /* 「更多」面板开着时锁住底层滚动。开合状态归 ConsoleTabBar 自己管 ——
+     外壳只关心"要不要锁滚动"，所以它只收一个布尔值。 */
+  const [tabOpen, setTabOpen] = useState(false);
+  const [sidebarPref, setSidebarPref] = useState(false);
+  const [usageOpen, setUsageOpen] = useState(false);
+  /**
+   * 侧栏收起成 64px 图标轨（2026-11-22）。
+   *
+   * 状态放在外壳而不是 Sidebar 里：宽度变化要同步到 CSS 网格列
+   * （非对话页的 .console-shell 是 240px + 1fr 的网格），
+   * 两处各存一份必然漂移 —— 收起后内容区还留着 176px 空条。
+   * 持久化走 lib/railPref 的模块级 store：useSyncExternalStore 让
+   * SSR 首帧（false）与水合后的真实值自动对齐，不用在 effect 里 setState。
+   */
+  const collapsed = useSyncExternalStore(
+    subscribeRail,
+    getRailCollapsed,
+    getRailCollapsedServer,
+  );
+
+  const narrow = useNarrow();
+  const sidebarOpen = narrow && sidebarPref;
 
   // 必须 useMemo：Provider 的 value 每次渲染新建对象的话，所有消费者都会
   // 跟着重渲染，而这个外壳的子组件是整棵页面树。
@@ -114,67 +239,153 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
     scrollRef.current?.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [pathname]);
 
+  // ★ 换页收起抽屉（2026-11-23 用户反馈）。窄屏抽屉开着时从「更多」浮层、
+  //   模块入口、头像等任意链接跳走，路由换了抽屉还盖在新页面上 ——
+  //   非对话页连遮罩都没有，看起来就是"跳是跳了，但整页被对话列表固定死"。
+  //   开合状态（sidebarPref）归外壳，收起也归外壳 —— 与 ConsoleTabBar
+  //   「更多」面板的「换页收起」同一套逻辑（那次还留过教训：换页导致的
+  //   关闭绝不能 history.back()，这里只是 setState，没有历史副作用）。
+  //   已是 false 时 React 对同值 setState 直接 bail out，不会级联渲染。
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSidebarPref(false);
+  }, [pathname]);
+
+  const closeSidebar = useCallback(() => setSidebarPref(false), []);
+  const openSidebar = useCallback(() => setSidebarPref(true), []);
+  const openUsage = useCallback(() => setUsageOpen(true), []);
+  const onLogout = useCallback(() => {
+    void auth.logout();
+  }, [auth]);
+
+  // 规范化的当前路径：去掉尾斜杠，查询串不参与比较
+  const here = pathname.replace(/\/+$/, "") || "/";
+  /**
+   * 对话页（`/`）是这套外壳里唯一的**满屏工作台**（2026-11-18 合并外壳）。
+   *
+   * 它要三处例外，都是"满屏"这一件事的后果：
+   *   · 外壳不再铺卡片（无边框/圆角/投影），高度直接铺满，
+   *     滚动交给对话自己的 .chat-scroll；
+   *   · 内容区不能是 <main>：那一页自己就是 <main class="workbench-main">，
+   *     套起来会变成 <main><main>；
+   *   · 底栏给 dock 变体，和输入区连成一块。
+   */
+  const isChat = here === "/";
+
+  const shell = useMemo<ShellUi>(
+    () => ({
+      sidebarOpen,
+      openSidebar,
+      closeSidebar,
+      sidebarRef,
+      isChat,
+      narrow,
+    }),
+    [sidebarOpen, openSidebar, closeSidebar, isChat, narrow],
+  );
+
   // 与 / 同一套门：身份没确认完不给内容，免得空列表闪一下又跳回登录页
   if (auth.loading) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-canvas">
-        <p className="text-fs-sm text-faint">正在确认登录状态...</p>
-      </div>
-    );
+    return <AuthLoading />;
   }
   if (!auth.me) {
+    // 对话页在**未登录**时是落地页（Landing），那是给人看"这是什么"的地方，
+    // 不能套登录卡。这一条必须在门之前分流：其余页面照旧走 AuthGate。
+    if (isChat) return <>{children}</>;
     return (
       <AuthGate allowSignup={auth.allowSignup} onLogin={auth.login} onRegister={auth.register} />
     );
   }
 
-  // 规范化的当前路径：去掉尾斜杠，查询串不参与比较
-  const here = pathname.replace(/\/+$/, "") || "/";
+  const rail = (
+    <Rail
+      overlay={narrow}
+      open={sidebarOpen}
+      collapsed={collapsed && !narrow}
+      onToggleCollapsed={narrow ? undefined : toggleRailCollapsed}
+      containerRef={sidebarRef}
+      username={auth.me.user.username}
+      displayName={auth.me.user.nickname || auth.me.user.username}
+      avatar={auth.me.user.avatar}
+      isAdmin={auth.me.is_admin}
+      onOpenUsage={openUsage}
+      onLogout={onLogout}
+      onCloseRail={closeSidebar}
+    />
+  );
 
   return (
     <UserCtx.Provider value={account}>
-      {/* 滚动容器必须由外壳自己提供。
-          base.css 给 html/body 设了 height:100% + overflow:hidden —— 那是首页工作台
-          「固定视口、滚动发生在内部面板」的做法；控制台页面直接铺在 body 里，
-          没有这层容器就会被内容顶出视口且无法滚动（移动端表现为「页面被固定死」）。
-          height 用 dvh（移动端地址栏收起/展开时视口高度会变，vh 会算错）。 */}
-      <div className="console-scroll" ref={scrollRef}>
-        <div className="console-shell mx-auto" style={{ maxWidth: 1220 }}>
-          <aside className="console-nav">
-            <div className="nav-brand">
-              <CornIcon name="corn" className="logo" title="知穗" />
-              <b>知穗</b>
-            </div>
-            <nav aria-label="主导航">
-              {NAV.filter((it) => !it.adminOnly || auth.me?.is_admin).map((it) => {
-                // 首页是精确匹配；其余按前缀匹配，将来 /knowledge/xxx 也能点亮同一项
-                const current = it.href === "/" ? here === "/" : here === it.href || here.startsWith(it.href + "/");
-                return (
-                  <Link
-                    key={it.href}
-                    href={it.href}
-                    className="nav-item"
-                    aria-current={current ? "page" : undefined}
-                    // 滚动容器是自己那层，别让 Next 去动 window
-                    scroll={false}
-                  >
-                    <CornIcon name={it.icon} />
-                    {it.label}
-                  </Link>
-                );
-              })}
-            </nav>
-          </aside>
+      <ShellCtx.Provider value={shell}>
+        {/* 滚动容器必须由外壳自己提供。
+            base.css 给 html/body 设了 height:100% + overflow:hidden —— 那是首页工作台
+            「固定视口、滚动发生在内部面板」的做法；控制台页面直接铺在 body 里，
+            没有这层容器就会被内容顶出视口且无法滚动（移动端表现为「页面被固定死」）。
+            height 用 dvh（移动端地址栏收起/展开时视口高度会变，vh 会算错）。 */}
+        <div
+          className={
+            "console-scroll" + (isChat ? " console-scroll--chat" : "") + (tabOpen ? " is-locked" : "")
+          }
+          ref={scrollRef}
+        >
+          <div
+            className={
+              "console-shell mx-auto" +
+              (isChat ? " console-shell--chat" : "") +
+              (collapsed && !narrow ? " is-rail-collapsed" : "")
+            }
+            style={{ maxWidth: isChat ? undefined : 1220 }}
+          >
+            {/* 全局唯一的左栏。窄屏下它自己变成抽屉（CSS 控制），
+                所以这里不再有"对话页渲染 / 其它页隐藏"的分支。 */}
+            {rail}
 
-          <main className="console-page">{children}</main>
+            {/* 窄屏抽屉遮罩（2026-11-23）：非对话页也必须有一点击关闭的出路。
+                对话页的遮罩由页面自己渲染（它的 overlayOpen 还要管右栏资料库面板），
+                这里只补其余页面 —— 之前没有它，抽屉开着时点不到底下任何东西，
+                页面像被固定死。z-index 60 在抽屉(70)之下、内容之上，样式复用。 */}
+            {!isChat && (
+              <div
+                className={"drawer-backdrop" + (sidebarOpen ? " show" : "")}
+                onClick={closeSidebar}
+                aria-hidden="true"
+              />
+            )}
+
+            {/* 对话页的内容区不能是 <main>：那一页自己就是 <main class="workbench-main">
+                （它承担满屏工作台的布局与层级），套起来会变成 <main><main>。 */}
+            {isChat ? (
+              <div className="console-page console-page--chat">{children}</div>
+            ) : (
+              <main className="console-page">{children}</main>
+            )}
+          </div>
+
+          {/* 手机底部 tab + 「更多」面板。固定在视口底部而不是贴在卡片里：
+              贴在卡片里会跟着内容滚走，滚到第二屏就没有导航了。
+              组件默认 display:none，≤900 才出现（CSS 控制，首屏不会抖）。
+              对话页给 dock 变体：它的输入区紧贴在底栏上方。 */}
+          {/* 浏览器底栏遮挡补偿：把 Safari 浮动底栏压掉的高度写进 --vv-occlusion，
+              底栏与内容留白跟着它抬。PWA 里恒为 0（那里没有浏览器栏）。 */}
+          <ViewportOcclusion />
+
+          <ConsoleTabBar
+            isAdmin={auth.me?.is_admin}
+            onOpenChange={setTabOpen}
+            variant={isChat ? "dock" : undefined}
+          />
+
+          {/* 首次进平台的上手说明也挂在这里：用户可能登录后直接落在 /path、/delegate，
+              不一定先看到首页。 */}
+          <GuideModal userId={auth.me.user.id} />
+          <AnnounceModal userId={auth.me.user.id} />
+          {/* 没绑邮箱的用户提醒一次补绑（2026-11-30）。挂在这里而不是登录页：
+              注册完会立刻跳进工作台，这一屏才看得到。 */}
+          <BindEmailHint />
         </div>
 
-        {/* 首次进平台的上手说明也挂在这里：用户可能登录后直接落在 /path、/delegate，
-            不一定先看到首页。和 ChatArea 那处不会重复 —— 首页不走这个 layout，
-            而 localStorage 的"已读"标记本身也是幂等的（两边同读一个 key）。 */}
-        <GuideModal userId={auth.me.user.id} />
-        <AnnounceModal userId={auth.me.user.id} />
-      </div>
+        {usageOpen && <UsagePanel onClose={() => setUsageOpen(false)} />}
+      </ShellCtx.Provider>
     </UserCtx.Provider>
   );
 }

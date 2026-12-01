@@ -62,44 +62,6 @@ def _free_port() -> int:
         return int(s.getsockname()[1])
 
 
-def _seed_admin(db: str, username: str, password: str) -> None:
-    """在临时库里直接建管理员账号，**不走注册接口**。
-
-    为什么不能走注册：`ADMIN_USERNAMES` 里的名字被注册接口刻意保留（防抢注，
-    `core/account.is_reserved_admin_name`），自己注册一定 403
-    「该登录名不可用」。这不是脚本的偶然，而是产品有意为之 ——
-    所以 e2e 只能模拟"运维先在库里开号"这条路，改名的路同样被挡，也别试。
-
-    必须在 Popen 之前、且在本进程 import core 之前设好 AGENT_HUB_DB：
-    `core/session._db_path()` 读的是环境变量，父进程建号、子进程读，用的是同一个文件。
-    """
-    prev = os.environ.get("AGENT_HUB_DB")
-    os.environ["AGENT_HUB_DB"] = db
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
-    try:
-        from core import account, session
-
-        # 兜底：确认"换库"真的生效了。万一 AGENT_HUB_DB 没被读到，下面这行
-        # create_user 会往**真实**的 data/sessions.db 写一个固定口令的账号。
-        # 宁可整脚本失败，也不要往真实库里留测试账号。
-        actual = session._db_path()
-        if Path(actual).resolve() != Path(db).resolve():
-            raise SystemExit(f"AGENT_HUB_DB 未生效（实际库 {actual}），已中止以免污染真实库")
-
-        session._init_db()
-        account._ensure_tables(force=True)
-        try:
-            account.create_user(username, password)
-        except sqlite3.IntegrityError:
-            pass  # 幂等：重复跑脚本不报错
-    finally:
-        if prev is None:
-            os.environ.pop("AGENT_HUB_DB", None)
-        else:
-            os.environ["AGENT_HUB_DB"] = prev
-
-
 def _opener() -> urllib.request.OpenerDirector:
     jar = http.cookiejar.CookieJar()
     return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
@@ -139,6 +101,39 @@ def _wait_health(base: str, timeout: float = 60.0) -> bool:
     return False
 
 
+def _user_exists(db: str, name: str) -> bool:
+    """临时库里有没有这个账号（只读，验证预置是否真的落库）。"""
+    con = sqlite3.connect(db)
+    try:
+        row = con.execute(
+            "SELECT 1 FROM users WHERE lower(username) = lower(?)", (name,)
+        ).fetchone()
+        return bool(row)
+    finally:
+        con.close()
+
+
+def _rmtree(path: str, tries: int = 6) -> None:
+    """删临时目录，带重试。
+
+    ★ 为什么不能直接 `rmtree(ignore_errors=True)`：Windows 上刚被 kill 的
+      uvicorn 子进程偶尔还压着 e2e.db 的文件句柄，rmtree 当场抛 PermissionError，
+      被 ignore_errors 一吞就**静默留下垃圾**——Temp 里堆一堆 e2e.db，而 Linux
+      上的 CI 永远察觉不到。所以这里重试，并且真的删不掉时要出声。
+    """
+    for i in range(tries):
+        try:
+            shutil.rmtree(path)
+            return
+        except FileNotFoundError:
+            return
+        except OSError:
+            if i == tries - 1:
+                print(f"[warn] 临时目录删不掉，已留在：{path}")
+                return
+            time.sleep(0.3)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep", action="store_true", help="保留临时目录")
@@ -163,8 +158,27 @@ def main() -> int:
     env.pop("DEEPSEEK_API_KEY", None)  # 不调模型，去掉真实 key 免得误打外部接口
     env.pop("EMBEDDING_API_KEY", None)  # RAG 预热同理：本脚本不碰知识库
 
-    # 管理员只能"预置"：注册接口保留了这个名字（见 _seed_admin 的说明）
-    _seed_admin(db, ADMIN, PASSWORD)
+    # ---------- 预置管理员 ----------
+    # 管理员名在自助注册入口是**保留**的（防抢注，见 core/account.py::
+    # is_reserved_admin_name），所以它注定不能靠"注册"造出来——那正是这个洞
+    # 被堵上的原因。生产上这条路由 tools/create_user.py 走，这里等价地建进临时库。
+    #
+    # ★ 必须开**子进程**建号，不在本进程 import core.account：
+    #   ① core.session._db_path() 现读 AGENT_HUB_DB，父进程改了环境变量就等于
+    #      把自己的库指针指向临时库，一旦哪里忘了就写脏 data/sessions.db；
+    #   ② 更要命的是 core.session 按线程复用连接（_LOCAL），父进程那条连接
+    #      会一直开着——Windows 上文件句柄不放，临时目录永远删不掉，
+    #      表现就是 Temp 里堆一堆 dashboard_e2e_*。
+    # ★ 这里踩过的坑：脚本原来直接注册 e2e_admin，加固后必然 403，而失败
+    #   被后面的 KeyError 盖住，CI 只看到一句看不懂的 'calls' 报错。
+    _seed = (
+        "import sys; sys.path.insert(0, sys.argv[3]);"
+        "from core import account; account.create_user(sys.argv[1], sys.argv[2])"
+    )
+    seeded = subprocess.run(
+        [sys.executable, "-c", _seed, ADMIN, PASSWORD, str(ROOT)],
+        cwd=str(ROOT), env=env, capture_output=True, text=True,
+    )
 
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port),
@@ -183,11 +197,17 @@ def main() -> int:
         normal = _opener()
 
         # ---------- 注册与登录 ----------
-        # 管理员账号已在 _seed_admin 里预置。这里顺手把"抢注"这条安全断言验掉：
-        # 自助注册必须拒绝 ADMIN_USERNAMES 里的名字（否则谁先注册谁就是管理员）。
+        # 管理员是上面**预置**的，所以这里反过来验：确认自助注册抢不走这个保留名。
+        # 这条断言以前是缺的——旧脚本直接"注册管理员"，等于假设保留名机制不存在。
         code, body = _http(anon, "POST", f"{base}/api/auth/register/",
                            {"username": ADMIN, "password": PASSWORD})
-        rep.check("管理员名禁止自助注册（防抢注）", code == 403, f"{code} {body[:60]}")
+        rep.check("管理员保留名禁止自助抢注（403）", code == 403, f"{code} {body[:40]}")
+        _err = (seeded.stderr or "").strip().splitlines()
+        rep.check(
+            "预置管理员已落库",
+            seeded.returncode == 0 and _user_exists(db, ADMIN),
+            f"rc={seeded.returncode} {_err[-1][:70] if _err else ADMIN}",
+        )
         code, body = _http(anon, "POST", f"{base}/api/auth/register/",
                            {"username": NORMAL, "password": PASSWORD})
         rep.check("普通账号注册", code == 200, f"{code} {body[:60]}")
@@ -233,7 +253,13 @@ def main() -> int:
 
         con = sqlite3.connect(db)
         con.row_factory = sqlite3.Row
-        rows = con.execute("SELECT path, method, status FROM api_call_logs").fetchall()
+        try:
+            rows = con.execute("SELECT path, method, status FROM api_call_logs").fetchall()
+        finally:
+            # ★ Windows 上必须显式关闭：句柄没放就删不掉临时目录，而
+            #   rmtree 带 ignore_errors=True 会**静默**失败，表现为 Temp 里
+            #   堆一堆 dashboard_e2e_* 目录，Linux 的 CI 却察觉不到。
+            con.close()
         paths = [r["path"] for r in rows]
         rep.check("真进程写入日志（≥6 条）", len(rows) >= 6, f"{len(rows)} 条")
         rep.check("/health 未入库", not any(p == "/health" for p in paths), str(paths[:4]))
@@ -267,7 +293,7 @@ def main() -> int:
                       f"{code} items={len(js.get('items') or [])}")
             if sort == "fail":
                 bad = [x for x in js.get("items") or [] if x["failed"] > 0]
-                rep.check("failed 档每条都真的失败过", all(x["failed"] > 0 for x in js["items"]),
+                rep.check("failed 档每条都真的失败过", all(x["failed"] > 0 for x in js.get("items") or []),
                           f"{len(bad)} 条")
         code, body = _http(admin, "GET", f"{base}/api/admin/apis?days=1&sort=bogus")
         rep.check("非法 sort 回落 calls", json.loads(body).get("sort") == "calls", "")
@@ -303,13 +329,18 @@ def main() -> int:
             if ("Traceback" in ln or "never retrieved" in ln or "ERROR" in ln)
         ]
         rep.check("服务端无未捕获异常", not noisy, " / ".join(noisy[:2]))
+    except Exception as e:  # noqa: BLE001
+        # 脚本式验收最怕"半途炸掉"：异常一抛，finally 就直接进清理，
+        # 前面已跑完的断言连打印的机会都没有——CI 上只留下一句 KeyError，
+        # 看不出是第几项开始坏的。这里把异常收成一条失败，保证报告总能出全。
+        rep.check("脚本执行未中断", False, f"{type(e).__name__}: {e}")
     finally:
         if proc.poll() is None:
             proc.kill()
         if args.keep:
             print(f"临时目录：{tmp}")
         else:
-            shutil.rmtree(tmp, ignore_errors=True)
+            _rmtree(tmp)
 
     return rep.dump()
 

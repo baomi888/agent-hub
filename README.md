@@ -2,18 +2,18 @@
 
 # 🌽 知穗 Agent
 
-**把 RAG 知识库、多会话和工具调用，装进一本摊开的纸质笔记本 —— 并让它在后台慢慢记住你。**
+**面向大学生的 AI 学习工作台 —— 把资料、讨论、待办和问答，收进一本摊开的纸质笔记本。**
 
-面向大学生的 **Agent 个性化学习助手**，覆盖**备考**（试卷 / 知识梳理）与**求职**（简历 / 面试演练）两条主线，底层 Agent 逻辑复用。核心理念是「**辅助学习而非替代思考**」。
+线上环境：[myzhisui.cn](https://myzhisui.cn) · 当前版本 `0.1.0`（Beta）· MIT License
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)
-![LangChain](https://img.shields.io/badge/LangChain-v1-1C3C3C)
-![Chroma](https://img.shields.io/badge/Chroma-0.5-FF6F00)
-![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-38BDF8?logo=tailwindcss&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-green.svg)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![LangChain](https://img.shields.io/badge/LangChain-1.4-1C3C3C)](https://python.langchain.com/)
+[![Chroma](https://img.shields.io/badge/Chroma-0.5-FF6F00)](https://www.trychroma.com/)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![PWA](https://img.shields.io/badge/PWA-可安装-5A0FC8)](https://web.dev/progressive-web-apps/)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 | 浅色 · 暖米黄糙纸 | 深色 · 深棕木桌 |
 |:---:|:---:|
@@ -23,356 +23,439 @@
 
 ---
 
-## 📌 实现状态（先说清楚，免得上手扑空）
+## 目录
 
-全部功能分支（`feat/ai-module-20261013`、`docs/team-standards-20261013` 等）**已合并进 `main`**，
-`main` 即最新、可部署、可现场演示的版本。后端与前端**均已合入 `main` 并真实跑通**，已部署至线上。
-
-| 能力 | 状态 |
-|---|---|
-| 知识库问答 / 多会话 / 五工具 / SSE 流式 / 模板广场 / 校园工具集 | ✅ 已上线（main） |
-| 四屏控制台**前端**（每日委托 / 每日总结 / 打卡记录 / 设置） | ✅ 前端已上线 |
-| 对应后端接口（委托 / 总结 / 调度 / 工具元数据 / hybrid 工作流） | ✅ 已合入 main 并部署 |
-| 独立调度 worker（APScheduler，每日总结与委托定时执行） | ✅ 已上线（`deploy.sh` 自动拉起第三进程） |
-| 对话**蒸馏**入库 · 蒸馏检索 | 🚧 **规划中**（仅接口契约 / 静态目录，无独立实现） |
-| **标签钩子 · 学习画像**（方案 C 四块：入库主题标签 / 对话画像标签 / worker 定时聚合 / 检索加权偏置） | ✅ **已实现**（此前误标为规划中）——`core/config.py` 四个开关、`service/daily.py` 画像聚合、`core/scheduler.py` 每日 02:30 任务、`kb/rag_core.py` 检索偏置 |
-| **混合检索**（稠密 + BM25 稀疏 + RRF 融合） | ✅ **已实现**（此前 README 只写了四段流水线，漏了这条）——`kb/rag_core.py` 的 `_BM25`（k1=1.5 / b=0.75）+ RRF |
-| **上下文工程**（工具元数据生效 / 定位移出 system / 压缩块 + 最近 K 轮） | ✅ 已实现（2026-10-17 P0 三条 + 2026-10-20 接入请求路径）——前缀稳定，KV 缓存可命中 |
-| 打卡记录**后端**接口 `/api/checkin/*` | 🚧 **未实现**——前端按本地记录推算连续天数，页面如实标注「接口待上线」 |
-| 能力评估集 / LLM-as-Judge / GEPA 自进化 | 🚧 规划中（`docs/规划/Prompt自进化GEPA方案_2026-10-17.md`），样本量与验收口径待定 |
-
-> 想本地看完整功能：`git checkout main` 后按下方「快速开始」启动即可。四屏里**打卡记录页**因后端接口尚未实现，
-> 目前显示「接口待上线」+ 本地推算（这是如实标注，不是故障）；每日委托 / 每日总结两屏已是真实后端驱动。
-
-**已知取舍**：知识库存储当前是 **Chroma 向量库**，「可读可改的文本文件 + 结构化标签 + 全文检索」是**规划方向**，尚未实现。向量化走阿里百炼 API —— 因此「数据不出校」的说法在当前实现下**不成立**，本项目对外只声称「用户数据按 owner 强制隔离、不进入公共语料」。
+- [一、项目简介](#一项目简介) · [二、功能概览](#二功能概览) · [三、术语约定](#三术语约定)
+- [四、架构](#四架构) · [五、环境要求](#五环境要求) · [六、安装与配置](#六安装与配置)
+- [七、快速上手](#七快速上手) · [八、部署](#八部署) · [九、接口概览](#九接口概览)
+- [十、测试与性能](#十测试与性能) · [十一、常见问题](#十一常见问题) · [十二、贡献指南](#十二贡献指南)
+- [十三、版本与许可证](#十三版本与许可证) · [十四、文档索引](#十四文档索引)
 
 ---
 
-## 它能做什么
+## 一、项目简介
 
-**知识库问答，带出处。** 上传 txt / Markdown / PDF，切片、向量化、检索、生成一条龙。回答里的 `[1][2]` 角标能点开原文片段核对；知识库里没有的，它会明说，不硬编。
+### 1.1 它是什么
 
-检索不是简单取 top-k，而是**四段流水线**：候选池扩召回（默认 3 倍，下限 12）→ 丢掉余弦相似度低于 0.25 的 → 用 MMR（λ=0.65，字符 2-gram Jaccard）去掉互相重复的相邻切片 → 截到 top-k —— 避免「三条引用里两条是同一段话」把名额占满。
+知穗 Agent 是一个**自托管的多用户 AI 学习工作台**：把课程资料变成可检索的个人知识库，用对话的方式提问、追问、核对原文；把同一批人聚集在论坛里讨论；把「明天交作业」「周三晚自习」这类一句话变成带提醒的待办。
 
-**说不准就说说不准。** 最后一道是**置信度示弱**：最高相似度低于 0.45 时，回答会明确提示「依据不足」，而不是硬编一个像模像样的答案。切片长度 500 / 重叠 50。
+它解决的不是「AI 能不能回答」，而是**回答之后的事**：资料存在哪、结论从哪一句来的、讨论在哪继续、说完要做的事谁来盯。所以四个模块（对话 / 资料库 / 论坛 / 待办）是并立的，而不是一个聊天框加几个插件。
 
-**多会话，各管各的。** 新建、切换、重命名、删除；每个会话有独立历史，可以绑定不同的知识库。聊完第一轮，标题自动起好。回答可以赞/踩，反馈按消息 id 落到库里。
+技术上是一个前后端分离的单体应用：后端 FastAPI + LangChain/LangGraph + Chroma 向量库，前端 Next.js App Router + 可安装的 PWA，支持浅色 / 深色两套完整主题。
 
-**四种回答模式。** `auto` 自己判断走检索还是走 Agent，也可以手动锁死 `rag` / `agent` / `llm`。
+### 1.2 目标用户
 
-**会调工具，五个。** 知识库检索、联网搜索（Serper）、数学计算、天气查询（高德 + Open-Meteo 双源）、文件下载入库。调了哪个工具、传了什么参数、返回了什么，界面上实时可见。
+| 人群 | 他们的具体问题 | 本项目的对应能力 |
+|---|---|---|
+| **在校学生**（主要用户） | 课件太散、复习找不到原句、作业与考试时间总忘 | 资料库检索 + 引用溯源；待办与提醒；课表联动 |
+| **一门课的助教 / 课代表** | 同一份资料被问几十遍，答完没有沉淀 | 官方知识库（可分享、可复制）；论坛板块答疑 |
+| **教师 / 课程组** | 想给一个班提供统一的问答入口，但不希望数据外流到第三方 SaaS | 自托管部署；多用户隔离；管理员看板 |
+| **二次开发者** | 想要一个「RAG + Agent + 多用户 + 前端主题」都能跑的完整参考实现 | 36 个路由文件 / 195 条端点 / 2037 项测试的完整代码库 |
 
-**图片也看得懂。** 输入框别上一枚回形针，发图片走视觉模型理解；绑了知识库的话，检索结果会一并拼进上下文。
+### 1.3 适用场景
 
-**联网资料直接入库。** 给一个 URL 就能抓进来；也可以先搜索预览，勾选之后批量导入，网页正文自动清洗成知识片段。
+| 场景 | 怎么做 |
+|---|---|
+| 期末复习，只想看讲义里那一段 | 上传讲义 → 打开「检索」开关提问 → 点回答里的 `[1][2]` 跳到原文核对 |
+| 拿到一份 PDF，想先问它几个问题 | 上传进资料库，直接对话；不再复制粘贴到聊天框 |
+| 同学分享的资料，想改成自己的 | 在公开知识库「复制成自己的」，再补自己的笔记 |
+| 老师只说了一句「下周三交报告」 | 待办里打一句，AI 拆成条目，逐条勾选要不要提醒 |
+| 想找同班同学一起自习 | 论坛「组队自习」板块发帖，帖子会带上来源库 |
+| 想把成绩算清楚 | 工具集里的 GPA 分析、番茄钟、课程表、单词卡 |
 
-**流式到字节。** 全链路 SSE：状态提示、工具调用、增量 token、引用角标、会话标题，全是流式推送，不用干等。
+### 1.4 能力边界
 
-**问天气不用报城市。** 开了定位就自动带上。这条链路做过专门降级：浏览器定位（HTTPS / localhost 才有）→ 服务端按来源 IP 推断城市 → 手动输入，三级都不会卡死你。
+**明确不做、或当前做不到的事**，避免误解：
 
-**模板广场（已转型）。** 原先的 8 个校园场景模板（考研 / 论文 / 期末 / 求职 / 四六级 / 社团 / 文献 …）仍在，但**它的定位变了**。盘完现状后确认：模板广场是「一次性的起点供给」（建库 + 开场白，用一次就完），而每日委托 / 每日总结是「持续性的陪伴机制」（天天用）；而模板谁来都一样，恰恰**不体现个性化**。首屏因此从「四宫格平级」改成**主次两层** —— 主线放天天用的三个入口（每日委托 / 每日总结 / 打卡记录），模板广场退到辅路；同时给每个模板加「设为每日委托」，把一次性资产接进持续机制。
+- **不替代思考**。回答默认给出处；检索置信度不足时会明说「依据不足」，不硬编。
+- **不是无门槛的公开服务**。默认需要登录；注册可关闭（`ALLOW_SIGNUP=0`）。
+- **向量化走第三方 API**（阿里百炼），因此「数据完全不出校」在当前实现下不成立。对外只承诺：用户数据按 `owner` 强制隔离，不进入公共语料。
+- **不支持扫描版 PDF**（无 OCR），只收 txt / md / 文字版 PDF。
+- **真机回归尚未完成**：界面验证全部在 headless 浏览器里做，没有 iOS / Android 真机走查。
 
-**四屏控制台（本轮新增）。** 侧栏四个入口，各自一屏：**每日委托**（填写当日产出、原理与问题 → Agent 反馈）、**每日总结**（思维导图式打卡复盘）、**打卡记录**、**设置**。手机端整体可滚动 —— 用的是 `100dvh` 而不是 `vh`，因为移动端地址栏收放会改变视口高度。
+---
 
-**工具执行元数据（本轮新增）。** 每个工具在 `core/tool_registry.py` 里声明七件事：类别 / 是否延迟发现 / 可重试 / 需审批 / 输出上限 / 成本提示。**导入时强制校验与工具集一一对应，漏配直接起不来** —— 宁可启动失败，也不要运行到一半才发现某个工具没有元数据。
+## 二、功能概览
 
-**定时任务跑在独立进程里（本轮新增）。** APScheduler 单独一个 worker，按 `Asia/Shanghai` 时区调度。幂等靠 `UNIQUE(idem_key)` + `ON CONFLICT DO NOTHING`；存活靠心跳年龄判三态（`up` / `stalled` / `down`，见 `GET /api/schedule/health`）。诚实的代价是：`deploy.sh` 要多管一个进程。
+| 模块 | 能力 | 状态 |
+|---|---|---|
+| **对话** | 检索 / 智能联网 / 纯对话三种模式；工具调用全过程可见；回答带可点开的引用 | ✅ |
+| **资料库** | 上传 txt / md / 文字版 PDF，切片、向量化、检索；文件级管理、重建、联网导入 | ✅ |
+| **公开知识库** | 广场：官方区 + 同学分享区；可收藏、可复制成自己的库、可设公开 | ✅ |
+| **官方知识库** | 9 门课 73 份资料（题库 / 讲义 / 模板），在线阅读与下载，公式正常渲染 | ✅ |
+| **论坛** | 6 板块、图文发帖（单帖 9 图）、楼中楼回复、搜索、举报、下架申诉 | ✅ |
+| **待办与提醒** | 一句话 AI 整理、四档优先级、任务/提醒两份清单、6 个来源开关、4 种送达方式 | ✅ |
+| **打卡** | 每日打卡、连续天数、月历、生成图文分享 | ✅ |
+| **每日委托 / 每日总结** | 定时任务生成与复盘，独立 worker 进程调度 | ✅ |
+| **工具集** | GPA 分析、番茄钟、课程表、单词卡、倒计时、群抽签 | ✅ 需登录 |
+| **四六级** | 计划 / 词汇本 / 模考分数 | ✅ 桌面专属 |
+| **看板** | 用户、调用、失败、反馈 | ✅ 仅管理员 |
+| **工作流** | 混合编排的定义与调试面（可编辑 JSON、UUID 列表） | ✅ 管理员 + 桌面专属 |
+| **学习路径** | 12 关，条件取真实数据（资料份数 / 打卡天数 / 掌握词数 / 模考分数） | ⚠️ 接口保留，导航入口已关闭 |
+| **蒸馏检索** | 对话沉淀入库后参与检索 | 🚧 仅接口契约 |
+| **能力评估集 / GEPA 自进化** | 样本量与验收口径待定 | 🚧 规划中 |
 
-**成本有护栏。** 定时任务单独配额（`auto` 120/日）。此前定时任务烧的 token **不在任何配额里**，是个敞口 —— 现在补上了。
+**移动端策略**：底部只有三格（对话 / 论坛 / 打卡）+「更多」，其余落在「更多」面板。判定标准不是「常不常用」，而是**「390 宽能不能把这件事做完」** —— 四六级与工作流要处理表格和 JSON，所以是桌面专属。
 
-## 🎨 一本笔记本该有的样子
+| 手机 · 待办与提醒 | 公开知识库 |
+|:---:|:---:|
+| ![手机待办](docs/screenshot-mobile-todo.jpg) | ![公开知识库](docs/screenshot-library.jpg) |
 
-界面没走 SaaS 后台的路子。它是暖米黄的糙纸、深棕的墨、一点成熟的玉米金（`#C8892A`）—— 金只做点缀，很克制。中间有一道书脊装订线，知识库卡片像贴在本子上的便签，输入框旁边别着一枚回形针。
+| 论坛 · 三栏 |
+|:---:|
+| ![论坛](docs/screenshot-forum.jpg) |
 
-这套视觉不是拍脑袋画的，背后有一套完整的设计令牌体系：
+---
 
-- 明暗双主题：暖米黄纸 ↔ 深棕木桌，一键切换
-- 明度三级阶梯、圆角四档、字号七档、中性填充四级
-- 语义色成对出现：实心版压白字，文字版上纸底，逐档验过 WCAG AA（≥4.5:1）
-- 令牌体系参照 [LobeHub 的 DESIGN.md](https://github.com/lobehub/lobehub) 做过逐层对照，过程记录在 [`docs/设计令牌对照_LobeHub.md`](docs/设计令牌对照_LobeHub.md)
+## 三、术语约定
 
-## 🚀 快速开始
+界面与文档中，四个词各指一件事，不混用：
 
-**Windows 一键启动**：双击 `start.bat`，后端 `:8000` + 前端 `:3000` 一起起。
+| 说法 | 指什么 | 路由 |
+|---|---|---|
+| **资料库** | 我自己的库（上传、切片、检索） | `/knowledge` |
+| **公开知识库** | 所有人可检索的广场，含同学分享的库 | `/library` |
+| **官方知识库** | 广场里官方自建的那一区（9 门课 73 份） | `/library` 顶部 |
+| **AI 助手** | 对外文案（公告 / 海报 / 朋友圈）里对助手的称呼 | — |
 
-**手动启动**：
+两点约定：
 
-```bash
-# 1. 后端
-pip install -r requirements.txt
+- **「AI 助手」只用于对外统一**。界面里已经用惯的说法（「让助手帮我写」「助手的分析」）**不替换** —— 既有的按钮措辞是用户资产。
+- 桌面图标名是 `知穗Agent`（无空格，受系统截断限制），产品名写作 **知穗 Agent**。
 
-# 2. 配置密钥：复制 .env.example 为 .env，填入你的 key
-python main.py                # 后端 http://localhost:8000
+改名要同时改四处：侧栏标签、页面眉题、详情页副标题、后端 `source` 展示串。守卫在 `tests/test_naming_consistency.py`。完整沿革见 [`docs/品牌与界面约定_2026-11-15.md`](docs/品牌与界面约定_2026-11-15.md)。
 
-# 3. 前端（另开一个终端）
-cd frontend
-npm install
-npm run dev                   # 前端 http://localhost:3000
+---
+
+## 四、架构
+
+### 4.1 技术栈
+
+| 层 | 选型 | 说明 |
+|---|---|---|
+| 后端框架 | FastAPI 0.115+ / Uvicorn | 全异步；SSE 流式；OpenAPI 自描述 |
+| 编排 | LangChain 1.4.1 + LangGraph 1.2.11 | Agent 工具调用；不挂 checkpoint（见 4.4） |
+| 检索 | Chroma 0.5.23 + BM25 + RRF | 稠密 + 稀疏融合；MMR 去重 |
+| 存储 | SQLite（WAL）× 4 | 应用 / 会话 / 调度 / 工作流，四份物理文件，互不跨库查表 |
+| 前端 | Next.js 16.3.5（App Router）+ React 19.2.8 | PWA 可安装；同源 rewrite 代理 |
+| 样式 | Tailwind v4 + CSS 自定义属性 | 设计令牌集中在 `styles/tokens.css` |
+| 调度 | APScheduler 3.x（独立 worker 进程） | Asia/Shanghai；幂等键去重 |
+| 外部服务 | DeepSeek / 阿里百炼 / 高德 / Serper / 腾讯 ASR | 均可通过环境变量替换或关闭 |
+
+### 4.2 请求链路
+
+```mermaid
+flowchart TB
+    U([浏览器 / PWA]) --> FE[前端 · Next.js 16<br/>对话 · 资料库 · 论坛 · 待办<br/>控制台 · 工具集]
+    FE -. "同源 rewrite 代理" .-> BE[后端 · FastAPI<br/>全链路 SSE]
+
+    BE --> GW[鉴权与归属隔离<br/>配额 · 限流 · SSRF 收口]
+    BE --> CHAT[问答 /api/chat/stream]
+
+    CHAT --> ROUTE{auto 路由}
+    ROUTE -->|rag| RAG[四段检索流水线<br/>扩召回 → 离群过滤<br/>→ MMR 去重 → 置信度示弱]
+    ROUTE -->|agent| AGENT[LangGraph Agent<br/>4 工具 · 历史重放]
+    ROUTE -->|vision| VISION[视觉模型]
+    ROUTE -->|llm| LLM[纯对话]
+
+    RAG --> VS[(Chroma 向量库<br/>多库进程级单例)]
+    RAG --> BM[BM25 稀疏 + RRF 融合]
+    AGENT --> TOOLS[知识库检索 · 联网搜索<br/>天气 · 文档下载入库]
+    TOOLS --> EXT[DeepSeek · 百炼 · 高德 · Serper]
+
+    BE --> STORE[(会话库 SQLite · WAL<br/>会话 / 消息 / 赞踩)]
+    BE --> FORUM[(论坛库<br/>话题 / 回复 / 举报)]
+    BE --> TODO[(待办与提醒<br/>任务 / 提醒 / 投递记录)]
+    WK[worker 进程<br/>APScheduler · Asia/Shanghai<br/>幂等 idem_key · 心跳三态] --> SDB[(调度库 scheduler.db)]
+    WK -.->|每日总结 / 委托 / 提醒到点| BE
 ```
 
-前端的 `/api/*` 请求会由 Next.js rewrite 代理到后端，所以不用配跨域，也不用在前端写后端地址。
+检索不是简单取 top-k，而是四段流水线：候选池扩召回（默认 3 倍、下限 12）→ 丢掉余弦相似度低于 0.25 的 → MMR（λ=0.65，字符 2-gram Jaccard）去掉互相重复的切片 → 截到 top-k。最高相似度低于 0.45 时明确示弱，不硬编。
 
-需要配置的密钥：
+### 4.3 模块与目录
 
-| 变量 | 必填 | 用途 |
-|---|:---:|---|
-| `DEEPSEEK_API_KEY` | ✅ | 对话模型（DeepSeek） |
-| `EMBEDDING_API_KEY` | ✅ | 文档向量化（阿里百炼 DashScope） |
-| `EMBEDDING_BASE_URL` | ✅ | 向量化服务地址（ OpenAI 兼容端点） |
-| `AMAP_API_KEY` | 可选 | 天气工具 + 逆地理（高德地图） |
-| `SERPER_API_KEY` | 可选 | 联网搜索（Serper） |
-| `VISION_API_KEY` | 可选 | 图片理解，不填时回落到 `EMBEDDING_API_KEY` |
+```
+知穗agent/
+├── main.py                 # FastAPI 入口（路由挂载 / 尾斜杠归一）
+├── core/                   # 配置 · 模型 · 会话 · 调度 · 工具注册表 · 论坛与待办核心
+├── kb/                     # RAG 流水线 · 多库注册表 · 联网导入
+├── agent/                  # Agent 构建与 4 件工具
+├── api/                    # 36 个路由文件，195 条端点
+├── service/                # 纯函数业务核心（总结 / 打卡 / 论坛配图 / 提醒投递 …）
+├── worker/                 # 独立 APScheduler 进程
+├── hybrid/                 # 工作流编排（定义 / 条件表达式 / 存储）
+├── frontend/
+│   ├── src/app/
+│   │   ├── page.tsx        # 对话主页面（三栏）
+│   │   ├── (console)/      # 控制台外壳（含登录门）：11 个页面
+│   │   ├── forum/          # 论坛（独立三栏布局，免登录可读）
+│   │   ├── library/        # 公开知识库广场 + 库详情
+│   │   ├── install/        # 安装引导（免登录）
+│   │   ├── reminder/       # 提醒开通说明（免登录）
+│   │   ├── templates/      # 原模板广场，已重定向到 /library
+│   │   └── styles/         # 设计令牌与全套样式
+│   └── public/fonts/       # 离线中文字体（9 个字重）
+├── tests/                  # 134 个测试文件，2037 项
+├── ops/                    # systemd / nginx / 云监控
+├── docs/                   # 设计文档 · 日报 · 上线清单 · 宣传物料
+└── deploy.sh               # 服务器一键部署 / 更新
+```
 
-健康检查：`GET http://localhost:8000/health`
+`(console)` 组内 11 个页面：`dashboard / checkin / delegate / report / reminders / knowledge / cet / path / flow / tools / settings`。论坛、公开知识库广场、登录页在组外，因为它们各有自己的外壳。
 
-> 版本锁死的坑：`langchain-chroma 1.x` 要求 `chromadb 1.x`，部分环境装不上。本项目固定用
-> `langchain-chroma==0.2.3 + chromadb==0.5.23`，两者互相兼容，别单独升级其中一个。
+### 4.4 关键设计决策
 
-## 🛠️ 部署到服务器
+| 决策 | 理由 |
+|---|---|
+| **归属校验失败返回 404 而非 403** | 403 等于告诉对方「这个 id 存在但不属于你」，可以被用来枚举 |
+| **调度库与会话库是两个独立 SQLite 文件** | 跨库查表是本项目踩过的坑（`GET /api/delegate/{id}/runs` 曾因此 500） |
+| **定时任务放在独立 worker 进程** | 幂等靠 `UNIQUE(idem_key)` + `ON CONFLICT DO NOTHING`；存活靠心跳年龄判三态（`up`/`stalled`/`down`） |
+| **LangGraph checkpoint 装了但故意不挂** | `agent/builder.py::_make_checkpointer()` 明确返回 `None`：历史本就在 SQLite，挂上等于记两份；实测第 2 轮状态里上一轮消息会出现 2 次（3 轮后 12 条，本应 6 条），白烧 token。回归测试 `tests/test_agent_checkpointer.py` 盯着这条 |
+| **SSE 全程事件化** | 状态提示、工具调用、增量 token、引用角标、会话标题都是流式推的；429 必须在发出 200 响应头之前决定，所以抢并发名额放在 `StreamingResponse` 之外 |
+| **前端只跟后端说话** | 同源 rewrite 代理，无需 CORS；后端默认要登录，每个业务端点都挂鉴权依赖 |
 
-项目自带 `deploy.sh`，一条命令完成拉代码、装依赖、构建前端、重启服务：
+---
+
+## 五、环境要求
+
+| 项 | 要求 | 说明 |
+|---|---|---|
+| Python | **3.10+**；生产 3.10，开发 3.12 | `datetime.UTC`、`typing.Self`、`tomllib` 是 3.11+，**不要用** —— 本地绿、部署后起不来 |
+| Node.js | **≥ 20.9**（Next.js 16 的硬性要求），推荐 22 LTS | 本仓库在 22.22.2 上验证 |
+| 操作系统 | Windows / Linux / macOS | 生产环境为 Ubuntu |
+| 内存 | ≥ 2 GB 可用 | Chroma 索引常驻；2 核 2G 机器可跑 |
+| 磁盘 | ≥ 2 GB | 向量库约 450 MB + 上传文件留档 |
+| 外部服务 | DeepSeek API Key、Embedding 服务 Key | 必需；其余（天气 / 搜索 / 语音 / 邮件 / 推送）可选 |
+
+> **不要用 Python 3.13**：`chromadb 0.5.23` 依赖的 `chroma-hnswlib` 只有 cp312 轮子。也不要单独升级 `chromadb` 到 1.x —— 它与 `langchain-chroma 0.2.3` 锁死配套，且不可逆。
+
+---
+
+## 六、安装与配置
+
+### 6.1 获取代码
+
+```bash
+git clone https://github.com/baomi888/agent-hub.git
+cd agent-hub
+```
+
+### 6.2 后端依赖
+
+```bash
+python -m venv venv
+
+# Windows
+venv\Scripts\activate
+# Linux / macOS
+source venv/bin/activate
+
+pip install -r requirements.txt
+```
+
+**Windows 上会失败一次，这是已知的**：`chroma-hnswlib==0.7.6` 没有 cp312 轮子，会现场编译并报「Microsoft Visual C++ 14.0 or greater is required」。用同为 0.7.6 代码、但有 win cp312 轮子的预发布版绕过：
+
+```bash
+pip install chroma-hnswlib==0.7.6a9
+pip install -r requirements.txt --no-deps
+pip install chromadb==0.5.23 --no-deps
+```
+
+`pip check` 之后会一直提示 `0.7.6a9 != 0.7.6`，属已知噪音，运行正常。
+
+### 6.3 前端依赖
+
+```bash
+cd frontend
+npm install
+```
+
+### 6.4 配置项
+
+复制模板，只填两个必需项即可启动：
+
+```bash
+cp .env.example .env
+```
+
+**必填**
+
+| 变量 | 用途 |
+|---|---|
+| `DEEPSEEK_API_KEY` | 对话模型 |
+| `EMBEDDING_API_KEY` | 文档向量化（阿里百炼 DashScope） |
+| `EMBEDDING_BASE_URL` | 向量化服务地址（OpenAI 兼容端点） |
+
+**建议显式设置（生产环境）**
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `AUTH_SECRET` | 空（自动生成到 `data/.auth_secret`） | 签发登录令牌。留空可用，但**换机器或删 `data/` 会让所有人掉登录** |
+| `ALLOW_SIGNUP` | `1` | 是否开放自助注册。只给自己用时设 `0` |
+| `ADMIN_UIDS` | 空 | 管理员 uid 列表（注册时生成，不可猜、不可抢注） |
+
+**可选集成**（不填则对应功能自动隐藏或降级）
+
+| 变量 | 功能 |
+|---|---|
+| `AMAP_API_KEY` | 天气工具 + 逆地理定位 |
+| `SERPER_API_KEY` | 联网搜索（缺省时用内置通道） |
+| `VISION_API_KEY` | 图片理解（不填时回落 `EMBEDDING_API_KEY`） |
+| `VISION_MODEL` | 视觉模型名，默认 `qwen3-vl-plus`；`qwen-vl-plus` 已下线，写它必报 `Model not exist` |
+| `TENCENT_ASR_*` | 语音输入；`SECRET_ID` / `SECRET_KEY` 都填才出现麦克风，`APPID` 只影响「边说边出字」 |
+| `SMTP_*` | 邮件兜底送达 |
+| `VAPID_*` | Web Push 订阅 |
+
+其余 150 余项（切片参数、检索阈值、配额、限流、压缩策略…）都有合理默认值，完整清单与逐项注释见 **`.env.example`** 与 `core/config.py`。
+
+### 6.5 启动
+
+**Windows 一键**：双击 `start.bat`（后端 `:8000` + 前端 `:3000`）。
+
+手动：
+
+```bash
+# 终端 1：后端
+venv/Scripts/python.exe main.py          # http://127.0.0.1:8000
+
+# 终端 2：前端
+cd frontend
+npm run dev                              # http://localhost:3000
+```
+
+前端的 `/api/*` 由 Next.js rewrite 代理到后端，不用配跨域，也不在前端写后端地址。
+
+> 若 `:3000` 被占用（VMware 常占），用 `npm run dev -- -H 127.0.0.1 -p 3100`。
+
+### 6.6 验证安装
+
+```bash
+curl http://127.0.0.1:8000/health
+# {"status":"ok"}
+```
+
+然后打开 <http://localhost:3000>，应看到登录页；注册第一个账号即可进入对话界面。
+
+> 线上环境的 `/health` 与 `/openapi.json` **不对外**（nginx 只代理 `/` 与 `/api/*`），探活请打 `https://myzhisui.cn/`。
+
+---
+
+## 七、快速上手
+
+### 7.1 完成第一次带引用的问答
+
+1. **注册并登录**：打开 <http://localhost:3000>，注册（首个账号自动可用）。
+2. **建资料库**：左侧「资料库」→ 新建，命名随意。
+3. **上传资料**：拖入一份讲义（`.txt` / `.md` / 文字版 `.pdf`），等待切片与向量化完成。
+4. **提问**：回到对话页，打开输入框上方的 **「检索」** 开关，问资料里的内容。
+5. **核对**：回答中的 `[1] [2]` 可点开，直接跳到原文片段 —— 这是判断「有没有胡说」的唯一办法。
+
+### 7.2 把一句话变成待办
+
+1. 进入「待办」，输入或**直接说**一句：「明天下午三点交高数作业，周三晚上自习」。
+2. AI 把它拆成若干条目，**只给建议、不写库**；每条可以单独勾选「加进待办」和「要提醒」。
+3. 确认后才会真正写入。所以文案写的是「你勾一下，加入」，不是「自动帮你加」。
+
+任务与提醒是两份清单：任务可勾选完成，提醒只能推迟或关闭来源 —— 语义不同，混在一张表里会让人反复去勾一条勾不掉的提醒。
+
+### 7.3 调用接口
+
+所有业务接口都需要登录态（Cookie）。先登录拿到会话，再调用：
+
+| 入口 | 方法 | 说明 |
+|---|---|---|
+| `/api/chat/stream` | POST | 问答主入口，SSE 流式，事件协议见[第九节](#九接口概览) |
+| `/api/kb/create` → `/api/kb/{kb_id}/upload` | POST | 建库 → 上传建索引 |
+| `/api/tasks` | POST | 写待办（`/api/capture/parse` 只解析、不写库） |
+
+本地调试时可直接用浏览器打开 <http://127.0.0.1:8000/docs> 交互式调用。
+
+---
+
+## 八、部署
+
+生产环境是阿里云 2 核 2G（Ubuntu + nginx），三个进程走 systemd：`baomi-backend` / `baomi-worker` / `baomi-frontend`。
 
 ```bash
 bash deploy.sh start      # 首次部署
 bash deploy.sh deploy     # 完整更新（动了 frontend/src/** 必须用这条）
 bash deploy.sh restart    # 只改了 Python，跳过前端构建
-bash deploy.sh status     # 看服务状态
-bash deploy.sh logs       # 看日志
+bash deploy.sh status     # 服务状态
+bash deploy.sh logs       # 日志
 ```
 
-详细流程、踩坑记录和报错对照表见 [`部署说明.md`](部署说明.md)。
+三个必须知道的坑：
 
-## 🏛️ 系统架构
+1. **`cp -a` 是覆盖合并不删旧文件**。仓库里删过或挪过的文件会在服务器上复活 —— 曾因 8 个页面挪进 `app/(console)/` 后两套路由并存，`next build` 报 two parallel pages。更新前先 `rm -rf /root/frontend/src`。
+2. **部署后先校验静态资源**，别信「构建成功」。判据是 `BUILD_ID` 的 mtime 早于服务 `ExecMainStartTimestamp`，且 HTML 里每个 `/_next/static/**` 逐个 curl 200。构建后旧 HTML 引用的 chunk 会全部 404，复验必须重新抓页面。
+3. **改过 `public/fonts/*` 也要传**：那是运行时读盘，不重新构建也生效，但不传就没有。
 
-```mermaid
-flowchart TB
-    U([用户]) --> FE[前端 · Next.js 16<br/>工作台 / 知识库面板 / 模板广场<br/>四屏：委托 · 总结 · 打卡 · 设置]
-    FE -. "Next.js rewrite 代理 /api/*" .-> BE[后端 · FastAPI<br/>全链路 SSE 流式]
+详细流程与报错对照见 [`部署说明.md`](部署说明.md)。
 
-    BE --> GW[安全网关<br/>默认拒绝 · 归属隔离<br/>配额 / 限流 / SSRF 收口]
-    BE --> CHAT[流式问答 /api/chat/stream]
+---
 
-    CHAT --> ROUTE{auto 模式路由}
-    ROUTE -->|rag| RAG[RAG 检索四段流水线<br/>扩召回 → 离群过滤<br/>→ MMR 去重 → 置信度示弱]
-    ROUTE -->|agent| AGENT[LangGraph Agent<br/>工具调度 · 历史重放]
-    ROUTE -->|vision| VISION[视觉模型看图理解]
-    ROUTE -->|llm| LLM[纯对话]
+## 九、接口概览
 
-    RAG --> VS[("Chroma 向量库<br/>多库进程级单例")]
-    AGENT --> TOOLS[工具集<br/>知识库检索 · 联网搜索<br/>计算器 · 天气 · 下载入库]
-    TOOLS --> TR[工具执行元数据<br/>TOOL_META 六字段<br/>导入时强制校验]
-    TOOLS --> EXT[外部服务<br/>DeepSeek · 百炼 · 高德 · Serper]
-    VS --> EMB[Embedding 向量化 · 百炼]
+195 条 HTTP 端点，分布在 36 个路由文件。**新端点一律不带尾斜杠**，否则 307。
 
-    BE --> STORE[("会话库 SQLite · WAL<br/>会话 / 消息 / 赞踩<br/>参数化 · 窗口截断")]
-    WK[独立 worker 进程<br/>APScheduler · Asia/Shanghai<br/>幂等 idem_key · 心跳三态判活] --> SDB[("调度库 SQLite<br/>schedule_jobs / job_runs")]
-    WK -.->|"每日总结 / 每日委托"| BE
-```
+| 域 | 前缀 | 条数 |
+|---|---|:--:|
+| 认证 | `/api/auth` | 10 |
+| 会话 | `/api/sessions` | 6 |
+| 问答 | `/api/chat` | 2 |
+| 资料库 | `/api/kb` | 28 |
+| 建库建议 | `/api/kb/proposals` | 4 |
+| 论坛 | `/api/forum` | 13 |
+| 待办 | `/api/tasks` | 10 |
+| 提醒中心 | `/api/reminders` | 12 |
+| AI 整理 | `/api/capture` | 3 |
+| 推送 | `/api/push` | 5 |
+| 邮件 / 日历 / 上课提醒 | `/api/mail`、`/api/calendar`、`/api/course-reminder` | 11 |
+| 打卡 | `/api/checkin` | 4 |
+| 每日委托 | `/api/delegate` | 7 |
+| 每日总结 | `/api/report` | 3 |
+| 调度 | `/api/schedule` | 5 |
+| 四六级 | `/api/cet` | 11 |
+| 学习路径 | `/api/path` | 1 |
+| 工具集 | `/api/campus`、`/api/campus/focus` | 7 |
+| 看板 | `/api/admin` | 9 |
+| 工作流 | `/api/hybrid` | 13 |
+| 工具元数据 | `/api/agent` | 2 |
+| Prompt 自进化 | `/api/prompt-evo` | 8 |
+| 其他（提醒时刻 / 指标 / 反馈 / 偏好 / 画像 / 检索增强 / 今日一屏 / 模板 / 用量 / 定位） | — | 21 |
 
-> 设计要点：前端只跟后端说话（同源代理，无需配 CORS）；后端**默认要登录**，每个业务端点都挂了鉴权依赖；多用户数据按 `owner` 强制隔离，归属校验失败返回 404 而非 403，避免 id 可枚举。
-> 调度库与会话库是**两个独立的 SQLite 文件** —— 跨库查表是本项目踩过的坑（`GET /api/delegate/{id}/runs` 曾因此 500）。
-
-## 🏗️ 技术栈
-
-| 层 | 选型 |
-|---|---|
-| 对话模型 | DeepSeek `deepseek-chat`（OpenAI 兼容接口） |
-| 视觉模型 | 阿里百炼 `qwen-vl-plus`（图片理解） |
-| 向量化 | 阿里百炼 `text-embedding-v3` |
-| Agent 框架 | LangChain `create_agent` + LangGraph（**依赖已就绪，但当前 checkpointer = `None`**） |
-| 向量库 | Chroma（多 collection 隔离，进程级单例） |
-| 会话存储 | SQLite（WAL 模式，参数化查询，30 轮窗口截断） |
-| 调度存储 | SQLite 独立文件 `data/scheduler.db`（与 APScheduler JobStore 共用） |
-| 定时调度 | APScheduler 3.x，**独立 worker 进程**，cron 按 `Asia/Shanghai` |
-| 后端 | FastAPI + uvicorn，SSE 手写 `StreamingResponse` |
-| 联网搜索 | Serper API（统一入口 `core/serper.py`，连接复用 + TTL 缓存 + single-flight） |
-| 天气 | 高德地图 + Open-Meteo 双数据源 |
-| 前端 | Next.js 16 · React 19 · Tailwind CSS v4 · LXGW WenKai |
-
-> **关于 LangGraph checkpoint：依赖装了，但代码里故意没挂。**
->
-> `requirements.txt` 里 `langgraph-checkpoint` 与 `langgraph-checkpoint-sqlite` **都已就绪**，
-> 但 `agent/builder.py::_make_checkpointer()` **明确返回 `None`** —— 这是三条实测结论，不是遗漏：
->
-> 1. **等于记两份。** 会话历史本来就在 SQLite（`core/session.py`），`api/chat.py` 每轮把完整历史
->    重建成 messages 喂进来。再挂 checkpoint，这份还只在进程内存里。
-> 2. **会重复累积（已实测）。** 第 2 轮状态里第 1 轮的消息出现 2 次，白烧 token，
->    模型还会看到重复提问（3 轮后状态 12 条，本应 6 条）。
-> 3. **两个直觉改法都是错的。** `SqliteSaver.from_conn_string()` 返回的是上下文管理器不是 saver，
->    每次对话直接抛 `TypeError`；改成 `SqliteSaver(sqlite3.connect(...))` 也不行 —— 同步 saver
->    不支持 `astream`，必须用 `AsyncSqliteSaver` 并在 lifespan 里 async 打开。
->
-> **将来真要挂，必须同时做两件事**：改用 `AsyncSqliteSaver`，**并且**让 `api/chat.py` 只发当前
-> 这一条消息、别再重放历史 —— 否则就是上面第 2 条的重演。完整论证在
-> `agent/builder.py:_make_checkpointer()` 的注释里，回归测试是 `tests/test_agent_checkpointer.py`。
-
-## 📁 目录结构
-
-> 下面是 **`main` 分支**的完整结构（AI 模块已合并进来，不再有独立功能分支）。
-
-```
-知穗agent/
-├── main.py                # FastAPI 入口（路由挂载 / CORS / 尾斜杠归一中间件）
-├── core/
-│   ├── config.py          # 集中配置（密钥 / 路径 / 检索策略参数）
-│   ├── llm.py             # get_llm() / get_embeddings() / get_vision_llm()
-│   ├── session.py         # SQLite 会话 / 消息 / 赞踩存储
-│   └── upload.py          # 流式上传（大小预检 + 分块写盘 + 失败清理）
-├── kb/
-│   ├── rag_core.py        # RagPipeline + Chroma 单例 + select_diverse 检索重排
-│   ├── pipelines.py       # 多知识库注册表（按库并发锁 / 原子写文件清单）
-│   └── importer.py        # 联网导入（Serper 搜索 / URL 抓取 / 文件下载）
-├── agent/
-│   ├── builder.py         # build_agent()（create_agent + 5 工具）
-│   └── tools.py           # kb_search / web_search / calculator / get_weather / download_file
-├── api/
-│   ├── chat.py            # SSE 流式问答（vision / rag / agent / llm）
-│   ├── kb.py              # 知识库路由（上传 / 文件级管理 / 重建 / 导入）
-│   ├── sessions.py        # 会话 CRUD + 整轮删除
-│   ├── feedback.py        # 赞踩反馈
-│   ├── geo.py             # 公网 http 下的服务端 IP 定位兜底
-│   └── schemas.py         # Pydantic 模型
-├── tools/                 # 性能压测脚本（stress_test.py / stress_live.py）
-├── frontend/              # Next.js 16 前端（苞米地笔记本主题）
-│   └── src/app/styles/    # 设计令牌与全套样式
-├── 规范/                   # 团队规范（架构 / 数据结构 / 分支与提交 / 决策记录）
-├── deploy.sh              # 服务器一键部署 / 更新
-├── docs/                  # 设计文档 / 视觉审查 / 每日扫描报告 / 截图
-└── tests/                 # W1–W3 全链路 + 7 个离线回归
-```
-
-**AI 模块（原 `feat/ai-module-20261013`，已合并进 main）**：
-
-```
-├── core/
-│   ├── scheduler.py       # 调度底座：schedule_jobs / job_runs / worker_heartbeat 三表
-│   └── tool_registry.py   # TOOL_META 六字段，导入时强制校验
-├── worker/
-│   └── scheduler.py       # 独立 APScheduler 进程（Asia/Shanghai）
-├── service/
-│   └── daily.py           # 总结与委托的纯函数核心（LLM 可注入）
-├── api/
-│   ├── delegate.py        # 每日委托（7 条端点）
-│   ├── report.py          # 每日总结（5 条端点）
-│   ├── schedule.py        # 调度可观测：health / jobs / run-now / runs / retry
-│   └── agent.py           # 工具元数据：GET /api/agent/tools 等（2 条端点）
-├── kb/distill*            # 蒸馏检索 —— 只有接口契约，未实现
-└── docs/AI模块-20261013/   # 该轮完整交付（六个决定 / 接口契约 / 测试用例 / 验证记录）
-```
-
-
-## 🔌 API 一览
-
-<details>
-<summary><b>会话 <code>/api/sessions/</code></b></summary>
-
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| POST | `/` | 新建会话（`{title, kb_id?}`） |
-| GET | `/` | 列出所有会话（按更新时间倒序） |
-| GET | `/{sid}/` | 会话详情 + 消息历史（最近 10 轮） + 全量 `message_count` |
-| PATCH | `/{sid}/` | 重命名 / 绑定知识库（`kb_id` 传 `null` 解绑） |
-| DELETE | `/{sid}/` | 删除会话 |
-| DELETE | `/{sid}/messages/{msg_id}/` | 删除这一整轮（user + 后续 assistant） |
-
-</details>
-
-<details>
-<summary><b>知识库 <code>/api/kb/</code></b></summary>
-
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| POST | `/create` | 登记知识库（中文名亦可），返回内部 `kb_id` |
-| GET | `/` | 列出所有知识库（含片段数与文件清单） |
-| GET | `/{kb_id}/` | 查看库状态（chunks / 切片参数 / 文件） |
-| DELETE | `/{kb_id}/` | 删除知识库（连原始留档一起清） |
-| POST | `/{kb_id}/upload` | 上传 txt/md/pdf，`mode=append`（默认）或 `rebuild` |
-| GET | `/{kb_id}/files` | 列出库内文件 |
-| DELETE | `/{kb_id}/files` | 删除单个文件（清片段 + 删留档 + 更新清单） |
-| GET | `/{kb_id}/file-content` | 预览文件正文（优先读留档，老库从向量片段拼回） |
-| POST | `/{kb_id}/rebuild` | 按新切片参数重建整库 |
-| POST | `/{kb_id}/query` | 同步问答（返回 `{answer, refs}`） |
-| POST | `/import-search` | 联网搜索预览（返回候选 URL 供勾选） |
-| POST | `/{kb_id}/import-url` | 抓取单个 URL 入库 |
-| POST | `/{kb_id}/import-batch` | 批量抓 URL 入库 |
-| GET | `/download` | 把远程文档代理下载到浏览器 |
-
-</details>
-
-<details>
-<summary><b>流式问答 <code>/api/chat/stream</code>（SSE）</b></summary>
-
-请求体：`{sid, question, top_k?, kb_id_override?, mode?, attachments?, location?}`
-`mode` 默认 `auto`（绑定了非空知识库走 RAG，否则走 Agent）；带图片附件时自动进 `vision` 分支。
-
-事件协议：
+SSE 事件协议（`POST /api/chat/stream`）：
 
 | event | data | 说明 |
 |---|---|---|
-| `status` | `{text}` | 进度提示（正在检索 / 检索到 N 条 / 正在生成…） |
-| `tool` | `{name, input?}` / `{name, output?}` | Agent 工具调用发起 / 返回 |
-| `sources` | `{items: [...]}` | 引用溯源条目（含 `score` 余弦相似度、原文片段） |
-| `token` | `{text}` | **增量** token，前端自己累加（`text` 不是全文） |
+| `status` | `{text}` | 进度提示 |
+| `tool` | `{name, input?}` / `{name, output?}` | 工具调用发起 / 返回 |
+| `sources` | `{items}` | 引用溯源（含 `score` 与原文片段） |
+| `token` | `{text}` | **增量** token，前端自己累加 |
 | `title` | `{title}` | 自动生成的会话标题（仅首轮） |
-| `done` | `{answer, refs, title, mode, message_id}` | 轮次结束，`message_id` 供赞踩按 id 落库 |
-| `error` | `{detail}` | 错误信息（已翻译成中文，不吐英文栈） |
+| `done` | `{answer, refs, title, mode, message_id}` | 轮次结束 |
+| `error` | `{detail}` | 已翻译成中文，不吐英文栈 |
 
-</details>
+---
 
-<details>
-<summary><b>其他</b></summary>
-
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| POST | `/api/chat/upload` | 上传聊天附件（图片），返回服务端路径供视觉模型消费 |
-| POST | `/api/feedback/` | 赞踩反馈（`{sid, message_id, rating}`） |
-| GET | `/api/geo/locate` | 服务端按来源 IP 推断城市（浏览器定位不可用时的兜底） |
-| GET | `/api/config/defaults` | 前端默认参数（chunk_size / chunk_overlap / top_k） |
-| GET | `/health` | 健康检查 |
-
-</details>
-
-## 🧪 测试
+## 十、测试与性能
 
 ```bash
-python tests/test_w1.py   # RAG 全链路（需后端已启动）
-python tests/test_w2.py   # 会话 + SSE 流式（需后端已启动）
-python tests/test_w3.py   # Agent 多工具 + 联网导入（需后端已启动）
+venv/Scripts/python.exe -m pytest tests -q     # 2037 项
 ```
 
-另有 7 个**离线回归**（不联网、不起服务，跑几十毫秒，专门盯住踩过的坑）：
+**134 个测试文件，2037 项**（2026-11-15 实测），全量跑一遍需要几分钟。
 
-```bash
-python tests/test_retrieve_select.py      # 检索四段流水线（含相似度换算守卫与置信度示弱）
-python tests/test_chroma_singleton.py     # Chroma 客户端单例
-python tests/test_upload_stream.py        # 上传分块写盘 + 失败清理
-python tests/test_pipelines_concurrency.py# 多库并发读写
-python tests/test_slash_no_redirect.py    # 尾斜杠不再 307
-python tests/test_agent_checkpointer.py   # 确认不挂 checkpoint
-python tests/test_geo_locate.py           # IP 定位三级降级
-```
+`tests/` 里混着两类文件：pytest 风格（定义 `test_*` 函数）和脚本式自测（模块级执行 + `sys.exit`）。后者被 `pytest.ini` 逐文件 ignore —— 它们一旦被收集，会在收集阶段就把 `monkeypatch` 执行掉，撞上「临时库里没有 users 表」这种假错误。
 
-### AI 模块（已合并进 `main`）
+这个项目在测试上有个不太常见的坚持：**全绿也要反证**。「该出现的东西出现了」不等于闸门正确，每条新守卫都要先故意改坏一次，确认它真的会红。靠这条抓出来的假绿包括：
 
-```bash
-python -m pytest -q                       # 254 passed + 19 subtests（2026-10-20 实测）
-```
+- `aria-disabled={!unlocked}` 命中了 `disabled={!unlocked}` 的子串断言
+- 扫描断言没有数量下限，路径写错时扫到 0 个文件也算通过
+- 删掉文件后 `not in src` 永真
+- CSS 断言扫到注释里的规则，注释能红也能绿
 
-| 项 | 结果 |
-|---|---|
-| 自动化测试 | **254 passed + 19 subtests**（另有 13 个脚本式自测由 `pytest.ini` 逐文件 ignore，需 `python tests/xxx.py` 直接跑） |
-| 新增端点 | **34 条**（工具 2 / 调度 5 / 总结 5 / 委托 7 / 蒸馏 5 / 编排 10） |
-| 真机冒烟 | 29 项全过（起真实 uvicorn 打真实 HTTP） |
-| 接口文档 | 静态 13 项 + headless Edge 25 项双校验通过 |
-| 未完成 | 蒸馏检索实现 · 打卡记录后端接口 · 能力评估集 / GEPA 自进化 |
-
-> 手上没有 Python 3.12 会装不上：`requirements.txt` 钉死的 `chromadb==0.5.23`
-> 在 3.14 上装不了。详见 `docs/AI模块-20261013/README.md`。
-
-## 📊 性能实测
-
-`tools/stress_test.py`（留档用）/ `tools/stress_live.py`（现场演示，**零第三方依赖**）。
-以下为阿里云 2 核 2G 机器上的实测基线，**全程 0 失败**：
+性能基线（`tools/stress_test.py` / `tools/stress_live.py`，零第三方依赖；阿里云 2 核 2G 实测，全程 0 失败）：
 
 | 场景 | 并发 | P50 |
 |---|---|---|
@@ -380,35 +463,104 @@ python -m pytest -q                       # 254 passed + 19 subtests（2026-10-2
 | SSE 问答（端到端） | 3 | 1.64 s |
 | 文档上传 | 3 | 2.78 s |
 
-并发从 1 涨到 3，问答延迟基本持平，说明没有排队。上传那条接近线性，瓶颈在外部向量化接口。
+并发从 1 涨到 3，问答延迟基本持平（没有排队）；上传接近线性，瓶颈在外部向量化接口。
 
-## 🗺️ 路线图
+---
 
-项目起自一份 8 周课程的三次作业（RAG、会话、Agent），后来长成了现在这个样子。
+## 十一、常见问题
 
-- **W1** RAG 全链路 ✅
-- **W2** SQLite 多会话 + SSE 流式 ✅
-- **W3** Agent + 5 工具 + 联网导入 ✅
-- **W4** 前端界面（苞米地笔记本主题，明暗双态）✅
-- **W5** 打磨交付 ✅ —— 设计令牌收敛四轮（填充 / 字号 / 语义色 / 间距）；赞踩反馈打通；
-  移动端四屏可滚动；模板广场转型为「委托模板」并让位给持续机制
-- **W6** AI 模块 ✅（已合并 `main` 并部署）—— 工具执行元数据注册表、独立调度 worker、
-  每日总结与每日委托端点已完成并上线
-- **W7** 上下文工程与运维强化 ✅ —— P0 三条（工具元数据真正生效 / 定位移出 system prompt /
-  压缩块替代滑动窗口）已接入请求路径；HTTPS 一键脚本、systemd、安全加固、监控告警四组资产就绪
-  （域名备案通过后执行 `https/setup-https.sh`）。
-  **仍为规划项**：蒸馏检索、打卡后端接口、能力评估集 / GEPA 自进化
+**Q：`pip install` 在 Windows 上编译 `chroma-hnswlib` 失败？**
+见 [6.2](#62-后端依赖)，用 `0.7.6a9` 预发布轮子。
 
-每日的代码扫描报告在 `docs/前后端可更新点_YYYY-MM-DD.md`，里面记了每一轮查出来的问题、
-哪些已修、哪些还欠着 —— 包括踩过的坑和当时的实测数据。
+**Q：`pip check` 一直报版本不匹配？**
+`0.7.6a9 != 0.7.6` 是已知噪音，不影响运行。
 
-AI 模块那一轮的完整交付（六个决定与否决理由、接口契约、测试用例、验证记录）在
-[`docs/AI模块-20261013/`](docs/AI模块-20261013/README.md)。
+**Q：后端起来了，线上 `/health` 却 404？**
+正常。nginx 只代理 `/` 与 `/api/*`，`/health` 与 `/openapi.json` 不对外。线上探活打 `/`。
+
+**Q：上传 PDF 之后检索不到内容？**
+先确认是**文字版** PDF。扫描件没有 OCR，抽不出文字；另外单份文件受 `DAILY_EMBED_LIMIT` 限制（默认 1000 片段/日），一次传大批资料会被闸门挡下。
+
+**Q：改了界面上的字，字体看起来变细/变粗了？**
+命中了**字体子集缺字**：中文字体是离线分片裁好的（9 个字重），不在子集里的字会逐字回退到系统字体。跑 `tools/subset_fonts_project.py` 重裁，并部署 `frontend/public/fonts/*`。
+
+**Q：截图时深色模式拍出来还是浅色？**
+站点的深色**不跟随系统**（`tokens.css` 只认 `html.dark`）。给 `<html>` 加 `dark` class，`Emulation.setEmulatedMedia` 对它无效。
+
+**Q：所有人都掉登录了？**
+`AUTH_SECRET` 留空时会自动生成到 `data/.auth_secret`，换机器或删 `data/` 就会换密钥。生产环境请显式设置。
+
+**Q：能不能只给自己用、不让别人注册？**
+`ALLOW_SIGNUP=0`。注册完再改回 0 也行。
+
+**Q：为什么界面上不叫「知识库」？**
+三个库指三件不同的事，混用会让人以为导航里那个是另一处。见[第三节](#三术语约定)。
+
+---
+
+## 十二、贡献指南
+
+代码、文档、测试、界面的完整约定见 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`规范/`](规范/README.md)。最小要求：
+
+1. **分支**：`feat/xxx`（新功能）或 `fix/xxx`（修复），从 `main` 切出。
+2. **提交信息**：带类型前缀 `feat:` / `fix:` / `docs:` / `chore:` / `refactor:`。
+3. **合并前**：`ruff check .` 通过 + 离线测试全绿（`pytest tests -q`）。
+4. **新增守卫要反证**：先故意改坏，确认它会红，再提交。
+5. **绝不提交 `.env`**：仓库里只有 `.env.example` 模板。测试占位用 RFC 5737 文档地址（`203.0.113.x`）。
+6. **接口契约变更**要同步前端调用方与测试；**改对外文案**要同时检查命名守卫与字体子集覆盖。
+
+安全相关问题请勿公开提 issue，按 [`security/`](security/README.md) 下的流程私下联系维护者。
+
+---
+
+## 十三、版本与许可证
+
+| 项 | 值 |
+|---|---|
+| 当前版本 | `0.1.0`（`pyproject.toml`），开发状态 Beta |
+| 发布线 | `main` —— 每一批改动合入即上线；`dev` 仅作历史分支保留 |
+| 变更记录 | [`CHANGELOG.md`](CHANGELOG.md)（按日回填至 2026-11-15） |
+| 语义化版本 | 尚未打 tag，以「日期」为发布单元 |
+| 许可证 | **MIT**，见 [`LICENSE`](LICENSE) |
+| 版权 | Copyright © 2026 Jinghao Feng（冯靖豪） |
+
+```
+MIT License —— 允许商用、修改、分发、私用，需保留版权声明与许可声明；
+软件按「原样」提供，不含任何明示或暗示担保。
+```
+
+**尚未完成、不假装完成的事**：
+
+| 欠账 | 状态 |
+|---|---|
+| 蒸馏检索（对话沉淀后参与检索） | 只有接口契约，无实现 |
+| 能力评估集 / LLM-as-Judge / GEPA 自进化 | 规划中，样本量未定 |
+| 论坛页未并入控制台外壳 | 进论坛后侧栏与底栏消失，手机上只能靠浏览器返回（审计 P0-2） |
+| 控制台 7 个页面的纸张未铺到边 | 仍是同色浮卡 + 四周留白 |
+| 真机走查 | 全部验证在 headless 里完成，没有真机回归 |
+
+---
+
+## 十四、文档索引
+
+| 想了解 | 去哪看 |
+|---|---|
+| 界面任何改动前 | [`docs/知穗_UI设计规范_v0.1.md`](docs/知穗_UI设计规范_v0.1.md) |
+| 品牌沿革与界面硬规矩 | [`docs/品牌与界面约定_2026-11-15.md`](docs/品牌与界面约定_2026-11-15.md) |
+| 令牌真实值 | `frontend/src/app/styles/tokens.css`（照抄，不凭记忆） |
+| 11/8–11/15 上了什么 | [`docs/11月8-15日上线清单_2026-11-15.md`](docs/11月8-15日上线清单_2026-11-15.md) |
+| 第 3 期版本更新怎么写的 | [`docs/版本更新_第3期_2026-11-15.md`](docs/版本更新_第3期_2026-11-15.md) |
+| 部署与排障 | [`部署说明.md`](部署说明.md) |
+| AI 模块那一轮的完整交付 | [`docs/AI模块-20261013/`](docs/AI模块-20261013/README.md) |
+| 变更历史 | [`CHANGELOG.md`](CHANGELOG.md) |
+| 参与开发 | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 
 ---
 
 <div align="center">
 
-🌽 知穗 Agent · 知识库 · 多会话 · 智能体
+🌽 知穗 Agent · 对话 · 资料库 · 论坛 · 待办
+
+<sub>辅助学习，而非替代思考。</sub>
 
 </div>

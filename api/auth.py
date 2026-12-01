@@ -21,10 +21,12 @@ from __future__ import annotations
 """
 
 import asyncio
+import sqlite3
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from core import account, config, quota, token_store
 from core.auth import (
@@ -34,8 +36,10 @@ from core.auth import (
     decode_claims,
     extract_token,
     get_current_user,
+    has_usable_password,
     set_session_cookie,
 )
+from core.security_email import SecurityEmailService
 from service import avatar as avatar_store
 
 router = APIRouter()
@@ -46,9 +50,46 @@ class Credentials(BaseModel):
     password: str = Field(..., description="密码")
 
 
+def signup_service():
+    if not config.ALLOW_SIGNUP:
+        raise HTTPException(403, "本站已关闭自助注册，请联系管理员开通账号")
+    from api.security_email import get_service
+
+    return get_service()
+
+
+SignupService = Annotated[SecurityEmailService, Depends(signup_service)]
+
+
+class RegisterCredentials(Credentials):
+    model_config = ConfigDict(extra="forbid")
+    # ★ 2026-11-30：邮箱由「必填」改为「可选」。
+    #   用户反馈先用起来、以后再绑更顺；而且设置页早就有 bind_email 补绑入口，
+    #   强制在注册这一步验证邮箱，挡住的是那些只想先问一个问题的人。
+    #   不传邮箱 = 走轻量注册（等同老接口的 create_user）。
+    #   ★ 代价（已在页面上如实告知用户）：没绑邮箱的账号丢了密码找不回来。
+    email: str | None = Field(default=None, max_length=254)
+    email_grant: str | None = Field(default=None, max_length=128)
+
+    @model_validator(mode="after")
+    def _email_pair(self):
+        """邮箱和凭证必须成对出现 —— 只给一个说明前端拼错了请求。
+
+        另一种做法是「有 email 但没 grant 就当没填」，那会让验证码失效时
+        悄悄降级成免验证注册，用户在不知情的情况下失去了找回能力。
+        宁可报错让前端改，也不要静默丢字段。
+        """
+        has_email = bool((self.email or "").strip())
+        has_grant = bool((self.email_grant or "").strip())
+        if has_email != has_grant:
+            raise ValueError("邮箱与邮箱验证凭证必须同时提供")
+        return self
+
+
 class UserOut(BaseModel):
     id: str
     username: str
+    has_password: bool = True
     # 显示名。空串 = 没设过，前端回落到 username。
     # 默认空串而不是必填：老前端拿到多出来的字段不会崩，新前端拿到老后端的
     # 响应（没有这个字段）也有确定的回落值。
@@ -156,9 +197,7 @@ def _name_changes_left(row: dict) -> int:
     left = row.get("name_changes_left")
     if left is not None:
         return max(0, int(left))
-    return max(
-        0, account.MAX_NAME_CHANGES - int(row.get("name_change_count") or 0)
-    )
+    return max(0, account.MAX_NAME_CHANGES - int(row.get("name_change_count") or 0))
 
 
 def _user_out(row: dict, token: str | None = None) -> UserOut:
@@ -170,6 +209,7 @@ def _user_out(row: dict, token: str | None = None) -> UserOut:
     return UserOut(
         id=row["id"],
         username=row["username"],
+        has_password=row.get("has_password", has_usable_password(row.get("password_hash") or "")),
         nickname=row.get("nickname") or "",
         avatar=row.get("avatar") or "",
         name_changes_left=_name_changes_left(row),
@@ -205,12 +245,15 @@ def _issue_session(user: dict, request: Request, response: Response) -> UserOut:
     响应体里的 token 默认关闭（AUTH_RETURN_TOKEN=0）：给了 JS 就等于把
     XSS 的收益从"偷不到"变成"直接拿走 7 天会话"。
     """
-    # af 必须带上当前水位：不带（=0）的话，改过密码的用户下次登录拿到的令牌
-    # 一落地就被"af < 水位"判成失效 —— 表现为登录成功却立刻被踢回登录页。
+    # 第三方账号事务返回核验时的版本。即使随后发生解绑或改密，这次登录
+    # 也只能拿到旧版本的会话。仅返回公开用户字段的入口沿用查库取版本。
+    version = user.get("token_valid_after")
+    if version is None:
+        version = account.get_token_valid_after(user["id"])
     token = create_token(
         user["id"],
         username=user["username"],
-        auth_version=account.get_token_valid_after(user["id"]),
+        auth_version=version,
     )
     set_session_cookie(response, token, request)
     return _user_out(user, token=token if config.AUTH_RETURN_TOKEN else None)
@@ -222,17 +265,21 @@ def _issue_session(user: dict, request: Request, response: Response) -> UserOut:
 @router.get("/config/")
 def auth_config() -> dict:
     """前端登录页要用的开关：这站还开不开自助注册。"""
-    return {"allow_signup": config.ALLOW_SIGNUP}
+    from core import alipay, security_mail, wechat
+
+    return {
+        "allow_signup": config.ALLOW_SIGNUP, "require_email": True,
+        "email_ready": security_mail.status()["ready"], "wechat_enabled": wechat.enabled(),
+        "alipay_enabled": alipay.enabled(),
+    }
 
 
 @router.post("/register/", response_model=UserOut)
-def register(body: Credentials, request: Request, response: Response):
+def register(body: RegisterCredentials, request: Request, response: Response, service: SignupService):
     if not config.ALLOW_SIGNUP:
         _reject("本站已关闭自助注册，请联系管理员开通账号", 403)
 
-    err = account.check_name(body.username) or account.check_password(
-        body.password, body.username
-    )
+    err = account.check_name(body.username) or account.check_password(body.password, body.username)
     if err:
         _reject(err)
 
@@ -253,13 +300,27 @@ def register(body: Credentials, request: Request, response: Response):
     except (quota.RateLimited, quota.QuotaExceeded) as e:
         _reject(str(e), 429)
 
-    try:
-        user = account.create_user(body.username, body.password)
-    except Exception:
-        # 唯一索引冲突 = 重名。这里吞掉 sqlite 的具体类型，
-        # 免得数据库的错误信息一路漏到前端
-        _reject("该登录名已被占用", 409)
+    from api.registration import nonce_from_request
+    from api.security_email import call
 
+    has_email = bool((body.email or "").strip())
+    if not has_email:
+        # ★ 2026-11-30 新增：不带邮箱的轻量注册。
+        #   走 account.create_user —— 和邮箱注册写同一张 users 表，
+        #   只是不写 security_emails。之后用户可以在设置页 bind_email 补绑。
+        #   这条路径不需要 signup_nonce（没有验证码要核销），
+        #   但上面的三道限流照旧生效，脚本刷注册仍然被同一套闸拦着。
+        try:
+            user = account.create_user(body.username, body.password)
+        except sqlite3.IntegrityError:
+            # 和邮箱路径保持同一句话：不区分"注册时重名"和"绑定时邮箱占用"，
+            # 这里只可能是重名
+            _reject("该登录名已被占用", 409)
+        return _issue_session(user, request, response)
+
+    nonce = nonce_from_request(request)
+    user = call(service.register_signup, nonce, body.username, body.password, body.email, body.email_grant)
+    response.delete_cookie("zhisui_signup", path="/api/auth")
     return _issue_session(user, request, response)
 
 
@@ -392,6 +453,9 @@ async def upload_avatar(
     try:
         tmp = await avatar_store.save_upload(file)
         new_avatar = await asyncio.to_thread(avatar_store.store, tmp)
+        from core.account_deletion import record_upload
+
+        await asyncio.to_thread(record_upload, uid, "avatar", new_avatar[len(avatar_store.IMG_PREFIX):])
     except avatar_store.AvatarError as e:
         # 中文、可操作、不含堆栈：这类错误的读者是用户，不是开发者
         _reject(str(e))
@@ -453,9 +517,7 @@ async def change_password(
     except quota.RateLimited as e:
         _reject(str(e), 429)
 
-    err = await asyncio.to_thread(
-        account.change_password, uid, body.old_password, body.new_password
-    )
+    err = await asyncio.to_thread(account.change_password, uid, body.old_password, body.new_password)
     if err:
         # 已登录状态下不涉及"账号是否存在"的枚举，直接给具体原因更有用
         _reject(err)
@@ -493,9 +555,7 @@ async def change_username(
     except quota.RateLimited as e:
         _reject(str(e), 429)
 
-    row, err, status = await asyncio.to_thread(
-        account.change_username, uid, body.password, body.new_username
-    )
+    row, err, status = await asyncio.to_thread(account.change_username, uid, body.password, body.new_username)
     if err or not row:
         _reject(err or "改名失败", status)
 

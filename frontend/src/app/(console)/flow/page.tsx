@@ -14,9 +14,10 @@
 // ⇒ 字符打不进去 ⇒ 用户连一个括号都删不掉。
 // 所以：编辑期间不解析，只在**失焦/点保存**时解析并标红。
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import PageShell from "@/components/console/PageShell";
 import { Seg, ToastHost } from "@/components/console/ui";
+import { SkeletonLines } from "@/components/Skeleton";
 import CornIcon from "@/components/CornIcon";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -141,7 +142,7 @@ export default function FlowPage() {
         setBusy(false);
       }
     },
-    [demoGuard, isDemo, load, showToast]
+    [demoGuard, load, showToast]
   );
 
   const onSaveWf = useCallback(async () => {
@@ -182,7 +183,6 @@ export default function FlowPage() {
     <PageShell
       eyebrow="管理 · 内部"
       title="工作流与切换规则"
-      sub="工作流决定「按什么步骤走」，切换规则决定「什么时候换人执行」。"
       actions={
         <div className="flow-tabs">
           <Seg
@@ -198,11 +198,7 @@ export default function FlowPage() {
         </div>
       }
     >
-      {isLoading && (
-        <p className="flow-hint" role="status">
-          正在加载…
-        </p>
-      )}
+      {isLoading && <SkeletonLines widths={["70%", "96%", "80%"]} label="正在加载工作流" />}
 
       {isDemo && (
         <p className="flow-demo" role="status">

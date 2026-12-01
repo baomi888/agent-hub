@@ -1,7 +1,7 @@
 // SSE 流式解析：fetch + ReadableStream（EventSource 不支持 POST 流式）
 // 后端帧格式：`event: X\ndata: {json}\n\n`
 
-import { detailToMessage } from "./errors";
+import { describeFetchError, detailToMessage } from "./errors";
 
 export interface StreamEvent {
   event: string;
@@ -58,17 +58,35 @@ export async function* streamChat(
      * 前端不再改写 question 文本——改写会让当前轮丢上下文、并污染历史。
      */
     plan?: boolean;
+    /**
+     * L4 一次性确认令牌：**只有**用户在确认卡片上点了「允许执行」之后才有值。
+     *
+     * 与 `turn_id` 必须成对出现：服务端把 token 绑在 (user, tool, 参数, turn) 上，
+     * 只带 token 不带 turn（或换一个 turn）一律按"令牌无效"处理，
+     * 工具会再次被拒。两个都不传 = 正常提问。
+     */
+    approval_token?: string;
+    turn_id?: string;
   },
   signal?: AbortSignal
 ): AsyncGenerator<StreamEvent> {
-  const res = await fetch("/api/chat/stream", {
-    method: "POST",
-    // 流式请求同样要带 Cookie，否则第一帧就被后端的鉴权拦下
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
+  let res: Response;
+  try {
+    res = await fetch("/api/chat/stream", {
+      method: "POST",
+      // 流式请求同样要带 Cookie，否则第一帧就被后端的鉴权拦下
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (e) {
+    // 连接层异常：iOS WebKit 抛 "network error"、Chrome 抛 "Failed to fetch"。
+    // 原样冒泡会让气泡显示光秃秃的英文（2026-12-01 用户实测）。AbortError
+    // 是用户主动点停止，保留原名让 page.tsx 继续走"已停止生成"分支。
+    if (e instanceof Error && e.name === "AbortError") throw e;
+    throw new Error(describeFetchError(e));
+  }
 
   if (!res.ok || !res.body) {
     let detail = `HTTP ${res.status}`;
@@ -93,7 +111,16 @@ export async function* streamChat(
 
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      let read;
+      try {
+        read = await reader.read();
+      } catch (e) {
+        // 流中途被掐断（切网 / 后台 / NAT 超时）：浏览器抛 network error。
+        // 保留 AbortError 给上层识别主动停止。
+        if (e instanceof Error && e.name === "AbortError") throw e;
+        throw new Error(describeFetchError(e));
+      }
+      const { done, value } = read;
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
 

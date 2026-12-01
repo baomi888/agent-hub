@@ -1,0 +1,2192 @@
+/* ============================================================
+   公开知识库广场（/library）
+   视觉沿用苞米地笔记本：暖纸底、卡纸抬一级、金色只给主操作。
+   版式与「知识库」页区分开：那边是左列表右详情的工作台，
+   这边是**浏览**——卡片墙 + 搜索 + 排序，不需要常驻侧栏。
+   ============================================================ */
+
+.lib-boot {
+  display: flex;
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-canvas);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.lib-root {
+  min-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-canvas);
+  color: var(--ink);
+}
+
+/* ---------- 顶栏 ---------- */
+
+.lib-top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  /* ★ 2026-11-14（iOS 内测）：黑透状态栏下顶栏让出刘海高度。
+     加在这里而不是 .lib-top-in：背景与 blur 一起铺到状态栏底下，
+     视觉上是"顶栏延伸进状态栏"，不会露出一条同色空白。
+     注意别和下面的 .lib-viewer-h 搞混 —— 那个是 PDF 预览器的头，不是这个顶栏。 */
+  padding-top: var(--app-safe-top);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg-canvas) 88%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.lib-top-in {
+  display: flex;
+  max-width: 1080px;
+  align-items: center;
+  gap: var(--space-10);
+  margin: 0 auto;
+  padding: 14px 20px;
+}
+
+.lib-logo {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  object-fit: contain;
+}
+
+.lib-head-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.lib-head-text h1 {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: var(--fs-title);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lib-head-text p {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lib-back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-5);
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  transition: border-color 0.16s, color 0.16s, background 0.16s;
+}
+.lib-back:hover {
+  border-color: var(--line-strong);
+  background: var(--fill-3);
+  color: var(--ink);
+}
+
+/* ---------- 主体 ---------- */
+
+.lib-main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 22px 20px 56px;
+}
+
+/* 开场：说清这里是什么，右边给唯一的主动作 */
+.lib-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  margin-bottom: var(--space-24, 24px);
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(180deg, var(--accent-soft), transparent 72%),
+    var(--card-bg);
+}
+
+.lib-hero h2 {
+  margin: 0 0 4px;
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+}
+
+.lib-hero p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+.lib-hero p strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* 金色实底主操作：全站只有一处主按钮，不给第二个金底抢注意力 */
+.lib-share {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-6);
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.16s, transform 0.16s;
+}
+.lib-share:hover {
+  filter: brightness(1.05);
+}
+.lib-share:active {
+  transform: translateY(1px);
+}
+.lib-share:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 次要操作：描边，别和金底打架 */
+.lib-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s, color 0.16s;
+}
+.lib-ghost:hover {
+  border-color: var(--line-strong);
+  background: var(--fill-3);
+  color: var(--ink);
+}
+.lib-ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- 分组标题（与四屏页面同一套） ---------- */
+
+.lib-sec {
+  margin-bottom: var(--space-20, 20px);
+}
+
+.lib-sec-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-bottom: var(--space-10);
+}
+
+.lib-count {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 我分享的 ---------- */
+
+.lib-mine {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--line);
+  list-style: none;
+}
+
+.lib-mine-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 9px 12px;
+  background: var(--card-bg);
+  font-size: var(--fs-sm);
+}
+
+.lib-mine-name {
+  flex: none;
+  max-width: 34%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lib-mine-desc {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lib-mine-badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: var(--fs-badge);
+  font-weight: 600;
+}
+
+.lib-link {
+  flex: none;
+  color: var(--accent-ink);
+  font-size: var(--fs-xs);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+.lib-link:hover {
+  color: var(--ink);
+}
+
+/* ---------- 工具条 ---------- */
+
+.lib-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  margin-bottom: var(--space-14, 14px);
+  flex-wrap: wrap;
+}
+
+.lib-search {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 240px;
+  align-items: center;
+  gap: var(--space-7);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--card-bg);
+  color: var(--text-3);
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+.lib-search:focus-within {
+  border-color: var(--line-strong);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.lib-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  padding: 9px 0;
+  background: transparent;
+  color: var(--ink);
+  /* 16px 起步：iOS 对 <16px 的输入框会放大整页 */
+  font-size: 16px;
+  outline: none;
+}
+.lib-search input::placeholder {
+  color: var(--text-3);
+}
+.lib-search button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--fill-2);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.lib-sort {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--card-bg);
+}
+.lib-sort button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s;
+}
+.lib-sort button:hover {
+  color: var(--ink);
+}
+.lib-sort button[aria-pressed="true"] {
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+/* ---------- 卡片墙 ---------- */
+
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: var(--space-12, 12px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lib-card {
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-1);
+  transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
+}
+.lib-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-2);
+}
+
+.lib-card-h {
+  display: flex;
+  align-items: center;
+  gap: var(--space-9, 9px);
+  min-width: 0;
+}
+
+.lib-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-ctl);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+.lib-mark-sm {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-ctl);
+  font-size: var(--fs-sm);
+}
+
+.lib-name {
+  /* 名字吃满剩余宽度，星标才会靠右。
+     不给 flex 的话星标紧跟在名字后面，名字短时它浮在标题中间，
+     一列卡片看下来星标的位置参差不齐 */
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 简介固定两行高：卡片高度才会齐，不然一排里长短不一会像没对齐 */
+.lib-card-d {
+  display: -webkit-box;
+  min-height: calc(var(--fs-sm) * var(--lh-body) * 2);
+  margin: 10px 0 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.lib-card-d.is-none {
+  color: var(--text-3);
+  font-style: italic;
+}
+
+.lib-card-m {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-top: auto;
+  padding-top: 12px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lib-dot::before {
+  content: "·";
+}
+
+.lib-owner {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lib-card-f {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.lib-when {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.lib-open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s, border-color 0.16s;
+}
+.lib-open:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.lib-open:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 骨架屏：只要占位，不做闪动 —— 几百毫秒的事，动画反而更吵 */
+.lib-skel {
+  height: 148px;
+  background: var(--fill-4);
+  box-shadow: none;
+}
+
+/* ---------- 空态 / 页脚 ---------- */
+
+.lib-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 56px 20px;
+  text-align: center;
+}
+
+.lib-empty-icon {
+  width: 34px;
+  height: 34px;
+  color: var(--text-3);
+  opacity: 0.6;
+}
+
+.lib-empty-t {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.lib-empty-d {
+  max-width: 420px;
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+
+.lib-foot {
+  margin: var(--space-24, 24px) 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-body);
+  text-align: center;
+}
+
+/* ---------- 分享弹层 ---------- */
+
+.lib-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(35, 28, 17, 0.42);
+  backdrop-filter: blur(2px);
+}
+
+.lib-sheet {
+  display: flex;
+  width: 100%;
+  max-width: 480px;
+  max-height: min(86dvh, 720px);
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-2);
+}
+
+.lib-sheet-h {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.lib-sheet-h h2 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: var(--fs-title);
+  font-weight: 700;
+}
+
+.lib-sheet-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.lib-sheet-x:hover {
+  background: var(--fill-3);
+  color: var(--ink);
+}
+
+.lib-sheet-lead {
+  margin: 8px 0 14px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+.lib-sheet-lead strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.lib-sheet-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin: 12px 0 6px;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.lib-sheet-count {
+  color: var(--text-3);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.lib-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lib-pick-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s;
+}
+.lib-pick-item:hover {
+  background: var(--fill-3);
+}
+.lib-pick-item.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.lib-pick-item > svg {
+  flex: none;
+  color: var(--accent-ink);
+}
+
+.lib-pick-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+.lib-pick-main b {
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-pick-main span {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.lib-desc {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: var(--lh-body);
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+.lib-desc:focus {
+  border-color: var(--line-strong);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.lib-desc::placeholder {
+  color: var(--text-3);
+}
+
+.lib-sheet-err {
+  margin: 10px 0 0;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(180, 71, 47, 0.08);
+  color: var(--red-ink);
+  font-size: var(--fs-sm);
+}
+
+.lib-sheet-f {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-8);
+  margin-top: 16px;
+}
+
+.lib-sheet-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 28px 8px 16px;
+  text-align: center;
+}
+
+/* ---------- 窄屏 ---------- */
+
+@media (max-width: 640px) {
+  .lib-top-in {
+    padding: 11px 14px;
+  }
+  /* 标题下面的那句在小屏上挤掉返回按钮，收起来 */
+  .lib-head-text p {
+    display: none;
+  }
+  .lib-main {
+    padding: 16px 14px 40px;
+  }
+  .lib-hero {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-12, 12px);
+  }
+  .lib-hero h2 {
+    font-size: var(--fs-lg);
+  }
+  .lib-share {
+    justify-content: center;
+  }
+  .lib-grid {
+    grid-template-columns: 1fr;
+  }
+  /* 小屏上"我分享的"那行挤四个元素会换行，简介让位给库名与状态 */
+  .lib-mine-desc {
+    display: none;
+  }
+  .lib-tools {
+    gap: var(--space-8);
+  }
+  .lib-search {
+    flex-basis: 100%;
+  }
+  .lib-sheet {
+    max-height: 92dvh;
+    padding: 16px 14px;
+  }
+}
+
+/* ============================================================
+   官方课程库（2026-11-13；2026-11-15 第 19 批把眉题从「官方公开知识库」改成现名）
+   与"同学分享的"区分开：这一区是课程资料，能点进去看文件、下载原件。
+   视觉上给一条金线 + 「官方」小徽标，但不用大面积金底 —— 金是全站主操作的颜色，
+   一片金会让下面那张卡片的「挂到对话」失去焦点。
+   ============================================================ */
+
+.lib-sec-lead {
+  margin: -2px 0 12px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-body);
+}
+
+.lib-official {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(180deg, var(--accent-soft), transparent 64%),
+    var(--card-bg);
+}
+
+.lib-courses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+  gap: var(--space-10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lib-course {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 6px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card-bg);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
+}
+.lib-course:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-2);
+}
+/* 键盘 Tab 到这张卡时也要有反馈：覆盖层链接抢走了控件的焦点框 */
+.lib-course:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+
+/* 整卡的点击区：一张透明的链接盖在卡片上。
+   ★ 为什么不用 `<Link>` 把内容包起来：卡里有收藏按钮，而 <a> 里放 <button>
+   是非法嵌套 —— 手机上点收藏会连带跳详情页。这个坑之前靠"按钮放 <a> 外面 +
+   绝对定位"绕过去，代价是星标位置被 margin 硬编码，带收藏数时就和「官方」徽标叠上了。
+   现在反过来：内容自己排，链接只当一层膜。 */
+.lib-course-hit {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+}
+.lib-course-hit:focus-visible {
+  outline: none;
+}
+
+.lib-course-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.lib-course-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-ctl);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+.lib-course-mark-lg {
+  width: 54px;
+  height: 54px;
+  border-radius: var(--r-card);
+  font-size: 26px;
+}
+
+.lib-badge-off {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+  border-radius: var(--r-pill);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: var(--fs-badge);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.lib-course-name {
+  overflow: hidden;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 简介固定两行：卡片高度齐，一排里不会参差 */
+.lib-course-d {
+  display: -webkit-box;
+  min-height: calc(var(--fs-xs) * var(--lh-body) * 2);
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-body);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.lib-course-f {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: 1px dashed var(--line);
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lib-course-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+/* ---------- 课程详情页 ---------- */
+
+.lib-course-hero {
+  margin-bottom: var(--space-16, 16px);
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(180deg, var(--accent-soft), transparent 70%),
+    var(--card-bg);
+}
+
+.lib-course-hero-h {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-14, 14px);
+}
+
+.lib-course-hero-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.lib-course-hero-text h2 {
+  margin: 6px 0 4px;
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: var(--fs-title);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+}
+
+.lib-course-hero-text p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+
+.lib-course-hero-f {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.lib-course-stat {
+  font-variant-numeric: tabular-nums;
+}
+.lib-course-stat b {
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+
+.lib-course-cta {
+  margin-left: auto;
+}
+
+/* 详情页右下角两个动作（星标 + 挂到对话）成组靠右。
+   不能只给星标写 margin-left:auto —— 两个 auto 外边距会平分剩余空间，
+   把星标推到统计文字和按钮中间，看着像个孤儿 */
+.lib-hero-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.lib-hero-acts .lib-course-cta {
+  margin-left: 0;
+}
+
+/* ---------- 资料清单 ---------- */
+
+.lib-folder {
+  margin-bottom: var(--space-20);
+}
+.lib-folder:last-of-type {
+  margin-bottom: 0;
+}
+
+.lib-files {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--line);
+  list-style: none;
+}
+
+.lib-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  padding: 10px 12px;
+  background: var(--card-bg);
+}
+
+.lib-file-ext {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  padding: 3px 0;
+  border-radius: var(--r-pill);
+  background: var(--fill-3);
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.lib-file-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lib-file-main b {
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lib-file-meta {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lib-file-acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+/* <a> 借用按钮样式：下载是"给你一个文件"，跟"打开对话"同级 */
+.lib-file-dl {
+  text-decoration: none;
+}
+
+.lib-file-na {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.lib-empty-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.lib-course-hero.lib-skel {
+  height: 126px;
+}
+.lib-file.lib-skel {
+  height: 54px;
+}
+
+/* ---------- 预览弹层 ---------- */
+
+.lib-viewer {
+  display: flex;
+  width: min(920px, 100%);
+  height: min(88dvh, 880px);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-2);
+}
+
+.lib-viewer-h {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lib-viewer-h b {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lib-viewer-acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.lib-viewer-b {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  background: var(--bg-canvas);
+}
+
+.lib-viewer-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+
+.lib-viewer-img {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+/* 正文预览保留原文档的换行：Word 里的段落结构就是阅读节奏 */
+.lib-viewer-text {
+  margin: 0;
+  padding: 16px 18px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.lib-viewer-tip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-10);
+  margin: 0;
+  padding: 40px 20px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .lib-course-hero-h {
+    gap: var(--space-10);
+  }
+  .lib-course-hero-text h2 {
+    font-size: var(--fs-lg);
+  }
+  /* 手机上一行放不下「徽标 + 文件名 + 两个按钮」：按钮换到第二行，
+     左边留出徽标的宽度，看起来还是同一行的延续 */
+  .lib-file {
+    flex-wrap: wrap;
+    row-gap: var(--space-8);
+  }
+  .lib-file-acts {
+    width: 100%;
+    margin-left: 52px;
+  }
+  .lib-viewer {
+    height: 92dvh;
+  }
+}
+
+/* ============================================================
+   2026-11-13 晚：滚动修复 + 三端适配（手机 / 平板 / 桌面）
+   ============================================================ */
+
+/* ---------- 1. 滚动：这就是「整页滑不动」的根因 ----------
+   原来 .lib-root 只写了 min-height: 100dvh。内容一多，元素被撑到 2700px，
+   scrollHeight == clientHeight，overflow-y: auto 形同虚设；而 html / body
+   ★ 2026-11-30 更正：上面那个「固定高度」的做法把问题搬到了别处 ——
+   它让 .lib-root 永远只有一屏高，配合 body 的 overflow:hidden，
+   用户滚到屏幕底就没有下文了（用户反馈「公开知识库不能正常下滑」，
+   手机上一屏只放得下一两行卡片，等于用不了）。
+   现在改成 min-height：矮内容仍铺满一屏（粘性顶栏的参照物还在），
+   高内容自然长高、由**文档**去滚。base.css 那边同时把
+   overflow:hidden 收窄到只作用于工作台外壳，两边是配套的。 */
+.lib-root {
+  min-height: 100dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+/* ---------- 2. 桌面：内容区从 1080 放到 1280 ----------
+   1080 在 2K 屏上两侧各空 300px+，看着像把手机版拉宽了。
+   1280 配合下面的卡片最小宽 272，1440 及以上正好四列，
+   1024 平板三列，手机一列 —— 每一档都是整数列，不留半张卡。 */
+.lib-top-in,
+.lib-main {
+  max-width: 1280px;
+  padding-left: clamp(16px, 2vw, 30px);
+  padding-right: clamp(16px, 2vw, 30px);
+}
+
+.lib-main {
+  padding-top: 24px;
+  /* 手机上要给 Home 指示条留位置，否则最后一行贴着屏幕边 */
+  padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+}
+
+.lib-courses {
+  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  gap: var(--space-12, 12px);
+}
+
+.lib-course {
+  padding: 15px 16px;
+}
+
+/* 桌面上一排四张卡时，简介两行足够；平板两列时反而能放下更多字，
+   所以不写死高度，只保证卡片自身等高 */
+.lib-course-d {
+  min-height: calc(var(--fs-xs) * var(--lh-body) * 2);
+}
+
+/* 课程详情：顶部信息条在宽屏上给更多内边距，右下按钮不贴边 */
+.lib-course-hero {
+  padding: 20px 22px;
+}
+
+.lib-official {
+  padding: 18px;
+}
+
+/* 资料行：桌面给悬停反馈，鼠标扫过能确认点的是哪一行 */
+.lib-file {
+  transition: background 0.14s;
+}
+.lib-file:hover {
+  background: var(--fill-3);
+}
+
+/* 预览弹层：宽屏放宽，长公式和表格才不用横向滚 */
+.lib-viewer {
+  width: min(1100px, 94vw);
+  height: min(92dvh, 940px);
+}
+
+/* ---------- 3. 平板（≤1024）：三列，边距收回一点 ---------- */
+@media (max-width: 1024px) {
+  .lib-main {
+    padding: 20px 20px calc(48px + env(safe-area-inset-bottom, 0px));
+  }
+  .lib-courses {
+    grid-template-columns: repeat(auto-fill, minmax(244px, 1fr));
+  }
+  /* 预览在窄屏铺满：留 16px 边距只是浪费可读面积，而且 iOS 上手势容易
+     滑到底下的页面而不是弹层内容。配合 TSX 里"窄屏不渲染 iframe"一起看。 */
+  .lib-veil {
+    padding: 0;
+  }
+  .lib-viewer {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  /* 刘海 / Home 指示条：顶栏下让一点，正文底部别被手势区盖住 */
+  .lib-viewer-h {
+    padding-top: calc(10px + var(--app-safe-top));
+  }
+  .lib-viewer-b {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* ---------- 4. 手机（≤640）：一列，卡片信息按优先级重排 ---------- */
+@media (max-width: 640px) {
+  .lib-main {
+    padding: 16px 14px calc(40px + env(safe-area-inset-bottom, 0px));
+  }
+  /* 单列时卡片变宽，简介放到三行，别让"共 10 份 PDF"这类关键信息被截掉 */
+  .lib-courses {
+    grid-template-columns: 1fr;
+    gap: var(--space-10);
+  }
+  .lib-course {
+    padding: 13px 14px;
+  }
+  .lib-course-d {
+    min-height: 0;
+    -webkit-line-clamp: 3;
+  }
+  .lib-official {
+    padding: 14px 12px;
+  }
+  /* 预览在小屏上铺满，弹层里再套一层圆角只会浪费可读面积 */
+  .lib-viewer {
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .lib-viewer-h {
+    /* 这里必须重复带上 safe-area-top：本段写在 1024 段之后，
+       只写 padding 简写会把上面那条 calc 覆盖成 10px，刘海屏上顶栏会顶到摄像头。 */
+    padding: calc(10px + var(--app-safe-top)) 8px 10px 14px;
+  }
+}
+
+/* ============================================================
+   公开库留言板（2026-11-13）
+   官方库铺在详情页页脚，同学分享的库放在广场的弹层里 —— 同一个组件，
+   差别只在 .is-compact（弹层里不再重复引导语、输入框矮一行）。
+   视觉与资料清单同一套语言：不做成聊天泡泡。留言是"一栏一段"，
+   泡泡会把每条都框起来，十几条之后整页都是框，反而更难扫读。
+   ============================================================ */
+
+.kb-board {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.kb-board.is-compact {
+  margin-top: 8px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.kb-board-h {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.kb-board-lead {
+  margin: 8px 0 12px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+
+/* 输入区做成一块"纸"：留言框 + 工具条 + 表情面板共用一个边框，
+   否则三块各自带边，看起来像三个不相干的控件。 */
+.kb-board-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card-bg);
+}
+
+.kb-board-input {
+  width: 100%;
+  min-height: 56px;
+  resize: vertical;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+  outline: none;
+}
+
+.kb-board-input::placeholder {
+  color: var(--text-3);
+}
+
+.kb-board-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kb-board-emoji-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.kb-board-emoji-btn:hover,
+.kb-board-emoji-btn.on {
+  background: var(--fill-3);
+  color: var(--ink);
+}
+
+.kb-board-count {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.kb-board-send {
+  padding: 6px 16px;
+  font-size: var(--fs-sm);
+}
+
+.kb-board-emoji {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--fill-3);
+  /* 48 个表情不折成一屏：面板限高内部滚动，否则输入区被推走一大截。
+     overscroll-behavior 防止滚到头继续带动整页（手机上一滑就跑到页面别处） */
+  max-height: 172px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.kb-board-sticker {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kb-board-sticker:hover {
+  background: var(--fill-2);
+}
+
+.kb-board-tip {
+  margin: 0;
+  color: var(--red-ink);
+  font-size: var(--fs-xs);
+}
+
+.kb-board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kb-post {
+  display: flex;
+  gap: 10px;
+  padding: 11px 10px;
+  border-radius: var(--radius-sm);
+}
+
+.kb-post:hover {
+  background: var(--fill-3);
+}
+
+/* 自己的留言给一层很淡的金底：方便在长列表里找回"我刚发的那条" */
+.kb-post.is-mine {
+  background: var(--accent-soft);
+}
+
+.kb-post-ava {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+
+.kb-post-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.kb-post-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  /* 一行放不下（金标 + 名字 + 我 + 回复@ + 时间 + 操作）就换行，
+     不允许挤压或横向溢出 —— 390px 上这几个元素真的排不下 */
+  row-gap: 3px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.kb-post-h b {
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.kb-post-h time {
+  font-variant-numeric: tabular-nums;
+}
+
+.kb-post-me {
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: var(--fs-badge);
+}
+
+/* 深色下「楼主」必须换个做法。浅色是「淡金底 + 深棕字」，对比 5.5:1；
+   深色下 --accent-ink 变成亮金 #E0A03A，压在 --accent-tint 的淡金底上
+   成了同色系对撞，11px 只剩 4.15:1。
+   这里不再给它底色，改成一道内描边 + 次级文字色。
+   底色因此从「金 alpha 叠出来的 #5A421D」退回父层 #382B16，
+   --text-2 压在上面是 6.86:1，比原来的 4.15 宽出一大截。
+   顺带把语义分开：实心金牌只留给「管理员」那种权限身份，
+   「楼主」是位置标注，中性描边就够，不该和权限徽章抢视线。
+   用 inset 阴影而不是 border：边框会把这个小药丸撑高 2px，
+   跟旁边的「管理员」标不在一条基线上。 */
+.dark .kb-post-me {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-2);
+}
+
+.kb-post-acts {
+  /* 操作区靠右：删除/回复都在这儿，别让它们把名字和时间挤走 */
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.kb-post-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  /* 比 text-3 深一档：这两个是"操作"，不是元信息。
+     太淡的话用户会以为这行只有名字和时间，压根没发现能回复 */
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.kb-post-act-ico {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.kb-post-act:hover {
+  background: var(--fill-2);
+  color: var(--accent-ink);
+}
+
+.kb-post-del:hover {
+  color: var(--red-ink);
+}
+
+/* 管理员金标。做成"金属小牌"而不是纯色块：纯色在浅纸底上更像警告条，
+   一道顶部内高光 + 一道极淡投影才像徽章。字色用 --on-accent 系的深褐，
+   压在金底上是 6:1 以上，深色主题下同样成立（金不变、字仍深）。 */
+.kb-role {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(135deg, #e8bc66 0%, #c8892a 58%, #b0761f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 1px 2px rgba(122, 81, 13, 0.2);
+  color: #2a2113;
+  font-size: var(--fs-badge);
+  font-weight: 600;
+  font-style: normal;
+  letter-spacing: 0.02em;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+/* 「回复 @某某」：说明这条在回谁。金色文字，与名字区分开 */
+.kb-post-to {
+  flex: none;
+  color: var(--accent-ink);
+  font-size: var(--fs-xs);
+}
+
+/* 被选中要回复的那条给一层淡金底，输入框离得远时也知道自己在回谁 */
+.kb-post.is-target {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.kb-post-b {
+  margin: 3px 0 0;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+  /* 保留用户敲的换行；长串（链接、公式）必须能断，否则手机上整页横向滚 */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 楼中楼：一栋楼里的回复（只有两级）----------
+   左边一条竖线是论坛最省空间的层级表达：比缩进整块少占宽度，手机上还能读。
+   缩进只给 12px —— 再深一点，390px 屏上每行就只剩二十来个字了。 */
+.kb-replies {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--accent-line);
+  list-style: none;
+}
+
+.kb-post.kb-reply {
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+}
+
+/* 回复的头像小一号：视觉上"比楼主轻"，一眼能分出层级 */
+.kb-post-ava.is-reply {
+  width: 24px;
+  height: 24px;
+}
+
+.kb-reply .kb-post-h b {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+/* 输入框上方的「回复 @某某  取消」条 */
+.kb-board-replying {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 10px;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--accent-soft);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+
+.kb-board-replying b {
+  color: var(--accent-ink);
+}
+
+.kb-board-replying button {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.kb-board-replying button:hover {
+  color: var(--red-ink);
+}
+
+/* 回复状态下输入框和上面那条提示连成一块，圆角只留下面 */
+.kb-board-replying + .kb-board-input {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.kb-board-empty {
+  margin: 18px 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.kb-board-more {
+  display: block;
+  margin: 12px auto 0;
+}
+
+/* 广场弹层：比分享弹层宽一点（留言一行放得下更多），
+   高度交给 .lib-sheet 的 max-height，内部整体滚动。 */
+.lib-board-sheet {
+  max-width: 560px;
+  max-height: min(88dvh, 800px);
+}
+
+.lib-card-acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 640px) {
+  /* 手机上是"全屏面板"而不是居中卡片：留言要一边看一边打字，
+     上下都留白只会让软键盘弹起后可视区更小。 */
+  .lib-board-sheet {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding: calc(12px + var(--app-safe-top)) 14px
+      calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .kb-board-send {
+    /* 手机上主操作给足热区，别做成 28px 高的小按钮 */
+    min-height: 42px;
+    padding: 8px 18px;
+  }
+  .kb-board-emoji-btn {
+    min-height: 36px;
+    padding: 6px 12px;
+  }
+  .kb-board-sticker {
+    width: 40px;
+    height: 40px;
+    font-size: 22px;
+  }
+  /* 回复/删除是文字按钮，桌面上 20px 高够用；手机上手指点不中，
+     补到 30px 高（再高就把两行的头部撑成三行） */
+  .kb-post-act {
+    min-height: 30px;
+    padding: 4px 8px;
+  }
+  /* 手机上缩进只留 10px：390 宽减掉两侧 32 + 头像 32 后，
+     每多缩 1px 都是从正文里扣的 */
+  .kb-replies {
+    padding-left: 10px;
+  }
+}
+
+/* ---------- 2026-11-13：公开库的访问方式 / 浏览数 / 资料搜索 ---------- */
+
+/* 「仅观看」标：与管理员金标区分开，用中性描边而不是金色 ——
+   金色在这套样式里代表"官方/选中"，这里表达的是"受限"。 */
+.lib-access {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--fill-3);
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+/* 分享弹层里的"别人能做什么"：两张并排的选项卡，选中描金 */
+.lib-access-pick {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 14px;
+}
+
+.lib-access-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--fill-3);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lib-access-opt b {
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+
+.lib-access-opt span {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.lib-access-opt:hover {
+  border-color: var(--accent-line);
+}
+
+.lib-access-opt.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.lib-access-opt.on b {
+  color: var(--accent-ink);
+}
+
+/* 卡片上的「查看资料」：和留言按钮同样式，但它是链接 */
+.lib-view-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+/* 详情页的资料搜索：和广场那个 .lib-search 同一副样子，
+   只是这里单独控制上下间距 */
+.lib-file-search {
+  margin: 4px 0 14px;
+}
+
+@media (max-width: 640px) {
+  /* 手机上两列选项卡会把说明文字压成三行，改成上下两块 */
+  .lib-access-pick {
+    grid-template-columns: 1fr;
+  }
+  .lib-access-opt {
+    padding: 9px 11px;
+  }
+  /* 资料行本来就窄，「仅观看」这一列别换行 */
+  .lib-file-na {
+    white-space: nowrap;
+  }
+}
+
+/* ---------- 2026-11-13 第三轮：收藏 / 上传日期 / 同名筛选 ---------- */
+
+/* 星标：常显，不靠 hover —— "我收过没有"是每张卡都要看的信息。
+   ★ 空心 / 实心靠 fill 切换，而不是换图标：Star 的 path 上带着
+   fill="#F5B840"（presentation attribute，优先级最低），任何 CSS 都能盖掉它。
+   之前只写了 `.on svg { fill: currentColor }`，作用在 <svg> 上而 path 自己
+   带 fill —— 那条规则一次都没生效过，于是**未收藏也显示成金色实心星**，
+   用户看到的就是"全都是星星"。现在按 path 收口。 */
+.lib-fav-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  /* transform 必须进 transition，否则 hover 只有颜色变化 ——
+     在 16px 的图标上几乎看不出来，用户的原话是"很死板、没有悬浮" */
+  transition:
+    color 0.15s ease,
+    background 0.15s ease,
+    transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.25),
+    box-shadow 0.18s ease;
+}
+.lib-fav-btn:hover:not(:disabled) {
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  /* 抬起来 + 放大。只换颜色在这么小的图标上看不出"它可点" */
+  transform: translateY(-1px) scale(1.12);
+}
+/* 空心星 hover 时描边加粗，像被点亮了一点 */
+.lib-fav-btn:hover:not(:disabled) svg path {
+  stroke-width: 2.9;
+}
+.lib-fav-btn:active:not(:disabled) {
+  transform: scale(0.88);
+  transition-duration: 0.08s;
+}
+.lib-fav-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.lib-fav-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* 未收藏：空心星 */
+.lib-fav-btn svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+/* 已收藏：金色实心（金色在这套样式里代表"已选中"） */
+.lib-fav-btn.on {
+  color: var(--accent-ink);
+}
+.lib-fav-btn.on svg path {
+  fill: #f5b840;
+  stroke: #dc9f28;
+  stroke-width: 2;
+}
+
+/* 收藏成功那一下"弹"一下。
+   ★ 触发条件是 JS 临时加的 .pop，不是 .on —— 挂到 .on 上的话，
+   首屏所有已收藏的卡片会一起弹，满屏星星在跳，比没有动画更吵。 */
+@keyframes lib-fav-pop {
+  0% {
+    transform: scale(1) rotate(0);
+  }
+  32% {
+    transform: scale(1.34) rotate(-12deg);
+  }
+  64% {
+    transform: scale(0.92) rotate(5deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+.lib-fav-btn.pop svg {
+  transform-origin: 50% 52%;
+  animation: lib-fav-pop 0.42s cubic-bezier(0.3, 0.9, 0.4, 1.1);
+}
+
+/* 系统开了"减少动态效果"就只保留颜色变化：旋转放大对前庭敏感的人不友好 */
+@media (prefers-reduced-motion: reduce) {
+  .lib-fav-btn,
+  .lib-fav-btn:hover:not(:disabled),
+  .lib-fav-btn:active:not(:disabled) {
+    transform: none;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+  .lib-fav-btn.pop svg {
+    animation: none;
+  }
+}
+
+/* 收藏数：GitHub 那种「星 + 数字」。0 不出数字（见 JSX）——
+   一排 0 比没有更吵，而且"没人收过"用一个空心星就说完了 */
+.lib-fav-n {
+  font-size: var(--fs-badge);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* 官方课程卡右上角那一组：[星标 + 数字] [官方]
+   两者是同级 flex 子项，间距交给 gap —— 不再靠绝对定位 + margin 硬推。
+   上一版写的是 `right: 7px; margin-right: 36px`：位置被写死，数字一变宽
+   就往「官方」徽标上贴，用户看到的是"星和后面那个标叠在一起"。 */
+.lib-course-tags {
+  position: relative;
+  /* 必须盖在 .lib-course-hit 之上，否则点星标会被那层覆盖链接接走 */
+  z-index: 2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 手机上没有 hover，28px 又偏小，补到 34px。
+   用 min-width 而不是 width：带收藏数时按钮要能自己长宽，写死会把数字压掉 */
+@media (max-width: 640px) {
+  .lib-course-tags .lib-fav-btn {
+    min-width: 34px;
+    height: 34px;
+  }
+  .lib-course-tags {
+    gap: 6px;
+  }
+}
+
+/* 课程卡里的日期/浏览数：夹在"份资料"和"查看资料"中间，
+   空间不够时先让它可以省略，不能把「查看资料」挤到换行 */
+.lib-course-when {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  color: var(--text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 同名库提示：一行小字按钮，点进去只看这一个名字并转热度排序 */
+.lib-same {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 4px;
+  padding: 2px 7px;
+  border: 1px dashed var(--accent-line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--accent-ink);
+  font-size: var(--fs-badge);
+  cursor: pointer;
+}
+.lib-same:hover {
+  background: var(--accent-tint);
+}
+
+/* 同名筛选生效时的说明条：不说清"为什么只剩两个库"，用户会以为库丢了 */
+.lib-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-sm);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: var(--fs-xs);
+}
+
+/* 我的收藏库：行式列表。卡片式在这里太占地方 ——
+   收藏本来就是"我挑的那几个"，需要一眼扫完。 */
+.lib-favs {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 10px 0 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--line);
+  list-style: none;
+}
+
+.lib-fav-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 10px 12px;
+  background: var(--card-bg);
+}
+
+.lib-fav-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.lib-fav-main > b {
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 来源 / 日期 / 浏览 / 份数 一排，放不下就换行 */
+.lib-fav-src {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+  color: var(--text-3);
+  font-size: var(--fs-badge);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 来源标：官方的一条金色描边，个人的走中性色。
+   金色只给官方，避免同学的库被误认成学校资料。 */
+.lib-src-tag {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--fill-3);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.lib-src-tag.off {
+  border-color: var(--accent-line);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  /* 手机上一行放不下"名字 + 三个按钮"，按钮整体换到第二行右对齐 */
+  .lib-fav-row {
+    flex-wrap: wrap;
+  }
+  .lib-fav-row .lib-card-acts {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  /* 星标是可点的主操作，触控目标不能小于 40px */
+  .lib-fav-row .lib-fav-btn {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* ==========================================================
+   资料库页的两个 tab + 嵌入模式（2026-11-23）
+   ----------------------------------------------------------
+   左边是自己的库（可上传/删/分享），右边是别人的只读库 ——
+   数据不合并，只是放在同一个页面里平级切换。
+   ========================================================== */
+.lib-tabs {
+  display: inline-flex;
+  gap: 3px;
+  margin: 0 0 18px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--fill-2);
+}
+.lib-tabs button {
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  padding: 6px 18px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.lib-tabs button:hover {
+  color: var(--ink);
+}
+.lib-tabs button.is-on {
+  background: var(--panel);
+  color: var(--accent-ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-1);
+}
+
+/* 嵌入模式：这一栏住在资料库页里，外层已经是 <main> + 滚动容器。
+   不能再要 100dvh 与自己的滚动，否则会出现"页中页"的双滚动条；
+   背景也要让出来，跟着控制台的纸面走。 */
+.lib-root--embedded {
+  min-height: 0;
+  overflow: visible;
+  background: transparent;
+}
+.lib-root--embedded .lib-main {
+  max-width: none;
+  padding: 0 0 12px;
+}

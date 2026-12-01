@@ -1,6 +1,33 @@
+import os from "node:os";
 import type { NextConfig } from "next";
 
+// 本机所有非回环 IPv4。
+//
+// 真机调试的 IP 是会变的：校园网 192.168.10.x、iPhone 热点 172.20.10.x、
+// 家里路由 192.168.1.x。手写死某个网段的老办法，每换一次网络就要改代码 + 重启，
+// 而且忘改的症状是「手机白屏、页面卡在服务端渲染那一帧」，很难往配置上想。
+// 这里改成启动时自己取当前网卡地址，换网络只要重启 dev server 就自动跟上。
+function lanAddresses(): string[] {
+  const out: string[] = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const item of list ?? []) {
+      if (item.family === "IPv4" && !item.internal) out.push(item.address);
+    }
+  }
+  return out;
+}
+
 const nextConfig: NextConfig = {
+  experimental: {
+    // 资料库上传走 /api/:path* 这条 rewrite 代理到 uvicorn:8000。
+    // Next 的代理会 clone 请求体到内存、默认只 buffer 前 10MB，超出的部分静默丢弃
+    // （只在服务端打一行 warning，客户端完全无感）。后端收到被截断的 multipart
+    // 直接 ECONNRESET，nginx 记成 500 —— 用户只看到「服务暂时连不上」，反复重试都失败。
+    // 2026-11-17 有用户连传两个 PDF（5.47+3.53MB，multipart 编码后 >10MB）连续 5 次 500。
+    // 提到 100mb 与后端单文件上限（api/kb.py MAX_UPLOAD_MB=100）和 nginx（100m）对齐。
+    proxyClientMaxBodySize: "100mb",
+  },
+
   // 独立输出：build 后在 .next/standalone 生成自带精简 node_modules 的服务包，
   // 部署到 2 核 2G 这种小内存机器时无需再 npm install 449MB 全套依赖，
   // 直接 `node .next/standalone/server.js` 即可（详见 DEPLOY 流程）。
@@ -29,6 +56,26 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+
+  // 开发时允许用局域网 IP / 127.0.0.1 访问。
+  //
+  // 为什么非加不可：Next 16 默认把来自非 localhost 的 dev 资源请求
+  // （/_next/hmr 等）当成跨域拦掉，而它拦的时候**不报错、不发请求**——
+  // 页面就停在服务端渲染出来的那一帧，所有 useEffect 都不跑。
+  // 症状是"登录态一直确认中""按钮点了没反应"，排查方向很容易被带到
+  // 组件或 hook 上去（本项目已踩过一次）。手机真机调试也必须走局域网 IP，
+  // 所以这里把当前机器所有网卡地址 + 常见私有网段都写进来。
+  //
+  // 172.16.0.0/12（172.16–172.31）是 iPhone 热点、docker 的常用段，
+  // 2026-11-07 就是漏了它导致手机连热点后白屏。
+  allowedDevOrigins: [
+    "127.0.0.1",
+    "localhost",
+    "10.*.*.*",
+    "172.*.*.*",
+    "192.168.*.*",
+    ...lanAddresses(),
+  ],
 };
 
 export default nextConfig;

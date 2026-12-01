@@ -4,7 +4,7 @@
 // 视觉：暖米黄书本风格 · 大圆角 · 柔阴影 · 金色点缀
 import { useRef, useState, type RefObject } from "react";
 import Link from "next/link";
-import type { KbInfo, SearchResult } from "@/lib/types";
+import type { KbInfo, PublicKbInfo, SearchResult, FavoriteKbInfo } from "@/lib/types";
 import {
   CHUNK_PROFILES,
   DEFAULT_PROFILE_ID,
@@ -16,8 +16,8 @@ import {
 } from "@/lib/chunkProfiles";
 import FilePreviewModal, { shortName } from "./FilePreviewModal";
 import CornIcon from "./CornIcon";
-
-const MAX_UPLOAD_MB = 100;
+import { fmtWhen } from "@/lib/time";
+import { validateUpload } from "@/lib/uploadLimits";
 
 /** 面板里「处理方式」的选择结果：三档之一，或用户改过数字后的自定义 */
 type ReadMode = ChunkProfileId | "custom";
@@ -139,6 +139,15 @@ function ReadModePicker({
 
 interface Props {
   kbs: KbInfo[];
+  /** 全站公开库（别人的，只读检索源）。不传/为空就不渲染这个分组 */
+  publicKbs?: PublicKbInfo[];
+  /**
+   * 我收藏的公开库。默认收起全站公开库、只把这组摆出来 ——
+   * 用户原话："一开始不要在这设置所有全站公开库，不是每个用户都需要全部"。
+   */
+  favKbs?: FavoriteKbInfo[];
+  /** 收藏 / 取消收藏（星标点了要立刻亮，乐观更新在 hook 里做） */
+  onToggleFavorite?: (kbId: string, on: boolean) => void;
   boundKb: string | null;
   onUpload: (kbId: string, files: File[], size?: number, overlap?: number) => Promise<void>;
   onSearch: (keyword: string) => Promise<SearchResult[]>;
@@ -185,6 +194,9 @@ interface Props {
 
 export default function KnowledgePanel({
   kbs,
+  publicKbs,
+  favKbs,
+  onToggleFavorite,
   boundKb,
   onUpload,
   onSearch,
@@ -197,11 +209,9 @@ export default function KnowledgePanel({
   chunkSize,
   chunkOverlap,
   onCollapse,
-  overlay = false,
   open = false,
   containerRef,
   loading = false,
-  sid = null,
   onOpenSediment,
 }: Props) {
   const [feed, setFeed] = useState<"upload" | "web" | null>(null);
@@ -220,6 +230,8 @@ export default function KnowledgePanel({
   const [confirmDelId, setConfirmDelId] = useState<string | null>(null);
   // 展开哪个库的文件清单
   const [expandedKb, setExpandedKb] = useState<string | null>(null);
+  /** 全站公开库那一组默认收起：铺开会把用户自己的库挤到看不见 */
+  const [pubOpen, setPubOpen] = useState(false);
   // 待确认删除的单个文件，格式 `${kb_id}::${name}`
   const [confirmFile, setConfirmFile] = useState<string | null>(null);
   // 正在预览的文件（kb_id + 原始文件名 + 片段数）
@@ -316,11 +328,12 @@ export default function KnowledgePanel({
     if (!files || files.length === 0) return;
     setUploadError(null);
     const arr = Array.from(files);
-    const oversized = arr.find((f) => f.size > MAX_UPLOAD_MB * 1024 * 1024);
-    if (oversized) {
-      setUploadError(
-        `「${oversized.name}」超过 ${MAX_UPLOAD_MB}MB 限制（${fmtSize(oversized.size)}）`
-      );
+    // 用共享规则：单文件 100MB / 总量 200MB / 格式白名单，选完当场挡掉，
+    // 不再等传完 + 建完库才被后端拒绝（2026-11-18 用户反馈）。
+    const invalid = validateUpload(arr);
+    if (invalid) {
+      setUploadError(invalid);
+      if (fileRef.current) fileRef.current.value = "";
       return;
     }
     setSelectedFiles(arr);
@@ -469,7 +482,7 @@ export default function KnowledgePanel({
                 ref={fileRef}
                 type="file"
                 multiple
-                accept=".txt,.md,.pdf"
+                accept=".txt,.md,.pdf,.doc,.docx,.csv,.json,.jsonl,.xlsx,.pptx,image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp"
                 onChange={(e) => onFileChange(e.target.files)}
                 className="hidden"
               />
@@ -485,13 +498,18 @@ export default function KnowledgePanel({
                   <line x1="12" y1="3" x2="12" y2="15" />
                 </svg>
                 <span className="text-sm font-medium text-ink">
-                  {busy ? "上传中…" : "点击选择文件"}
+                  {busy ? "正在上传并整理…" : "点击选择文件"}
                 </span>
-                <span className="text-fs-xs text-faint">支持 TXT / Markdown / PDF，可多选</span>
+                <span className="text-fs-xs text-faint">
+                  {busy
+                    ? "正在解析文档、生成向量，这一步较慢，请勿重复点击或关闭页面"
+                    : "支持 PDF / Word / Markdown / TXT / CSV / Excel / PPT / 图片，可多选"}
+                </span>
               </button>
 
               {selectedFiles.length > 0 && (
-                <div className="flex flex-col gap-1">
+                // 文件多了让列表自己滚：下面的「上传到…」按钮必须始终可见
+                <div className="flex max-h-40 flex-col gap-1 overflow-y-auto overscroll-contain pr-1">
                   {selectedFiles.map((f, i) => (
                     <div key={i} className="flex items-center gap-1.5 rounded-lg border border-line bg-bg px-2 py-1.5 text-xs text-muted">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-3 w-3 shrink-0 text-ink">
@@ -708,15 +726,15 @@ export default function KnowledgePanel({
             <p className="font-serif text-sm font-medium text-ink">还没有资料库</p>
             <div className="mt-4 space-y-2 text-left">
               <div className="flex items-start gap-2.5">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-fs-badge font-bold text-white">1</span>
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-tint)] text-fs-badge font-bold text-[var(--text-1)]">1</span>
                 <p className="text-xs text-muted">点上方「我的文件」或「网上的资料」开始建库</p>
               </div>
               <div className="flex items-start gap-2.5">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-fs-badge font-bold text-white">2</span>
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-tint)] text-fs-badge font-bold text-[var(--text-1)]">2</span>
                 <p className="text-xs text-muted">勾选资料库左侧的勾选框绑定到当前对话</p>
               </div>
               <div className="flex items-start gap-2.5">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-fs-badge font-bold text-white">3</span>
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-tint)] text-fs-badge font-bold text-[var(--text-1)]">3</span>
                 <p className="text-xs text-muted">回到左侧对话区开始提问</p>
               </div>
             </div>
@@ -754,6 +772,7 @@ export default function KnowledgePanel({
                       <span className="tag" title={`每段约 ${cp.size} 字，相邻重叠 ${cp.overlap} 字`}>
                         {cpLabel}
                       </span>
+                      {k.public && <span className="tag pub">公开</span>}
                       {files.length > 0 && (
                         <button
                           type="button"
@@ -838,10 +857,13 @@ export default function KnowledgePanel({
                         })}
                         {onRebuildKb && (
                           <li className="kb-file-foot">
+                            {/* 2026-11-13：tooltip 里原来写「会用当前处理方式重新向量化」，
+                                「向量化」是内部实现。用户按下这颗键要知道的是
+                                "会重算一遍、之前的问题可能对不上"，不是灌向量库。 */}
                             <button
                               type="button"
                               className="kb-rebuild"
-                              title={`按「${cpLabel}」把库里全部资料重新切一遍（会用当前处理方式重新向量化）`}
+                              title={`按「${cpLabel}」把库里全部资料重新切一遍（会重新算一遍，之前问过的回答可能对不上新切法）`}
                               onClick={() => onRebuildKb(k.kb_id)}
                             >
                               按「{cpLabel}」重新整理
@@ -885,7 +907,7 @@ export default function KnowledgePanel({
                     </span>
                   ) : (
                     <button
-                      title="删除知识库"
+                      title="删除资料库"
                       aria-label={`删除资料库：${k.name || k.kb_id}`}
                       className="kb-del"
                       onClick={() => setConfirmDelId(k.kb_id)}
@@ -898,6 +920,134 @@ export default function KnowledgePanel({
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* 我的收藏库：用户自己挑的公开库。
+            放在全站公开库**之前**，因为这一组才是他日常要挂的；
+            全站那一组默认折叠 —— 十几个课程库一铺开，自己的库就被挤到看不见。 */}
+        {favKbs && favKbs.length > 0 && (
+          <div className="mt-3">
+            <p className="kb-pub-head">
+              我的收藏库
+              <span className="kb-pub-n">{favKbs.length}</span>
+            </p>
+            <div className="flex flex-col">
+              {favKbs.map((k) => {
+                const bound = boundKb === k.kb_id;
+                return (
+                  <div key={k.kb_id} className={`kb-row group ${bound ? "bound" : ""}`}>
+                    <button
+                      type="button"
+                      title={bound ? "取消绑定" : "绑定到当前对话"}
+                      aria-label={
+                        bound
+                          ? `取消绑定收藏库：${k.name}`
+                          : `绑定收藏库到当前对话：${k.name}`
+                      }
+                      aria-pressed={bound}
+                      onClick={() => onBind(bound ? null : k.kb_id)}
+                      className={`check ${bound ? "on" : ""}`}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M20 6L9 17l-5-5" />
+                      </svg>
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="kb-name">{k.name || k.kb_id}</div>
+                      <div className="kb-meta">
+                        {/* 来源与作者：官方库由后端拼成「官方课程库」，同学的是「某某 的库」 */}
+                        <span className="kb-src">来源{k.source}</span>
+                        <span className="tag">{k.chunks} 片段</span>
+                        {k.at > 0 && <span className="tag">{fmtWhen(k.at)}</span>}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="kb-fav on"
+                      aria-pressed
+                      title="取消收藏"
+                      aria-label={`取消收藏：${k.name}`}
+                      onClick={() => onToggleFavorite?.(k.kb_id, false)}
+                    >
+                      <CornIcon name="star" className="h-3.5 w-3.5" />
+                      {(k.favs ?? 0) > 0 && <span className="lib-fav-n">{k.favs}</span>}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 全站公开库：别人的库，只读检索源。没有文件清单、没有删除，
+            与上面的私有库分组并列而不是混在一起——归属不同，能做的事也不同。
+
+            ★ 默认收起（2026-11-13 用户要求）：站里已经有 9 门官方课程 + 同学分享，
+              全铺开会把右栏顶满，用户自己那几个库要滚半天才看得见。
+              收起后只留一行「共 N 个」，想挑就去广场；挑中了才会进"我的收藏库"。 */}
+        {publicKbs && publicKbs.length > 0 && (
+          <div className="mt-3">
+            <button
+              type="button"
+              className="kb-pub-head kb-pub-toggle"
+              aria-expanded={pubOpen}
+              onClick={() => setPubOpen((v) => !v)}
+            >
+              全站公开库
+              <span className="kb-pub-n">{publicKbs.length}</span>
+              <CornIcon name="arrow" className="kb-pub-chev" />
+            </button>
+            {pubOpen && (
+              <>
+                <div className="flex flex-col">
+                  {publicKbs.map((k) => {
+                    const bound = boundKb === k.kb_id;
+                    return (
+                      <div key={k.kb_id} className={`kb-row group ${bound ? "bound" : ""}`}>
+                        <button
+                          type="button"
+                          title={bound ? "取消绑定" : "绑定到当前对话"}
+                          aria-label={
+                            bound
+                              ? `取消绑定公开知识库：${k.name || k.kb_id}`
+                              : `绑定公开知识库到当前对话：${k.name || k.kb_id}`
+                          }
+                          aria-pressed={bound}
+                          onClick={() => onBind(bound ? null : k.kb_id)}
+                          className={`check ${bound ? "on" : ""}`}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M20 6L9 17l-5-5" />
+                          </svg>
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <div className="kb-name">{k.name || k.kb_id}</div>
+                          <div className="kb-meta">
+                            <span className="tag">{k.chunks} 片段</span>
+                            <span className="tag pub">公开</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className={"kb-fav" + (k.favorited ? " on" : "")}
+                          aria-pressed={!!k.favorited}
+                          title={k.favorited ? "取消收藏" : "收藏，之后在「我的收藏库」里找得到"}
+                          aria-label={`${k.favorited ? "取消收藏" : "收藏"}：${k.name || k.kb_id}`}
+                          onClick={() => onToggleFavorite?.(k.kb_id, !k.favorited)}
+                        >
+                          <CornIcon name="star" className="h-3.5 w-3.5" />
+                          {(k.favs ?? 0) > 0 && <span className="lib-fav-n">{k.favs}</span>}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="mt-1.5 px-1 text-fs-xs text-faint">
+                  别人的公开库：能挂进对话检索，但看不到文件清单，也不能修改。
+                </p>
+              </>
+            )}
           </div>
         )}
       </div>

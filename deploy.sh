@@ -37,6 +37,43 @@ ok()   { printf '  %s[OK]%s %s\n' "$GREEN" "$NC" "$*"; }
 warn() { printf '  %s[!]%s %s\n' "$YELLOW" "$NC" "$*"; }
 die()  { printf '\n%s[中止]%s %s\n\n' "$RED" "$NC" "$*"; exit 1; }
 
+# ------------------------------------------------------------
+# 维护模式开关（2026-12-01）
+#   标记文件放在 data/ 下、不进 git：部署期间前端正在 build，此时把
+#   站点切成"维护中"，用户看到的是明确提示，不是卡在启动页。
+#   ★ 只在本次 deploy 自己开启时才由 trap 关闭：如果管理员手动开着维护
+#     跑了一次部署，部署完不能擅自把人家的维护状态关掉。
+# ------------------------------------------------------------
+MAINTENANCE_SET_BY_DEPLOY=0
+maintenance_flag() {
+  if [ -n "${MAINTENANCE_FLAG:-}" ]; then printf '%s' "$MAINTENANCE_FLAG"; else printf '%s' "$ROOT/data/maintenance.flag"; fi
+}
+do_maintenance() {
+  local flag action="${1:-status}"
+  flag="$(maintenance_flag)"
+  case "$action" in
+    on)
+      mkdir -p "$(dirname "$flag")" || return 1
+      printf '%s' "${MAINTENANCE_MESSAGE:-系统正在维护中，我们正在更新服务，请稍后再试。}" > "$flag"
+      ok "维护模式已开启（$flag）" ;;
+    off)
+      rm -f "$flag"
+      ok "维护模式已关闭" ;;
+    status)
+      if [ -f "$flag" ]; then printf '  维护中：是（%s）\n' "$flag"; else printf '  维护中：否\n'; fi ;;
+    *)
+      printf '%s[用法]%s bash deploy.sh maintenance on|off|status\n' "$RED" "$NC"; return 1 ;;
+  esac
+}
+cleanup_maintenance() {
+  if [ "$MAINTENANCE_SET_BY_DEPLOY" = "1" ]; then
+    MAINTENANCE_SET_BY_DEPLOY=0
+    do_maintenance off
+  fi
+}
+# 异常退出（含 die / Ctrl+C）也要清掉维护标记，否则站点会永久停在维护页
+trap cleanup_maintenance EXIT INT TERM
+
 if [ "$(id -u)" = "0" ]; then SUDO=""; else SUDO="sudo"; fi
 
 # 后端 worker 数自动探测。
@@ -121,9 +158,10 @@ case "${1:-deploy}" in
   status)  do_status; exit 0 ;;
   logs)    do_logs;   exit 0 ;;
   restart) do_stop; bash "$0" start; exit 0 ;;
+  maintenance) do_maintenance "${2:-status}"; exit 0 ;;
   env)     : ;;                       # 继续往下走到 .env 环节
   start)   SKIP_BUILD=1 ;;
-  deploy)  SKIP_BUILD=0 ;;
+  deploy)  SKIP_BUILD=0; MAINTENANCE_AUTO=1 ;;
   *)       die "未知参数：$1（可用：deploy|start|stop|restart|status|logs|env）" ;;
 esac
 
@@ -327,7 +365,12 @@ ok "后端依赖安装完成"
 if [ "${SKIP_BUILD:-0}" = "1" ] && [ -d frontend/.next ]; then
   log "6. 跳过前端构建（start 模式且已有 .next）"
 else
-  log "6. 前端依赖与构建（2G 内存约 3~8 分钟，请耐心等）"
+  # 构建前切到维护态：这一步在用户还看得见旧页面时就生效，
+# 所以旧前端里的维护弹窗会立刻出现（首次上线这版除外）。
+if [ "${MAINTENANCE_AUTO:-0}" = "1" ]; then
+  do_maintenance on && MAINTENANCE_SET_BY_DEPLOY=1
+fi
+log "6. 前端依赖与构建（2G 内存约 3~8 分钟，请耐心等）"
   cd frontend
   if [ -f package-lock.json ]; then
     npm ci --no-audit --no-fund || npm install --no-audit --no-fund || die "前端依赖安装失败"

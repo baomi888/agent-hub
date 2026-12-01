@@ -24,10 +24,8 @@ from core.agent_prompts import AGENT_SYSTEM_PROMPT
 from core.llm import get_llm
 from kb.rag_core import CAPABILITY_NOTE
 
-# 系统提示词文本已挪到 core/agent_prompts.py：builder 会 import LangChain，而
-# core/prompt_security.py 的泄露指纹库与离线攻击评估只需要文本，不能被一起拖进
-# LangChain。这里保留同名别名，老代码 `from agent.builder import SYSTEM_PROMPT`
-# 与 prompt_store 的 path="agent" 基线都不受影响。
+# 文本本身在 core/agent_prompts.py —— 让 core/prompt_security.py 能在
+# 不 import LangChain 的前提下读到它，用于构建泄露指纹库。
 SYSTEM_PROMPT = AGENT_SYSTEM_PROMPT
 
 

@@ -102,6 +102,28 @@ def job_defs() -> dict[str, dict]:
             "cron": "0 4 * * *",
             "description": "补生成过去 7 天内 failed / empty 的总结",
         },
+        # 每日提醒（**每人自己设时刻**，默认 20:00，见 core/reminder_store.py）。
+        #
+        # 从「每天 20:00 跑一次」改成「每 15 分钟一跳」：现在时间是个人的，
+        # 没有哪一次 tick 能代表所有人。每次 tick 只发给「自己的点已经到了、
+        # 今天还没发过」的人（过滤逻辑在 service/push.py#due_subjects）。
+        # 空跑的代价是查两次 SQLite，比「为每个人排一个 cron」便宜得多。
+        # ★ 步长 15 分钟必须与 reminder_store.MINUTE_STEPS 一致，
+        #   否则用户设了 :07 之类就永远等不到匹配。
+        "push.daily": {
+            "cron": "*/15 * * * *",
+            "description": "每日提醒：到自己的点了、且今天还有事没做完才推（没内容不发）",
+        },
+        # 提醒中心（2026-11-09）。每分钟一跳：提醒现在可以是任意一分钟
+        # （`at` 支持 1–59 分钟），15 分钟的 tick 做不到「课前 10 分钟」。
+        #
+        # 与 push.daily 的关系：push.daily 的业务侧已经从 due 阶段直接返回空
+        # （service/push.py#due_subjects），留在这里不删是为了老库里的 job_runs
+        # 还能查、也为了能一条 SQL 把开关拨回去。两者的内容口径完全一致。
+        "reminder.tick": {
+            "cron": "* * * * *",
+            "description": "提醒中心：每分钟扫描到点的提醒（四道闸 + 同刻合并）",
+        },
         "housekeeping": {
             "cron": "15 4 * * *",
             "description": "清理过期运行记录（>90 天）与历史上传件",
@@ -116,6 +138,22 @@ def job_defs() -> dict[str, dict]:
         "prompt.evolve": {
             "cron": os.getenv("PROMPT_EVOLVE_CRON", "20 */6 * * *"),
             "description": "Prompt 自进化一轮（采集→变异→评估→择优，产出 shadow 候选）",
+        },
+        # 对话沉淀（板块 D）：事件驱动 —— 压缩成功后 enqueue 写一行 pending，
+        # 这里每分钟 tick 一次，`run_pending()` 顺手把它排空（同 tick 里跑，
+        # 不额外开线程）。所以 cron 的密度决定"沉淀最晚多久落地"，取 1 分钟。
+        # 这个 job 自己没有 due_subjects / run_job，_run_job 对它是空转（无副作用）。
+        "sediment.dialogue": {
+            "cron": "* * * * *",
+            "description": "对话沉淀（事件驱动，每分钟排空待办）",
+        },
+        # 资料库上传异步建库（2026-11-18，P2）。上传请求落盘即返回 job_id，
+        # 这里每分钟 tick 一次，run_pending() 顺手把 pending 排空；建库本身
+        # （合批 embedding + 去重 + 后台补抽主题）在 service/kb_upload.py。
+        # 与 sediment 一样是事件驱动，本 job 自己的 run_job 空转。
+        "kb.upload": {
+            "cron": "* * * * *",
+            "description": "资料库上传异步建库（事件驱动，每分钟排空待办）",
         },
     }
 
@@ -237,6 +275,17 @@ def ensure_tables(seed: bool = True) -> None:
                     "INSERT INTO schedule_jobs (job_key, cron, tz, enabled, description) "
                     "VALUES (?, ?, ?, 1, ?) ON CONFLICT(job_key) DO NOTHING",
                     [(k, v["cron"], TZ_NAME, v["description"]) for k, v in JOB_DEFS.items()],
+                )
+                # ★ push.daily 的 cron 改过一次：从「每天固定 20:00 一次」
+                #   变成「每 15 分钟一跳、按人匹配」。上面那句是 DO NOTHING，
+                #   老库里的旧 cron 会原样留着 —— 那样提醒永远只在北京时间 20:00 扫一次，
+                #   用户把时间改成 7:30 就再也不会响，而且看不出任何异常。
+                #   这里只改「明显还是固定时刻」的行（不以 */ 开头），运维手工改成
+                #   别的周期则不动，保留"周期改表不改代码"的约定。
+                conn.execute(
+                    "UPDATE schedule_jobs SET cron=? "
+                    "WHERE job_key='push.daily' AND cron NOT LIKE '*/%'",
+                    ("*/15 * * * *",),
                 )
         _READY.add(path)
 

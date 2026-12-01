@@ -25,6 +25,7 @@
 // ⚠️ 当前状态：**组件已写好但尚未挂载**（page.tsx 还没处理 `kb_proposal` 事件）。
 //    等后端 SSE 事件上线，在 done 之前的 case 里渲染它即可，组件本身不用改。
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { api } from "@/lib/api";
 import type { ApiStatusError } from "@/lib/api";
 import type { KbProposal, KbProposalConfirmResult } from "@/lib/types";
@@ -174,7 +175,11 @@ export default function KbProposalCard({
           已存进「{kbName}」
         </p>
         <p className="kbp-meta">
-          {imported > 0 ? `入库 ${imported} 条` : "建库完成，但这轮没抓到可入库的内容"}
+          {imported > 0
+            ? `入库 ${imported} 条`
+            : r.duplicate
+              ? "这轮内容之前已经存过，没有重复写入"
+              : "建库完成，但这轮没抓到可入库的内容"}
           {r.chunks ? ` · ${r.chunks} 个片段` : ""}
           {r.bound ? " · 已绑到当前会话，下次提问会自动用它" : " · 还没绑到当前会话"}
         </p>
@@ -184,9 +189,10 @@ export default function KbProposalCard({
           </p>
         )}
         <p className="kbp-links">
-          <a href="/knowledge" className="kbp-link">
+          {/* 用 Link 不用 <a>：知识库是站内页，<a> 会触发整页刷新 */}
+          <Link href="/knowledge" className="kbp-link">
             去资料库看看
-          </a>
+          </Link>
         </p>
       </div>
     );

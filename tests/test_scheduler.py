@@ -20,8 +20,14 @@ import sqlite3
 import sys
 import tempfile
 import unittest
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+
+# 线上是 Python 3.10，没有 `datetime.UTC`（3.11 才加）。这个测试文件曾经写
+# `from datetime import UTC`，在本机 3.12 上全绿，一上服务器整个 tests/ 目录
+# **收集就失败** —— 后面几百条一条都跑不到，而报错只是 `ImportError`。
+# 这不是测试的细节问题，正是线上禁 `datetime.UTC` 那条硬规矩本身。
+UTC = timezone.utc
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -47,6 +53,18 @@ EXPECTED_CRONS = {
     "profile.aggregate": "30 2 * * *",
     # Prompt 自进化（GEPA · issue #12）：默认每日 4 次，只产出 shadow 候选
     "prompt.evolve": "20 */6 * * *",
+    # 对话沉淀（板块 D）：事件驱动，每分钟 tick 排空 enqueue 写下的待办
+    "sediment.dialogue": "* * * * *",
+    # 资料库上传异步建库（2026-11-18 P2）：同为事件驱动，每分钟排空 pending
+    "kb.upload": "* * * * *",
+    # 每日提醒：时刻是**每个人自己设**的，所以不能是"每天 20:00 一次"，
+    # 必须每 15 分钟一跳、由 service/push.py#due_subjects 判断"这一跳轮到谁"。
+    # 改动这条 cron 前先看 core/reminder_store.py 的 MINUTE_STEPS（两处必须一致）。
+    # ★ 2026-11-09：它的定时路径已交给 reminder.tick（下面那条），due 阶段返回空。
+    #   这里仍留一行，是因为规格要求「不删 job 定义」且老库的 job_runs 还要能查。
+    "push.daily": "*/15 * * * *",
+    # 提醒中心：每分钟一跳。15 分钟做不到「课前 10 分钟」，也做不到 22:03。
+    "reminder.tick": "* * * * *",
 }
 
 SHANGHAI = ZoneInfo("Asia/Shanghai")
@@ -421,7 +439,8 @@ class TestScheduleApi(unittest.TestCase):
 
     @staticmethod
     def _register(client, name):
-        r = client.post("/api/auth/register/", json={"username": name, "password": "secret123"})
+        from registration_support import register_verified
+        r = register_verified(client, name, "secret123")
         assert r.status_code == 200, r.text
         return r.json()
 

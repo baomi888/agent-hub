@@ -23,7 +23,7 @@ import uuid
 
 from core import config
 from core import session as _session
-from core.auth import hash_password, verify_password
+from core.auth import has_usable_password, hash_password, verify_password
 from core.session import _get_conn
 
 # 用户名规则：字母/数字/下划线/点/连字符/中日韩文字，3~32 位
@@ -84,6 +84,7 @@ def _public(row) -> dict:
         # 空串 = 没设过，前端回落到 username / 首字母头像
         "nickname": row.get("nickname") or "",
         "avatar": row.get("avatar") or "",
+        "has_password": has_usable_password(row.get("password_hash") or ""),
         "created_at": row["created_at"],
         "last_login_at": row["last_login_at"],
         # 只给"还能改几次"这个结果，不给原始计数：用户需要知道还剩多少，
@@ -192,10 +193,24 @@ def _ensure_tables(force: bool = False) -> None:
                 password_hash TEXT NOT NULL,
                 created_at    INTEGER NOT NULL,
                 last_login_at INTEGER,
-                status        INTEGER NOT NULL DEFAULT 1
+                status        INTEGER NOT NULL DEFAULT 1,
+                -- 1 = 内部/测试账号（开发者自测、脚本注册、演示号）。
+                -- 看板的「真实用户」视图靠它把自测数据剔出去，
+                -- 详见 core/dashboard.real_user_view 与 tools/mark_internal_users.py。
+                is_internal   INTEGER NOT NULL DEFAULT 0
             );
             -- NOCASE 让 ASCII 大小写视为同一个用户（Abc 和 abc 不能各注册一份）
             CREATE UNIQUE INDEX IF NOT EXISTS idx_users_name ON users(username COLLATE NOCASE);
+
+            -- 删号墓碑：见 core/session.py 同名表的注释。
+            -- 这里再建一次，是因为测试会把库换到临时目录、只跑 account._ensure_tables；
+            -- 不建的话 is_deleted() 会撞 `no such table`。
+            CREATE TABLE IF NOT EXISTS deleted_users (
+                uid        TEXT PRIMARY KEY,
+                username   TEXT NOT NULL DEFAULT '',
+                deleted_at INTEGER NOT NULL,
+                reason     TEXT NOT NULL DEFAULT ''
+            );
         """)
     _ensure_columns()
     # 建完才记路径：中途炸了下次还会重试，不会留下"以为建过"的假象
@@ -246,6 +261,15 @@ def _ensure_columns() -> None:
             conn.execute(
                 "ALTER TABLE users ADD COLUMN token_valid_after INTEGER NOT NULL DEFAULT 0"
             )
+        if "is_internal" not in cols:
+            # 内部/测试账号标记（2026-11-15）。默认 0，存量账号一律按真实用户算 ——
+            # **这个默认值是刻意的**：宁可先把自测数据混在真实数据里（看板会显示
+            # 「内部账号 0 个」，一眼看得出没标），也不能反过来把真实用户默认打成
+            # 内部账号，那会让「真实用户数」凭空变小、且没人会去核对。
+            # 回填走 tools/mark_internal_users.py（默认 dry-run，需人工确认才写）。
+            conn.execute(
+                "ALTER TABLE users ADD COLUMN is_internal INTEGER NOT NULL DEFAULT 0"
+            )
 
 
 _ensure_tables()
@@ -272,6 +296,25 @@ def get_user(uid: str) -> dict | None:
         return dict(row) if row else None
 
 
+def get_users(uids: list[str]) -> dict[str, dict]:
+    """批量取用户，返回 `{uid: user}`。
+
+    为什么需要：留言板一页 30 条，逐条 `get_user` 就是 30 次查询。
+    这里一条 `IN (...)` 就够了；查不到的人（注销、删号）直接不在返回里，
+    调用方按"没有这个人"处理，不用为它单独判空。
+    """
+    ids = [u for u in dict.fromkeys(uids or []) if u]
+    if not ids:
+        return {}
+    marks = ",".join("?" * len(ids))
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT " + _USER_COLS + " FROM users WHERE id IN (" + marks + ")",
+            ids,
+        ).fetchall()
+    return {r["id"]: dict(r) for r in rows}
+
+
 def get_user_by_username(name: str) -> dict | None:
     with _conn() as conn:
         row = conn.execute(
@@ -279,6 +322,53 @@ def get_user_by_username(name: str) -> dict | None:
             (normalize_name(name),),
         ).fetchone()
         return dict(row) if row else None
+
+
+def is_deleted(uid: str) -> bool:
+    """这个 uid 是不是被主动删掉的账号（墓碑表里有行）。
+
+    只在 `get_user()` 查不到人时才会被调用（正常用户的鉴权路径不付这次查询），
+    所以它必须便宜、且不能因为表缺失而抛异常 —— 老库没这张表时按"没删过"处理。
+    """
+    try:
+        with _conn() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM deleted_users WHERE uid = ? LIMIT 1", (uid,)
+            ).fetchone()
+            return row is not None
+    except sqlite3.OperationalError:
+        return False
+
+
+def delete_user(uid: str, reason: str = "") -> bool:
+    """删除账号，并让它的旧令牌立刻失效。
+
+    只删 users 行是**不够**的（这是 2026-11-13 线上实测出来的）：
+    `core/auth.current_user_id` 在库里查不到人时按「代数 0」放行，为的是兼容
+    测试里的临时 uid —— 结果是删掉的账号，浏览器里的旧 cookie 还能继续建会话、
+    写 usage，一晚上留下 7 个孤儿会话和 60 条孤儿 usage，看板上还显示成"活跃用户"。
+
+    所以这里同一事务写一条墓碑，由鉴权入口拦截。墓碑同时是审计记录：
+    看板要解释"注册用户为什么掉了"，查 deleted_users 比翻日志可靠。
+
+    返回 False 表示这个 uid 本来就不在 users 表里（重复删 / 拼错了 uid）。
+    """
+    with _conn() as conn:
+        row = conn.execute("SELECT username FROM users WHERE id = ?", (uid,)).fetchone()
+        if not row:
+            return False
+        conn.execute(
+            "INSERT OR REPLACE INTO deleted_users (uid, username, deleted_at, reason) "
+            "VALUES (?, ?, ?, ?)",
+            (uid, row["username"], int(time.time()), (reason or "")[:200]),
+        )
+        conn.execute("DELETE FROM users WHERE id = ?", (uid,))
+        # 删账号必须同时清关联与在途授权；解绑则只删除关联，不删除 users。
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        for table in ("external_identities", "external_auth_flows", "security_emails"):
+            if table in tables:
+                conn.execute(f"DELETE FROM {table} WHERE user_id=?", (uid,))
+    return True
 
 
 def create_user(username: str, password: str) -> dict:
@@ -369,6 +459,10 @@ def login(username: str, password: str) -> tuple[dict | None, str]:
     if lock_until > now:
         return None, LOGIN_LOCKED
 
+    if not has_usable_password(row["password_hash"]):
+        # 没有可验证的密码；错误尝试不能把仅微信登录的账号撞进密码锁定。
+        return None, LOGIN_BAD_PASSWORD
+
     if not verify_password(password, row["password_hash"]):
         _record_login_failure(row["id"])
         return None, LOGIN_BAD_PASSWORD
@@ -401,6 +495,76 @@ def set_status(uid: str, status: int) -> bool:
 def touch_login(uid: str) -> None:
     with _conn() as conn:
         conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (int(time.time()), uid))
+
+
+# ==================== 内部 / 测试账号标记（2026-11-15）====================
+#
+# 为什么需要这一列：看板原来只有「全量」一个口径，而全量里混着大量自测数据 ——
+# 脚本注册的 probe/demo/shot 账号、开发者自己的演示号。线上 171 个账号里能认出
+# 十几个是自测号，本地库更极端（336 个里只有几个像真人）。于是「注册用户 336」
+# 和「API 调用 5 万次」这两个数字对产品的判断毫无帮助，也没法回答
+# 「真实用户到底用不用」。这一列就是把「谁是自己人」变成可查的事实，而不是靠
+# 用户名猜 —— 猜错了没人会发现，而且下次换个命名风格就失效。
+#
+# 判定优先级（与 core/dashboard.real_user_view 保持一致）：
+#   1. ADMIN_UIDS / ADMIN_USERNAMES 里的账号 —— **永远算内部**，不需要标记。
+#      理由：管理员的调用本来就包含看板刷新、审核、批量运维，天然不是用户行为。
+#   2. 本列 is_internal = 1 —— 人工标记（看板上的按钮，或回填工具）。
+#   3. 其余 = 真实用户。
+#
+# 注意：这一列**不参与鉴权、不参与配额**，纯粹是统计口径。删掉它最坏的结果是
+# 看板数字变回混着自测数据，不会影响任何人的登录。
+
+
+def set_internal(uid: str, internal: bool) -> bool:
+    """标记 / 取消标记内部账号，返回是否真的改到了行。
+
+    返回 False = 这个 uid 不存在（调用方按 404 处理，不要静默当成功 ——
+    否则前端点了「标为内部」看着按钮变灰，刷新后又回来，没人知道是 uid 错了）。
+    """
+    with _conn() as conn:
+        cur = conn.execute(
+            "UPDATE users SET is_internal = ? WHERE id = ?",
+            (1 if internal else 0, uid),
+        )
+        return bool(cur.rowcount)
+
+
+def internal_ids() -> set[str]:
+    """被标记为内部账号的 uid 集合（不含管理员名单，那一层由调用方另算）。"""
+    with _conn() as conn:
+        return {r[0] for r in conn.execute("SELECT id FROM users WHERE is_internal = 1")}
+
+
+def list_users(
+    q: str = "", internal: str = "all", limit: int = 50, offset: int = 0
+) -> tuple[list[dict], int]:
+    """管理员用的账号列表（按注册时间倒序）。
+
+    `internal` 三态：`all` / `0` / `1`。用字符串而不是 bool，是因为
+    "不过滤"和"筛非内部"是两个不同语义，bool 表达不了第三个状态。
+    `q` 按用户名 / 昵称模糊匹配，转义 `%` 与 `_` —— 管理员搜 `_` 时不该匹配全部。
+    """
+    where = []
+    args: list[object] = []
+    if q:
+        like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        where.append("(username LIKE ? ESCAPE '\\' OR nickname LIKE ? ESCAPE '\\')")
+        args.extend([like, like])
+    if internal in ("0", "1"):
+        where.append("is_internal = ?")
+        args.append(int(internal))
+    clause = ("WHERE " + " AND ".join(where)) if where else ""
+    limit = max(1, min(200, int(limit)))
+    offset = max(0, int(offset))
+    with _conn() as conn:
+        total = conn.execute(f"SELECT COUNT(*) FROM users {clause}", args).fetchone()[0]
+        rows = conn.execute(
+            "SELECT id, username, nickname, created_at, last_login_at, status, is_internal "
+            f"FROM users {clause} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+            (*args, limit, offset),
+        ).fetchall()
+    return [dict(r) for r in rows], int(total)
 
 
 # ==================== 账号自助：昵称 / 头像 / 密码 / 登录名 ====================
@@ -534,6 +698,8 @@ def change_password(uid: str, old_password: str, new_password: str) -> str | Non
     row = get_user(uid)
     if not row:
         return "账号不存在"
+    if not has_usable_password(row["password_hash"]):
+        return "尚未设置密码，请先绑定安全邮箱，再通过邮箱验证设置密码"
     if int(row.get("lock_until") or 0) > int(time.time()):
         return "账号已被锁定，请稍后再试"
     if not verify_password(old_password, row["password_hash"]):

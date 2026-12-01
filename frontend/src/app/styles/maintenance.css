@@ -1,0 +1,115 @@
+/* ============ 系统维护中 · 全屏强制窗 ============
+   组件：components/maintenance/MaintenanceModal.tsx
+
+   整页纸而不是卡+遮罩：维护期间一律不准操作，露一层看得见点不动的背景
+   只会让人反复去点。z-index 120 高于公告 110 / toast 100 / 账号 97，
+   否则维护窗会被没关掉的公告压在下面，用户看到的是旧公告而不是维护提示。
+
+   ★ 顶部让位用 --app-safe-top：iPad 主屏 PWA 的玻璃条会盖住贴顶的内容，
+     这是刚修过的一轮事故（见 tokens.css / 12-01 工作日志）。 */
+
+.maint-page {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-canvas);
+  overscroll-behavior: contain;
+  /* 顶部按安全区让位；底部同样让出 home 指示条 */
+  padding: calc(32px + var(--app-safe-top)) 24px
+    calc(32px + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+  animation: maintIn 0.24s ease;
+}
+
+@keyframes maintIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.maint-body {
+  width: min(100%, 420px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.maint-mark {
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  border-radius: 24px;
+  background: var(--bg-soft, #f7efdc);
+  border: 1px solid var(--line, #e8dcc0);
+}
+
+.maint-corn {
+  width: 42px;
+  height: 42px;
+  color: var(--accent-ink);
+}
+
+.maint-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(30px, 6vw, 38px);
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--text-1);
+  letter-spacing: 0.02em;
+}
+
+.maint-desc {
+  margin: 0;
+  max-width: 34em;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--text-2);
+}
+
+.maint-progress {
+  width: 100%;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line, #e8dcc0);
+}
+
+.maint-progress-bar {
+  display: block;
+  width: 36%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent, #c8892a);
+  animation: maintSweep 1.6s ease-in-out infinite;
+}
+
+@keyframes maintSweep {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.maint-foot {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-3, var(--text-2));
+}
+
+/* 深色主题：只依赖令牌，不写死颜色（项目硬约束 14） */
+:root.dark .maint-mark {
+  background: var(--bg-soft);
+  border-color: var(--line);
+}

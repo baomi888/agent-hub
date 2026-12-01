@@ -19,7 +19,7 @@
   flex: none;
   padding: 0;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: none;
   line-height: 0;
   cursor: pointer;
@@ -40,7 +40,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: rgba(46, 36, 22, 0.48);
   color: #fffdf6;
   font-size: 11px;
@@ -209,6 +209,11 @@
     opacity: 1;
     transform: none;
   }
+}
+/* 字段多的表单弹窗（每日委托）：720px 才放得下两列字段，账号类短表单仍用 460。
+   窄屏由 width 的 min(...,100%) 自动收满，不需要另外写媒体查询。 */
+.acct-dlg--wide {
+  width: min(720px, 100%);
 }
 
 .acct-dlg-head {
@@ -511,6 +516,16 @@
   line-height: 1.5;
 }
 
+/* 新密码的实时反馈：间距交给 .acct-field 的 gap，别再叠一层 margin-top */
+.acct-pw-hint {
+  margin: 0;
+}
+
+/* 弱口令那句是「换了会更安全」的警示，不是错误（不挡提交），用 warning 不用 red */
+.acct-pw-hint.is-weak {
+  color: var(--warning-ink);
+}
+
 /* 当前登录名：改名弹窗里常驻显示，防止改完忘了自己原来叫什么 */
 .acct-now {
   display: flex;
@@ -540,7 +555,7 @@
   flex: none;
   width: 8px;
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--accent);
 }
 /* 新登录名用大字摆出来：这是整个流程里唯一一次"让用户记住"的机会 */
@@ -597,5 +612,122 @@
   .acct-mask,
   .acct-dlg {
     animation: none;
+  }
+}
+
+/* ---------- 账号 ID 常驻行（设置页账号卡底部，2026-11-18 改为直接显示）----------
+   原来这里是折叠的「关于」，要点一下才看得到 ID。用户要求直接摊开：
+   去掉 summary 与三角箭头，只留这一行本身。跨行规则照旧 —— 它仍是卡片底部的
+   独立整行，桌面 flex 要 flex-basis 100%、窄屏 grid 由 console.css 补 1/-1。 */
+.acct-about {
+  /* 卡片最底部、横跨整行。桌面 .acct-card 是 flex 行（要 flex-basis 100% 才会换到下一行），
+     窄屏是 grid（由 console.css 的 ≤900 段补 grid-column: 1 / -1）。
+     ★ 两处都要写：只写一边，另一档布局就会把它挤进名字列，把名字压成一个字宽 */
+  flex: 1 1 100%;
+  min-width: 0;
+  margin-top: var(--space-10);
+  padding-top: var(--space-10);
+  border-top: 1px dashed var(--line);
+  font-size: var(--fs-sm);
+}
+.acct-about .meta {
+  /* 32 位 hex 在 390 宽下会顶到边：允许在任意字符处折行 */
+  word-break: break-all;
+}
+
+/* ============ 建议绑邮箱的轻提示（2026-11-30） ============
+ *
+ * 注册时的邮箱由必填改选填之后，会有人先不绑；这批人忘了密码就找不回来。
+ * 这里在注册完成后提醒一次，关掉就永久不再出现。
+ *
+ * 分寸：
+ *   · 不用遮罩、不拦操作 —— 它只是角落一张卡，不是"必须处理"的弹窗
+ *   · 手机端贴在底栏上方，别压住底部导航
+ *   · 视觉跟站内一致：暖米底、墨字、金线点缀，不用大圆角不用阴影堆
+ */
+.bindhint {
+  position: fixed;
+  right: var(--space-20);
+  bottom: calc(var(--space-20) + env(safe-area-inset-bottom, 0px));
+  z-index: 90; /* 低于反馈(96)/引导(95)/公告(110)，不抢它们的位 */
+  display: flex;
+  gap: var(--space-12);
+  align-items: flex-start;
+  width: min(360px, calc(100vw - var(--space-32)));
+  padding: var(--space-14) var(--space-16);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-ctl);
+  background: var(--card-bg);
+  box-shadow: 0 10px 28px -16px rgba(80, 60, 30, 0.5);
+  animation: bindhintIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes bindhintIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.bindhint-ico {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--accent-ink);
+}
+
+.bindhint-txt { min-width: 0; flex: 1; }
+
+.bindhint-t {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-md);
+  color: var(--ink);
+}
+
+.bindhint-d {
+  margin: var(--space-4) 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+
+.bindhint-act {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-6);
+  align-items: stretch;
+}
+
+.bindhint-go {
+  padding: var(--space-4) var(--space-10);
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: var(--fs-sm);
+  text-align: center;
+  white-space: nowrap;
+}
+.bindhint-go:hover { background: var(--accent); color: var(--on-accent); }
+
+.bindhint-x {
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bindhint-x:hover { color: var(--text-1); }
+
+/* 手机端：贴到底栏上方，别压住「对话/论坛/打卡/更多」那一排 */
+@media (max-width: 900px) {
+  .bindhint {
+    right: var(--space-12);
+    left: var(--space-12);
+    width: auto;
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + var(--space-12));
   }
 }

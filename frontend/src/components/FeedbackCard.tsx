@@ -25,12 +25,16 @@ const STATUS_CLASS: Record<string, string> = {
   closed: "",
 };
 
-function fmtTime(ts: number): string {
-  if (!ts) return "";
-  const d = new Date(ts * 1000);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
+/**
+ * 用户侧的状态说法。
+ *
+ * 「待处理」是**管理员**的词（我还没处理它），对提意见的人是反的 ——
+ * 他刚点完提交，最想知道的是"你们收到了吗"。所以这一个状态在用户侧
+ * 显示为「已收到」，其余照旧。字典仍随后端（不硬编码选项，只换措辞）。
+ */
+const USER_STATUS_TEXT: Record<string, string> = {
+  open: "已收到",
+};
 
 export default function FeedbackCard({
   page,
@@ -49,6 +53,10 @@ export default function FeedbackCard({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [mine, setMine] = useState<UserFeedbackItem[]>([]);
+  // ★ 2026-11-20：追问（在某条下面补一句）搬去 /my-feedback 了。
+  //   弹窗只负责"提交一条"，追问需要看到上下文（他回了什么、我补什么），
+  //   那是会话页该做的事。原来这里的 askFid / askText / asking / ask()
+  //   一并删掉 —— 留着不用会被 lint 拦，也会让下个人以为这里还能追问。
 
   const loadMine = useCallback(() => {
     // 取 5 条而不是 3 条：开发者回复可能落在稍早的那一条上，
@@ -60,6 +68,7 @@ export default function FeedbackCard({
         /* 拉不到历史不影响提交 */
       });
   }, []);
+
 
   useEffect(() => {
     // 字典拿不到就退回一个最小可用集合：至少不能让用户连按钮都看不到。
@@ -111,14 +120,14 @@ export default function FeedbackCard({
       });
       setContent("");
       setContact("");
-      setMsg({ kind: "ok", text: "已收到，谢谢你。处理进度和开发者回复会显示在下面。" });
+      setMsg({ kind: "ok", text: "已收到，谢谢你。处理进度和回复会出现在「我的反馈」里，也会在首页提醒你。" });
       loadMine();
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "提交失败，请稍后再试" });
     } finally {
       setBusy(false);
     }
-  }, [category, contact, content, loadMine, max, min, page]);
+  }, [category, contact, content, loadMine, min, page]);
 
   const options = (dict?.categories ?? []).map((c) => ({ value: c.value, label: c.label }));
 
@@ -175,6 +184,19 @@ export default function FeedbackCard({
           style={{ marginTop: 10, color: msg.kind === "err" ? "var(--red-ink)" : "var(--success-ink)" }}
         >
           {msg.text}
+          {/* 提交成功后立刻给一个"去看处理进度"的口子（2026-11-20）：
+              用户刚说完一件事，此刻正是他心里最想知道"有人管吗"的时候，
+              错过这一下，他下次想起来就是"这站不理我"。
+              用原生 <a> 而不是 next/link：这里可能出现在浮层里，
+              整页跳转比在浮层内导航更符合"我现在要离开去看另一页"的意图。 */}
+          {msg.kind === "ok" ? (
+            <>
+              {" "}
+              <a href="/my-feedback" className="fb-goto">
+                去看处理进度 →
+              </a>
+            </>
+          ) : null}
         </p>
       ) : null}
 
@@ -189,41 +211,35 @@ export default function FeedbackCard({
         </button>
       </div>
 
+      {/* 「我提过的」只留摘要 + 去会话中心看（2026-11-20 第三次改版）。
+          ★ 原来这里是一长串列表，每条带状态、回复链、补充框。
+            用户反馈"这三个地方各长一张脸"（主页弹窗 / 设置页 / 反馈中心），
+            同一个东西三种样子，观感是站不完整。
+            现在分工明确：**提交**在这个弹窗，**看对话**去 /my-feedback
+            （那边是左会话 + 右对话的微信形态，能看不同管理员的回复）。
+          ★ 弹窗里不做左右两栏：560 宽塞两栏会把每栏压到 250 以下，
+            中文断行到没法读。它的任务是"快速提一条"。 */}
       {mine.length > 0 ? (
         <>
           <div className="divide" />
-          <p className="sec-label" style={{ marginBottom: 6 }}>
-            我提过的
-          </p>
-          {mine.map((it) => (
-            <div key={it.id} style={{ padding: "5px 0" }}>
-              <div className="run" style={{ gridTemplateColumns: "1fr auto auto" }}>
-                <span
-                  style={{
-                    minWidth: 0,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {it.content}
-                </span>
-                <span className="meta">{fmtTime(it.created_at)}</span>
-                <span className={`ctag ${STATUS_CLASS[it.status] ?? ""}`}>{it.status_label}</span>
-              </div>
-              {/* 开发者回复：这是用户判断"我提的有没有人管"的唯一凭据，
-                  所以给它比"状态标签"更显眼的位置，而不是再塞进一行小字 */}
-              {it.reply ? (
-                <div className="fb-reply">
-                  <div className="fb-reply-head">
-                    开发者回复
-                    {it.replied_at ? ` · ${fmtTime(it.replied_at)}` : ""}
-                  </div>
-                  <div className="fb-reply-body">{it.reply}</div>
-                </div>
-              ) : null}
-            </div>
-          ))}
+          <div className="fb-mine-head">
+            <p className="sec-label" style={{ margin: 0 }}>
+              我提过的 · {mine.length} 条
+            </p>
+            <a href="/my-feedback" className="fb-mine-all">
+              打开我的反馈 →
+            </a>
+          </div>
+          {/* 只显示最近一条的摘要，让用户确认"我刚才那句在不在" */}
+          <div className="fb-mine-last">
+            <span className="fb-mine-text">{mine[0].content}</span>
+            <span className={`ctag ${STATUS_CLASS[mine[0].status] ?? ""}`}>
+              {USER_STATUS_TEXT[mine[0].status] ?? mine[0].status_label}
+            </span>
+          </div>
+          {mine.length > 1 ? (
+            <p className="meta fb-mine-more">另有 {mine.length - 1} 条，在「我的反馈」里</p>
+          ) : null}
         </>
       ) : null}
     </>
@@ -236,7 +252,6 @@ export default function FeedbackCard({
     <div className="card card-pad">
       <div className="card-head">
         <span className="card-title">告诉我们哪里不对</span>
-        <span className="meta">开发者会看到</span>
       </div>
       {inner}
     </div>
