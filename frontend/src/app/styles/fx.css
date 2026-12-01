@@ -133,7 +133,7 @@
 @media (max-width: 899px) {
   main.workbench-main {
     /* 与 base.css 同一套：只让安全区，不再留卡片外边距（第九批起纸贴边） */
-    margin: env(safe-area-inset-top, 0px) 0 0;
+    margin: var(--app-safe-top) 0 0;
     /* ★ 2026-11-16：首页恢复底部 tab，高度必须**减掉它**。
        不减的表现是底部空出一条 50px 的白边（比被压住还难看），
        这是 11-13 撤 tab 那轮踩过的同一个坑，方向反过来而已。
@@ -142,8 +142,8 @@
        ★ 高度写在 fx.css 而不是 base.css —— fx.css 加载在后，整条覆盖。
        ★ tests/test_console_nav.py 钉住「挂组件」与「扣高度」这一对，
          只改一处会直接变红。 */
-    height: calc(100vh - env(safe-area-inset-top, 0px) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
-    height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
+    height: calc(100vh - var(--app-safe-top) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
+    height: calc(100dvh - var(--app-safe-top) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
     border-radius: 0;
   }
 
@@ -160,8 +160,8 @@
      所以收起态单独重写：安全区只在 --tabbar-h 里出现一次。
      展开态（--tabbar-h = 50px，不含安全区）继续走上面的公式，语义不变。 */
   html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) main.workbench-main {
-    height: calc(100vh - env(safe-area-inset-top, 0px) - var(--tabbar-h));
-    height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--tabbar-h));
+    height: calc(100vh - var(--app-safe-top) - var(--tabbar-h));
+    height: calc(100dvh - var(--app-safe-top) - var(--tabbar-h));
   }
   .side-left {
     position: fixed;
@@ -225,8 +225,8 @@
    不渲染汉堡键 —— 抽屉永远打不开，比压住更糟。 */
 @media (min-width: 900px) and (max-width: 900px) {
   main.workbench-main {
-    height: calc(100vh - env(safe-area-inset-top, 0px) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
-    height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
+    height: calc(100vh - var(--app-safe-top) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
+    height: calc(100dvh - var(--app-safe-top) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
   }
 }
 

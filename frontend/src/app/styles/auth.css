@@ -30,7 +30,7 @@
      这是 CSS 的老坑）。不支持 safe 关键字的浏览器忽略整条，退回上面的 place-items。 */
   place-items: center;
   place-items: safe center;
-  padding: calc(var(--space-24) + env(safe-area-inset-top, 0px)) var(--space-16)
+  padding: calc(var(--space-24) + var(--app-safe-top)) var(--space-16)
     calc(var(--space-24) + env(safe-area-inset-bottom, 0px));
   /* 光从左上打过来：登录页没有别的景深线索，全靠这层渐变把卡片托起来 */
   background:

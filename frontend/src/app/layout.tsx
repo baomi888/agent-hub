@@ -100,9 +100,19 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="zh-CN" className="h-full antialiased" suppressHydrationWarning>
       <head>
+        {/* 首帧前必须落地的三件事：主题（避免白闪）、字号档、底栏形态，
+            以及 ★ 2026-12-01 新增的 iPad 主屏 PWA 标记（data-safe-top="ipad"）。
+
+            最后那一项是给 CSS 用的信号：iPad 没有刘海，WebKit 在那条线上
+            env(safe-area-inset-top) 恒为 0，但 iPadOS 26 的 PWA 把状态栏做成
+            一条**叠在 webview 之上**的玻璃，内容从 y=0 铺上去就被糊住顶端。
+            tokens.css 看到这个标记就把 --app-safe-top 兜到 24px。
+
+            为什么写在内联脚本里而不是 useEffect：补丁晚一帧，用户会看到
+            页面先往上顶一次再落下来 —— 装到主屏的启动画面之后那一下最刺眼。 */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var s=localStorage.getItem('theme');var f=new URLSearchParams(location.search).get('theme');var d=f?f==='dark':s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark');if(window.__zhisuiApp)document.documentElement.classList.add('in-app');var p={};try{p=JSON.parse(localStorage.getItem('baomi.prefs')||'{}')}catch(e){}if(p.fontScale)document.documentElement.setAttribute('data-fs',p.fontScale);var tb=localStorage.getItem('baomi.tabbar');document.documentElement.setAttribute('data-tabbar',tb==='fixed'?'fixed':'collapsed');}catch(e){}})();`,
+            __html: `(function(){try{var s=localStorage.getItem('theme');var f=new URLSearchParams(location.search).get('theme');var d=f?f==='dark':s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark');if(window.__zhisuiApp)document.documentElement.classList.add('in-app');var p={};try{p=JSON.parse(localStorage.getItem('baomi.prefs')||'{}')}catch(e){}if(p.fontScale)document.documentElement.setAttribute('data-fs',p.fontScale);var tb=localStorage.getItem('baomi.tabbar');document.documentElement.setAttribute('data-tabbar',tb==='fixed'?'fixed':'collapsed');var ua=navigator.userAgent||'';var ip=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);if(ip){var de=document.documentElement;de.setAttribute('data-ipad','1');var st=navigator.standalone===true;try{st=st||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: minimal-ui)').matches}catch(e2){}if(st||window.__zhisuiApp)de.setAttribute('data-safe-top','ipad')}}catch(e){}})();`,
           }}
         />
         {/* Safari 15 及更早只认这个传统标签：缺了它，从主屏打开会退化成带地址栏的 Safari 窗口。

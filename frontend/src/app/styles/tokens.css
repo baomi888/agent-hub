@@ -271,6 +271,41 @@
      欢迎页大标题按固定比例从它派生，保持标题/正文之比不变 */
   --msg-fs: 1rem; /* 16px @ 标准档 */
   --hero-fs: calc(var(--msg-fs) * 2.2667); /* ≈34px @ 标准 */
+
+  /* ---- 顶部安全区：全站唯一入口（2026-12-01 iPad PWA）----
+     让位高度只在这里算一次，22 处容器全部读 var(--app-safe-top)。
+     过去是每个文件各自写 env(safe-area-inset-top)，iPad 一坏就是 22 处一起坏，
+     而且改一处补一处根本补不齐 —— 用户看到的是"上边被虚化条糊住"。
+
+     iPad 为什么要单独补：iPad 没有刘海，WebKit 在这条线上
+     env(safe-area-inset-top) 恒为 0（iPadOS 26 也一样）；但 iPadOS 26 的
+     PWA 是"窗口化 + 玻璃标题条"的形态，那条玻璃**叠在 webview 之上**、
+     不参与布局，于是内容从 y=0 开始铺，顶端被玻璃糊成一片虚化。
+     桌面浏览器看不出、iPhone 也看不出（iPhone 有真值），只有 iPad 会中招。 */
+  --app-safe-top: env(safe-area-inset-top, 0px);
+}
+
+/* iPad 主屏 PWA：补一条状态栏高度。
+   24px 取 iPad 竖屏状态栏高度（横屏 20px，多留 4px 只是呼吸空间，不吃内容）。
+
+   ★ 用 max() 而不是加法：万一将来 WebKit 开始给 iPad 返回真值，
+     这里自然取大的那个，不会叠加成 48。
+
+   ★ 只在「已装到主屏 / 原生壳」时生效：iPad 的 Safari 里内容本来就排在
+     工具栏下方，再补 24px 会凭空多一条白边。
+
+   ★ 两条通道各判一次，谁先命中都算：
+     ① data-safe-top 由 layout.tsx 的 head 脚本打（判 UA + navigator.standalone，
+        原生壳靠 window.__zhisuiApp 兜住 —— 壳里没有 display-mode）；
+     ② 纯 CSS 的 display-mode 媒体查询（老 WebKit 上 navigator.standalone
+        偶尔读不到，而媒体查询由样式引擎判定，更硬）。 */
+html[data-safe-top="ipad"] {
+  --app-safe-top: max(env(safe-area-inset-top, 0px), 24px);
+}
+@media (display-mode: standalone) {
+  html[data-ipad="1"] {
+    --app-safe-top: max(env(safe-area-inset-top, 0px), 24px);
+  }
 }
 
 /* 字号档位 = **缩放根字号**，所有 rem 令牌随之整体走。

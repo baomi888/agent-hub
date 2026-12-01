@@ -33,7 +33,7 @@
      加在这里而不是 .lib-top-in：背景与 blur 一起铺到状态栏底下，
      视觉上是"顶栏延伸进状态栏"，不会露出一条同色空白。
      注意别和下面的 .lib-viewer-h 搞混 —— 那个是 PDF 预览器的头，不是这个顶栏。 */
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--app-safe-top);
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg-canvas) 88%, transparent);
   backdrop-filter: blur(10px);
@@ -1316,7 +1316,7 @@
   }
   /* 刘海 / Home 指示条：顶栏下让一点，正文底部别被手势区盖住 */
   .lib-viewer-h {
-    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    padding-top: calc(10px + var(--app-safe-top));
   }
   .lib-viewer-b {
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -1353,7 +1353,7 @@
   .lib-viewer-h {
     /* 这里必须重复带上 safe-area-top：本段写在 1024 段之后，
        只写 padding 简写会把上面那条 calc 覆盖成 10px，刘海屏上顶栏会顶到摄像头。 */
-    padding: calc(10px + env(safe-area-inset-top, 0px)) 8px 10px 14px;
+    padding: calc(10px + var(--app-safe-top)) 8px 10px 14px;
   }
 }
 
@@ -1762,7 +1762,7 @@
     max-height: 100dvh;
     border: 0;
     border-radius: 0;
-    padding: calc(12px + env(safe-area-inset-top, 0px)) 14px
+    padding: calc(12px + var(--app-safe-top)) 14px
       calc(12px + env(safe-area-inset-bottom, 0px));
   }
   .kb-board-send {

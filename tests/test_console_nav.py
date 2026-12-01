@@ -578,7 +578,7 @@ def test_chat_route_gets_the_dock_tabbar_from_the_shell():
         assert not re.search(r"-\s*16px", h), (
             f"首页高度还在减上下 8px 外边距（{h}）—— 纸已贴边，减了会空一条"
         )
-        assert "safe-area-inset-top" in h, (
+        assert "var(--app-safe-top)" in h, (
             f"首页高度没减顶部安全区（{h}）—— 刘海会把内容压住"
         )
 

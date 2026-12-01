@@ -19,7 +19,7 @@
     radial-gradient(120% 70% at 50% -10%, var(--canvas-light) 0%, transparent 55%),
     var(--bg);
   padding:
-    calc(var(--space-16) + env(safe-area-inset-top, 0px))
+    calc(var(--space-16) + var(--app-safe-top))
     var(--space-16)
     calc(var(--space-32) + env(safe-area-inset-bottom, 0px));
 }

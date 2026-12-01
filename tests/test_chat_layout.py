@@ -197,7 +197,7 @@ def test_app_edge_matches_card_margin():
     fx = _read(SRC / "app" / "styles" / "fx.css")
     chat = _read(CHAT_CSS)
 
-    flat = r"margin:\s*env\(safe-area-inset-top,\s*0px\)\s+0\s+0\s*;"
+    flat = r"margin:\s*var\(--app-safe-top\)\s+0\s+0\s*;"
     for name, css in (("base.css", base), ("fx.css 窄屏", fx)):
         m = re.search(
             r"main\.workbench-main\s*\{[^}]*?" + flat,
@@ -206,7 +206,7 @@ def test_app_edge_matches_card_margin():
         )
         assert m, (
             f"{name} 的 main.workbench-main 不是贴边形状（应为 "
-            "`margin: env(safe-area-inset-top, 0px) 0 0`）"
+            "`margin: var(--app-safe-top) 0 0`）"
         )
 
     root = chat.split("@media")[0]
@@ -230,7 +230,7 @@ def test_paper_reaches_viewport_edge():
     base = _read(SRC / "app" / "styles" / "base.css")
     css = _rule(base, "main.workbench-main")
     assert "border-radius: 0" in css, "贴边之后还留着圆角，四角会露出桌面底"
-    assert re.search(r"height:\s*calc\(100dvh - env\(safe-area-inset-top", css), (
+    assert re.search(r"height:\s*calc\(100dvh - var\(--app-safe-top\)", css), (
         "高度还在减 28px（旧的卡片上下边距），贴边后会把底部裁掉"
     )
     assert "28px" not in css, "旧边距的 28px 仍留在高度算式里"

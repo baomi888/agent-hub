@@ -91,9 +91,9 @@ main.workbench-main {
      顶部仍让出安全区 —— 那是物理遮挡（刘海 / 状态栏），不是装饰留白。
      ★ 上边距与高度必须成对：多算 1px 就会被 body 的 overflow:hidden 裁一条
      （这就是当初 h-screen + margin 那个 bug 的形状）。 */
-  margin: env(safe-area-inset-top, 0px) 0 0;
-  height: calc(100vh - env(safe-area-inset-top, 0px));
-  height: calc(100dvh - env(safe-area-inset-top, 0px));
+  margin: var(--app-safe-top) 0 0;
+  height: calc(100vh - var(--app-safe-top));
+  height: calc(100dvh - var(--app-safe-top));
   /* 贴边后没有"外面"，圆角会切出四个角露出桌面底 → 必须归零 */
   border-radius: 0;
   overflow: hidden;

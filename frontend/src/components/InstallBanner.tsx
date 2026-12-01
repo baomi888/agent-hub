@@ -197,7 +197,7 @@ function Banner({ onClose }: { onClose: () => void }) {
         left: 0,
         right: 0,
         zIndex: 90,
-        padding: "calc(8px + env(safe-area-inset-top, 0px)) 10px 0",
+        padding: "calc(8px + var(--app-safe-top)) 10px 0",
         pointerEvents: "none",
       }}
     >

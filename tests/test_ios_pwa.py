@@ -94,12 +94,13 @@ def test_every_fullscreen_shell_reserves_top_safe_area():
     for rel, selector, why in TOP_SAFE_CONTAINERS:
         css = _read(FE / rel)
         block = _block(css, selector)
-        if "safe-area-inset-top" not in block:
+        if "var(--app-safe-top)" not in block:
             missing.append(f"{rel} 的 {selector}（{why}）")
 
     assert not missing, (
-        "黑透状态栏下这些容器没有让出 env(safe-area-inset-top)，"
-        "iPhone 上会被刘海/状态栏压住：\n  " + "\n  ".join(missing)
+        "这些容器没有让出 --app-safe-top（顶部安全区唯一入口），"
+        "iPhone 上会被刘海/状态栏压住，iPad 主屏 PWA 上会被玻璃条糊住：\n  "
+        + "\n  ".join(missing)
     )
 
 
@@ -117,16 +118,107 @@ def test_workbench_margin_and_height_move_together():
     """
     for rel in ("src/app/styles/base.css", "src/app/styles/fx.css"):
         block = _block(_read(FE / rel), "main.workbench-main")
-        assert "safe-area-inset-top" in block, f"{rel} 的首页容器没有顶部安全区"
+        assert "var(--app-safe-top)" in block, f"{rel} 的首页容器没有顶部安全区"
         # margin 与 height 里都要出现，缺一边就会错位
         margin_line = next((ln for ln in block.splitlines() if "margin:" in ln), "")
         height_lines = [ln for ln in block.splitlines() if "height: calc(" in ln]
-        assert "safe-area-inset-top" in margin_line, f"{rel}: margin 没算安全区"
+        assert "var(--app-safe-top)" in margin_line, f"{rel}: margin 没算安全区"
         assert height_lines, f"{rel}: 找不到 height: calc(...)"
         for ln in height_lines:
-            assert "safe-area-inset-top" in ln, (
+            assert "var(--app-safe-top)" in ln, (
                 f"{rel}: height 没减安全区 —— {ln.strip()}"
             )
+
+
+# ---- ①.5 顶部安全区的唯一入口与 iPad 兜底（2026-12-01） ----
+#
+# 起因：用户 iPad 主屏 PWA 截图，页面顶端被状态栏那条玻璃糊住一截。
+# 根因不是漏了某一处 safe-area，而是**这条线上 env() 本身给的是 0**：
+# iPad 没有刘海，WebKit 不报顶部安全区；iPadOS 26 的 PWA 又把状态栏做成
+# 叠在 webview 之上的浮层。所以 iPhone 那套（读 env）在 iPad 上恒等于没写。
+#
+# 现在顶部让位只走一个变量 --app-safe-top，iPad 上由 tokens.css 兜到 24px。
+# 下面三条守的就是这个结构：默认值、iPad 覆盖、以及「不许有人绕开变量」。
+
+STYLES = FE / "src" / "app" / "styles"
+
+
+def test_app_safe_top_defaults_to_env():
+    """默认值必须还是 env()：iPhone 的 47/59px 是真值，不能被写死覆盖。"""
+    block = _block(_read(STYLES / "tokens.css"), ":root")
+    assert "--app-safe-top: env(safe-area-inset-top, 0px)" in block, (
+        "tokens.css 里 --app-safe-top 的默认值不是 env(safe-area-inset-top, 0px) —— "
+        "写死 px 的话 iPhone 上刘海高度会跟着一起错"
+    )
+
+
+def test_ipad_pwa_raises_safe_top_to_status_bar():
+    """iPad 主屏 PWA：兜一条状态栏高度，且用 max() 不与真值叠加。"""
+    css = _read(STYLES / "tokens.css")
+    block = _block(css, 'html[data-safe-top="ipad"]')
+    assert "max(" in block, (
+        "iPad 覆盖没有用 max() —— 将来 WebKit 开始给 iPad 报真值时，"
+        "加法会叠成两条状态栏那么高"
+    )
+    assert "env(safe-area-inset-top" in block, "iPad 覆盖里丢了 env() 兜底"
+    assert re.search(r"\b2[0-9]px\b", block), (
+        "iPad 覆盖里没有状态栏高度（20-29px 区间），看不出它到底补了多少"
+    )
+
+
+def test_layout_flags_ipad_standalone_before_first_paint():
+    """标记必须写在 head 的内联脚本里（晚一帧就会看到页面往下跳一次）。"""
+    src = _read(LAYOUT)
+    head_script = src.split("</head>")[0]
+    assert "maxTouchPoints" in head_script, (
+        "head 脚本没有 iPad 判据（iPadOS 13+ 的 UA 伪装成 Mac，只能靠触点数区分）"
+    )
+    assert "data-safe-top" in head_script, "head 脚本没有打 data-safe-top 标记"
+    assert "data-ipad" in head_script, (
+        "head 脚本没有打 data-ipad —— CSS 那条 display-mode 兜底通道拿不到它"
+    )
+    assert "standalone" in head_script, (
+        "没判 standalone —— iPad 的 Safari 里补 24px 会凭空多一条白边"
+    )
+
+
+def test_css_has_display_mode_fallback():
+    """JS 判据之外，CSS 自己也要能认出「装到主屏了」。
+
+    navigator.standalone 在部分 WebKit 版本上读不到（iPadOS 26 的窗口化 PWA
+    尤其可疑），而 display-mode 媒体查询由样式引擎判定，不依赖 JS 时序。
+    """
+    css = _read(STYLES / "tokens.css")
+    assert "@media (display-mode: standalone)" in css, (
+        "tokens.css 里没有 display-mode 兜底通道"
+    )
+    assert 'html[data-ipad="1"]' in css, (
+        "display-mode 那条通道没有绑 html[data-ipad]，等于对所有设备生效"
+    )
+
+
+def test_no_container_bypasses_shared_safe_top_variable():
+    """所有顶部让位都必须经过变量。
+
+    这条是防复发的闸门：以后谁再写一处裸 env(safe-area-inset-top)，
+    iPad 上那一页就会单独坏掉 —— 而单看那一行 CSS 完全正确，
+    只有真机才会露馅。允许的例外只有两个：
+      · tokens.css —— 变量的定义处
+      · diag.css   —— 诊断页要显示系统真值，读变量就看不出原始数据了
+    """
+    allowed = {"tokens.css", "diag.css"}
+    offenders = []
+    for p in sorted(STYLES.glob("*.css")):
+        if p.name in allowed:
+            continue
+        # 去注释再扫：注释里写 env(...) 说明历史不算违规
+        body = re.sub(r"/\*.*?\*/", "", _read(p), flags=re.S)
+        if "env(safe-area-inset-top" in body:
+            offenders.append(p.name)
+    assert not offenders, (
+        "这些样式表绕开了 --app-safe-top 直接写 env(safe-area-inset-top)，"
+        "iPad 主屏 PWA 上会漏掉兜底：" + "、".join(offenders)
+    )
 
 
 # ==================== ③ 启动屏 ====================
