@@ -844,15 +844,18 @@ export default function ForumPage() {
     <div className="tb-root" ref={rootRef}>
       <header className="tb-top">
         <div className="tb-top-in">
-          {/* 回工作台。
+          {/* 回对话。
               ★ 2026-11-15：桌面端「知穗论坛」这四个字本身就是可点的站名，
                 但它在手机端让位给搜索框（.tb-logo-t → sr-only），于是那一行
                 只剩一个 28px 的方块 —— 方块里画的是「待办清单」图标，
                 既不像按钮，也跟"主页"没有半点关系。用户截图问"这个是什么"。
-                所以手机端方块里换成左箭头，右边补三个字「工作台」：
-                比原来藏起来的四字标题更窄，却把动作说清楚了。
+                所以手机端方块里换成左箭头，右边补三个字。
+              ★ 2026-12-01（内测反馈②）：这三个字原来写「工作台」，可它去的就是
+                "/" —— 对话页；底部导航那一项又叫「对话」。两处名字对不上，用户
+                的原话就成了"打开论坛后没有返回对话的按键"：按钮一直在，只是不叫
+                这个名字。现在统一叫「对话」。
               title 是桌面端的悬停说明（站内其它图标按钮同样用原生 title）。 */}
-          <Link href="/" className="tb-logo" title="返回工作台" aria-label="返回工作台">
+          <Link href="/" className="tb-logo" title="返回对话" aria-label="返回对话">
             <span className="tb-logo-mark">
               <span className="tb-mark-brand">
                 <CornIcon name="task" className="h-4 w-4" />
@@ -861,7 +864,7 @@ export default function ForumPage() {
                 <BackMark />
               </span>
             </span>
-            <span className="tb-home-t">工作台</span>
+            <span className="tb-home-t">对话</span>
             <h1 className="tb-logo-t">知穗论坛</h1>
           </Link>
 

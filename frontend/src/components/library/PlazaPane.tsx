@@ -238,9 +238,10 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
               <h1>公开知识库</h1>
               <p>官方课程资料与同学分享的资料库，点开就能看</p>
             </div>
-            <Link href="/" className="lib-back" aria-label="返回工作台">
+            {/* 按钮文案跟导航对齐：左侧导航里这一项叫「对话」，写「工作台」用户找不到（反馈②） */}
+            <Link href="/" className="lib-back" aria-label="返回对话" title="返回对话">
               <CornIcon name="back" className="h-4 w-4" />
-              <span>工作台</span>
+              <span>对话</span>
             </Link>
           </div>
         </header>

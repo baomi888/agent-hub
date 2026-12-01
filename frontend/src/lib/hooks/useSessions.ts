@@ -1,7 +1,7 @@
 "use client";
 
 // 会话域：会话列表 CRUD、当前会话消息加载、整轮删除、首屏加载/重试
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { uid } from "@/lib/id";
 import { stripPlanHint } from "@/components/ChatArea";
@@ -18,6 +18,10 @@ import type { ShowToast } from "./useToast";
  *               本地占位气泡，而对方那条正文还在变，渲染出来会是一个
  *               不断跳动的半截回答，看着像"回答坏了"
  */
+
+/** 后端 batch-delete 单次最多接受 200 个 id（api/sessions.py 的 Field 上限） */
+const BATCH_DELETE_MAX = 200;
+
 function toUi(
   role: string,
   content: string,
@@ -90,6 +94,8 @@ export function useSessions(showToast: ShowToast) {
   // 首屏会话列表还没回来：侧栏渲染骨架，避免先闪一下"还没有会话"
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  /** 当前会话 id 的影子：批量删除是异步的，await 回来时 activeSid 可能已经换了人 */
+  const activeSidRef = useRef<string | null>(null);
 
   const refreshSessions = useCallback(async () => {
     try {
@@ -226,6 +232,64 @@ export function useSessions(showToast: ShowToast) {
     }
   };
 
+  /** 按 id 重新拉一遍消息（批量删除后同步界面）。
+   *
+   * 用 ref 判断"还是不是同一个会话"：await 期间用户可能已切走，
+   * 这时把旧会话的消息写进 messages，屏幕上会出现两个对话拼在一起。
+   */
+  const reloadMessages = useCallback(async (sid: string) => {
+    try {
+      const detail = await api.getSession(sid);
+      if (activeSidRef.current !== sid) return;
+      const base = toUiList(detail.messages);
+      setMessages(base);
+      void attachProposal(sid, base).then((next) => {
+        if (next === base) return;
+        if (activeSidRef.current !== sid) return;
+        setMessages((prev) => (prev === base ? next : prev));
+      });
+    } catch {
+      // 拉取失败不额外弹 toast：调用方（批量删除）已经在说"正在刷新"
+    }
+  }, []);
+
+  /** 批量删除多轮对话，返回实际删掉的**消息**条数；失败返回 null。
+   *
+   * 返回条数而不是布尔：一轮是"一问一答"，用户选了 3 轮却听到"已删除 3 条"，
+   * 会以为有两轮没删掉。所以界面上说的是消息条数，或者干脆只说"已删除"。
+   */
+  const deleteTurns = async (msgDbIds: number[]): Promise<number | null> => {
+    const sid = activeSidRef.current;
+    if (!sid) return null;
+    const ids = Array.from(new Set(msgDbIds.filter((x) => Number.isFinite(x) && x > 0)));
+    if (!ids.length) return null;
+
+    let deleted = 0;
+    try {
+      // 后端单次上限 200：超出就分片，别让"选了 260 条"直接 422
+      for (let i = 0; i < ids.length; i += BATCH_DELETE_MAX) {
+        const chunk = ids.slice(i, i + BATCH_DELETE_MAX);
+        const r = await api.deleteMessageTurns(sid, chunk);
+        deleted += Number(r.deleted) || 0;
+      }
+    } catch {
+      // 失败也要把列表拉回真实状态：全有或全无保证了"这一片一条没删"，
+      // 但分片时前面几片可能已经成功，界面不刷新就会显示已经删掉的轮次
+      showToast("error", "删除未完成，正在刷新对话列表");
+      await reloadMessages(sid);
+      return null;
+    }
+
+    await reloadMessages(sid);
+    return deleted;
+  };
+
+  // activeSid 的影子必须跟着状态走，否则 deleteTurns / reloadMessages 里读到的
+  // 永远是挂载时那一个（ref 初始化后不会自己更新）
+  useEffect(() => {
+    activeSidRef.current = activeSid;
+  }, [activeSid]);
+
   // 列表有内容但还没选中任何会话时，自动落进最近一个。
   // 覆盖的是 init effect 管不到的场景：登录门后面请求被 401 挡掉，
   // 登录成功后补拉的列表如果不选一个，activeSid 就一直是 null，
@@ -266,6 +330,7 @@ export function useSessions(showToast: ShowToast) {
     togglePin,
     deleteSession,
     deleteTurn,
+    deleteTurns,
     reloadSessions,
   };
 }

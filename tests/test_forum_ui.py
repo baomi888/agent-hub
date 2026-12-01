@@ -738,7 +738,7 @@ def test_admin_has_a_reported_tab():
 
 
 def test_home_link_says_what_it_does_on_every_width():
-    """左上角那个方块必须说清"点了回工作台"。
+    """左上角那个方块必须说清"点了回对话"。
 
     2026-11-15 用户截图来问「左上角这个小图标是什么」。查下来是三件事叠在一起：
 
@@ -750,30 +750,33 @@ def test_home_link_says_what_it_does_on_every_width():
 
     三条缺一条都还是"用户看不懂"。所以这里守三样：
     桌面有 title、手机有可见文字、手机块里换成左箭头。
+
+    2026-12-01 内测反馈②后措辞统一：入口一直叫「工作台」，可用户是从"对话"
+    进去的，回来时找的是"对话"—— 按钮在，名字不对，等于没有。全站改成「对话」。
     """
     page = _read(FORUM_PAGE)
     m = re.search(r'<Link href="/" className="tb-logo"[^>]*>', page)
-    assert m, "列表页找不到回工作台的 logo 链接（选择器变了？）"
+    assert m, "列表页找不到回对话的 logo 链接（选择器变了？）"
     tag = m.group(0)
-    assert 'title="返回工作台"' in tag, (
-        "桌面端没有悬停说明 —— 鼠标用户看不出这个方块能回工作台"
+    assert 'title="返回对话"' in tag, (
+        "桌面端没有悬停说明 —— 鼠标用户看不出这个方块能回对话"
     )
-    assert 'aria-label="返回工作台"' in tag, "读屏器也没拿到这个链接的用途"
+    assert 'aria-label="返回对话"' in tag, "读屏器也没拿到这个链接的用途"
 
-    # 手机端那三个字必须真的在 DOM 里。只写 CSS 或只写 aria-label 都不算：
+    # 手机端那两个字必须真的在 DOM 里。只写 CSS 或只写 aria-label 都不算：
     # 触摸屏上没有 hover，读屏器也不是每个用户都开。
-    assert re.search(r'<span className="tb-home-t">\s*工作台\s*</span>', page), (
+    assert re.search(r'<span className="tb-home-t">\s*对话\s*</span>', page), (
         "手机端那句话没写出来，等于这一行还是一个光秃秃的方块"
     )
 
     css = _read(FORUM_TB)
     assert re.search(r"\.tb-home-t\s*\{[^}]*display:\s*none", css), (
-        "「工作台」默认就该藏着：桌面端旁边已经有站名，多这三个字是重复"
+        "「对话」默认就该藏着：桌面端旁边已经有站名，多这两个字是重复"
     )
 
     block = css[css.index("@media (max-width: 760px)") :]
     assert re.search(r"\.tb-home-t\s*\{\s*display:\s*inline-block", block), (
-        "760 断点里没让「工作台」出现 —— 手机上依旧只剩一个方块"
+        "760 断点里没让「对话」出现 —— 手机上依旧只剩一个方块"
     )
     assert re.search(r"\.tb-mark-brand\s*\{\s*display:\s*none", block) and re.search(
         r"\.tb-mark-back\s*\{\s*display:\s*block", block
