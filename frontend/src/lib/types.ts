@@ -264,6 +264,7 @@ export interface KbProposalConfirmResult {
 }
 
 export interface Message {
+  parts?: PracticePart[];
   id?: number;
   role: "user" | "assistant" | "system";
   content: string;
@@ -271,6 +272,38 @@ export interface Message {
   /** 联网来源，随 assistant 消息持久化；老消息没有这个字段时按空列表处理。 */
   web_sources?: WebSource[];
   created_at?: number;
+}
+
+export interface PracticeAttempt {
+  attempt_id: string;
+  question_id: string;
+  revision: number;
+  answer: string;
+  correct: boolean | null;
+  example_answer: string;
+  review_status: "idle" | "running" | "done" | "failed";
+  review_version: number;
+  review: { verdict: "correct" | "partial" | "incorrect" | "uncertain"; feedback: string; reference_answer: string } | null;
+  review_message_id: number | null;
+}
+
+export interface PracticeQuestion {
+  question_id: string;
+  kind: "fill_blank" | "single_choice" | "short_answer";
+  prompt: string;
+  options: { id: string; text: string }[];
+  rule: { answers: string[]; case_sensitive: boolean } | null;
+  attempts: PracticeAttempt[];
+}
+
+export interface PracticePart {
+  type: "practice";
+  part_id: string;
+  artifact_id: string;
+  revision: 1;
+  title: string;
+  introduction: string;
+  questions: PracticeQuestion[];
 }
 
 /**

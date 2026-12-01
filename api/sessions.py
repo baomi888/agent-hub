@@ -70,6 +70,11 @@ def get_detail(sid: str, uid: str = Depends(get_current_user)):
     if not conv:
         raise HTTPException(status_code=404, detail=f"会话不存在：{sid}")
     conv["messages"] = store.get_messages(uid, sid)
+    from service.practice_dependencies import get_practice_store
+
+    practice = get_practice_store()
+    for message in conv["messages"]:
+        message["parts"] = practice.parts_for_message(uid, sid, message["id"])
     conv["message_count"] = store.count_messages(uid, sid)
     return conv
 

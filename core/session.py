@@ -477,6 +477,11 @@ def _init_db() -> None:
                 pass  # 已存在
 
 
+        from core.practice_migration import migrate_practice
+
+        migrate_practice(conn)
+
+
 # 模块加载时自动建表
 _init_db()
 
@@ -580,11 +585,13 @@ def bind_kb(owner: str, sid: str, kb_id: str | None) -> bool:
 def delete_conversation(owner: str, sid: str) -> bool:
     """删除会话及其全部消息，返回是否成功。"""
     with _get_conn() as conn:
-        # ON DELETE CASCADE 会自动删 messages，但保险起见先删消息
+        # Make the ownership decision in the first write, before deleting any children.
+        cur = conn.execute("DELETE FROM conversations WHERE id = ? AND owner_id = ?", (sid, owner))
+        if cur.rowcount == 0:
+            return False
         conn.execute("DELETE FROM messages WHERE conversation_id = ?", (sid,))
         conn.execute("DELETE FROM feedbacks WHERE conversation_id = ?", (sid,))
-        cur = conn.execute("DELETE FROM conversations WHERE id = ? AND owner_id = ?", (sid, owner))
-        return cur.rowcount > 0
+        return True
 
 
 def claim_orphan_conversations(owner: str) -> int:

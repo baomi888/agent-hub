@@ -38,7 +38,9 @@ def _env_int(name: str, default: int) -> int:
 # ---------- 大模型（DeepSeek Chat）----------
 DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
 DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
-DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
+DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseekv4.1flash-1017")
+# Per-request practice JSON mode; shared ordinary chat clients are not mutated.
+PRACTICE_JSON_MODE = os.getenv("PRACTICE_JSON_MODE", "1").strip().lower() not in {"0", "false", "off"}
 
 # ---------- Embedding（向量化）----------
 # DeepSeek 不提供 embedding 接口，必须单独配置（阿里百炼等 OpenAI 兼容服务）

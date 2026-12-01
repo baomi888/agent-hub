@@ -45,6 +45,7 @@ from api.mail import router as mail_router
 from api.metrics import router as metrics_router
 from api.password_reset import router as password_reset_router
 from api.path import router as path_router
+from api.practice import router as practice_router
 from api.prefs import router as prefs_router
 from api.profile import router as profile_router
 from api.prompt_evo import router as prompt_evo_router
@@ -238,6 +239,7 @@ app.include_router(kb_proposals_router, prefix="/api/kb/proposals", tags=["知�
 app.include_router(kb_router, prefix="/api/kb", tags=["知识库"])
 app.include_router(sessions_router, prefix="/api/sessions", tags=["会话"])
 app.include_router(chat_router, prefix="/api/chat", tags=["问答"])
+app.include_router(practice_router, prefix="/api/practice", tags=["对话练习"])
 app.include_router(feedback_router, prefix="/api/feedback", tags=["反馈"])
 # 公网 http 下浏览器 geolocation 不可用，由服务端按来源 IP 兜底定位（api/geo.py 有说明）
 app.include_router(geo_router, prefix="/api/geo", tags=["定位"])

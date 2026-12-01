@@ -1,4 +1,6 @@
 import type { RegistrationEmail } from "./types";
+import type { PracticeAttempt } from "./types";
+import type { PracticeSubmission } from "./practice";
 // 后端 API 封装：统一错误处理 + 类型化（相对路径走 rewrites 代理）
 import type { Conversation, KbInfo, KbFile, FilePreview, SearchResult, Defaults, Message } from "./types";
 import type {
@@ -329,6 +331,16 @@ export async function previewEnhance(
 export const forumImgUrl = (hash: string): string => `/api/forum/img/${hash}`;
 
 export const api = {
+  submitPractice: (sid: string, artifactId: string, submission: PracticeSubmission) =>
+    request<PracticeAttempt>(`/api/practice/${encodeURIComponent(sid)}/${encodeURIComponent(artifactId)}/attempts`, {
+      method: "POST", body: JSON.stringify(submission),
+    }),
+  getPracticeAttempt: (sid: string, artifactId: string, attemptId: string) =>
+    request<PracticeAttempt>(`/api/practice/${encodeURIComponent(sid)}/${encodeURIComponent(artifactId)}/attempts/${encodeURIComponent(attemptId)}`),
+  exportPractice: (sid: string, artifactId: string, attemptId: string, kbId: string) =>
+    request<{ artifact_id: string; attempt_id: string; kb_id: string }>(`/api/practice/${encodeURIComponent(sid)}/${encodeURIComponent(artifactId)}/export`, {
+      method: "POST", body: JSON.stringify({ attempt_id: attemptId, kb_id: kbId }),
+    }),
   // ---------- 会话 ----------
   listSessions: () =>
     request<{ sessions: Conversation[] }>("/api/sessions/"),

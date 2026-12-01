@@ -33,6 +33,8 @@ import { useHybridTrace } from "@/lib/useHybridTrace";
 import { createTypewriter, type Typewriter } from "@/lib/typewriter";
 import { humanizeStatus } from "@/lib/chatStatus";
 import type { ChunkParams } from "@/lib/chunkProfiles";
+import type { PracticeAttempt, PracticePart } from "@/lib/types";
+import { applyPracticeAttempt, mergePracticeMessageIdentity, mergePracticeParts } from "@/lib/practice";
 
 // ---- 断点订阅（matchMedia 作为外部数据源） ----
 type Viewport = "wide" | "medium" | "narrow";
@@ -279,8 +281,13 @@ export default function Home() {
     attachments?: ChatAttachment[],
     display?: string,
     plan?: boolean,
-    approval?: { token: string; turnId: string }
+    approval?: { token: string; turnId: string },
+    practiceOptions?: { practice?: boolean; practice_review?: { artifact_id: string; attempt_id: string } },
   ) => {
+    if (abortRef.current) {
+      showToast("info", "当前回答还在生成，请完成或停止后再发送");
+      return;
+    }
     let sid = activeSid;
     // 无会话时自动新建
     if (!sid) {
@@ -380,10 +387,12 @@ export default function Home() {
           // 绑在 turn 上，少一个就按"令牌无效"处理，工具会再被拒一次。
           approval_token: approval?.token,
           turn_id: approval?.turnId,
+          ...practiceOptions,
         },
         controller.signal
       );
       let finalRefs = "";
+      let replayed = false;
       for await (const ev of gen) {
         // 用户点了「停止生成」就立刻踩刹车。
         // 正常情况 abort 会让 reader.read() 抛 AbortError；但如果中间层（代理 / CDN）
@@ -391,6 +400,38 @@ export default function Home() {
         // 于是文字继续往外蹦、看起来「停不掉」。这里主动丢掉剩余帧。
         if (controller.signal.aborted) break;
         switch (ev.event) {
+          case "message_start": {
+            const dbId = Number(ev.data.message_id) || 0;
+            const userDbId = Number(ev.data.user_message_id) || 0;
+            if (dbId && messagesRef.current.some((m) => m.dbId === dbId && m.id !== asstId)) {
+              replayed = true;
+              player.cancel();
+            }
+            const userId = userMsgIdRef.current;
+            setMessages((prev) => {
+              let next = dbId ? mergePracticeMessageIdentity(prev, asstId, dbId) : prev;
+              if (userDbId && userId) next = mergePracticeMessageIdentity(next, userId, userDbId);
+              return next;
+            });
+            break;
+          }
+          case "practice_ready": {
+            const part = ev.data.part as unknown as PracticePart;
+            if (!part || part.type !== "practice") break;
+            setMessages((prev) => prev.map((m) => m.id === asstId ? {
+              ...m, dbId: Number(ev.data.message_id) || m.dbId,
+              parts: mergePracticeParts(m.parts, [part]),
+            } : m));
+            break;
+          }
+          case "practice_reviewed": {
+            const attempt = ev.data.attempt as unknown as PracticeAttempt;
+            const artifactId = String(ev.data.artifact_id ?? "");
+            if (attempt?.attempt_id && artifactId) setMessages((prev) => prev.map((m) => m.parts ? {
+              ...m, parts: applyPracticeAttempt(m.parts, artifactId, attempt),
+            } : m));
+            break;
+          }
           // ---------- 混合架构三事件（仅 mode=hybrid 才有）----------
           case "hybrid_start": {
             hybridOnStart(String(ev.data.run_id ?? ""), ev.data.mode === "workflow" ? "workflow" : "agent");
@@ -431,7 +472,8 @@ export default function Home() {
             finalRefs = String(ev.data.refs ?? "") || finalRefs;
             // 不直接塞进消息：交给播放器按阅读速度放。180 字/秒的吐字速度
             // 会让页面变成"刷屏到底"，用户只看得见最后一行。
-            player.push(delta);
+            if (replayed) setMessages((prev) => prev.map((m) => m.id === asstId ? { ...m, content: delta } : m));
+            else player.push(delta);
             break;
           }
           case "status": {
@@ -581,6 +623,13 @@ export default function Home() {
             //   这里接住两样东西：干净的正文 + 被剥出的块（给折叠区）。
             //   不接的话，库里干净了、界面还是旧那一坨（用户看到的是这条流）。
             const cleanAnswer = typeof ev.data.answer === "string" ? ev.data.answer : "";
+            const parts = Array.isArray(ev.data.parts) ? ev.data.parts as PracticePart[] : [];
+            const canonicalPractice = replayed || ev.data.reused === true || !!practiceOptions?.practice_review || parts.length > 0;
+            if (canonicalPractice) {
+              player.cancel();
+              playerRef.current = null;
+              setSending(false);
+            }
             const rawBlocks = Array.isArray(ev.data.blocks) ? ev.data.blocks : [];
             const blocks = rawBlocks
               .filter((b): b is Record<string, unknown> => !!b && typeof b === "object")
@@ -591,8 +640,10 @@ export default function Home() {
               }))
               .filter((b) => b.text.trim().length > 0);
             const userMsgId = userMsgIdRef.current;
-            setMessages((prev) =>
-              prev.map((m) => {
+            setMessages((prev) => {
+              let next = dbId ? mergePracticeMessageIdentity(prev, asstId, dbId) : prev;
+              if (userMsgId && userDbId) next = mergePracticeMessageIdentity(next, userMsgId, userDbId);
+              return next.map((m) => {
                 if (m.id === asstId) {
                   // streaming 不在这里关：模型说完了，但播放器手里还有没念完的字。
                   // 关早了光标会提前消失、文字停在半截；收尾交给 player.onDone。
@@ -601,6 +652,8 @@ export default function Home() {
                     refs: refs || finalRefs || m.refs,
                     dbId: dbId ?? m.dbId,
                     planTopic: planTopic || m.planTopic,
+                    parts: mergePracticeParts(m.parts, parts),
+                    ...(canonicalPractice ? { content: cleanAnswer, streaming: false, status: undefined } : {}),
                     // 后端剥干净的正文（无【资料开始…】标签）。它比流式累积的那份短，
                     // 用 final 覆盖 — 但只在真的剥掉了东西时才覆盖，避免把
                     // 正常回答换成一份不该有的"干净版"。
@@ -613,10 +666,10 @@ export default function Home() {
                   return { ...m, dbId: userDbId };
                 }
                 return m;
-              })
-            );
+              });
+            });
             // 上游结束：把手里的字按节奏放完再收尾（"稳稳放完"）
-            player.finish();
+            if (!canonicalPractice) player.finish();
             break;
           }
           case "error": {
@@ -1026,6 +1079,14 @@ export default function Home() {
           capValue={capValue}
           onCapChange={onCapChange}
           onSend={sendMessage}
+          onGeneratePractice={() => void sendMessage("根据刚才的对话生成练习", undefined, undefined, false, undefined, { practice: true })}
+          practiceKbs={kbs}
+          onPracticeAttempt={(artifactId, attempt) => setMessages((prev) => prev.map((m) => m.parts ? {
+            ...m, parts: applyPracticeAttempt(m.parts, artifactId, attempt),
+          } : m))}
+          onPracticeReview={(artifactId, attemptId) => sendMessage("帮我检查答案", undefined, undefined, false, undefined, {
+            practice_review: { artifact_id: artifactId, attempt_id: attemptId },
+          })}
           onStop={stopSending}
           onRetry={retryMessage}
           onNotice={showToast}

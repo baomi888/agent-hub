@@ -138,6 +138,7 @@ def test_rag_stream_event_sequence(client):
     names = [n for n, _ in frames]
 
     assert names == [
+        "message_start",  # stable identities for every chat branch
         "status",  # RAG 模式，正在检索知识库
         "sources",  # 引用溯源条目
         "grounding",  # 依据强度（前端据此挂"依据较弱"提示条）
@@ -174,8 +175,12 @@ def test_rag_stream_event_sequence(client):
         # 这是**契约变更**：前端 Bubble 依赖它（!m.streaming && <BlocksTrace>），
         # 所以守卫同步放宽集合，并单独断言取值，不是把契约测试改成摆设。
         "blocks",
+        "parts",
     }
     assert isinstance(done["blocks"], list)  # 无资料块时也必须给空列表，不能是 null
+    assert done["parts"] == []
+    start = json.loads(frames[0][1])
+    assert start == {"message_id": done["message_id"], "user_message_id": done["user_message_id"]}
     assert done["truncated"] is False  # 这个假 LLM 不带 finish_reason=length
     assert done["answer"] == "你好呀"
     assert done["mode"] == "rag"
@@ -235,6 +240,7 @@ def test_rag_stream_enhance_frame_reports_swapped_terms(client, monkeypatch, tmp
 def test_llm_stream_event_sequence(client):
     frames = _frames(_body(client, mode="llm", kb_id_override=None))
     assert [n for n, _ in frames] == [
+        "message_start",
         "status",
         "token",
         "token",

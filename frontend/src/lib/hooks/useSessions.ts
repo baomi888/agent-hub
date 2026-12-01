@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { uid } from "@/lib/id";
 import { stripPlanHint } from "@/components/ChatArea";
-import type { Conversation, WebSource } from "@/lib/types";
+import type { Conversation, PracticePart, WebSource } from "@/lib/types";
 import type { UiMessage } from "@/components/chat/types";
 import type { ShowToast } from "./useToast";
 
@@ -25,15 +25,17 @@ function toUi(
   dbId?: number,
   webSources?: WebSource[],
   status?: string,
+  parts?: PracticePart[],
 ): UiMessage | null {
   if (role === "system") return null;
-  if (status === "streaming") return null;
+  if (status === "streaming" && !parts?.length) return null;
   return {
     id: uid(),
     role: role === "user" ? "user" : "assistant",
     content: stripPlanHint(content),
     refs,
     dbId,
+    parts,
     webSources: webSources?.length ? webSources : undefined,
     ...(status === "interrupted" ? { stopped: true } : {}),
   };
@@ -47,10 +49,11 @@ function toUiList(
     id?: number;
     web_sources?: WebSource[];
     status?: string;
+    parts?: PracticePart[];
   }[],
 ) {
   return messages
-    .map((m) => toUi(m.role, m.content, m.refs, m.id, m.web_sources, m.status))
+    .map((m) => toUi(m.role, m.content, m.refs, m.id, m.web_sources, m.status, m.parts))
     .filter(Boolean) as UiMessage[];
 }
 

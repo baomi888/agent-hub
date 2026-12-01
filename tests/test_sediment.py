@@ -628,6 +628,12 @@ class TestStreamWiring:
         monkeypatch.setattr(chat.pipelines, "owner_of", lambda kid: UID)
         monkeypatch.setattr(chat.pipelines, "get_or_create", lambda o, k, **kw: _RetrievePipe())
         monkeypatch.setattr(chat, "get_llm", lambda *a, **k: _FakeLLM())
+        # Pin routing: this case tests the proposal SSE boundary, not the
+        # no-KB RAG-to-agent fallback (whose builder uses a separate client).
+        async def _offline_route(*args):
+            return chat.PlannedRoute("llm", "agent", True, False, "test")
+
+        monkeypatch.setattr(chat, "_plan_route", _offline_route)
         monkeypatch.setattr(chat, "_generate_title", lambda q: "固定标题")
         monkeypatch.setattr(chat, "_schedule_compress", lambda *a, **k: None)
         monkeypatch.setattr(chat.quota, "consume", lambda *a, **k: None)

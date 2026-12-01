@@ -1,6 +1,7 @@
 // 对话区的共享类型：消息与附件
 // 从 ChatArea.tsx 拆出（2026-09 重构），page.tsx 经由 components/ChatArea 再导出引用
 import type {
+  PracticePart,
   Grounding,
   KbProposal,
   RefSource,
@@ -24,6 +25,7 @@ export interface RetrievedBlock {
 }
 
 export interface UiMessage {
+  parts?: PracticePart[];
   id: string;
   role: "user" | "assistant";
   content: string;

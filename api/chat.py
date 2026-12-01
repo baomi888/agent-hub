@@ -41,7 +41,6 @@ SSE 事件协议：
 
 import asyncio
 import contextlib
-import json
 import logging
 import os
 import re
@@ -52,9 +51,11 @@ from dataclasses import dataclass
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from starlette.background import BackgroundTask
 
+from api.practice import PracticeReviewRef
+from api.sse_protocol import sse as _sse
 from core import (
     approval_store,
     config,
@@ -87,6 +88,7 @@ from kb.rag_core import (
     rewrite_query,
 )
 from service import enhance as enhance_svc
+from service.practice import detect_practice_intent
 
 # 默认要登录：整组路由统一挂鉴权，新增端点时不会漏
 router = APIRouter(dependencies=[Depends(get_current_user)])
@@ -332,6 +334,8 @@ SSE_HEADERS = {
 
 class ChatRequest(BaseModel):
     sid: str = Field(...)
+    practice: bool = False
+    practice_review: PracticeReviewRef | None = None
     # 长度上限不是"洁癖"：入站归一化是逐字符跑的（O(n)），11 万字的提问实测
     # 吃 796ms 事件循环——这期间整站所有建库/上传/切会话都排队。
     # 8000 字足够一次真提问，超了直接 422，不进任何处理链路（2026-11-14，M-002）。
@@ -394,12 +398,21 @@ class ChatRequest(BaseModel):
         description="确认绑定的轮次 id；与 approval_token 同时回传，缺一不可",
     )
 
+    @model_validator(mode="after")
+    def practice_fields(self):
+        if self.practice and self.practice_review is not None:
+            raise ValueError("practice 与 practice_review 不能同时启用")
+        if self.attachments and (self.practice or self.practice_review is not None):
+            raise ValueError("请先让聊天理解附件，再根据对话生成练习")
+        if self.approval_token and (self.practice or self.practice_review is not None):
+            raise ValueError("练习请求不能携带工具审批令牌")
+        return self
+
 
 # ==================== SSE 帧 ====================
 
 
-def _sse(event: str, data: dict) -> str:
-    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+# _sse remains import-compatible for existing callers and tests.
 
 
 # 兼容白名单：旧 mode 字段的取值。新前端只发 use_kb/use_web，这里是给
@@ -1287,6 +1300,11 @@ async def chat_stream(
     （与下面「限流放在 event_generator 外面」是同一个理由）。且必须抢在
     `quota.consume` 之前 —— 排队失败的人不该被白扣一次每日额度。
     """
+    wants_practice = req.practice or (not req.attachments and detect_practice_intent(req.question))
+    if req.practice_review is not None or wants_practice:
+        from api.practice_review import stream_practice
+
+        return await stream_practice(req, request, uid, review=req.practice_review is not None)
     try:
         ticket = await llm_gate.acquire()
     except llm_gate.Busy as e:
@@ -1305,7 +1323,7 @@ async def chat_stream(
         raise
 
 
-async def _history_before(uid: str, sid: str, user_msg_id: int) -> list[dict]:
+async def _history_before(uid: str, sid: str, user_msg_id: int | None) -> list[dict]:
     """读"本轮提问之前"的历史：以本轮 user 消息的 id 作硬边界。
 
     不要再用 `get_messages(...)[:-1]`。那个写法赌"最后一条一定是我刚插入的
@@ -1320,9 +1338,16 @@ async def _history_before(uid: str, sid: str, user_msg_id: int) -> list[dict]:
     这个 id 是 add_message 的返回值，不额外查库、也没有"快照 vs 插入"的竞态。
     """
 
-    return await asyncio.to_thread(
+    history = await asyncio.to_thread(
         store.get_messages, uid, sid, include_system=False, before_id=user_msg_id
     )
+    if not history:
+        return history
+    from service.practice_dependencies import get_practice_store
+
+    summaries = await asyncio.to_thread(get_practice_store().history_context, uid, sid, [m["id"] for m in history])
+    return [{**message, "content": message["content"] + ("\n\n" + summaries[message["id"]]
+             if message["id"] in summaries else "")} for message in history]
 
 
 async def _plain_llm_messages(
@@ -1338,9 +1363,7 @@ async def _plain_llm_messages(
     漏掉压缩块，长会话兜底时会"忘了前面聊过什么"，答得比不兜底还离谱。
     """
     if before_id is None:
-        history = await asyncio.to_thread(
-            store.get_messages, uid, sid, include_system=False
-        )
+        history = await _history_before(uid, sid, None)
     else:
         history = await _history_before(uid, sid, before_id)
     messages: list = [
@@ -1475,6 +1498,7 @@ async def _chat_stream_impl(
     upstreams = _Upstreams()
 
     async def _body() -> None:
+        yield _sse("message_start", {"message_id": draft.msg_id, "user_message_id": user_msg_id})
         refs_md = ""
         hybrid_run_id: str | None = None  # 仅 hybrid 模式有值，随 done 回传给前端
         # 本轮联网来源：web_search 执行时往里 append（服务端注入，模型改不了），
@@ -1658,6 +1682,7 @@ async def _chat_stream_impl(
                     "blocks": draft.trailing_blocks,
                     # 用户那条消息自己的 id（见 979 行处的说明）
                     "user_message_id": user_msg_id,
+                    "parts": [],
                 },
             )
             return
@@ -2353,6 +2378,7 @@ async def _chat_stream_impl(
                 # 用户那条消息自己的 id：前端据此回填 dbId，
                 # 让「存进资料库」在**刚发完、还没刷新**的时候就点得到
                 "user_message_id": user_msg_id,
+                "parts": [],
                 "run_id": hybrid_run_id,
                 # A1：本条回答是否被长度上限截断。前端据此在正文末尾挂"内容可能不完整"，
                 # 也用于事后统计（messages.truncated 同样记了一位）。
@@ -2478,9 +2504,7 @@ async def _build_messages(
         # 调用方没给历史时的兜底读法：同样按本轮 user 消息 id 划线，
         # 不用 `[:-1]`（理由见 _history_before）
         if before_id is None:
-            raw = await asyncio.to_thread(
-                store.get_messages, owner, sid, include_system=False
-            )
+            raw = await _history_before(owner, sid, None)
         else:
             raw = await _history_before(owner, sid, before_id)
         history_raw = ctxcompress.assemble_history(owner, sid, raw)

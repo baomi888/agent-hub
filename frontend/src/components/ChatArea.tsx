@@ -11,7 +11,7 @@ import MascotLogo from "./chat/MascotLogo";
 import CornIcon from "./CornIcon";
 import NavIcon from "./NavIcon";
 import { api } from "@/lib/api";
-import type { IssuedApproval, ToolApprovalRequest } from "@/lib/types";
+import type { IssuedApproval, KbInfo, PracticeAttempt, ToolApprovalRequest } from "@/lib/types";
 import { HOME_GROUPS, TOOLS_URL } from "./chat/constants";
 import TodayStrip from "./chat/TodayStrip";
 import PushNudge from "./chat/PushNudge";
@@ -150,6 +150,10 @@ interface Props {
   /** 开关变化。页面层写进 usePrefs，下一轮请求体生效 */
   onCapChange?: (next: CapValue) => void;
   onSend: (question: string, attachments?: ChatAttachment[], display?: string, plan?: boolean) => void;
+  onGeneratePractice?: () => void;
+  practiceKbs?: KbInfo[];
+  onPracticeAttempt?: (artifactId: string, attempt: PracticeAttempt) => void;
+  onPracticeReview?: (artifactId: string, attemptId: string) => Promise<void>;
   onStop: () => void;
   /** 重新生成：传入目标助手消息 id 与原始问题，覆盖原答案而不是追加 */
   onRetry?: (assistantId: string, question: string) => void;
@@ -234,6 +238,10 @@ export default function ChatArea({
   capValue,
   onCapChange,
   onSend,
+  onGeneratePractice,
+  practiceKbs,
+  onPracticeAttempt,
+  onPracticeReview,
   onStop,
   onRetry,
   onNotice,
@@ -1567,6 +1575,10 @@ export default function ChatArea({
                         onSediment={onSediment}
                         onKbSaved={onKbSaved}
                         onApproveTool={onApproveTool}
+                        practice={sessionId && onPracticeAttempt && onPracticeReview ? {
+                          sessionId, kbs: practiceKbs ?? [], disabled: sending || playing,
+                          onAttempt: onPracticeAttempt, onReview: onPracticeReview,
+                        } : undefined}
                       />
                     </BubbleErrorBoundary>
                   </div>
@@ -1688,6 +1700,9 @@ export default function ChatArea({
               其实还想不想联网、允不允许调工具都说不清；后端新契约只有两个开关，
               与其做四档→两开关的翻译，不如直接让用户回答这两个问题。 */}
           <CapToggles value={capValue} onChange={onCapChange ?? (() => {})} />
+          {onGeneratePractice && messages.length > 0 && <button type="button"
+            className="rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:bg-fill-2 disabled:opacity-50"
+            disabled={sending || playing} onClick={onGeneratePractice}>根据对话生成练习</button>}
           {/* 「反馈」和「工具集」编成一组（.composer-acts）：两颗都是"发消息前后
               顺手要做的一件事"，所以并排。工具集 11-07 从独占的那一行挪过来 ——
               之前它右对齐浮在一行空白上，跟下面这排按钮没有关系，看着像个孤儿标签。

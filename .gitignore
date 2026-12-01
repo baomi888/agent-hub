@@ -191,6 +191,8 @@ docs/评审意见_受控词表报告修改方向建议_*
 /docs/笔记/
 /assets/
 /tools/_scratch/
+# Local practice checks: databases, browser screenshots and optional test dependencies.
+/.scratch/
 # 构建中间产物与日志（原来在 .build/，已清进回收站；以后出现也不进仓库）
 /.build/
 

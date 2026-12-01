@@ -19,6 +19,8 @@ import { useCopy } from "@/lib/useCopy";
 import HubMark from "./HubMark";
 import { BlocksTrace } from "./BlocksTrace";
 import { stripLegacyBlocks } from "./legacyBlocks";
+import PracticeCard from "./PracticeCard";
+import type { KbInfo, PracticeAttempt } from "@/lib/types";
 
 const Bubble = memo(function Bubble({
   m,
@@ -34,6 +36,7 @@ const Bubble = memo(function Bubble({
   onSediment,
   onKbSaved,
   onApproveTool,
+  practice,
 }: {
   m: UiMessage;
   userQuestion?: string;
@@ -75,6 +78,9 @@ const Bubble = memo(function Bubble({
    * 因为重发要复用的是页面级的发送流程（会话、播放器、中止句柄全在那儿）。
    */
   onApproveTool?: (issued: IssuedApproval, req: ToolApprovalRequest) => void;
+  practice?: { sessionId: string; kbs: KbInfo[]; disabled: boolean;
+    onAttempt: (artifactId: string, attempt: PracticeAttempt) => void;
+    onReview: (artifactId: string, attemptId: string) => Promise<void> };
 }) {
   const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
   // 「踩」后展开的改进原因输入框：点踩即记一票，这里只收集可选的文字补充
@@ -409,6 +415,8 @@ const Bubble = memo(function Bubble({
             </>
           )}
         </div>
+
+        {practice && m.parts?.map((part) => <PracticeCard key={part.part_id} part={part} {...practice} />)}
 
         {/* 建库建议卡（板块 D）：回答结束后后端发来一帧 kb_proposal。
             不进 .bubble-ai 里面 —— 它不是回答内容的一部分，是"这一轮聊完，

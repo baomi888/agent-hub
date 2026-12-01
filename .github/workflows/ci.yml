@@ -116,6 +116,17 @@ jobs:
                  tests/test_jwt_header_check.py \
                  tests/test_tool_playbook.py -q
 
+      - name: Practice HTTP, persistence and model contracts (offline)
+        env:
+          DEEPSEEK_API_KEY: ci-fake-key-not-used-offline-0000
+          EMBEDDING_API_KEY: ci-fake-key-not-used-offline-0000
+          EMBEDDING_BASE_URL: https://example.invalid/v1
+        run: |
+          python -m pytest tests/test_practice_schema.py tests/test_practice_store.py \
+                 tests/test_practice_generator.py tests/test_practice_contracts.py \
+                 tests/test_chat_practice.py -q
+          python tools/verify_practice_model.py --schema-only
+
       # 数据看板对账：看板数字 vs 裸 SQL、路径归一化、采集范围、不重复计数。
       # 空库也应该全过（0 == 0），所以不需要预置数据。
       - name: Dashboard reconciliation (对账)
@@ -189,6 +200,9 @@ jobs:
 
       - name: TypeScript 类型检查
         run: npx tsc --noEmit
+
+      - name: Practice state and protocol tests
+        run: node --test tests/practice.test.mjs
 
       - name: ESLint（非阻塞，先暴露问题）
         continue-on-error: true

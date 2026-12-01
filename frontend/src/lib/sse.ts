@@ -58,6 +58,8 @@ export async function* streamChat(
      * 前端不再改写 question 文本——改写会让当前轮丢上下文、并污染历史。
      */
     plan?: boolean;
+    practice?: boolean;
+    practice_review?: { artifact_id: string; attempt_id: string };
     /**
      * L4 一次性确认令牌：**只有**用户在确认卡片上点了「允许执行」之后才有值。
      *

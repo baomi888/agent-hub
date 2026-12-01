@@ -1,0 +1,312 @@
+import concurrent.futures
+import json
+import sqlite3
+
+import pytest
+
+from core.practice_migration import migrate_practice
+from core.practice_schema import PracticeAssessment
+from core.practice_store import PracticeConflict, PracticeNotFound, PracticeStore
+
+
+def draft():
+    return {
+        "title": "JSON",
+        "introduction": "请作答",
+        "questions": [
+            {
+                "question_id": "q1",
+                "kind": "fill_blank",
+                "prompt": "json.___",
+                "answers": ["loads"],
+                "example_answer": "loads 示例",
+            },
+            {
+                "question_id": "q2",
+                "kind": "short_answer",
+                "prompt": "说明区别",
+                "rubric": "PRIVATE_RUBRIC",
+                "example_answer": "PRIVATE_EXAMPLE",
+            },
+            {
+                "question_id": "q3",
+                "kind": "single_choice",
+                "prompt": "选择",
+                "options": [{"id": "A", "text": "甲"}, {"id": "a", "text": "乙"}],
+                "answers": ["A"],
+                "case_sensitive": False,
+            },
+        ],
+    }
+
+
+@pytest.fixture
+def store(tmp_path):
+    path = str(tmp_path / "practice.db")
+    with sqlite3.connect(path) as conn:
+        conn.executescript("""
+            CREATE TABLE conversations(id TEXT PRIMARY KEY, owner_id TEXT);
+            CREATE TABLE messages(id INTEGER PRIMARY KEY, conversation_id TEXT, role TEXT,
+                content TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'done');
+            INSERT INTO conversations VALUES ('s', 'alice'), ('other', 'bob');
+            INSERT INTO messages(id, conversation_id, role, status) VALUES
+                (1, 's', 'assistant', 'streaming'), (2, 's', 'assistant', 'streaming'),
+                (3, 's', 'user', 'done'), (4, 'other', 'assistant', 'streaming');
+        """)
+    return PracticeStore(path)
+
+
+def frozen(store):
+    return store.freeze("alice", "s", 1, draft(), "PRIVATE_SOURCE", "test-model")
+
+
+def test_expired_unstarted_reservation_recovers_through_receipt_and_history(store):
+    part = frozen(store)
+    claim = ready(store, part)
+    with sqlite3.connect(store.path) as conn:
+        conn.execute("UPDATE practice_reviews SET reserved_at=reserved_at-61")
+    restored = PracticeStore(store.path)
+    saved = restored.get_attempt("alice", "s", part["artifact_id"], "a1")
+    assert saved["review_status"] == "failed"
+    assert saved["review_version"] > claim["attempt"]["review_version"]
+    card = restored.parts_for_message("alice", "s", 1)[0]
+    assert card["questions"][0]["attempts"][0]["review_status"] == "failed"
+    with pytest.raises(PracticeConflict):
+        restored.start_review("alice", "s", part["artifact_id"], "a1", claim["token"], 2)
+    assert restored.claim_review("alice", "s", part["artifact_id"], "a1")["status"] == "claimed"
+
+
+def submit(store, part, answer=" loads ", attempt_id="a1", question_id="q1", revision=1):
+    return store.submit("alice", "s", part["artifact_id"], attempt_id, question_id, revision, answer)
+
+
+def ready(store, part):
+    submit(store, part)
+    store.mark_exported("alice", "s", part["artifact_id"], "a1", "kb")
+    return store.claim_review("alice", "s", part["artifact_id"], "a1")
+
+
+def test_freeze_is_atomic_private_and_restores_after_restart(store):
+    part = frozen(store)
+    assert "PRIVATE" not in json.dumps(part)
+    assert part["questions"][1]["rule"] is None
+    with sqlite3.connect(store.path) as conn:
+        assert conn.execute("SELECT content,status FROM messages WHERE id=1").fetchone() == ("请作答", "done")
+        migrate_practice(conn)
+        migrate_practice(conn)
+    assert PracticeStore(store.path).parts_for_message("alice", "s", 1) == [part]
+    with pytest.raises(PracticeConflict):
+        frozen(store)
+
+
+def test_submission_dedup_raw_answer_and_new_attempt(store):
+    part = frozen(store)
+    one = submit(store, part)
+    assert one["answer"] == " loads " and one["correct"] is True
+    assert one["example_answer"] == "loads 示例" and one["review_version"] == 0
+    assert submit(store, part) == one
+    with pytest.raises(PracticeConflict):
+        submit(store, part, answer="loads")
+    with pytest.raises(PracticeConflict):
+        submit(store, part, revision=2)
+    submit(store, part, answer="wrong", attempt_id="a2")
+    attempts = store.parts_for_message("alice", "s", 1)[0]["questions"][0]["attempts"]
+    assert [a["attempt_id"] for a in attempts] == ["a1", "a2"]
+    short = submit(store, part, answer="原文", attempt_id="a3", question_id="q2")
+    assert short["correct"] is None and short["example_answer"] == "PRIVATE_EXAMPLE"
+
+
+@pytest.mark.parametrize("answer", ["", "   ", 123, "a" * 4001])
+def test_invalid_answer_rejected(store, answer):
+    with pytest.raises(ValueError):
+        submit(store, frozen(store), answer=answer)
+
+
+def test_choice_ids_remain_case_sensitive(store):
+    part = frozen(store)
+    assert submit(store, part, question_id="q3", answer=" a ")["correct"] is False
+    with pytest.raises(ValueError):
+        submit(store, part, question_id="q3", answer="甲", attempt_id="bad")
+
+
+def test_every_read_write_hides_foreign_resources(store):
+    part = frozen(store)
+    submit(store, part)
+    artifact = part["artifact_id"]
+    operations = [
+        lambda: store.parts_for_message("bob", "s", 1),
+        lambda: store.freeze("bob", "s", 2, draft(), "", "test"),
+        lambda: store.freeze("alice", "s", 4, draft(), "", "test"),
+        lambda: store.submit("bob", "s", artifact, "a2", "q1", 1, "loads"),
+        lambda: store.get_attempt("bob", "s", artifact, "a1"),
+        lambda: store.review_context("bob", "s", artifact, "a1"),
+        lambda: store.mark_exported("bob", "s", artifact, "a1", "kb"),
+        lambda: store.claim_review("bob", "s", artifact, "a1"),
+        lambda: store.start_review("bob", "s", artifact, "a1", "token", 2),
+        lambda: store.complete_review("bob", "s", artifact, "a1", "token", {}, "正文"),
+        lambda: store.fail_review("bob", "s", artifact, "a1", "token"),
+        lambda: store.history_context("bob", "s", [1]),
+    ]
+    for operation in operations:
+        with pytest.raises(PracticeNotFound):
+            operation()
+
+
+def test_concurrent_submission_and_review_claims(store):
+    part = frozen(store)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(lambda _: submit(PracticeStore(store.path), part), range(16)))
+    assert results.count(results[0]) == 16
+    store.mark_exported("alice", "s", part["artifact_id"], "a1", "kb")
+
+    def claim(_):
+        try:
+            return PracticeStore(store.path).claim_review("alice", "s", part["artifact_id"], "a1")["status"]
+        except PracticeConflict:
+            return "conflict"
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        outcomes = list(pool.map(claim, range(8)))
+    assert outcomes.count("claimed") == 1 and outcomes.count("conflict") == 7
+    assert store.get_attempt("alice", "s", part["artifact_id"], "a1")["review_status"] == "running"
+
+
+def test_bad_completion_cannot_partially_commit_message_or_receipt(store):
+    part = frozen(store)
+    claim = ready(store, part)
+    store.start_review("alice", "s", part["artifact_id"], "a1", claim["token"], 2)
+    before = store.get_attempt("alice", "s", part["artifact_id"], "a1")
+    with pytest.raises(ValueError):
+        store.complete_review(
+            "alice",
+            "s",
+            part["artifact_id"],
+            "a1",
+            claim["token"],
+            {"verdict": "correct", "feedback": "", "reference_answer": "x"},
+            "不能提前写入",
+        )
+    assert store.get_attempt("alice", "s", part["artifact_id"], "a1") == before
+    with sqlite3.connect(store.path) as conn:
+        assert conn.execute("SELECT content,status FROM messages WHERE id=2").fetchone() == ("", "streaming")
+
+
+def test_same_attempt_key_is_scoped_to_artifact(store):
+    one = frozen(store)
+    two = store.freeze("alice", "s", 2, draft(), "", "test")
+    assert submit(store, one)["correct"] is True
+    assert submit(store, two, answer="wrong")["correct"] is False
+
+
+def test_migration_does_not_commit_callers_transaction(store):
+    frozen(store)
+    with sqlite3.connect(store.path) as conn:
+        conn.execute("BEGIN")
+        conn.execute("UPDATE messages SET content='rollback me' WHERE id=3")
+        migrate_practice(conn)
+        conn.rollback()
+        assert conn.execute("SELECT content FROM messages WHERE id=3").fetchone()[0] == ""
+
+
+def test_public_history_with_no_attempts_never_discloses_private_answers(store):
+    frozen(store)
+    summary = store.history_context("alice", "s", [1])[1]
+    assert "PRIVATE" not in summary and "loads" not in summary
+    assert store.history_context("alice", "s", [4]) == {}
+
+
+def test_review_requires_export_and_context_is_exact(store):
+    part = frozen(store)
+    submit(store, part, question_id="q2", answer="学生原文")
+    with pytest.raises(PracticeConflict):
+        store.claim_review("alice", "s", part["artifact_id"], "a1")
+    context = store.review_context("alice", "s", part["artifact_id"], "a1")
+    assert context["question"]["question_id"] == "q2"
+    assert context["answer"] == "学生原文" and context["rubric"] == "PRIVATE_RUBRIC"
+    assert context["source_snapshot"] == "PRIVATE_SOURCE" and context["message_id"] == 1
+    summary = store.history_context("alice", "s", [1])[1]
+    assert "学生原文" in summary and "说明区别" in summary
+    assert "PRIVATE" not in summary
+
+
+def test_review_atomic_completion_and_done_replay(store):
+    part = frozen(store)
+    claim = ready(store, part)
+    token = claim["token"]
+    store.start_review("alice", "s", part["artifact_id"], "a1", token, 2, user_message_id=3)
+    assessment = PracticeAssessment(verdict="correct", feedback="回答正确", reference_answer="loads")
+    done = store.complete_review("alice", "s", part["artifact_id"], "a1", token, assessment, "完整评阅")
+    assert done["review_status"] == "done" and done["review"] == assessment.model_dump()
+    assert done["review_message_id"] == 2 and done["review_version"] > claim["attempt"]["review_version"]
+    with sqlite3.connect(store.path) as conn:
+        assert conn.execute("SELECT content,status FROM messages WHERE id=2").fetchone() == ("完整评阅", "done")
+    replay = store.claim_review("alice", "s", part["artifact_id"], "a1")
+    assert replay["status"] == "done" and replay["message_id"] == 2 and replay["user_message_id"] == 3
+    assert store.get_completed_review("alice", "s", part["artifact_id"], "a1") == replay
+    with pytest.raises(PracticeConflict):
+        store.fail_review("alice", "s", part["artifact_id"], "a1", token)
+
+
+def test_expired_reservation_and_stale_token_cannot_write(store, monkeypatch):
+    import core.practice_store as module
+
+    now = [1000.0]
+    monkeypatch.setattr(module.time, "time", lambda: now[0])
+    part = frozen(store)
+    first = ready(store, part)
+    now[0] += 61
+    second = store.claim_review("alice", "s", part["artifact_id"], "a1")
+    assert second["token"] != first["token"]
+    with pytest.raises(PracticeConflict):
+        store.start_review("alice", "s", part["artifact_id"], "a1", first["token"], 2)
+    with pytest.raises(PracticeConflict):
+        store.fail_review("alice", "s", part["artifact_id"], "a1", first["token"])
+    store.start_review("alice", "s", part["artifact_id"], "a1", second["token"], 2)
+    now[0] += 100000
+    with pytest.raises(PracticeConflict):
+        store.claim_review("alice", "s", part["artifact_id"], "a1")
+
+
+def test_restart_interruption_receipt_failure_retry(store):
+    part = frozen(store)
+    first = ready(store, part)
+    store.start_review("alice", "s", part["artifact_id"], "a1", first["token"], 2)
+    with sqlite3.connect(store.path) as conn:
+        conn.execute("UPDATE messages SET status='interrupted' WHERE id=2")
+    restarted = PracticeStore(store.path)
+    receipt = restarted.get_attempt("alice", "s", part["artifact_id"], "a1")
+    assert receipt["review_status"] == "failed"
+    second = restarted.claim_review("alice", "s", part["artifact_id"], "a1")
+    assert second["token"] != first["token"]
+    with pytest.raises(PracticeConflict):
+        restarted.complete_review("alice", "s", part["artifact_id"], "a1", first["token"], {}, "late")
+
+
+@pytest.mark.parametrize("target", ["message", "conversation", "review"])
+def test_deletion_triggers_without_foreign_keys(store, target):
+    part = frozen(store)
+    claim = ready(store, part)
+    store.start_review("alice", "s", part["artifact_id"], "a1", claim["token"], 2)
+    done = store.complete_review(
+        "alice",
+        "s",
+        part["artifact_id"],
+        "a1",
+        claim["token"],
+        {"verdict": "partial", "feedback": "补充", "reference_answer": "示例"},
+        "正文",
+    )
+    with sqlite3.connect(store.path) as conn:
+        assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 0
+        if target == "conversation":
+            conn.execute("DELETE FROM conversations WHERE id='s'")
+        else:
+            conn.execute("DELETE FROM messages WHERE id=?", (2 if target == "review" else 1,))
+    if target == "review":
+        receipt = store.get_attempt("alice", "s", part["artifact_id"], "a1")
+        assert receipt["review_status"] == "idle" and receipt["review"] is None
+        assert receipt["review_message_id"] is None and receipt["review_version"] > done["review_version"]
+    else:
+        with sqlite3.connect(store.path) as conn:
+            for table in ("practice_artifacts", "practice_attempts", "practice_reviews"):
+                assert conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
