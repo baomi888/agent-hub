@@ -104,33 +104,46 @@ def test_every_fullscreen_shell_reserves_top_safe_area():
     )
 
 
-def test_chat_variant_does_not_erase_top_safe_area():
-    """对话页的三条例外不能把顶部让位抹成 0。
+def test_chat_variant_applies_safe_top_once_per_column():
+    """对话页左右两栏各吃一次顶部安全区；外层不许统一再补一次。
 
-    2026-12-01 真机上抓到的漏网之鱼：22 处让位全做对了，唯独
-    `.console-scroll--chat` 用 `padding: 0` 覆盖了通用外壳的
-    `calc(24 + safe-top)`，结果只有聊天页侧栏 logo 贴顶被玻璃糊住。
-    「通用规则 + 变体覆盖」的结构里，只扫通用规则会绿着守空气。
+    2026-12-01 真机上连着踩了两个反向的坑：
+      ① .console-scroll--chat 写 padding:0 → 左栏 logo 顶进玻璃带（左糊右清）；
+      ② 改成在外层补 padding-top → 右栏 main.workbench-main 本来就有一次，
+         两遍变成 112px，顶栏被推下去、和左边不齐，还空出一大条。
+    所以判据不是「有没有让位」，而是「每栏恰好一次、外层为 0」。
     """
     css = _read(FE / "src" / "app" / "styles" / "console.css")
 
-    scroll = _block(css, ".console-scroll--chat")
-    assert "var(--app-safe-top)" in scroll, (
-        ".console-scroll--chat 丢了顶部安全区 —— 聊天页侧栏 logo 会顶进玻璃条"
+    # 剥注释再扫：这里要写"曾在这里补过 padding-top"的历史，直接 in 会误红（坑 53）
+    scroll = re.sub(r"/\*.*?\*/", "", _block(css, ".console-scroll--chat"), flags=re.S)
+    assert "app-safe-top" not in scroll, (
+        "外层 .console-scroll--chat 又补了安全区 —— 右栏 main.workbench-main "
+        "本来就有一次，两遍会把顶栏推下去、和左栏不齐"
     )
-    assert not re.search(r"padding:\s*0\s*;", scroll), (
-        ".console-scroll--chat 又用裸 padding:0 把顶部让位抹掉了"
+    assert re.search(r"padding:\s*0\s*;", scroll), (
+        ".console-scroll--chat 应把让位交给左右两栏，不能靠外层 padding"
     )
 
     shell = _block(css, ".console-shell--chat")
-    assert "100dvh - var(--app-safe-top)" in shell, (
-        ".console-shell--chat 高度没扣顶部安全区 —— 输入框会沉到屏幕外"
+    assert re.search(r"height:\s*100dvh\s*;", shell), (
+        ".console-shell--chat 不该再扣安全区 —— 两栏自己会扣，这里再扣底部会空一条"
     )
 
-    # 剥注释再扫：注释里会写"原来写死 100dvh"这种历史，直接 in 会误红（坑 53）
+    # 剥注释再扫：注释里会写"写死 100dvh"这种历史，直接 in 会误红（坑 53）
     rail = re.sub(r"/\*.*?\*/", "", _block(css, ".console-shell--chat > .side-left"), flags=re.S)
-    assert "100dvh" not in rail, (
-        "聊天页侧栏写死 100dvh，会高出扣过安全区的外壳，logo 又顶回玻璃带"
+    assert "margin-top: var(--app-safe-top)" in rail, (
+        "左栏没给自己补安全区 —— logo 会顶进玻璃带"
+    )
+    # 行首锚定：max-height 里也含 "height: calc(...)" 子串，直接 in 会假绿
+    assert re.search(
+        r"(?m)^\s*height:\s*calc\(100dvh - var\(--app-safe-top\)\)\s*;", rail
+    ), "左栏补了 margin 却没扣 height，底边会被 overflow:hidden 裁掉"
+
+    # 右栏唯一让位来源必须还在，否则外层 cleared 之后右栏会贴顶
+    base = _block(_read(FE / "src" / "app" / "styles" / "base.css"), "main.workbench-main")
+    assert "margin: var(--app-safe-top) 0 0" in base, (
+        "右栏的让位来源没了 —— base.css 的 main.workbench-main 必须有顶部 margin"
     )
 
 
