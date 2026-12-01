@@ -354,10 +354,14 @@ const Bubble = memo(function Bubble({
                 <CornIcon name="warn" className="h-4 w-4 shrink-0" />
                 暂时无法完成请求
               </div>
-              <details className="mt-1">
-                <summary className="cursor-pointer text-xs opacity-80">查看详情</summary>
-                <div className="message-body text-xs">{renderContent(m.error)}</div>
-              </details>
+              {/* ★ 2026-12-02：真实原因**直接铺开**，不再藏在「查看详情」里。
+                  用户反馈时只看到标题，得点开才知道是什么毛病；更糟的是
+                  他还会把模型编的解释（「要 DeepSeek 最新模型 1017」）
+                  当成结论。后端 describe_api_error 给的都是可操作的中文提示
+                  （401/404/429/网络…），本来就该当正文读。 */}
+              <div className="message-body mt-1.5 text-xs opacity-90">
+                {renderContent(m.error)}
+              </div>
             </div>
           ) : !m.streaming && isPlanRequest(userQuestion) ? (
             (() => {

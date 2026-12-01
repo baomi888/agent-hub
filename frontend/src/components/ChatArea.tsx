@@ -120,6 +120,11 @@ const SCROLL_DURATION_MS = 280;
  */
 const JUMP_SCREENS = 0.9;
 
+/* 一次提问的字数上限，必须与后端 ChatRequest.question 的 max_length 对齐
+   （api/chat.py 里是 8000）。两边谁改了，这里要跟着改 ——
+   前端拦早一步，用户看到的是人话；漏到后端就是 422 + 一串英文。 */
+const MAX_QUESTION_CHARS = 8000;
+
 /**
  * 检索条数也换成白话档位。
  * 「topK = 5」没人看得懂，「参考 5 段资料」一看就明白，
@@ -284,14 +289,14 @@ export default function ChatArea({
   onResumeSession,
 }: Props) {
   const [input, setInput] = useState("");
-  /* ★ 2026-12-01：输入框是否处于编辑态。
-     手机档要靠它决定那排功能胶囊（检索/智能联网/反馈/工具集）显示还是收起 ——
-     常驻会白占一行，键盘一弹正文本就只剩一条缝。
-     桌面档不看这个值（宽屏够放，永远常驻），见 chat.css 的 media query。 */
-  const [composerFocused, setComposerFocused] = useState(false);
   // 草稿：切到论坛 / 资料库逛一圈再回来，写了一半的问题还在（内测反馈②）。
   // 必须在 input 之后立刻调用 —— 它要在别的 effect 之前拿到最新的 input 值。
   useDraft(sessionId, input, setInput);
+  /* ★ 2026-12-02：本地就能拦下的问题（目前是"问题太长"）。
+     不弹 alert：那会打断输入、还会丢焦点。放在输入框上方一条即可。
+     （合并说明：// 2026-12-01 那版"编辑时才浮出"的 composerFocused
+       已按用户要求撤掉，胶囊恢复常驻，这里不再有那个状态。） */
+  const [notice, setNotice] = useState<string | null>(null);
   const [showParams, setShowParams] = useState(false);
   // 「自己填」展开：想直接敲数字的少数人才会点
   const [advancedTopK, setAdvancedTopK] = useState(false);
@@ -1289,6 +1294,18 @@ export default function ChatArea({
   const submit = () => {
     const q = input.trim();
     if ((!q && pending.length === 0) || sending) return;
+    /* ★ 2026-12-02：后端 ChatRequest.question 的 max_length 是 8000，
+       超了直接回 422。前端此前没有任何拦阻，用户粘一段长文就被拒，
+       而 422 的 detail 是一串 field/type/loc 的英文，气泡上只剩
+       「暂时无法完成请求」。他自己读不出原因，只会以为「这个功能坏了」。
+       在本地先拦下并说人话：不把这段请求发出去，也就不会白占一次流。 */
+    if (q.length > MAX_QUESTION_CHARS) {
+      setNotice(
+        `这段太长了（${q.length} 字），一次最多 ${MAX_QUESTION_CHARS} 字。` +
+          `拆成几段问，或者把长文存进资料库再让我读。`,
+      );
+      return;
+    }
     const atts = pending;
     setInput("");
     // 发出去了就把草稿清掉，否则下次进这个会话会把已发送的内容填回来
@@ -1887,14 +1904,14 @@ export default function ChatArea({
         {/* ★ gap 只留一档（8px）：四颗胶囊是同一权重的开关，原来桌面档是
             gap-2 组内 8 + sm:gap-3 组间 12，「检索·智能联网」与「反馈·工具集」
             两对之间的节奏不一致，同一行出现两种间距。2026-11-15 第 18 批去掉 sm:gap-3。 */}
-        <div
-          className={
-            "composer-bar chat-bar-gap flex flex-wrap items-center gap-2" +
-            /* 手机档：未编辑时收起，把这一行高度还给正文；桌面档 CSS 里恒显，
-               这个类只是给选择器一个钩子，不改变桌面表现。 */
-            (composerFocused ? " composer-bar--live" : "")
-          }
-        >
+        {/* 本地拦截的提示（目前只有"问题太长"）。
+            放在胶囊上方单独一行，不挤占那排开关；用户改短后自动消失。 */}
+        {notice && (
+          <p className="chat-notice" role="status">
+            {notice}
+          </p>
+        )}
+        <div className="composer-bar chat-bar-gap flex flex-wrap items-center gap-2">
           {/* 2026-10-31 批 B：四档模式条下架，两枚能力开关常驻。
               原因：模式条把「检索 / 联网 / 走流程」混在一个字段里，用户选「检索」
               其实还想不想联网、允不允许调工具都说不清；后端新契约只有两个开关，
@@ -2241,14 +2258,11 @@ export default function ChatArea({
           <textarea
             ref={inputRef}
             value={input}
-            /* 编辑态驱动手机档那排胶囊的显隐。blur 延迟一帧再收起：
-               手指点「智能联网」时序列是 blur → click，立刻收起会让那一行
-               在 touchend 前消失，点了个寂寞。setTimeout(0) 足够让 click 先跑完。 */
-            onFocus={() => setComposerFocused(true)}
-            onBlur={() => {
-              window.setTimeout(() => setComposerFocused(false), 0);
+            onChange={(e) => {
+              setInput(e.target.value);
+              // 用户一动键盘就撤掉上一次的本地提示，别让它一直挂着
+              if (notice) setNotice(null);
             }}
-            onChange={(e) => setInput(e.target.value)}
             onPaste={(e) => {
               const items = e.clipboardData?.items;
               if (!items) return;
