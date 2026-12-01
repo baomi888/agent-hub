@@ -92,7 +92,7 @@ export default function Home() {
     sessions, setSessions, activeSid, setActiveSid, messages, setMessages,
     loading: sessionsLoading,
     refreshSessions, selectSession,
-    deleteTurn, reloadSessions,
+    deleteTurn, deleteTurns, reloadSessions,
   } = sessions_;
   const {
     kbs, publicKbs, favKbs, toggleFavorite, kbNameMap, loading: kbsLoading,
@@ -1104,6 +1104,7 @@ export default function Home() {
           onOpenSidebar={shell.narrow ? shell.openSidebar : undefined}
           prefill={prefill ?? undefined}
           onDeleteTurn={deleteTurn}
+          onDeleteTurns={deleteTurns}
           onSediment={(dbId, text, role) => setSediment({ focus: dbId, text, role })}
           onKbSaved={refreshKbs}
           onApproveTool={approveTool}

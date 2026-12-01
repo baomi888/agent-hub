@@ -454,7 +454,9 @@ export default function ForumTopicPage() {
             <span className="tb-logo-t">知穗论坛</span>
           </Link>
           <div className="tb-crumb">
-            <Link href="/">工作台</Link>
+            {/* 写着「对话」而不是「工作台」：它就是对话页（"/"），
+                底部导航里那一项也叫这个名字（内测反馈②） */}
+            <Link href="/">对话</Link>
             <i>/</i>
             <Link href="/forum">论坛</Link>
             {topic && (

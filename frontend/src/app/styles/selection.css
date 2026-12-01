@@ -1,0 +1,296 @@
+/* ============================================================
+   对话多选删除（.ms-*）
+   ------------------------------------------------------------
+   内测反馈③：一条一条点删除太慢，要能多选后一次删掉。
+   状态机只有两态：普通（没有任何 .ms-* 元素可见）与「管理」态。
+   管理态下：顶栏出现「完成」、每条消息左侧出现勾选框、可点整行、
+   输入区让位给底部操作条。
+   色值全部来自 tokens：选中=金（--accent 系），删除=红（--red-solid）。
+   ============================================================ */
+
+/* ---------- 顶栏入口 ---------- */
+
+.ms-toggle {
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  letter-spacing: var(--ls-mid);
+  line-height: 1;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.ms-toggle:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+
+.ms-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-accent);
+}
+
+/* 管理态自己也要有个明确的「我在管理模式」的样子，否则只靠勾选框去猜 */
+.ms-toggle.is-on {
+  background: var(--accent-tint);
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+}
+
+/* ---------- 消息行 ---------- */
+
+.ms-row {
+  position: relative;
+  padding-left: 28px;
+  border-radius: var(--radius-md);
+  transition: var(--t-color);
+}
+
+.ms-row-pick {
+  cursor: pointer;
+}
+
+.ms-row-pick:hover {
+  background: var(--fill-3);
+}
+
+.ms-row.is-selected {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+/* 管理态下把每条气泡自己的「删除这轮」藏掉：
+   两个删除入口摆在一起，用户会以为要逐条点，正好和这个功能的目的相反 */
+.ms-row .msg-action-del,
+.ms-row .msg-action-save {
+  display: none;
+}
+
+/* 勾选框本体：用原生 input，键盘/读屏直接可用；外壳只负责定位与放大点击区 */
+.ms-check {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+}
+
+.ms-check-box {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.ms-check-box:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ---------- 底部操作条 ---------- */
+
+.ms-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  width: 100%;
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line-strong);
+  background: var(--veil-strong);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: ms-bar-in 0.16s ease;
+}
+
+@keyframes ms-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.ms-count {
+  color: var(--text-1);
+  font-size: var(--fs-md);
+  letter-spacing: var(--ls-mid);
+  white-space: nowrap;
+}
+
+.ms-link {
+  flex-shrink: 0;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: var(--accent-ink);
+  font-size: var(--fs-md);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ms-link:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-accent);
+  border-radius: var(--radius-xs);
+}
+
+.ms-gap {
+  flex: 1;
+}
+
+.ms-cancel,
+.ms-danger {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 15px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-md);
+  letter-spacing: var(--ls-mid);
+  line-height: 1;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+
+.ms-cancel {
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--text-1);
+}
+
+.ms-cancel:hover {
+  background: var(--fill-2);
+}
+
+.ms-danger {
+  border: 1px solid transparent;
+  background: var(--red-solid);
+  color: #fff;
+}
+
+.ms-danger:hover {
+  filter: brightness(0.94);
+}
+
+.ms-cancel:disabled,
+.ms-danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: none;
+}
+
+.ms-cancel:focus-visible,
+.ms-danger:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-accent);
+}
+
+/* ---------- 二次确认 ---------- */
+
+.ms-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(61, 47, 26, 0.32);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  animation: ms-mask-in 0.14s ease;
+}
+
+@keyframes ms-mask-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.ms-modal {
+  width: 100%;
+  max-width: 380px;
+  padding: 20px 20px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-2);
+  animation: ms-modal-in 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes ms-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+.ms-modal-title {
+  margin: 0;
+  color: var(--text-1);
+  font-family: var(--font-serif);
+  font-size: var(--fs-title);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+}
+
+.ms-modal-text {
+  margin: var(--space-8) 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+}
+
+.ms-modal-text strong {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.ms-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-8);
+  margin-top: var(--space-20);
+}
+
+/* 深色主题：红底白字在深色纸上偏亮，压一档避免刺眼（tokens 里 --red-solid 已是深红） */
+.dark .ms-mask {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+@media (max-width: 420px) {
+  .ms-bar {
+    gap: var(--space-8);
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .ms-count {
+    font-size: var(--fs-sm);
+  }
+  .ms-cancel,
+  .ms-danger {
+    height: 32px;
+    padding: 0 12px;
+    font-size: var(--fs-sm);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-bar,
+  .ms-mask,
+  .ms-modal {
+    animation: none;
+  }
+}

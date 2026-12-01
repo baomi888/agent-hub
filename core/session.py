@@ -1085,6 +1085,60 @@ def find_turn_ids(owner: str, sid: str, msg_id: int) -> list[int]:
     return ids
 
 
+def owned_message_ids(owner: str, sid: str, msg_ids: list[int]) -> set[int]:
+    """这批 id 里，哪些真的属于这个会话 —— 一条 SQL 问完。
+
+    为什么不复用 get_messages_by_ids：那个函数会把查不到的直接跳过，
+    调用方分不清"不存在"和"不是我的"，于是批量删除会变成"能删几条删几条"。
+    多选删除必须知道缺了谁才能整体拒绝（见 api/sessions.py 的 batch-delete）。
+    """
+    if not msg_ids:
+        return set()
+    if not _owned(owner, sid):
+        return set()
+    ids = list(dict.fromkeys(msg_ids))
+    with _get_conn() as conn:
+        placeholders = ",".join("?" * len(ids))
+        rows = conn.execute(
+            f"SELECT id FROM messages WHERE conversation_id = ? AND id IN ({placeholders})",
+            (sid, *ids),
+        ).fetchall()
+    return {int(r["id"]) for r in rows}
+
+
+def find_turn_ids_bulk(owner: str, sid: str, msg_ids: list[int]) -> list[int]:
+    """多选的整轮展开：把每条 id 所在的「一轮」并起来，去重后升序返回。
+
+    和 find_turn_ids 的规则完全一致（user 起点吞掉其后连续的 assistant，
+    assistant 向前吃掉最近的 user 及两者之间的 assistant），只是整张消息表
+    只扫一遍 —— 选了 40 条还逐条各扫一遍，越选越慢，而多选恰恰是"选很多"。
+    """
+    if not msg_ids:
+        return []
+    if not _owned(owner, sid):
+        return []
+    wanted = set(msg_ids)
+    with _get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, role FROM messages WHERE conversation_id = ? ORDER BY id ASC",
+            (sid,),
+        ).fetchall()
+
+    turns: list[list[int]] = []
+    for r in rows:
+        mid, role = int(r["id"]), r["role"]
+        if role == "user" or not turns:
+            turns.append([mid])
+        else:
+            turns[-1].append(mid)
+
+    out: list[int] = []
+    for turn in turns:
+        if wanted.intersection(turn):
+            out.extend(turn)
+    return out
+
+
 # ==================== 消息反馈（赞 / 踩）====================
 
 

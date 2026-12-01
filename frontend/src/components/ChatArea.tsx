@@ -17,6 +17,7 @@ import TodayStrip from "./chat/TodayStrip";
 import PushNudge from "./chat/PushNudge";
 import ResumeStrip from "./chat/ResumeStrip";
 import { isPlanRequest } from "./chat/plan";
+import { clearDraft, useDraft } from "@/lib/hooks/useDraft";
 import CapToggles, { type CapValue } from "./chat/CapToggles";
 import Bubble from "./chat/Bubble";
 import BubbleErrorBoundary from "./chat/BubbleErrorBoundary";
@@ -185,6 +186,14 @@ interface Props {
   /** 删除某条消息及其所在的一轮对话（user + 后续 assistant） */
   onDeleteTurn?: (msgDbId: number) => void;
   /**
+   * 批量删除多轮对话（多选模式用）。
+   *
+   * 返回实际删掉的消息条数，失败返回 null —— 组件用它在删除后决定
+   * 「退出选择态」还是「留在原地让用户重试」。不传 = 不显示「管理」入口：
+   * 没有删除能力却摆一个选择模式的按钮，比没有这个功能更糟。
+   */
+  onDeleteTurns?: (msgDbIds: number[]) => Promise<number | null>;
+  /**
    * 把某条用户消息收进资料库。
    *
    * 入口长在消息自己的动作排里（不是右栏、不是资料库页）——这个功能最难的地方
@@ -257,6 +266,7 @@ export default function ChatArea({
   onOpenSidebar,
   prefill,
   onDeleteTurn,
+  onDeleteTurns,
   onSediment,
   onKbSaved,
   onApproveTool,
@@ -279,6 +289,9 @@ export default function ChatArea({
      常驻会白占一行，键盘一弹正文本就只剩一条缝。
      桌面档不看这个值（宽屏够放，永远常驻），见 chat.css 的 media query。 */
   const [composerFocused, setComposerFocused] = useState(false);
+  // 草稿：切到论坛 / 资料库逛一圈再回来，写了一半的问题还在（内测反馈②）。
+  // 必须在 input 之后立刻调用 —— 它要在别的 effect 之前拿到最新的 input 值。
+  useDraft(sessionId, input, setInput);
   const [showParams, setShowParams] = useState(false);
   // 「自己填」展开：想直接敲数字的少数人才会点
   const [advancedTopK, setAdvancedTopK] = useState(false);
@@ -372,6 +385,17 @@ export default function ChatArea({
   });
   const histIdxRef = useRef(-1); // -1 = 正在编辑草稿
   const draftRef = useRef("");
+  /**
+   * 多选删除模式（内测反馈③：一个对话里几十条问答，只能一条一条删）。
+   *
+   * 为什么要"模式"而不是在每条消息上挂勾选框：勾选框常驻会把每条气泡
+   * 都往左挤 24px，正常读对话时这些框全是噪音 —— 打字、复制、划选都会碰到。
+   */
+  const [selectMode, setSelectMode] = useState(false);
+  /** 选中的消息 dbId。存消息而不是"轮"，因为一轮的头是 user 那条，勾的就是它 */
+  const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const stickRef = useRef(true);
   const [atBottom, setAtBottom] = useState(true);
   /** 已经锚定过顶部的助理消息 id：锚定只做一次，之后回到正常跟随 */
@@ -1267,7 +1291,9 @@ export default function ChatArea({
     if ((!q && pending.length === 0) || sending) return;
     const atts = pending;
     setInput("");
-    applyPending([]);
+    // 发出去了就把草稿清掉，否则下次进这个会话会把已发送的内容填回来
+    clearDraft(sessionId);
+    setPending([]);
     pushHistory(q);
     histIdxRef.current = -1;
     draftRef.current = "";
@@ -1322,6 +1348,80 @@ export default function ChatArea({
   // 开了开关 + 会话确实绑了库。只判断开关不够 —— 没绑库时检索必然空，
   // 提前让用户校准检索词是空承诺。
   const willRetrieve = capValue.kb && !!boundKb;
+
+  // ---------- 多选删除（内测反馈③）----------
+  /** 只有落库的消息才有 dbId；正在流式生成的那条还没有，删不了 */
+  const selectable = useMemo(
+    () => messages.filter((m) => typeof m.dbId === "number"),
+    [messages]
+  );
+  /**
+   * 真正可提交的选中项 = 选中集合 ∩ 当前消息里的 dbId。
+   *
+   * 用读时求交集，而不是"切会话时在 effect 里 setState 清空"：
+   * 后者会被 react-hooks/set-state-in-effect 判错，而且中间会闪一帧旧选中。
+   */
+  const selIds = useMemo(
+    () => selectable.map((m) => m.dbId as number).filter((id) => selected.has(id)),
+    [selectable, selected]
+  );
+  const allSelected = selectable.length > 0 && selIds.length === selectable.length;
+
+  const exitSelect = useCallback(() => {
+    setSelectMode(false);
+    setSelected(new Set());
+    setConfirmOpen(false);
+  }, []);
+
+  const toggleSelect = useCallback((dbId: number) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(dbId)) next.delete(dbId);
+      else next.add(dbId);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAll = useCallback(() => {
+    setSelected((prev) => {
+      if (selectable.length > 0 && prev.size >= selectable.length) return new Set();
+      return new Set(selectable.map((m) => m.dbId as number));
+    });
+  }, [selectable]);
+
+  // Esc 分层退出：先关确认框，再退出多选。一次 Esc 把两层一起关掉，
+  // 用户会以为自己点错了地方（他只按了一下）。
+  useEffect(() => {
+    if (!selectMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (confirmOpen) {
+        setConfirmOpen(false);
+        return;
+      }
+      exitSelect();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selectMode, confirmOpen, exitSelect]);
+
+  const runDelete = async () => {
+    if (!onDeleteTurns || !selIds.length || deleting) return;
+    setDeleting(true);
+    try {
+      const deleted = await onDeleteTurns(selIds);
+      if (deleted === null) {
+        // 失败的提示已经在 useSessions 里弹过；这里停在选择态，
+        // 用户可以直接再点一次删除，而不用从头勾一遍
+        setConfirmOpen(false);
+        return;
+      }
+      exitSelect();
+      onNotice?.("success", `已删除 ${deleted} 条消息`);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <section className="book-spine flex h-full min-w-0 flex-1 flex-col">
@@ -1391,6 +1491,20 @@ export default function ChatArea({
           </button>
         ) : null}
         <div className="flex-1" />
+        {/* 多选删除入口（内测反馈③）。
+            位置在顶栏右侧、资料库开关左边：它和"管理这个会话"是同一类动作，
+            丢进消息菜单或设置页都找不到。只在有可删消息且上层接了删除能力时出现。 */}
+        {onDeleteTurns && selectable.length > 0 && (
+          <button
+            type="button"
+            onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
+            className={`ms-toggle${selectMode ? " is-on" : ""}`}
+            title={selectMode ? "退出多选" : "多选删除对话记录"}
+            aria-pressed={selectMode}
+          >
+            {selectMode ? "完成" : "管理"}
+          </button>
+        )}
         {/* ★ 2026-11-18：「今天还能问 N 次」从对话区搬进设置页。
             用户的原话是「不应出现在对话框内，建议移至系统设置中」，
             而且它确实带来一处滑动干扰：额度是个会变的数字，胶囊宽度跟着变，
@@ -1557,10 +1671,44 @@ export default function ChatArea({
                     }
                   }
                 }
+                const canPick = selectMode && typeof m.dbId === "number";
+                const picked = canPick && selected.has(m.dbId as number);
                 return (
                   // 错误边界：一条坏消息渲染抛错时只降级这一条，不白屏整个会话
                   // data-mid：滚动锚定要按 id 找到这条气泡的顶边，没有它只能贴底
-                  <div key={m.id} data-mid={m.id} className="min-w-0">
+                  // ms-row-pick：多选态下整行可点（点的不是气泡本身，是"选中这一轮"）
+                  <div
+                    key={m.id}
+                    data-mid={m.id}
+                    className={
+                      "min-w-0" +
+                      (selectMode ? " ms-row ms-row-pick" : "") +
+                      (picked ? " is-selected" : "")
+                    }
+                    onClick={
+                      canPick
+                        ? (e) => {
+                            // 行内的链接/按钮（复制、存进资料库、定位跳转）仍然是它们自己的
+                            // 行为：点"复制"却把这一行选上，是这次改动最容易造的误伤
+                            const el = e.target as HTMLElement | null;
+                            if (el?.closest("a,button,input,textarea,select,[role='button']")) return;
+                            toggleSelect(m.dbId as number);
+                          }
+                        : undefined
+                    }
+                  >
+                    {canPick && (
+                      // label 不再包 input：点勾选框会冒泡成两次 toggle（一次 input、一次行）
+                      <span className="ms-check" aria-hidden="true">
+                        <input
+                          type="checkbox"
+                          className="ms-check-box"
+                          checked={picked}
+                          onChange={() => toggleSelect(m.dbId as number)}
+                          tabIndex={-1}
+                        />
+                      </span>
+                    )}
                     <BubbleErrorBoundary>
                       <Bubble
                         m={m}
@@ -1680,10 +1828,62 @@ export default function ChatArea({
         </div>
       )}
 
+      {/* 多选操作条：贴在消息区与输入区之间，不遮住正在看的内容。
+          输入框在多选态下直接收起 —— 一边勾选一边打字，是两种互斥的意图。 */}
+      {selectMode && (
+        <div className="ms-bar">
+          <span className="ms-count">
+            已选 <strong>{selIds.length}</strong> 轮
+          </span>
+          <span className="ms-gap" />
+          <button type="button" className="ms-link" onClick={toggleSelectAll}>
+            {allSelected ? "取消全选" : "全选"}
+          </button>
+          <button type="button" className="ms-link" onClick={exitSelect}>
+            取消
+          </button>
+          <button
+            type="button"
+            className="ms-danger"
+            disabled={!selIds.length || deleting}
+            onClick={() => setConfirmOpen(true)}
+          >
+            删除
+          </button>
+        </div>
+      )}
+
+      {confirmOpen && (
+        <div className="ms-mask" onClick={() => setConfirmOpen(false)}>
+          <div
+            className="ms-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ms-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="ms-modal-title" id="ms-modal-title">
+              删除 {selIds.length} 轮对话？
+            </p>
+            <p className="ms-modal-text">
+              选中的每条消息都会连同<strong>它所在的一整轮</strong>一起删掉，删完无法恢复。
+            </p>
+            <div className="ms-modal-actions">
+              <button type="button" className="ms-cancel" onClick={() => setConfirmOpen(false)}>
+                再想想
+              </button>
+              <button type="button" className="ms-danger" onClick={() => void runDelete()} disabled={deleting}>
+                {deleting ? "删除中…" : "确认删除"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 底部：能力开关 + 反馈 / 工具集 + 输入框。
           ★ 内边距走 --chat-px / --chat-dock-pb：手机档的底部留白要叠 iOS
             安全区（home 指示条），写死 pb-5 的话输入框会被压在横条上。 */}
-      <div className="chat-measure chat-px chat-dock mx-auto">
+      <div className={"chat-measure chat-px chat-dock mx-auto" + (selectMode ? " hidden" : "")}>
         {/* ★ gap 只留一档（8px）：四颗胶囊是同一权重的开关，原来桌面档是
             gap-2 组内 8 + sm:gap-3 组间 12，「检索·智能联网」与「反馈·工具集」
             两对之间的节奏不一致，同一行出现两种间距。2026-11-15 第 18 批去掉 sm:gap-3。 */}
@@ -2078,6 +2278,8 @@ export default function ChatArea({
                   e.preventDefault();
                   histIdxRef.current = -1;
                   setInput("");
+                  // Esc 是"我不要这段字了"，草稿也跟着清 —— 留着它下次又冒出来
+                  clearDraft(sessionId);
                 } else if (pending.length > 0) {
                   e.preventDefault();
                   pendingRef.current.forEach((a) => URL.revokeObjectURL(a.url));

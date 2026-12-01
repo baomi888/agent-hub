@@ -8,6 +8,8 @@ from __future__ import annotations
   GET    /api/sessions/{sid}/    查看会话详情 + 消息历史
   PATCH  /api/sessions/{sid}/    重命名 / 绑定知识库 / 置顶
   DELETE /api/sessions/{sid}/    删除会话
+  DELETE /api/sessions/{sid}/messages/{msg_id}/  删除某条消息所在的整轮对话
+  POST   /api/sessions/{sid}/messages/batch-delete  批量删除多轮对话
 """
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -36,6 +38,16 @@ class SessionUpdate(BaseModel):
 class MessageDeleteResponse(BaseModel):
     ok: bool
     deleted: int
+
+
+class MessageBatchDeleteIn(BaseModel):
+    """批量删除的入参。
+
+    上限 200：一次选 200 轮已经远超正常整理量，再大就是脚本在调；
+    下限 1：空数组不是"删零条"，是调用方出了错，应当被 422 挡在门外。
+    """
+
+    msg_ids: list[int] = Field(..., min_length=1, max_length=200)
 
 
 # ==================== 路由 ====================
@@ -113,5 +125,34 @@ def delete_message_turn(sid: str, msg_id: int, uid: str = Depends(get_current_us
         raise HTTPException(status_code=404, detail=f"消息不存在：{msg_id}")
 
     ids = store.find_turn_ids(uid, sid, msg_id)
+    store.delete_messages(uid, sid, ids)
+    return {"ok": True, "deleted": len(ids)}
+
+
+@router.post("/{sid}/messages/batch-delete", response_model=MessageDeleteResponse)
+def delete_message_turns(sid: str, body: MessageBatchDeleteIn, uid: str = Depends(get_current_user)) -> dict:
+    """批量删除：把选中的每一条都展开成整轮，一次删完。
+
+    两个刻意的设计：
+      · 用 POST 不用 DELETE —— 不少网关会把 DELETE 的请求体丢掉，到后端就成了空数组；
+      · 全有或全无 —— 只要有一个 id 不属于本会话，整批 404、一条也不删。
+        部分成功后若整体报错，用户重试时不知道自己删到了哪一步，列表还会莫名少几行。
+    """
+    conv = store.get_conversation(uid, sid)
+    if not conv:
+        raise HTTPException(status_code=404, detail=f"会话不存在：{sid}")
+
+    wanted = list(dict.fromkeys(body.msg_ids))
+    owned = store.owned_message_ids(uid, sid, wanted)
+    missing = [mid for mid in wanted if mid not in owned]
+    if missing:
+        if len(missing) == 1:
+            raise HTTPException(status_code=404, detail=f"消息不存在：{missing[0]}")
+        raise HTTPException(
+            status_code=404,
+            detail=f"有 {len(missing)} 条消息不存在或不属于本会话，本次未删除任何内容",
+        )
+
+    ids = store.find_turn_ids_bulk(uid, sid, wanted)
     store.delete_messages(uid, sid, ids)
     return {"ok": True, "deleted": len(ids)}

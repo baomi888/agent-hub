@@ -375,6 +375,12 @@ export const api = {
       `/api/sessions/${sid}/messages/${msgId}/`,
       { method: "DELETE" }
     ),
+  /** 批量删除多轮对话。后端是"全有或全无"：有一个 id 不属于本会话就整批 404。 */
+  deleteMessageTurns: (sid: string, msgIds: number[]) =>
+    request<{ ok: boolean; deleted: number }>(
+      `/api/sessions/${sid}/messages/batch-delete`,
+      { method: "POST", body: JSON.stringify({ msg_ids: msgIds }) }
+    ),
 
   // ---------- 知识库 ----------
   listKbs: () => request<{ kbs: KbInfo[] }>("/api/kb/"),
