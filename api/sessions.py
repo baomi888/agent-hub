@@ -132,6 +132,12 @@ def list_messages(
     except Exception:  # noqa: BLE001
         logger.warning("harvest_stale_streaming 失败 sid=%s", sid, exc_info=True)
     msgs = store.get_messages(uid, sid, limit_turns=turns, before_id=before_id)
+    # 与详情接口同口径带上练习 parts：少了它，翻上来的历史里练习卡片会凭空消失
+    from service.practice_dependencies import get_practice_store
+
+    practice = get_practice_store()
+    for message in msgs:
+        message["parts"] = practice.parts_for_message(uid, sid, message["id"])
     has_more = bool(msgs) and store.count_messages_before(uid, sid, msgs[0]["id"]) > 0
     return {"messages": msgs, "has_more": has_more}
 
