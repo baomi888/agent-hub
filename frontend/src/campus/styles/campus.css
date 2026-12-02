@@ -4822,17 +4822,54 @@ body.campus-modal-open .campus-scroll {
 .dark #campus-panel-draw {
   /* 深色下扇区要往**暗**里走、文字往亮里走：
      之前年历表踩过的坑是「深色卡片再叠一层深色」，九种颜色糊成一片暗褐。
-     这六色把明度压到 0.1 附近、色相拉开，靠描边分隔，反而分得清 */
-  --draw-wheel-1: #7c66c4;
-  --draw-wheel-2: #a1723c;
-  --draw-wheel-3: #4f8a5e;
-  --draw-wheel-4: #a05a52;
-  --draw-wheel-5: #4a7dad;
-  --draw-wheel-6: #7e7b3a;
+     这六色把明度压到 0.17 附近、色相拉开，靠描边分隔，反而分得清。
+     每色对白字都在 4.5:1 以上（紫 4.67 / 琥珀 4.60 / 绿 4.60 / 砖红 5.4 / 蓝 5.2 / 橄榄 4.55） */
+  --draw-wheel-1: #7a63cf;
+  --draw-wheel-2: #9c6a2b;
+  --draw-wheel-3: #4a8157;
+  --draw-wheel-4: #a1544b;
+  --draw-wheel-5: #40709c;
+  --draw-wheel-6: #7d7834;
   --draw-wheel-ink: #ffffff;
-  --draw-wheel-line: rgba(255, 255, 255, 0.14);
+  /* 分隔线要看得见：0.14 在深底上等于没有，六块颜色会连成一圈 */
+  --draw-wheel-line: rgba(255, 255, 255, 0.3);
   --draw-accent-soft: color-mix(in srgb, var(--t-draw) 22%, transparent);
   --draw-accent-line: color-mix(in srgb, var(--t-draw) 42%, transparent);
+}
+
+/* 深色的盘要托得更高：底色 #292217、扇区明度 0.17，不压影会像印在纸上的贴纸 */
+.dark .campus-draw-wheel {
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.45));
+}
+
+/* 中心毂在深色下几乎与扇区同色，靠描边立住 */
+.dark .campus-draw-wheel-hub {
+  stroke: rgba(255, 255, 255, 0.32);
+}
+
+/* 深色下签条格与滚动槽用 --bg-canvas(#211B11) 比卡片(#292217)还暗，
+   看起来像卡上戳了几个洞；改成「比卡片略亮 + 描边」 */
+.dark .campus-draw-chip,
+.dark .campus-draw-reel-slot {
+  background: rgba(237, 224, 196, 0.055);
+  border-color: rgba(237, 224, 196, 0.16);
+}
+
+.dark .campus-draw-chip:hover {
+  border-color: rgba(237, 224, 196, 0.3);
+}
+
+/* 份数与删除在深色下默认太淡，45% 不透明度等于看不见 */
+.dark .campus-draw-chip-count {
+  opacity: 0.9;
+}
+
+.dark .campus-draw-chip-del {
+  opacity: 0.6;
+}
+
+.dark .campus-draw-chip:hover .campus-draw-chip-del {
+  opacity: 1;
 }
 
 /* ----- 设置区 ----- */
@@ -5183,12 +5220,22 @@ body.campus-modal-open .campus-scroll {
   align-items: center;
 }
 
+/*
+ * 主操作按钮。三处要注意：
+ * 1. 必须显式 justify-content: center —— .campus-btn 是 inline-flex，
+ *    默认 flex-start，一加 min-width 文字就贴到左边，右边空一大块。
+ * 2. 字号抬到 16px：这是全场唯一的主操作，跟正文一个字号会被淹没。
+ * 3. letter-spacing 会在末字后面多留一格，视觉上整体偏左；用等量的
+ *    text-indent 补回来，看起来才是真正居中。
+ */
 .campus-draw-go {
-  min-width: 200px;
+  justify-content: center;
+  min-width: 208px;
   padding: 11px 30px;
-  font-size: var(--fs-lg);
+  font-size: var(--fs-xl);
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
+  text-indent: 0.06em;
 }
 
 /* 抽签的强调色是紫的，不是全局的金 —— 底和字都要显式给，
@@ -5225,9 +5272,11 @@ body.campus-modal-open .campus-scroll {
 
 .campus-draw-wheel {
   display: block;
-  width: min(296px, 74vw);
+  width: min(320px, 78vw);
   height: auto;
   overflow: visible;
+  /* 盘面压一层薄影：卡片是暖纸色，盘也是暖色系，不托起来会"贴"在卡上 */
+  filter: drop-shadow(0 6px 14px rgba(60, 44, 20, 0.18));
 }
 
 /*
@@ -5245,13 +5294,31 @@ body.campus-modal-open .campus-scroll {
   stroke-width: 4;
 }
 
+/*
+ * 深色下"退一步"分两档：底色退到 0.58、文字只退到 0.84。
+ * 一起退到 0.52 时，没中奖的那几个名字基本读不出来了 ——
+ * 用户还要靠它们确认「我确实在名单里，只是没抽到」。
+ */
+.dark .campus-draw-wheel.has-hit > g > g:not(.is-hit) path {
+  opacity: 0.58;
+}
+
+/* 文字只轻微退让，区分交给中奖块那圈白边 */
+.dark .campus-draw-wheel.has-hit > g > g:not(.is-hit) text {
+  opacity: 0.84;
+}
+
 .campus-draw-wheel g path,
 .campus-draw-wheel g text {
   transition: opacity 0.35s ease;
 }
 
+/*
+ * 字号不写在这里：它由 WheelStage 按「扇区数量 + 扇区宽度」逐块算出来，
+ * 以内联 style 传进来。写死一个 13px 就是上一版的问题 ——
+ * 盘放大到 320px 屏上显示时只剩 11px，六个名字全成了一团小字。
+ */
 .campus-draw-wheel-text {
-  font-size: 13px;
   font-weight: 600;
   fill: var(--draw-wheel-ink);
   pointer-events: none;
@@ -5264,8 +5331,10 @@ body.campus-modal-open .campus-scroll {
   stroke-width: 2;
 }
 
+/* 指针用墨色而不是强调紫：紫针压在紫扇区上等于没有指针，
+   而墨色在浅色模式下压浅扇区、在深色模式下（墨色是米白）压饱和扇区，两头都够亮 */
 .campus-draw-wheel-pin {
-  fill: var(--draw-accent);
+  fill: var(--ink);
   stroke: var(--card-bg);
   stroke-width: 2;
 }
@@ -5343,6 +5412,31 @@ body.campus-modal-open .campus-scroll {
   transform: rotateY(180deg);
   background: linear-gradient(165deg, var(--draw-accent-soft), var(--card-bg) 72%);
   border-color: color-mix(in srgb, var(--draw-accent) 42%, transparent);
+}
+
+/*
+ * 深色下 accent-soft 只有 22% 透明度，铺在卡片底上等于没有渐变，
+ * 卡片会跟卡片背景连成一片。这里改成实色混，让正面比底色亮出一档。
+ */
+.dark .campus-draw-card-front {
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--t-draw) 30%, var(--card-bg)),
+    var(--card-bg) 76%
+  );
+  border-color: color-mix(in srgb, var(--t-draw) 55%, transparent);
+}
+
+/* 卡背的斜纹同理：fill-4 在深色下是 2.5% 白，纹路根本看不见 */
+.dark .campus-draw-card-back {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      color-mix(in srgb, var(--t-draw) 22%, transparent) 0 6px,
+      transparent 6px 12px
+    ),
+    color-mix(in srgb, var(--card-bg) 92%, white);
+  border-color: color-mix(in srgb, var(--t-draw) 45%, transparent);
 }
 
 .campus-draw-card-rank {

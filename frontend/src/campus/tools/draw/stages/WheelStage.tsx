@@ -18,11 +18,36 @@ const CX = SIZE / 2;
 const CY = SIZE / 2;
 const R = 152;
 
-/** 扇区太窄就不写字了，写了也是一团黑 */
-const LABEL_MIN_SWEEP = 13;
+/** 文字排在半径的这个比例上：太靠里扇区太窄，太靠外要顶到盘沿 */
+const TEXT_R = R * 0.7;
 
-/** 扇区多到这个数，文字一律省略 */
+/** 扇区多到这个数，文字一律省略 —— 再多连横竖都排不开 */
 const LABEL_MAX_SECTORS = 18;
+
+/**
+ * 字号上限按**扇区数量**分档。
+ *
+ * 这是「根据数量调整大小」的第一级：六个扇区时每个只占 60°，
+ * 沿用固定 13px 的话，盘放大到 320px 屏幕上也才 11px，等于看不清是谁。
+ * 扇区少了就敢往大写，两个扇区（是 / 否）时字可以当主角。
+ */
+const LABEL_BASE_FONT: [number, number][] = [
+  [2, 31],
+  [3, 28],
+  [5, 25],
+  [7, 22],
+  [10, 19],
+  [14, 16],
+];
+
+/** 比这更小的字就别写了 —— 写上去只是几个糊在一起的墨点 */
+const LABEL_MIN_FONT = 10.5;
+
+/** 中文字宽约等于字号；拉丁字母和数字窄一些，统一按 0.96em 估 */
+const CHAR_W = 0.96;
+
+/** 一行字只准占扇区宽度的这么多，剩下的是与邻块之间的空隙（约两成） */
+const FILL_RATE = 0.78;
 
 const PALETTE_SIZE = 6;
 
@@ -31,6 +56,11 @@ interface Sector {
   /** 起始角（度），从 12 点顺时针量 */
   start: number;
   sweep: number;
+}
+
+interface LabelLayout {
+  lines: string[];
+  font: number;
 }
 
 function polar(angleDeg: number, radius: number): { x: number; y: number } {
@@ -44,6 +74,31 @@ function sectorPath(start: number, sweep: number): string {
   // 超过半圈时弧线要走「大弧」，否则会画出反方向的缺口
   const large = sweep > 180 ? 1 : 0;
   return `M ${CX} ${CY} L ${from.x.toFixed(2)} ${from.y.toFixed(2)} A ${R} ${R} 0 ${large} 1 ${to.x.toFixed(2)} ${to.y.toFixed(2)} Z`;
+}
+
+function baseFont(sectorCount: number): number {
+  for (const [max, size] of LABEL_BASE_FONT) {
+    if (sectorCount <= max) return size;
+  }
+  return 14;
+}
+
+/**
+ * 算这一块扇区上的字能写多大。
+ *
+ * 两级：先按扇区数量定上限（少扇区时字可以当主角），
+ * 再按这块扇区的**弦长**压到放得下为止。
+ *
+ * 方向别搞反：字是沿扇区的弧排的（切向），不是沿半径排的。
+ * 所以吃空间的是弦长 `2r·sin(半角)`，半径只决定字高够不够摆。
+ * 上一版按径向算，12 个扇区时把字撑到 16px、占满整块宽度，
+ * 邻块的字首尾相接，看上去像一串没断开的字。
+ */
+function layoutLabel(label: string, sweep: number, base: number): LabelLayout | null {
+  const chord = 2 * TEXT_R * Math.sin((sweep * Math.PI) / 360);
+  const font = Math.min(base, (chord * FILL_RATE) / (label.length * CHAR_W));
+  if (font < LABEL_MIN_FONT) return null;
+  return { lines: [label], font };
 }
 
 export default function WheelStage({ entries, picks, playing, onSettled }: StageProps) {
@@ -114,6 +169,7 @@ export default function WheelStage({ entries, picks, playing, onSettled }: Stage
 
   const hitIds = new Set(picks.slice(0, stopped).map((ticket) => ticket.entryId));
   const showLabels = sectors.length <= LABEL_MAX_SECTORS;
+  const base = baseFont(sectors.length);
 
   return (
     <div className="campus-draw-wheel-wrap">
@@ -133,12 +189,10 @@ export default function WheelStage({ entries, picks, playing, onSettled }: Stage
         >
           {sectors.map((sector, index) => {
             const mid = sector.start + sector.sweep / 2;
-            const point = polar(mid, R * 0.64);
+            const point = polar(mid, TEXT_R);
+            // 左半边把字翻过来，否则要歪着头读
             const flip = mid > 90 && mid < 270;
-            const showThis =
-              showLabels &&
-              sector.sweep >= LABEL_MIN_SWEEP &&
-              sector.entry.label.length <= Math.max(2, Math.floor(sector.sweep / 9));
+            const layout = showLabels ? layoutLabel(sector.entry.label, sector.sweep, base) : null;
             return (
               <g key={sector.entry.id} className={hitIds.has(sector.entry.id) ? "is-hit" : undefined}>
                 <path
@@ -147,16 +201,17 @@ export default function WheelStage({ entries, picks, playing, onSettled }: Stage
                   stroke="var(--draw-wheel-line)"
                   strokeWidth={1.5}
                 />
-                {showThis && (
+                {layout !== null && (
                   <text
                     x={point.x}
                     y={point.y}
                     textAnchor="middle"
                     dominantBaseline="central"
                     className="campus-draw-wheel-text"
+                    style={{ fontSize: `${layout.font.toFixed(1)}px` }}
                     transform={`rotate(${flip ? mid + 180 : mid} ${point.x.toFixed(2)} ${point.y.toFixed(2)})`}
                   >
-                    {sector.entry.label}
+                    {layout.lines.join(" ")}
                   </text>
                 )}
               </g>
