@@ -1,8 +1,8 @@
 # 对话练习本地实现与验收
 
-日期：2026-12-01。开发基线：origin/main@6b940e6。本次完成代理负责的主流程，按用户授权直接推送 main，不部署。
+初版日期：2026-12-01，开发基线 origin/main@6b940e6，已提交为 65b6957。后续更新：2026-12-02 公共校验与题型分流采用独立 PR，见文末；不部署。
 
-用户自用的 C:/biancheng/agent-hub/practice_workshop/ 未修改、未复制到此次提交。手写任务见 [原分工说明](chat-practice-handwork.md)，不作为主流程的运行依赖或完成条件。
+初版未引入用户练习文件。用户随后要求代理接手未完成的三个函数，因此本次 PR 纳入已完成的 practice_workshop 示例和验收；仍不作为生产主流程依赖。原 C:/biancheng/agent-hub 工作区的初稿保留。实现说明见 [chat-practice-handwork.md](chat-practice-handwork.md)。
 
 ## 实现范围
 
@@ -62,3 +62,14 @@ node tools/verify_practice_ui.cjs
 ```
 
 真实网关出题/评阅、真实向量库写入尚未验收；本次没有读取或使用服务器私钥，没有访问或更改服务器，没有部署。python tools/verify_practice_model.py 会显式调用配置的模型，可能计费，不在普通测试里执行。
+
+## 2026-12-02 补充：公共校验与题型分流 PR
+
+用户将未完成部分交给代理补齐，并要求三种题型的公共规则只检查一次，特殊规则按题型分流。本次 PR 基于已合入的 65b6957，按最新指示只提交 PR，不直接更新 main。
+
+- practice_workshop/exercises.py：补齐 validate_question、grade_rule、same_submission。公共入口统一检查题号、题干、题型、字段类型和非空文本，再按 kind 调用唯一的专属函数。合法题目返回副本，不改输入；判分和幂等语义遵守原文档。
+- core/practice_schema.py：保留既有 Pydantic 公共字段校验，再分派至填空、单选或简答的独立特殊校验。字段 schema、公开响应与接口路径没有变更。
+- 测试：234 项相关 pytest 回归通过（包含新增 9 项分流约定检查）；原 23 项标准库 unittest 验收通过；本次 Python 文件 ruff 检查通过。
+- CI：新增分流约定测试和独立函数验收；不新增生产依赖，不改模型适配、持久化或界面行为。
+
+以上为本次实际复验。前文 131 项 CI 离线子集、浏览器及生产构建属于初版验收记录，本次没有改动对应前端代码，也未重复这些检查。
