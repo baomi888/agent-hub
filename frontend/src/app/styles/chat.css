@@ -179,6 +179,47 @@
   flex-direction: column;
   gap: var(--chat-msgs-gap);
 }
+/* 「加载更早」：站在历史断点上的一枚细按钮。
+   ★ 不做成实心主按钮：它是回看用的入口，不是这一屏要做的事；
+     做成大按钮会把第一条回答往下顶，首屏能看见的内容更少。
+   ★ 悬停才加深边框：静止时它应该像一页纸的页码，而不是一个"CALL TO ACTION"。 */
+.chat-earlier {
+  display: flex;
+  justify-content: center;
+  padding: 2px 0 6px;
+}
+/* 自动加载的观察点：1px 高、不占视觉重量。
+   它必须在列表最上方，滚到顶时进入视口触发 IntersectionObserver；
+   不能指望按钮本身当哨兵 —— 加载中按钮 disabled 也仍在视口里。 */
+.chat-earlier-sentinel {
+  height: 1px;
+  flex: none;
+}
+.chat-earlier-btn {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.chat-earlier-btn:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.chat-earlier-btn:disabled {
+  /* 加载中：不换文案以外的任何样式，免得按钮"跳"一下 */
+  cursor: default;
+  opacity: 0.7;
+}
+.chat-earlier-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 /* AI 消息左侧的吉祥物头像。宽高同源，改一处即可整端缩放 */
 .ai-mark {
   width: var(--ai-mark);

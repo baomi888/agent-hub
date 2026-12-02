@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import os
+import time
 
 import pytest
 
@@ -164,3 +165,90 @@ def test_startup_reaper_flips_every_streaming_row(fresh_db):
     row = session_mod.get_message("u-dev", sid, stale)
     assert row["status"] == "interrupted", "重启后不该有任何行还卡在 streaming"
     assert row["content"] == "半个答案", "收割只改状态，不能丢正文"
+
+
+# ---------- 5. 读时收割（2026-12-02 线上：重新进去只剩前两三题） ----------
+
+
+def _touch_created_at(sid: str, mid: int, seconds_ago: int) -> None:
+    """把某条消息的 created_at 拨回过去，模拟"卡了很久的死人行"。"""
+    with session_mod._get_conn() as conn:
+        conn.execute(
+            "UPDATE messages SET created_at=? WHERE id=? AND conversation_id=?",
+            (int(time.time()) - seconds_ago, mid, sid),
+        )
+
+
+def test_harvest_stale_streaming_flips_only_old_rows(fresh_db):
+    """读历史前收割：老的 streaming 改判 interrupted，正在写的那条不碰。
+
+    为什么必须有这条：启动收割只在进程起来那一刻跑。若某个流的收尾被取消，
+    那一行会一直 streaming；前端整条跳过 → 用户刷新后这一轮解析消失。
+    """
+    sid = _conv()
+    old = session_mod.add_message(
+        "u-dev", sid, "assistant", "第1题解析", status=session_mod.MSG_STATUS_STREAMING
+    )
+    fresh = session_mod.add_message(
+        "u-dev", sid, "assistant", "正在写", status=session_mod.MSG_STATUS_STREAMING
+    )
+    _touch_created_at(sid, old, 600)
+
+    assert session_mod.harvest_stale_streaming("u-dev", sid) == 1
+    old_row = session_mod.get_message("u-dev", sid, old)
+    assert old_row["status"] == "interrupted"
+    assert old_row["content"] == "第1题解析", "收割只改状态，正文一个字都不能动"
+    assert session_mod.get_message("u-dev", sid, fresh)["status"] == "streaming"
+
+
+def test_harvest_stale_streaming_is_scoped(fresh_db):
+    """只收割指定会话、指定 owner：别人的库与相邻会话都不能被改。"""
+    mine = _conv("u-mine")
+    other = _conv("u-other")
+    mid_mine = session_mod.add_message(
+        "u-mine", mine, "assistant", "我的半截", status=session_mod.MSG_STATUS_STREAMING
+    )
+    mid_other = session_mod.add_message(
+        "u-other", other, "assistant", "别人的半截", status=session_mod.MSG_STATUS_STREAMING
+    )
+    _touch_created_at(mine, mid_mine, 600)
+    _touch_created_at(other, mid_other, 600)
+
+    assert session_mod.harvest_stale_streaming("u-mine", mine) == 1
+    assert session_mod.get_message("u-mine", mine, mid_mine)["status"] == "interrupted"
+    assert session_mod.get_message("u-other", other, mid_other)["status"] == "streaming"
+    # 不是自己的会话：一条都不许改
+    assert session_mod.harvest_stale_streaming("u-mine", other) == 0
+
+
+def test_seal_cancelled_midway_still_persists_text(fresh_db, monkeypatch):
+    """收尾的写库被取消时，正文必须同步补写进去，状态也要定下来。
+
+    线上故障链（2026-12-02）：`seal()` 先把 self.sealed 置 True 再 await 写库；
+    CancelledError 是 BaseException，`except Exception` 抓不到 → 写库没跑，
+    finally 里的 seal_sync 又因 sealed=True 直接跳过 → 这一行永远 streaming，
+    前端整条跳过，刷新后解析消失。
+    """
+    import asyncio
+
+    import api.chat as cm
+
+    sid = _conv()
+    mid = session_mod.add_message(
+        "u-dev", sid, "assistant", "", status=session_mod.MSG_STATUS_STREAMING
+    )
+    draft = cm._StreamDraft("u-dev", sid, mid)
+    draft.text = "第1题解析\n第2题解析\n第3题解析"
+
+    async def _cancelled(*_a, **_kw):
+        raise asyncio.CancelledError()
+
+    monkeypatch.setattr(cm.asyncio, "to_thread", _cancelled)
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(draft.seal(session_mod.MSG_STATUS_DONE))
+
+    row = session_mod.get_message("u-dev", sid, mid)
+    assert row["status"] == "done", "已经生成完的一轮，取消撞在收尾上也该落 done"
+    assert "第3题解析" in row["content"], "流式期间已生成的全部内容都要进库"
+    assert draft.sealed is True

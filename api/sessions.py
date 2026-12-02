@@ -5,12 +5,15 @@ from __future__ import annotations
 路由清单：
   POST   /api/sessions/          新建会话
   GET    /api/sessions/          列出所有会话
-  GET    /api/sessions/{sid}/    查看会话详情 + 消息历史
+  GET    /api/sessions/{sid}/    查看会话详情 + 消息历史（最近 30 轮）
+  GET    /api/sessions/{sid}/messages/  分页往前翻更早的历史（加载更早）
   PATCH  /api/sessions/{sid}/    重命名 / 绑定知识库 / 置顶
   DELETE /api/sessions/{sid}/    删除会话
   DELETE /api/sessions/{sid}/messages/{msg_id}/  删除某条消息所在的整轮对话
   POST   /api/sessions/{sid}/messages/batch-delete  批量删除多轮对话
 """
+
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -19,6 +22,8 @@ from core import config
 from core import session as store
 from core.auth import get_current_user
 from kb import pipelines
+
+logger = logging.getLogger(__name__)
 
 # 默认要登录：会话列表是最直接的隐私面，绝不能让访客互相看到
 router = APIRouter(dependencies=[Depends(get_current_user)])
@@ -81,6 +86,12 @@ def get_detail(sid: str, uid: str = Depends(get_current_user)):
     conv = store.get_conversation(uid, sid)
     if not conv:
         raise HTTPException(status_code=404, detail=f"会话不存在：{sid}")
+    # 读历史前先收割卡死的 streaming 行：前端会整条跳过 streaming，
+    # 不收割的话"收尾被取消"的那一轮解析在用户眼里就是永久消失。
+    try:
+        store.harvest_stale_streaming(uid, sid)
+    except Exception:  # noqa: BLE001 —— 收割失败不该让用户看不到历史
+        logger.warning("harvest_stale_streaming 失败 sid=%s", sid, exc_info=True)
     conv["messages"] = store.get_messages(uid, sid)
     from service.practice_dependencies import get_practice_store
 
@@ -88,7 +99,47 @@ def get_detail(sid: str, uid: str = Depends(get_current_user)):
     for message in conv["messages"]:
         message["parts"] = practice.parts_for_message(uid, sid, message["id"])
     conv["message_count"] = store.count_messages(uid, sid)
+    # 还有没有更早的：前端据此显示「加载更早」。用第一条的 id 当边界，
+    # 比「总数 − 本页条数」准（system 消息、流式中断行都会让减法算错）
+    first = conv["messages"][0]["id"] if conv["messages"] else 0
+    conv["has_more"] = bool(first) and store.count_messages_before(uid, sid, first) > 0
     return conv
+
+
+@router.get("/{sid}/messages/")
+def list_messages(
+    sid: str,
+    before_id: int | None = None,
+    limit_turns: int = 0,
+    uid: str = Depends(get_current_user),
+) -> dict:
+    """分页取更早的历史（「加载更早」用）。
+
+    为什么需要它：`GET /{sid}/` 只回最近 MAX_HISTORY_TURNS 轮（默认 30），
+    长会话里更早的问答连接口都拿不到，用户在界面上永远翻不回去。
+    这里用 `before_id` 作游标（上一页第一条的 id），一次往前翻一页。
+
+    - `before_id` 省略 = 取最近一页（等价于详情接口那段历史）
+    - `limit_turns` 省略/0 = 用默认轮数；上限 100 轮，防止一次拉爆
+    - `has_more`：还有没有更早的，前端据此决定按钮显不显示
+    """
+    conv = store.get_conversation(uid, sid)
+    if not conv:
+        raise HTTPException(status_code=404, detail=f"会话不存在：{sid}")
+    turns = limit_turns if 0 < limit_turns <= 100 else store.MAX_HISTORY_TURNS
+    try:
+        store.harvest_stale_streaming(uid, sid)
+    except Exception:  # noqa: BLE001
+        logger.warning("harvest_stale_streaming 失败 sid=%s", sid, exc_info=True)
+    msgs = store.get_messages(uid, sid, limit_turns=turns, before_id=before_id)
+    # 与详情接口同口径带上练习 parts：少了它，翻上来的历史里练习卡片会凭空消失
+    from service.practice_dependencies import get_practice_store
+
+    practice = get_practice_store()
+    for message in msgs:
+        message["parts"] = practice.parts_for_message(uid, sid, message["id"])
+    has_more = bool(msgs) and store.count_messages_before(uid, sid, msgs[0]["id"]) > 0
+    return {"messages": msgs, "has_more": has_more}
 
 
 @router.patch("/{sid}/")

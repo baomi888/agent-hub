@@ -198,6 +198,11 @@ interface Props {
    * 没有删除能力却摆一个选择模式的按钮，比没有这个功能更糟。
    */
   onDeleteTurns?: (msgDbIds: number[]) => Promise<number | null>;
+  /** 还有更早的历史没加载：为真才显示「加载更早」。长会话默认只回最近 30 轮 */
+  hasMore?: boolean;
+  loadingEarlier?: boolean;
+  /** 往前翻一页更早的历史（组件负责保住滚动位置，不让视口跳走） */
+  onLoadEarlier?: () => Promise<void>;
   /**
    * 把某条用户消息收进资料库。
    *
@@ -275,6 +280,9 @@ export default function ChatArea({
   prefill,
   onDeleteTurn,
   onDeleteTurns,
+  hasMore = false,
+  loadingEarlier = false,
+  onLoadEarlier,
   onSediment,
   onKbSaved,
   onApproveTool,
@@ -314,6 +322,9 @@ export default function ChatArea({
     setPending(next);
   };
   const scrollRef = useRef<HTMLDivElement>(null);
+  /** 「加载更早」的哨兵：滚到它进视口就自动续一页 */
+  const earlierSentinelRef = useRef<HTMLDivElement | null>(null);
+  const loadEarlierRef = useRef<() => void>(() => {});
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const attachRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -1443,6 +1454,48 @@ export default function ChatArea({
     }
   };
 
+  /** 「加载更早」：先记滚动高度，旧消息插进来以后把差值补回 scrollTop。
+   *  不补的话，内容是从上方"顶"进来的，用户的视线会被推着往下跳一格，
+   *  看起来就像点了按钮反而滚到了别的地方。 */
+  const handleLoadEarlier = async () => {
+    const el = scrollRef.current;
+    const before = el ? el.scrollHeight : 0;
+    await onLoadEarlier?.();
+    if (!el) return;
+    // 等一帧：新增节点的高度要等这次渲染提交完才量得准
+    requestAnimationFrame(() => {
+      const grew = el.scrollHeight - before;
+      if (grew > 0) el.scrollTop += grew;
+    });
+  };
+
+  // 观察器里的回调只认 ref：handleLoadEarlier 每次渲染都是新函数，
+  // 进 deps 会让观察器在滚动过程中反复重建（每次重建都立刻重放一次触发判断）。
+  useEffect(() => {
+    loadEarlierRef.current = () => void handleLoadEarlier();
+  });
+
+  /** 滚到顶自动续一页。
+   *
+   * 只在「还有更早 + 没在加载」时挂观察器：一次可见性变化只换一页，
+   * 加载完我们把 scrollTop 补回去，哨兵退出视口，不会连环拉取。
+   * 哨兵保留 96px 提前量 —— 等真滚到最顶才动，用户会先看到上方一片空白。
+   */
+  useEffect(() => {
+    const root = scrollRef.current;
+    const node = earlierSentinelRef.current;
+    if (!root || !node || !hasMore || loadingEarlier) return;
+    if (typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) loadEarlierRef.current();
+      },
+      { root, rootMargin: "96px 0px 0px 0px", threshold: 0 },
+    );
+    io.observe(node);
+    return () => io.disconnect();
+  }, [hasMore, loadingEarlier]);
+
   return (
     <section className="book-spine flex h-full min-w-0 flex-1 flex-col">
       {/* 顶栏。
@@ -1681,6 +1734,27 @@ export default function ChatArea({
             </div>
           ) : (
             <div className="chat-msgs">
+              {/* 「加载更早」：会话只回最近 30 轮，更早的要自己往前翻。
+                  放在列表最上方而不是顶栏 —— 它跟在历史断点的位置上，
+                  用户想知道"上面还有没有"时，眼睛本来就在扫这一处。
+                  ★ 滚到顶会自动续一页（见下面的 IntersectionObserver），
+                    这颗按钮留着当显式入口：自动加载被浏览器省电模式掐掉、
+                    或者用户就是想自己点的时候，它还在。 */}
+              {onLoadEarlier && hasMore && (
+                <div className="chat-earlier-sentinel" ref={earlierSentinelRef} aria-hidden="true" />
+              )}
+              {onLoadEarlier && hasMore && (
+                <div className="chat-earlier">
+                  <button
+                    type="button"
+                    className="chat-earlier-btn"
+                    onClick={() => void handleLoadEarlier()}
+                    disabled={loadingEarlier}
+                  >
+                    {loadingEarlier ? "加载中…" : "加载更早的对话"}
+                  </button>
+                </div>
+              )}
               {messages.map((m, idx) => {
                 let userQ: string | undefined;
                 if (m.role === "assistant") {
