@@ -971,6 +971,61 @@ def get_messages(
     return msgs
 
 
+# 卡在 streaming 多久算死人行。一个流最长也就几分钟（长回答 + 思考），
+# 90 秒是"肯定已经在写别的了"的下限；真多设备时错判也只是下一帧 flush 覆盖回来。
+MSG_STREAM_STALE_SECONDS = 90
+
+
+def harvest_stale_streaming(
+    owner: str, sid: str, older_than_seconds: int = MSG_STREAM_STALE_SECONDS
+) -> int:
+    """把某个会话里卡死的 `streaming` 行改判成 `interrupted`，返回改了几条。
+
+    为什么要"读时收割"（启动收割已经有一份，见 _init_db）：
+    `_init_db` 只在进程启动那一刻跑。如果某个流的收尾被取消（客户端断连正好撞在
+    `seal()` 的 await 上），或者 worker 被强杀而主进程没重启，那一行就会永远停在
+    `status='streaming'`。而前端对 streaming 行是**整条跳过**的（另一台设备正在写的
+    那行不能渲染），于是用户刷新后那一轮解析凭空消失 —— 线上反馈"一开始能看到所有
+    解析，重新进去只剩前两三题"就是这条路。
+
+    只在**读历史前**调用，且按会话收窄：不扫全库，不碰别的用户，代价是一条带索引
+    的 UPDATE。正文一个字都不动，只改状态（前端看到的是"已停止"，比"看不见"强）。
+    """
+    if older_than_seconds < 0:
+        raise ValueError("older_than_seconds 不能为负")
+    if not _owned(owner, sid):
+        return 0
+    now = int(time.time())
+    cutoff = now - int(older_than_seconds)
+    with _get_conn() as conn:
+        cur = conn.execute(
+            "UPDATE messages SET status=? "
+            "WHERE conversation_id=? AND status=? AND created_at < ?",
+            (MSG_STATUS_INTERRUPTED, sid, MSG_STATUS_STREAMING, cutoff),
+        )
+        changed = cur.rowcount or 0
+        if changed:
+            conn.execute("UPDATE conversations SET updated_at=? WHERE id=?", (now, sid))
+        return changed
+
+
+def count_messages_before(owner: str, sid: str, before_id: int) -> int:
+    """比 `before_id` 更早的消息条数 —— 分页「加载更早」判断还有没有上一页。
+
+    为什么单独一条查询：`get_messages(before_id=…)` 只回一页，调用方无从知道
+    这一页是不是最后一页；拿总数（含后面的）减去本页长度在"有 system 消息 /
+    流式中断行"时算不准，直接数 id 更早的那几条最稳。
+    """
+    with _get_conn() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS c FROM messages m "
+            "JOIN conversations c ON m.conversation_id = c.id "
+            "WHERE m.conversation_id = ? AND c.owner_id = ? AND m.id < ?",
+            (sid, owner, int(before_id)),
+        ).fetchone()
+        return row["c"]
+
+
 def count_messages(owner: str, sid: str) -> int:
     """会话消息总数。不是自己的会话返回 0。
 

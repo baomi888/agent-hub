@@ -198,6 +198,11 @@ interface Props {
    * 没有删除能力却摆一个选择模式的按钮，比没有这个功能更糟。
    */
   onDeleteTurns?: (msgDbIds: number[]) => Promise<number | null>;
+  /** 还有更早的历史没加载：为真才显示「加载更早」。长会话默认只回最近 30 轮 */
+  hasMore?: boolean;
+  loadingEarlier?: boolean;
+  /** 往前翻一页更早的历史（组件负责保住滚动位置，不让视口跳走） */
+  onLoadEarlier?: () => Promise<void>;
   /**
    * 把某条用户消息收进资料库。
    *
@@ -275,6 +280,9 @@ export default function ChatArea({
   prefill,
   onDeleteTurn,
   onDeleteTurns,
+  hasMore = false,
+  loadingEarlier = false,
+  onLoadEarlier,
   onSediment,
   onKbSaved,
   onApproveTool,
@@ -1443,6 +1451,21 @@ export default function ChatArea({
     }
   };
 
+  /** 「加载更早」：先记滚动高度，旧消息插进来以后把差值补回 scrollTop。
+   *  不补的话，内容是从上方"顶"进来的，用户的视线会被推着往下跳一格，
+   *  看起来就像点了按钮反而滚到了别的地方。 */
+  const handleLoadEarlier = async () => {
+    const el = scrollRef.current;
+    const before = el ? el.scrollHeight : 0;
+    await onLoadEarlier?.();
+    if (!el) return;
+    // 等一帧：新增节点的高度要等这次渲染提交完才量得准
+    requestAnimationFrame(() => {
+      const grew = el.scrollHeight - before;
+      if (grew > 0) el.scrollTop += grew;
+    });
+  };
+
   return (
     <section className="book-spine flex h-full min-w-0 flex-1 flex-col">
       {/* 顶栏。
@@ -1681,6 +1704,21 @@ export default function ChatArea({
             </div>
           ) : (
             <div className="chat-msgs">
+              {/* 「加载更早」：会话只回最近 30 轮，更早的要自己往前翻。
+                  放在列表最上方而不是顶栏 —— 它跟在历史断点的位置上，
+                  用户想知道"上面还有没有"时，眼睛本来就在扫这一处。 */}
+              {onLoadEarlier && hasMore && (
+                <div className="chat-earlier">
+                  <button
+                    type="button"
+                    className="chat-earlier-btn"
+                    onClick={() => void handleLoadEarlier()}
+                    disabled={loadingEarlier}
+                  >
+                    {loadingEarlier ? "加载中…" : "加载更早的对话"}
+                  </button>
+                </div>
+              )}
               {messages.map((m, idx) => {
                 let userQ: string | undefined;
                 if (m.role === "assistant") {

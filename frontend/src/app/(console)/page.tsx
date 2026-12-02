@@ -93,6 +93,7 @@ export default function Home() {
     loading: sessionsLoading,
     refreshSessions, selectSession,
     deleteTurn, deleteTurns, reloadSessions,
+    hasMore, loadingEarlier, loadEarlier,
   } = sessions_;
   const {
     kbs, publicKbs, favKbs, toggleFavorite, kbNameMap, loading: kbsLoading,
@@ -1104,6 +1105,9 @@ export default function Home() {
           prefill={prefill ?? undefined}
           onDeleteTurn={deleteTurn}
           onDeleteTurns={deleteTurns}
+          hasMore={hasMore}
+          loadingEarlier={loadingEarlier}
+          onLoadEarlier={loadEarlier}
           onSediment={(dbId, text, role) => setSediment({ focus: dbId, text, role })}
           onKbSaved={refreshKbs}
           onApproveTool={approveTool}
