@@ -992,12 +992,23 @@
 .lib-course-hero-f {
   display: flex;
   align-items: center;
+  /* 2026-12-02 手机端：一行放不下 4 组统计 + 星标 + 大按钮，
+     flex 默认 nowrap 只压子项不换行 ——「11 份资料」被压成一个字一行，
+     「挂到我的对话」被挤出屏幕。允许换行，按钮组自己落到下一行。 */
+  flex-wrap: wrap;
   gap: var(--space-8);
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px dashed var(--line);
   color: var(--text-3);
   font-size: var(--fs-xs);
+}
+
+/* 统计项与分隔点不参与压缩：宁可整组换行，也不要竖排 */
+.lib-course-hero-f > .lib-course-stat,
+.lib-course-hero-f > .lib-dot {
+  flex: none;
+  white-space: nowrap;
 }
 
 .lib-course-stat {
@@ -1024,6 +1035,21 @@
 }
 .lib-hero-acts .lib-course-cta {
   margin-left: 0;
+}
+
+/* 2026-12-02 手机上动作组独占一行并撑满。
+   允许换行后若仍留 margin-left:auto，按钮会被推到放不下的位置、照样溢出。 */
+@media (max-width: 640px) {
+  .lib-hero-acts {
+    flex: 1 0 100%;
+    margin-left: 0;
+    justify-content: flex-end;
+  }
+  .lib-hero-acts .lib-course-cta {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+  }
 }
 
 /* ---------- 资料清单 ---------- */
