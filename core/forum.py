@@ -354,7 +354,7 @@ def get_topic(post_id: int) -> dict | None:
     kb_board._ensure()  # noqa: SLF001
     with store._get_conn() as conn:  # noqa: SLF001
         r = conn.execute(
-            f"SELECT {_LIST_COLS}, p.deleted_at FROM kb_posts p WHERE p.id = ?",
+            f"SELECT {_LIST_COLS}, p.deleted_at, p.article FROM kb_posts p WHERE p.id = ?",
             (int(post_id),),
         ).fetchone()
     return dict(r) if r else None

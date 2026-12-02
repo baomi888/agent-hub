@@ -490,6 +490,7 @@ export const api = {
     kb_id?: string;
     images?: string[];
     tags?: string[];
+    article?: import("./forumArticle").ForumArticle;
   }) =>
     request<{ topic: ForumTopic | null }>("/api/forum/topics", {
       method: "POST",

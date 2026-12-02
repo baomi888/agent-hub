@@ -43,6 +43,7 @@ from pydantic import BaseModel, Field
 from api.kb import _board_authors, _post_view
 from core import account, anon, forum, forum_social, kb_board, quota, upload
 from core.auth import _is_secure_request, current_user_id, get_current_user
+from core.forum_article import load_article, validate_article
 from kb import pipelines
 from service import forum_image
 
@@ -62,7 +63,8 @@ TITLE_MAX = kb_board.MAX_TITLE
 
 class TopicIn(BaseModel):
     title: str = Field("", description="话题标题，最多 60 字")
-    body: str = Field("", description="话题正文，最多 2000 字")
+    body: str = Field("", description="话题正文，最多 20000 字")
+    article: dict | None = Field(None, description="可选的 v1 文章文档；提供后由服务端生成正文和图片索引")
     cat: str = Field("", description="板块 key，见 GET /api/forum/cats")
     kb_id: str = Field("", description="关联的公开知识库 id，可空")
     images: list[str] = Field(
@@ -385,7 +387,7 @@ async def get_topic(post_id: int, uid: str = Depends(anon_uid)) -> dict:
         libs = await asyncio.to_thread(_kb_briefs, [row])
         mine = row["user_id"] == uid
         return {
-            "topic": _topic_view(row, authors, uid, libs),
+            "topic": _topic_view({**row, "body": "", "images": "", "last_body": ""}, authors, uid, libs),
             "body": "",
             "posts": [],
             "removed": True,
@@ -419,6 +421,7 @@ async def get_topic(post_id: int, uid: str = Depends(anon_uid)) -> dict:
     return {
         "topic": _topic_view(row, authors, uid, libs, social),
         "body": row["body"],
+        "article": load_article(row.get("article")),
         "posts": [floor, *[_post_view(p, authors, names, uid, owner, admin) for p in kids]],
         "stickers": list(kb_board.STICKERS),
         "max_reply": kb_board.MAX_LEN,
@@ -462,7 +465,15 @@ async def create_topic(req: TopicIn, uid: str = Depends(anon_uid)) -> dict:
         raise HTTPException(status_code=400, detail="给话题起个标题")
     if len(title) > TITLE_MAX:
         title = title[:TITLE_MAX]
-    body = (req.body or "").strip()
+    article = None
+    image_hashes = req.images or []
+    if req.article is not None:
+        try:
+            article, body, image_hashes = validate_article(req.article)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+    else:
+        body = (req.body or "").strip()
     # 正文允许为空：一句「周三晚缺两人」本身就是完整内容，或者用户只想发张
     # 板书照片、懒得再描述一遍。前端面板上写的是「正文 选填」，这里强制非空
     # 就变成了两套规矩 —— 而且用户看到的是一句莫名其妙的「正文不能为空」。
@@ -482,7 +493,7 @@ async def create_topic(req: TopicIn, uid: str = Depends(anon_uid)) -> dict:
         if not owner or not await asyncio.to_thread(pipelines.is_public, kb_id):
             raise HTTPException(status_code=404, detail="这个知识库不存在或没有公开")
 
-    imgs = await asyncio.to_thread(_clean_images, req.images or [])
+    imgs = await asyncio.to_thread(_clean_images, image_hashes)
     tags: list[str] = []
     for raw in req.tags or []:
         # 库里的标签是用逗号拼成一列存的，标签本身带逗号就会被读成两个。
@@ -506,6 +517,7 @@ async def create_topic(req: TopicIn, uid: str = Depends(anon_uid)) -> dict:
             forum_image.dump(imgs),
             True,  # allow_empty：论坛帖可以只有标题
             ",".join(tags),
+            article,
         )
     except kb_board.TooFast as e:
         detail = f"发得太快了，{e.wait} 秒后再试" if e.wait else "这一小时发得有点多，歇一会儿再来"
@@ -517,7 +529,7 @@ async def create_topic(req: TopicIn, uid: str = Depends(anon_uid)) -> dict:
     authors = await _authors_with_last([post])
     libs = await asyncio.to_thread(_kb_briefs, [row]) if row else {}
     # @ 解析：正文里 @ 了登录用户 → 发 mention 通知（匿名发帖则跳过）
-    await _resolve_mentions(body, uid, post["id"])
+    await _resolve_mentions(post["body"], uid, post["id"])
     return {"topic": _topic_view(row, authors, uid, libs) if row else None}
 
 

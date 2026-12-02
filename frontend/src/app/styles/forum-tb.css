@@ -538,40 +538,6 @@
 .tb-quick-tags > span { flex: none; color: var(--text-3); font-size: var(--fs-xs); }
 .tb-quick-tags button { flex: none; padding: 5px 9px; }
 
-.tb-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.tb-preview-toggle {
-  padding: 3px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  cursor: pointer;
-}
-
-.tb-preview-toggle[aria-pressed="true"] {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-
-.tb-compose-preview {
-  min-height: 116px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--fill-2);
-  color: var(--ink);
-  font-size: var(--fs-md);
-  line-height: 1.75;
-  white-space: pre-wrap;
-}
-
 .tb-who-m {
   display: flex;
   align-items: center;
@@ -1001,41 +967,6 @@
 
 .tb-mask.on { opacity: 1; pointer-events: auto; }
 
-.tb-comp {
-  width: min(760px, 100%);
-  /* ★ 2026-11-23：100vh 在手机浏览器里是"地址栏收起时"的高度，
-   *   地址栏在的时候弹窗底部会被顶出屏幕（用户反馈"手机端弹窗不能完整显示"）。
-   *   dvh 跟着地址栏收放走，两者都写、dvh 在后，老浏览器自动回落到 vh。 */
-  max-height: calc(100vh - 48px);
-  max-height: calc(100dvh - 48px);
-  overflow: auto;
-  /* iOS 惯性滚动 + 不被页面滚动链带动 */
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
-  padding: 18px 20px 20px;
-  border-radius: var(--radius-lg);
-  background: var(--step-2);
-  box-shadow: 0 12px 40px rgba(60, 43, 18, 0.16);
-  transform: translateY(8px);
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.tb-mask.on .tb-comp { transform: none; }
-
-.tb-comp-h {
-  display: flex;
-  align-items: center;
-  margin-bottom: 14px;
-}
-
-.tb-comp-h h2 {
-  flex: 1;
-  margin: 0;
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-
 .tb-x {
   display: grid;
   width: 30px;
@@ -1052,140 +983,25 @@
 
 .tb-x:hover { background: var(--fill-2); color: var(--ink); }
 
-.tb-field { margin-top: 14px; }
-
-.tb-compose > .tb-field:first-child { margin-top: 0; }
-
-.tb-label {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin-bottom: 6px;
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-
-.tb-label span { color: var(--text-3); font-size: var(--fs-badge); font-weight: 400; }
-
-.tb-input {
-  width: 100%;
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--step-1);
-  color: var(--ink);
-  font-size: var(--fs-md);
-  outline: none;
-  transition: var(--t-color), box-shadow 0.14s ease;
-}
-
-.tb-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-
 /* textarea 默认是等宽字体和固定 2 行高。不写这两条，
    输入框里的字会和上面标题不是同一套排版 */
-.tb-area {
-  min-height: 96px;
-  font-family: inherit;
-  line-height: 1.7;
-  resize: vertical;
-}
 
 /* 字段说明。比 label 再轻一档 —— 它是"规则"，不是"要填的东西" */
-.tb-tip {
-  margin: 7px 0 0;
-  color: var(--text-3);
-  font-size: var(--fs-badge);
-  line-height: 1.65;
-}
 
 /* 校验失败的提示（图没传上去、太张多了）。用红而不是加粗：
    这一行本来就 11px，加粗在暖纸底上几乎看不出变化 */
-.tb-tip.warn { color: var(--red-ink); }
 
 /* ---------- 配图 ----------
    列宽用 auto-fill 让浏览器自己算，不写死三列：面板在 390 的手机上只有 302 宽，
    96×3 + 8×2 = 304，差 2px 就换行 —— 上一轮"加图方块掉到第二行"就是这个原因。
    minmax(78px, 1fr) 让窄屏自动落到 3 列，宽屏自然铺 4 列，不会差几个像素。
    方块之间不设行高，靠 aspect-ratio 撑成正方形。 */
-.tb-picks {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
-  gap: 8px;
-  max-width: 352px;
-}
-
-.tb-pick {
-  position: relative;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: var(--radius-md);
-  background: var(--fill-2);
-}
-
-.tb-pick img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 
 /* 删除按钮压深色底。图片什么颜色都有，白底按钮放到一张浅色照片上就消失了。
    20px 是能点中的下限（iOS 建议 44，但缩略图只有 78px，再大就盖住图了） */
-.tb-pick-x {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(30, 22, 10, 0.62);
-  color: #fff;
-  cursor: pointer;
-  transition: var(--t-color);
-}
-
-.tb-pick-x:hover { background: rgba(30, 22, 10, 0.85); }
 
 /* 上传中的占位。没有它的话，点了 9 张图会看到方块一个一个凭空出现，
    中间那几秒像什么都没发生，用户会再点一次 */
-.tb-pick.ghost {
-  background: var(--fill-3);
-  animation: tb-breathe 1.1s ease-in-out infinite;
-}
-
-@keyframes tb-breathe {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tb-pick.ghost { animation: none; opacity: 0.7; }
-}
-
-.tb-pick.add {
-  display: grid;
-  place-items: center;
-  gap: 1px;
-  border: 1px dashed var(--line-strong);
-  background: transparent;
-  color: var(--text-3);
-  font-size: var(--fs-badge);
-  line-height: 1;
-  cursor: pointer;
-  transition: var(--t-color);
-}
-
-.tb-pick.add:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-
-.tb-pick.add:disabled { cursor: default; opacity: 0.55; }
 
 /* ---------- 列表里的封面 ----------
    只放第一张，不做九宫格：一屏能扫过的帖子数会从六七条压到两三条，
@@ -1219,53 +1035,9 @@
   font-size: var(--fs-badge);
 }
 
-.tb-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-
-.tb-pill {
-  padding: 4px 12px;
-  border: 1px solid transparent;
-  border-radius: var(--r-pill);
-  background: var(--fill-3);
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: var(--t-color);
-}
-
-.tb-pill:hover { background: var(--fill-2); }
-
 /* 选中态和左栏选中的板块同一套（淡金底 + 1px 金描边）：
    同一个"选中"概念，不该在两个地方长成两个样子。
    border 保留 1px transparent —— 否则点一下盒子缩 1px，整行会跳 */
-.tb-pill.on {
-  background: var(--accent-tint);
-  box-shadow: inset 0 0 0 1px rgba(200, 137, 42, 0.34);
-  color: var(--accent-ink);
-  font-weight: 600;
-}
-
-.tb-select {
-  width: 100%;
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--step-1);
-  color: var(--ink);
-  font-size: var(--fs-sm);
-  outline: none;
-}
-
-.tb-select:focus { border-color: var(--accent); }
-
-.tb-comp-f {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
 
 .tb-comp-tip {
   margin: 10px 0 0;
@@ -1273,27 +1045,6 @@
   font-size: var(--fs-xs);
   line-height: 1.6;
 }
-
-.tb-pub {
-  flex: none;
-  padding: 9px 22px;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition: var(--t-color), transform 0.12s ease;
-}
-
-.tb-pub:disabled {
-  background: var(--fill-1);
-  color: var(--text-3);
-  cursor: not-allowed;
-}
-
-.tb-pub:not(:disabled):active { transform: scale(0.97); }
 
 /* ---------- 状态徽章 ----------
    先发后审没有"审核中" —— 发出去就是公开的，
@@ -1334,9 +1085,6 @@
   padding: 16px 50px 12px 18px;
   border-bottom: 1px solid var(--line);
 }
-
-/* .tb-x 在 .tb-comp-h 里是靠 flex 被推到右边的，这两个容器不是 flex ——
-   不改成绝对定位，关闭按钮会掉到说明文字下面去 */
 .tb-sheet-h .tb-x,
 .tb-admin-h .tb-x { position: absolute; top: 12px; right: 12px; }
 
@@ -1856,9 +1604,6 @@
 
   .tb-sort-stat { font-size: var(--fs-badge); }
 
-  .tb-comp-f { flex-wrap: wrap; }
-  .tb-pub { width: 100%; order: 1; }
-
   /* 弹层在手机上要贴着屏幕走：24px 的内边距会白白吃掉 48px 宽 */
   .tb-mask { padding: 16px; }
 
@@ -2117,29 +1862,10 @@
     height: calc(100dvh - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
   }
 }
-
-/* ============ 发帖弹窗：窄屏铺满（2026-11-23） ============
- *
- * 用户反馈：「手机端的这个弹窗不能完整显示」。
- * 根因有二：
- *   ① .tb-comp 的 max-height 用的是 100vh —— 手机上 100vh 是"地址栏收起时"
- *      的高度，地址栏在的时候弹窗底部会被顶出屏幕；
- *   ② 遮罩 24px 内边距 + 48px 余量，在 390 宽的屏上白扔了 72px 高度，
- *      配图区一撑就顶出可视区。
- * 这里在窄屏把弹窗撑到近满屏、内部自己滚，并避开 iPhone 底部横条。
- * 只动 .tb-mask / .tb-comp，不影响论坛其它弹层。
- */
 @media (max-width: 760px) {
   .tb-mask {
     padding: 12px;
     align-items: stretch;
-  }
-  .tb-comp {
-    width: 100%;
-    max-height: calc(100vh - 24px);
-    max-height: calc(100dvh - 24px);
-    padding: 14px 14px max(14px, env(safe-area-inset-bottom, 0px));
-    border-radius: var(--radius-md);
   }
 }
 
@@ -2256,7 +1982,3 @@
 }
 
 /* @ 提醒提示：正文下方的辅助文字，登录用户可见 */
-.tb-mention-hint {
-  margin-left: 8px;
-  color: var(--text-3);
-}

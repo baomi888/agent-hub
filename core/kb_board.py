@@ -25,6 +25,7 @@ from __future__ import annotations
     只是点名，一句 @ 就够，不需要再挖一层。
 """
 
+import json
 import time
 
 from core import session as store
@@ -34,9 +35,9 @@ from core import session as store
 MAX_LEN = 300
 
 # 论坛话题正文的上限。论坛是"发一个帖子"，要说清背景、贴步骤、列选项，
-# 300 字不够用；2000 字约等于手机输入 50 行，再长就该写成文档放进知识库了。
+# 300 字不够用；独立写作页支持最多 20000 字的学习文章。
 # 回复仍然走 MAX_LEN —— 盖楼是短句，不是第二篇文章。
-TOPIC_LEN = 2000
+TOPIC_LEN = 20000
 
 # 话题标题上限。25 字在手机一行放得下、桌面列表里也不会撑破两行；
 # 超了直接截断而不是报错 —— 标题被截断用户能忍，发帖失败不能忍。
@@ -125,7 +126,8 @@ _TABLES_SQL = """
         deleted_at  INTEGER,
         deleted_by  TEXT,
         root_id     INTEGER NOT NULL DEFAULT 0,
-        reply_to_id INTEGER NOT NULL DEFAULT 0
+        reply_to_id INTEGER NOT NULL DEFAULT 0,
+        article     TEXT NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS idx_kbpost_kb ON kb_posts(kb_id, id DESC);
     CREATE INDEX IF NOT EXISTS idx_kbpost_user ON kb_posts(user_id, created_at);
@@ -315,6 +317,7 @@ def add_post(
     images: str = "",
     allow_empty: bool = False,
     tags: str = "",
+    article: dict | None = None,
 ) -> dict:
     """写一条留言或一条回复。正文合法性由 API 层先校验（这里只兜一次空值）。
 
@@ -337,6 +340,15 @@ def add_post(
     或者用户只想发张板书照片、懒得再描述一遍。前端面板上写的也是「正文 选填」，
     这里强制非空就成了两套规矩。
     """
+    article_json = ""
+    if article is not None:
+        from core.forum_article import validate_article
+
+        if reply_to or not (cat or "").strip():
+            raise ValueError("文章只用于论坛话题")
+        canonical, body, hashes = validate_article(article)
+        images = ",".join(hashes)
+        article_json = json.dumps(canonical, ensure_ascii=False, separators=(",", ":"))
     text = (body or "").strip()
     if not text and not allow_empty:
         raise ValueError("留言不能为空")
@@ -370,8 +382,8 @@ def add_post(
     with store._get_conn() as conn:  # noqa: SLF001
         cur = conn.execute(
             "INSERT INTO kb_posts "
-            "(kb_id, user_id, body, created_at, root_id, reply_to_id, title, cat, images, tags) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "(kb_id, user_id, body, created_at, root_id, reply_to_id, title, cat, images, tags, article) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 kb_id,
                 uid,
@@ -383,6 +395,7 @@ def add_post(
                 clean_cat,
                 clean_images,
                 (tags or "").strip() if not reply_id else "",
+                article_json,
             ),
         )
         pid = int(cur.lastrowid or 0)

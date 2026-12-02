@@ -159,6 +159,8 @@ _KB_POST_ADD_COLUMNS: dict[str, str] = {
     # 不用 JSON 存数组：分隔符是 ASCII、hash 里不会出现，parse 永远有结果，
     # 而且空串天然就是"无图"，不用区分 "[]" 和 "" 两种空。
     "images": "TEXT NOT NULL DEFAULT ''",
+    # Versioned forum document. Empty means a legacy plain-text post.
+    "article": "TEXT NOT NULL DEFAULT ''",
 }
 
 
@@ -219,7 +221,8 @@ def _init_db() -> None:
                 reply_to_id INTEGER NOT NULL DEFAULT 0,
                 title       TEXT NOT NULL DEFAULT '',
                 cat         TEXT NOT NULL DEFAULT '',
-                solved      INTEGER NOT NULL DEFAULT 0
+                solved      INTEGER NOT NULL DEFAULT 0,
+                article     TEXT NOT NULL DEFAULT ''
             );
             CREATE INDEX IF NOT EXISTS idx_kbpost_kb ON kb_posts(kb_id, id DESC);
             CREATE INDEX IF NOT EXISTS idx_kbpost_user ON kb_posts(user_id, created_at);

@@ -496,8 +496,8 @@ def test_pill_buttons_give_press_feedback():
     会以为没点到。全局 .btn-new 靠背景变深回应，论坛这排靠轻微下陷，
     同时把阴影收掉，才像"陷下去"而不是"缩小了"。
     """
-    css = _read(FORUM_TB)
-    for sel in (".tb-new:active", ".tb-act:active", ".tb-pub:not(:disabled):active"):
+    css = _read(FORUM_TB) + _read(SRC / "app" / "styles" / "forum-writing.css")
+    for sel in (".tb-new:active", ".tb-act:active", ".fw-publish:not(:disabled):active"):
         assert sel in css, f"{sel} 没有按下样式，点下去不会有任何回应"
     assert "scale(0.97)" in css, "按下没有变形；暖纸上只改阴影几乎看不出来"
 

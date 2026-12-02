@@ -2180,6 +2180,7 @@ export interface ForumTopicPage {
 }
 
 export interface ForumDetail {
+  article?: import("./forumArticle").ForumArticle | null;
   topic: ForumTopic;
   /** 楼主正文（完整，不截断）。`posts[0].body` 也是它 */
   body: string;

@@ -7,6 +7,7 @@
 // 本文件只保留主组件（顶栏 + 欢迎页 + 消息区 + 输入区）。
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
+import ShareConversation from "./forum/ShareConversation";
 import MascotLogo from "./chat/MascotLogo";
 import CornIcon from "./CornIcon";
 import NavIcon from "./NavIcon";
@@ -1578,6 +1579,7 @@ export default function ChatArea({
             {selectMode ? "完成" : "管理"}
           </button>
         )}
+        <ShareConversation title={sessionTitle} messages={messages} busy={sending || playing} />
         {/* ★ 2026-11-18：「今天还能问 N 次」从对话区搬进设置页。
             用户的原话是「不应出现在对话框内，建议移至系统设置中」，
             而且它确实带来一处滑动干扰：额度是个会变的数字，胶囊宽度跟着变，
