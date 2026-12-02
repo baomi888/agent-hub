@@ -7,7 +7,10 @@
 // 本文件只保留主组件（顶栏 + 欢迎页 + 消息区 + 输入区）。
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import ShareConversation from "./forum/ShareConversation";
+import { pickedConversationArticle } from "@/lib/forumArticle";
+import { browserDraftIdentity, createDraft, saveDraft } from "@/lib/forumDraft";
 import MascotLogo from "./chat/MascotLogo";
 import CornIcon from "./CornIcon";
 import NavIcon from "./NavIcon";
@@ -412,6 +415,7 @@ export default function ChatArea({
    * 都往左挤 24px，正常读对话时这些框全是噪音 —— 打字、复制、划选都会碰到。
    */
   const [selectMode, setSelectMode] = useState(false);
+  const router = useRouter();
   /** 选中的消息 dbId。存消息而不是"轮"，因为一轮的头是 user 那条，勾的就是它 */
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -1421,6 +1425,40 @@ export default function ChatArea({
     });
   }, [selectable]);
 
+  /**
+   * 把选中的那几轮对话带去论坛编辑器（2026-12-02）。
+   *
+   * 和右上角「分享到论坛」的区别：那个一点就把整段对话灌进编辑器，
+   * 用户想留的往往只有其中一问一答，灌完还得手动删。多选态直接分享，
+   * 编辑器里只有勾中的内容。
+   *
+   * 顺序按对话里的原始先后（不是勾选先后）—— 文章的叙事顺序
+   * 不该取决于用户点选的顺序。
+   */
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState("");
+  const shareSelected = useCallback(async () => {
+    if (!selIds.length || sharing) return;
+    setShareError("");
+    const picked = selected;
+    const pickedMsgs = messages.filter((m) => m.dbId != null && picked.has(m.dbId as number));
+    if (!pickedMsgs.length) { setShareError("请选择要分享的对话"); return; }
+    try {
+      const converted = pickedConversationArticle(sessionTitle || "", pickedMsgs);
+      // 登录态拿不到时按未登录处理：草稿仍可存（论坛草稿本来就允许游客写），
+      // 身份只影响草稿归属，不能让"读不到 auth"变成点了没反应。
+      const identity = browserDraftIdentity(null);
+      const draft = createDraft(identity, converted.title, converted.article, true, converted.notices);
+      saveDraft(sessionStorage, draft);
+      setSharing(true);
+      exitSelect();
+      router.push(`/forum/writing?draft=${encodeURIComponent(draft.id)}`);
+    } catch (cause) {
+      setSharing(false);
+      setShareError(cause instanceof Error ? cause.message : "草稿保存失败，请检查浏览器存储空间后重试");
+    }
+  }, [selIds, selected, messages, sessionTitle, sharing, exitSelect, router]);
+
   // Esc 分层退出：先关确认框，再退出多选。一次 Esc 把两层一起关掉，
   // 用户会以为自己点错了地方（他只按了一下）。
   useEffect(() => {
@@ -1940,6 +1978,19 @@ export default function ChatArea({
           <button type="button" className="ms-link" onClick={exitSelect}>
             取消
           </button>
+          {/* 分享选中内容到论坛（2026-12-02，用户提的）。
+              金色实心 = 正向动作；删除仍是红字，两者视觉上分开，
+              免得勾完一看两个按钮都"危险色"，点错。
+              没勾任何东西时禁用，点它不会带着空草稿跳走。 */}
+          <button
+            type="button"
+            className="ms-share"
+            disabled={!selIds.length || sharing}
+            onClick={() => void shareSelected()}
+            title={selIds.length ? `把选中的 ${selIds.length} 轮带到论坛编辑器` : "先选择要分享的对话"}
+          >
+            {sharing ? "正在打开…" : "分享到论坛"}
+          </button>
           <button
             type="button"
             className="ms-danger"
@@ -1949,6 +2000,9 @@ export default function ChatArea({
             删除
           </button>
         </div>
+      )}
+      {shareError && (
+        <p className="ms-share-error" role="alert">{shareError}</p>
       )}
 
       {confirmOpen && (

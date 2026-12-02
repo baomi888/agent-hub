@@ -294,3 +294,41 @@
     animation: none;
   }
 }
+
+/* ★ 2026-12-02：多选态「分享到论坛」按钮（金色实心）。
+   和 .ms-danger 并排出现，所以刻意用相反的语气：
+   · 分享 = 玉米金实心 + --accent-ink 字（浅底上写金字的老规矩）
+   · 删除 = --red-solid
+   两个都做成"危险色"会让勾完的人不敢点。禁用态跟 .ms-danger 一致。 */
+.ms-share {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 15px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: #3A2506;
+  font-size: var(--fs-md);
+  letter-spacing: var(--ls-mid);
+  line-height: 1;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.ms-share:hover {
+  filter: brightness(0.95);
+}
+.ms-share:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: none;
+}
+/* 分享失败时的说明行：贴着操作条下面，不弹窗打断 */
+.ms-share-error {
+  margin: 0 var(--chat-px, 16px) 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  color: var(--ink);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}

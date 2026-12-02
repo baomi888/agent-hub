@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { conversationArticle, articleText, markdownArticle, publishArticle, emptyArticle } from '../src/lib/forumArticle.ts';
+import { conversationArticle, pickedConversationArticle, articleText, markdownArticle, publishArticle, emptyArticle } from '../src/lib/forumArticle.ts';
 import { saveDraft, readDraft, removeDraft, createDraft, draftIdentity } from '../src/lib/forumDraft.ts';
 
 const memory = () => {
@@ -95,4 +95,37 @@ test('draft quota errors propagate and corrupt stored drafts are ignored', () =>
   const rawGet = storage.getItem;
   storage.getItem = key => rawGet(key) ? '{broken' : null;
   assert.equal(readDraft(storage, 'a', draft.id), null);
+});
+
+// ★ 2026-12-02：多选态「分享到论坛」只带选中的那几轮。
+// 原来右上角一点就把整段对话灌进编辑器，用户还得手动删掉不要的部分。
+test('picked sharing keeps only the chosen turns, in conversation order', () => {
+  const all = [
+    { role: 'user', content: '第一问', at: 100 },
+    { role: 'assistant', content: '第一答', at: 200 },
+    { role: 'user', content: '第二问', at: 300 },
+    { role: 'assistant', content: '第二答', at: 400 },
+  ];
+  // 故意按"倒着勾"传进来，验证输出仍按对话原顺序，不是勾选顺序
+  const picked = [all[3], all[2]];
+  const { article } = pickedConversationArticle('复习', picked);
+  const text = articleText(article);
+  assert.match(text, /第二问/, '选中的提问要在');
+  assert.match(text, /第二答/, '选中的回答要在');
+  assert.doesNotMatch(text, /第一问/, '没选的不能被带进去');
+  assert.ok(text.indexOf('第二问') < text.indexOf('第二答'), '顺序要跟对话一致');
+});
+
+test('picked sharing refuses an empty selection instead of writing an empty article', () => {
+  assert.throws(() => pickedConversationArticle('空', []), /请先选择/);
+});
+
+test('whole-conversation sharing still works after the refactor', () => {
+  const article = conversationArticle('全部', [
+    { role: 'user', content: '问一' },
+    { role: 'assistant', content: '答一' },
+  ]);
+  const text = articleText(article.article);
+  assert.match(text, /问一/);
+  assert.match(text, /答一/);
 });
