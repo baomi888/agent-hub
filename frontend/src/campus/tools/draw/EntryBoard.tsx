@@ -6,8 +6,10 @@
  * 旧版是一整块 textarea（"像个文档"），空白占了半屏，改一个人还得在文本里找。
  * 这里改成格子：一眼看完有谁、还差谁；份数点一下就能改。
  *
- * 添加框支持直接写份数（`否 ×9`）—— 抽组长时这一句顶九次输入。
- * 批量粘贴仍然保留：群里接龙复制出来就是一整段，这个口子不能堵。
+ * 添加框旁边是**份数**：想让它占两份就写 2，不用在名字后面打「×2」——
+ * 抽签的用途太多了，让用户记一套语法本身就是负担。
+ * 批量粘贴仍然保留：群里接龙复制出来就是一整段，这个口子不能堵；
+ * 那段文本里仍然认行尾的 `×数量`（从表格抄来的「名字 + 份数」能整段贴）。
  */
 
 import { useState } from "react";
@@ -25,8 +27,16 @@ interface Props {
   onChange: (next: DrawEntry[]) => void;
 }
 
+/** 把份数输入框里的字符串收成 1–上限 的整数 */
+function toCount(raw: string): number {
+  const value = Number.parseInt(raw, 10);
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(MAX_ENTRY_COUNT, Math.max(1, value));
+}
+
 export default function EntryBoard({ entries, onChange }: Props) {
   const [draft, setDraft] = useState("");
+  const [draftCount, setDraftCount] = useState("1");
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -36,17 +46,22 @@ export default function EntryBoard({ entries, onChange }: Props) {
   function addDraft() {
     const parsed = parseEntryInput(draft);
     if (parsed === null) {
-      setNote("先写一个名字，或者写「否 ×9」这样带份数的。");
+      setNote("先写一个名字或选项。");
       return;
     }
+
+    // 份数输入框说话更算数：它就在旁边、看得见，用户刚按过它
+    const picked = toCount(draftCount);
+    const count = picked > 1 ? picked : parsed.count;
 
     const exists = entries.find((entry) => entry.label === parsed.label);
     if (exists !== undefined) {
       // 重名不是「再加一份」，而是「把这条改成 N 份」——
-      // 用户写下「否 ×9」的意图是设成 9，不是原基础上加 9
-      onChange(entries.map((entry) => (entry.id === exists.id ? { ...entry, count: parsed.count } : entry)));
-      setNote(`「${parsed.label}」已经有了，份数改成 ${parsed.count}。`);
+      // 用户把份数调成 9 的意图是设成 9，不是原基础上加 9
+      onChange(entries.map((entry) => (entry.id === exists.id ? { ...entry, count } : entry)));
+      setNote(`「${parsed.label}」已经有了，份数改成 ${count}。`);
       setDraft("");
+      setDraftCount("1");
       return;
     }
 
@@ -55,9 +70,10 @@ export default function EntryBoard({ entries, onChange }: Props) {
       return;
     }
 
-    onChange([...entries, { id: makeEntryId(), label: parsed.label, count: parsed.count }]);
-    setNote(parsed.count > 1 ? `已加「${parsed.label}」 ${parsed.count} 份。` : "");
+    onChange([...entries, { id: makeEntryId(), label: parsed.label, count }]);
+    setNote(count > 1 ? `已加「${parsed.label}」，占 ${count} 份。` : "");
     setDraft("");
+    setDraftCount("1");
   }
 
   function removeEntry(id: string) {
@@ -176,7 +192,7 @@ export default function EntryBoard({ entries, onChange }: Props) {
 
         {entries.length === 0 && (
           <p className="campus-draw-blank">
-            还没有签条。在下面输入名字加进来；抽组长这类「是 / 否」就写<span>否 ×9</span>。
+            还没有签条。在下面输入内容加进来；同一项要占多份，把右边的<span>×1</span>调大就行。
           </p>
         )}
       </div>
@@ -186,7 +202,7 @@ export default function EntryBoard({ entries, onChange }: Props) {
           className="campus-input"
           type="text"
           value={draft}
-          placeholder="输入名字，或写「否 ×9」直接设 9 份"
+          placeholder="输入名字或选项，回车添加"
           aria-label="添加签条"
           onChange={(event) => {
             setDraft(event.target.value);
@@ -199,6 +215,26 @@ export default function EntryBoard({ entries, onChange }: Props) {
             }
           }}
         />
+        <label className="campus-draw-count">
+          <span aria-hidden="true">×</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_ENTRY_COUNT}
+            value={draftCount}
+            aria-label="这一项占几份"
+            title="这个条目在签池里占几份"
+            onChange={(event) => setDraftCount(event.target.value)}
+            onBlur={() => setDraftCount(String(toCount(draftCount)))}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                addDraft();
+              }
+            }}
+          />
+        </label>
         <button type="button" className="campus-btn is-primary" onClick={addDraft} disabled={draft.trim() === ""}>
           添加
         </button>
@@ -207,7 +243,8 @@ export default function EntryBoard({ entries, onChange }: Props) {
         </button>
       </div>
 
-      {note !== "" && (
+      {/* 名单被清空时这条回执就过期了 —— 「已换成 30 项」写在空名单下面只会让人困惑 */}
+      {note !== "" && entries.length > 0 && (
         <p className="campus-draw-note" role="status">
           {note}
         </p>
@@ -219,7 +256,7 @@ export default function EntryBoard({ entries, onChange }: Props) {
             className="campus-textarea"
             rows={5}
             value={bulkText}
-            placeholder={"每行一个，也可以带份数：\n是 ×1\n否 ×9"}
+            placeholder={"每行一个，贴进来就行\n想让某一项占多份，在行尾写上 ×数量"}
             aria-label="批量粘贴名单"
             onChange={(event) => setBulkText(event.target.value)}
           />
@@ -232,7 +269,7 @@ export default function EntryBoard({ entries, onChange }: Props) {
             </button>
           </div>
           <p className="campus-draw-tip">
-            覆盖会把这批名字换成贴进来的这些；追加只补新名字，同名的更新份数。
+            覆盖会把这些内容换成贴进来的这些；追加只补新条目，同名的更新份数。
           </p>
         </div>
       )}

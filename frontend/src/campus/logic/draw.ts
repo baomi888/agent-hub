@@ -257,10 +257,10 @@ export function parseNames(text: string): { label: string; count: number }[] {
 
 /** 四种玩法的显示顺序与名字，导航与切换器共用一份 */
 export const DRAW_STAGES: { id: DrawStage; label: string; hint: string }[] = [
-  { id: "wheel", label: "转盘", hint: "指针停在哪就是谁，适合抽 1 个" },
-  { id: "card", label: "翻卡", hint: "一张张翻开，适合抽 2–5 个" },
+  { id: "wheel", label: "转盘", hint: "指针停在哪就是谁，最直观" },
+  { id: "card", label: "翻卡", hint: "一张张翻开，适合抽两三个" },
   { id: "roller", label: "滚动", hint: "名字快速滚动后急停，人多了最快" },
-  { id: "tube", label: "签筒", hint: "从筒里抽签条，抽「是 / 否」最像真的" },
+  { id: "tube", label: "签筒", hint: "一根一根抽出来，慢但看得清" },
 ];
 
 /** 默认抽查数量：一次抽一个，最常用的场景 */

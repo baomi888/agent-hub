@@ -114,12 +114,12 @@ export default function DrawTool() {
       <div className="campus-card">
         <div className="campus-draw-setup">
           <label className="campus-field campus-draw-title">
-            <span>抽什么</span>
+            <span>这次抽什么</span>
             <input
               className="campus-input"
               type="text"
               value={state.title}
-              placeholder="如：小组作业谁做汇报 / 谁当组长 / 今晚谁请奶茶"
+              placeholder="写一句用途，可以留空"
               onChange={(event) => patch({ title: event.target.value })}
             />
           </label>

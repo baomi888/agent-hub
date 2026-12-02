@@ -5122,6 +5122,58 @@ body.campus-modal-open .campus-scroll {
   min-width: 0;
 }
 
+/*
+ * 添加行里的份数框。
+ *
+ * 抽签用途太杂，不该要求用户记「名字 ×9」这套写法 ——
+ * 份数做成看得见的输入框，跟名字并排，改起来才是改设置。
+ */
+.campus-draw-count {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  align-items: center;
+  /* 高度交给内容撑：写死会和旁边的输入框差 2px，一行三个控件对不齐 */
+  padding: 6px 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  background: var(--bg-canvas);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.12s ease;
+}
+
+.campus-draw-count:focus-within {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+
+.campus-draw-count input {
+  width: 38px;
+  padding: 0;
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: center;
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+/* 上下箭头会在窄框里把数字挤掉半个，而且这里手打两位数更快 */
+.campus-draw-count input::-webkit-outer-spin-button,
+.campus-draw-count input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.campus-draw-count input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 .campus-draw-note {
   margin: 8px 0 0;
   font-size: var(--fs-sm);
@@ -5211,6 +5263,8 @@ body.campus-modal-open .campus-scroll {
   font-size: var(--fs-sm);
   color: var(--text-3);
   text-align: center;
+  /* 手机上这句会折两行，不加这条会留一个「签条。」的孤字 */
+  text-wrap: pretty;
 }
 
 .campus-draw-actions {
@@ -5272,7 +5326,12 @@ body.campus-modal-open .campus-scroll {
 
 .campus-draw-wheel {
   display: block;
-  width: min(320px, 78vw);
+  /*
+   * 392px 不是随手定的：扇区上的字是按 viewBox 单位算的，
+   * 盘在屏幕上每小一圈，字就跟着缩一圈 —— 30 个扇区时 320px 只剩 11px，
+   * 放到 392 才有 13px，正好是「不用凑近也能认」那条线。
+   */
+  width: min(392px, 86vw);
   height: auto;
   overflow: visible;
   /* 盘面压一层薄影：卡片是暖纸色，盘也是暖色系，不托起来会"贴"在卡上 */
@@ -5337,6 +5396,53 @@ body.campus-modal-open .campus-scroll {
   fill: var(--ink);
   stroke: var(--card-bg);
   stroke-width: 2;
+}
+
+/*
+ * 扇区窄到写不下名字时，盘上只标编号，对照表放在盘下。
+ * 只在真的降级时才出现 —— 平时多一块表反倒像没做完的表单。
+ */
+.campus-draw-wheel-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 4px 12px;
+  width: 100%;
+  max-width: 340px;
+  /* 名单长的时候（五十来个扇区全降级）不能把整页顶下去，框内滚 */
+  max-height: 152px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  background: var(--fill-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.campus-draw-wheel-legend li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.campus-draw-wheel-legend b {
+  flex: 0 0 auto;
+  min-width: 14px;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--draw-accent);
+  text-align: right;
+}
+
+.campus-draw-wheel-legend span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ----- 翻卡 ----- */
@@ -5766,7 +5872,7 @@ body.campus-modal-open .campus-scroll {
   }
 
   .campus-draw-wheel {
-    width: min(264px, 80vw);
+    width: min(336px, 88vw);
   }
 
   .campus-draw-card {
