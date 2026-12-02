@@ -340,7 +340,17 @@ export const api = {
       body: JSON.stringify(kbId ? { title, kb_id: kbId } : { title }),
     }),
   getSession: (sid: string) =>
-    request<Conversation & { messages: Message[] }>(`/api/sessions/${sid}/`),
+    request<Conversation & { messages: Message[]; has_more?: boolean }>(`/api/sessions/${sid}/`),
+  /** 往前翻更早的历史（「加载更早」）。beforeId 传上一页第一条的 dbId 作游标。 */
+  getMessages: (sid: string, beforeId?: number, limitTurns?: number) => {
+    const qs = new URLSearchParams();
+    if (typeof beforeId === "number" && beforeId > 0) qs.set("before_id", String(beforeId));
+    if (typeof limitTurns === "number" && limitTurns > 0) qs.set("limit_turns", String(limitTurns));
+    const q = qs.toString();
+    return request<{ messages: Message[]; has_more: boolean }>(
+      `/api/sessions/${sid}/messages/${q ? `?${q}` : ""}`,
+    );
+  },
   renameSession: (sid: string, title: string) =>
     request<Conversation>(`/api/sessions/${sid}/`, {
       method: "PATCH",

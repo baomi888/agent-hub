@@ -96,6 +96,14 @@ export function useSessions(showToast: ShowToast) {
   const [loadError, setLoadError] = useState<string | null>(null);
   /** 当前会话 id 的影子：批量删除是异步的，await 回来时 activeSid 可能已经换了人 */
   const activeSidRef = useRef<string | null>(null);
+  /** 还有没有更早的历史（详情接口回的 has_more）。长会话只回最近 30 轮，
+      没有这个标记前端就只能瞎猜「加载更早」要不要显示 */
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  /** messages 的影子：加载更早要在 await 之前读「当前第一条」，
+      直接进 deps 会让这个回调每次渲染都换引用 */
+  const messagesRef = useRef<UiMessage[]>([]);
+  const loadingEarlierRef = useRef(false);
 
   const refreshSessions = useCallback(async () => {
     try {
@@ -129,6 +137,7 @@ export function useSessions(showToast: ShowToast) {
         if (!alive) return;
         const base = toUiList(detail.messages);
         setMessages(base);
+        setHasMore(Boolean(detail.has_more));
         // 建议卡要等消息落地之后才知道挂哪条，所以先显示消息、再补挂
         void attachProposal(recent.id, base).then((next) => {
           if (!alive || next === base) return;
@@ -160,10 +169,13 @@ export function useSessions(showToast: ShowToast) {
   const selectSession = async (sid: string) => {
     setActiveSid(sid);
     setMessages([]);
+    // 换会话先关掉「加载更早」：留着上一段会话的按钮，点了会翻到别的对话里去
+    setHasMore(false);
     try {
       const detail = await api.getSession(sid);
       const base = toUiList(detail.messages);
       setMessages(base);
+      setHasMore(Boolean(detail.has_more));
       // 切回一个还有待确认建议的会话时，卡片要跟着回来（见 attachProposal 的注释）。
       // 用 `prev === base` 做守卫：这期间用户可能已经发了新消息，
       // 那就不能再拿旧的 base 覆盖回去。
@@ -226,6 +238,7 @@ export function useSessions(showToast: ShowToast) {
         // 重新拉取最新消息列表，保证前端与后端一致
         const detail = await api.getSession(activeSid);
         setMessages(toUiList(detail.messages));
+        setHasMore(Boolean(detail.has_more));
       }
     } catch {
       showToast("error", "删除失败，请稍后重试");
@@ -243,6 +256,7 @@ export function useSessions(showToast: ShowToast) {
       if (activeSidRef.current !== sid) return;
       const base = toUiList(detail.messages);
       setMessages(base);
+      setHasMore(Boolean(detail.has_more));
       void attachProposal(sid, base).then((next) => {
         if (next === base) return;
         if (activeSidRef.current !== sid) return;
@@ -290,6 +304,37 @@ export function useSessions(showToast: ShowToast) {
     activeSidRef.current = activeSid;
   }, [activeSid]);
 
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  /** 往前加载一页更早的历史（「加载更早」）。
+   *
+   * 游标是当前第一条**已落库**的消息 id：本地乐观插入的行没有 dbId，
+   * 拿它当游标会让后端从错误的位置往前翻。await 回来若已切走会话就整页丢弃，
+   * 否则旧会话的历史会被拼到新会话头上。
+   */
+  const loadEarlier = useCallback(async (): Promise<void> => {
+    const sid = activeSidRef.current;
+    if (!sid || loadingEarlierRef.current) return;
+    loadingEarlierRef.current = true;
+    setLoadingEarlier(true);
+    try {
+      const first = messagesRef.current.find((m) => typeof m.dbId === "number");
+      const res = await api.getMessages(sid, first?.dbId);
+      if (activeSidRef.current !== sid) return;
+      const older = toUiList(res.messages);
+      if (older.length) setMessages((prev) => [...older, ...prev]);
+      setHasMore(Boolean(res.has_more));
+    } catch {
+      // 加载失败保留现有内容，只说明一声：直接清空会让用户以为记录没了
+      showToast("error", "更早的对话加载失败，请稍后重试");
+    } finally {
+      loadingEarlierRef.current = false;
+      setLoadingEarlier(false);
+    }
+  }, [showToast]);
+
   // 列表有内容但还没选中任何会话时，自动落进最近一个。
   // 覆盖的是 init effect 管不到的场景：登录门后面请求被 401 挡掉，
   // 登录成功后补拉的列表如果不选一个，activeSid 就一直是 null，
@@ -331,6 +376,9 @@ export function useSessions(showToast: ShowToast) {
     deleteSession,
     deleteTurn,
     deleteTurns,
+    hasMore,
+    loadingEarlier,
+    loadEarlier,
     reloadSessions,
   };
 }

@@ -959,13 +959,32 @@ class _StreamDraft:
 
         一个字都没生成时把空壳删掉——否则前端会渲染一个空气泡，
         比"什么都没有"更让人困惑。
+
+        ★ 2026-12-02 修（线上反馈"重新进去只剩前两三题的解析"）：
+        以前 `self.sealed = True` 在写库的 await **之前**，而
+        `asyncio.CancelledError` 继承自 BaseException，`except Exception` 抓不到。
+        于是客户端断连/进程收到停止信号正好撞在收尾那次 await 上时：
+          ① 写库没执行 → 正文停在最后一次 flush（或干脆空壳）；
+          ② sealed 已置 True → `event_generator` 的 finally 里 `seal_sync()` 直接跳过；
+          ③ 这一行永远 `status='streaming'`，而前端对 streaming 行整条跳过
+             → 刷新后那一轮解析凭空消失。
+        现在顺序反过来：先写成功再置 sealed；写的过程中被取消就走同步补写，
+        补完再把取消抛出去（取消必须继续传播，否则 SSE 收尾逻辑会卡住）。
         """
         if self.sealed:
             return self.msg_id
-        self.sealed = True
         clean = self._clean_text()
         if not clean.strip():
-            await asyncio.to_thread(store.delete_messages, self.uid, self.sid, [self.msg_id])
+            self.sealed = True
+            try:
+                await asyncio.to_thread(
+                    store.delete_messages, self.uid, self.sid, [self.msg_id]
+                )
+            except asyncio.CancelledError:
+                store.delete_messages(self.uid, self.sid, [self.msg_id])
+                raise
+            except Exception:
+                metrics.inc("chat_draft_seal_error")
             return self.msg_id
         try:
             await asyncio.to_thread(
@@ -979,9 +998,44 @@ class _StreamDraft:
                 truncated,
                 self.web_sources,
             )
+        except asyncio.CancelledError:
+            # 取消路径：任何 await 都会立刻再抛，只能同步补写一次再放行取消
+            self._sync_write(status, refs=refs, truncated=truncated)
+            raise
         except Exception:
             metrics.inc("chat_draft_seal_error")
+        self.sealed = True
         return self.msg_id
+
+    def _sync_write(
+        self,
+        status: str,
+        refs: str | None = None,
+        truncated: bool = False,
+    ) -> None:
+        """同步落一次正文 + 状态：取消/断连路径专用（这里不能有任何 await）。
+
+        正文一个字都没生成时删掉空壳，和 `seal()` 的分支保持一致 ——
+        否则用户会看到一个点了没反应的空气泡。
+        """
+        self.sealed = True
+        try:
+            clean = self._clean_text()
+            if not clean.strip():
+                store.delete_messages(self.uid, self.sid, [self.msg_id])
+                return
+            store.update_message_content(
+                self.uid,
+                self.sid,
+                self.msg_id,
+                clean,
+                status,
+                refs,
+                truncated,
+                self.web_sources,
+            )
+        except Exception:
+            metrics.inc("chat_draft_seal_error")
 
     def seal_sync(self, status: str = store.MSG_STATUS_INTERRUPTED) -> None:
         """同步收尾：给 finally / 取消路径用。
@@ -991,22 +1045,7 @@ class _StreamDraft:
         """
         if self.sealed:
             return
-        self.sealed = True
-        try:
-            clean = self._clean_text()
-            if not clean.strip():
-                store.delete_messages(self.uid, self.sid, [self.msg_id])
-            else:
-                store.update_message_content(
-                    self.uid,
-                    self.sid,
-                    self.msg_id,
-                    clean,
-                    status,
-                    web_sources=self.web_sources,
-                )
-        except Exception:
-            metrics.inc("chat_draft_seal_error")
+        self._sync_write(status)
 
 
 # 各供应商对"被长度上限截断"的叫法。OpenAI 兼容接口用 length，
