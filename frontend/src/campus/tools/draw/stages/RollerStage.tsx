@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { REEL_LINE_HEIGHT, type StageProps } from "./types";
+import { REEL_LINE_HEIGHT, SETTLE_HOLD_MS, type StageProps } from "./types";
 
 /** 最多开这么多条带子，再多屏幕装不下，结果会在下面统一列出 */
 export const ROLLER_LIMIT = 12;
@@ -53,7 +53,7 @@ export default function RollerStage({ entries, picks, playing, onSettled }: Stag
       inner = requestAnimationFrame(() => setSettled(true));
     });
 
-    const total = SPIN_MS + (slots.length - 1) * STAGGER_MS + 240;
+    const total = SPIN_MS + (slots.length - 1) * STAGGER_MS + SETTLE_HOLD_MS;
     const timer = setTimeout(() => onSettled(), total);
 
     return () => {

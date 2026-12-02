@@ -79,6 +79,26 @@ const PALETTE_SIZE = 6;
 /** 数字的宽高比：比汉字窄，算序号字号时用 */
 const DIGIT_W = 0.62;
 
+/*
+ * 转动时序。
+ *
+ * 抽第一个要多转四圈 —— 一圈看不出「转了好多下」，像直接跳过去的。
+ * 后面几圈递减：抽 5 个人时每个都转两秒半，光等就十几秒，用户会以为卡住了。
+ * 单独拎出来是因为这几个数最需要按手感调，散在闭包里改一处就要翻半天。
+ */
+const SPIN_MS_FIRST = 2500;
+const SPIN_MS_NEXT = 1100;
+/** 每多抽一个，比上一个少转这么多 */
+const SPIN_MS_DECAY = 90;
+/** 但不少于这个：再快就看不出「在转」了 */
+const SPIN_MS_FLOOR = 700;
+
+/** 两次转动之间的间隔，给扇区高亮留一拍 */
+const SPIN_GAP_MS = 60;
+
+/** 盘停稳后再交给主壳显示结果，不然结果比盘先到，像猜的 */
+const STOP_HOLD_MS = 120;
+
 interface Sector {
   entry: DrawEntry;
   /** 起始角（度），从 12 点顺时针量 */
@@ -285,7 +305,8 @@ export default function WheelStage({ entries, picks, playing, onSettled }: Stage
       const base = Math.ceil((rot + 20) / 360) * 360;
       rot = base + turns * 360 - offset;
 
-      const duration = index === 0 ? 2500 : Math.max(700, 1100 - index * 90);
+      const duration =
+        index === 0 ? SPIN_MS_FIRST : Math.max(SPIN_MS_FLOOR, SPIN_MS_NEXT - index * SPIN_MS_DECAY);
       const target = rot;
       const settleAt = index + 1;
 
@@ -297,11 +318,11 @@ export default function WheelStage({ entries, picks, playing, onSettled }: Stage
         }, elapsed),
       );
 
-      elapsed += duration + 60;
+      elapsed += duration + SPIN_GAP_MS;
       timers.push(setTimeout(() => setStopped(settleAt), elapsed));
     });
 
-    timers.push(setTimeout(() => onSettled(), elapsed + 120));
+    timers.push(setTimeout(() => onSettled(), elapsed + STOP_HOLD_MS));
     return () => {
       for (const timer of timers) clearTimeout(timer);
     };

@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState } from "react";
-import type { StageProps } from "./types";
+import { SETTLE_HOLD_MS, type StageProps } from "./types";
 
 /** 最多翻这么多张，再多就换玩法 */
 export const CARD_LIMIT = 8;
@@ -34,7 +34,7 @@ export default function CardStage({ picks, playing, onSettled }: StageProps) {
       at += STEP;
     }
 
-    timers.push(setTimeout(() => onSettled(), at + 280));
+    timers.push(setTimeout(() => onSettled(), at + SETTLE_HOLD_MS));
     return () => {
       for (const timer of timers) clearTimeout(timer);
     };

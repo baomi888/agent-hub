@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState } from "react";
-import type { StageProps } from "./types";
+import { SETTLE_HOLD_MS, type StageProps } from "./types";
 
 /** 露在筒口的装饰签条：高度与倾角写死，随机值会让每次渲染都抖一下 */
 const STICK_HEIGHTS = [34, 48, 26, 42, 30, 52, 36, 44];
@@ -35,7 +35,7 @@ export default function TubeStage({ entries, picks, playing, onSettled }: StageP
       at += SLIP_STEP;
     }
 
-    timers.push(setTimeout(() => onSettled(), at + 260));
+    timers.push(setTimeout(() => onSettled(), at + SETTLE_HOLD_MS));
     return () => {
       for (const timer of timers) clearTimeout(timer);
     };
