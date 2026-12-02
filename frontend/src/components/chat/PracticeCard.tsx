@@ -1,10 +1,42 @@
 "use client";
 
-import { useRef, useState } from "react";
+/**
+ * AI 练习卡（v6 设计稿落地）—— 2026-12-02
+ *
+ * 设计稿：`.oil-ui/practice-ui-2026-12-02/v6.html`
+ *
+ * 三处与旧版不同的语法，都是设计稿里定下来的：
+ *
+ * ① **三种题型 = 三种「落笔位」**：填空是句子里那条金线、单选是选项列、
+ *    简答是横格书写区。旧版三种题型共用一套「文本框 + 一排灰按钮」，
+ *    手机上挤成一团。
+ *
+ * ② **两态**：未答只有题和落笔位，答完才出判定。旧版把空横线、判定、
+ *    提示语同时摆出来，读的人得自己拼状态。
+ *
+ * ③ **金色只表达一件事**：正确 / 主操作。「你选的」用文字标签区分，
+ *    不和「正确答案」共用同一层金色。
+ *
+ * 数据契约完全沿用旧版（`PracticePart` / `PracticeQuestion` /
+ * `PracticeAttempt`，以及 `api.submitPractice / exportPractice /
+ * getPracticeAttempt`），后端零改动。
+ */
+
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
-import { checkPracticeAnswer, mergePracticeParts, practiceSubmission, type PracticeSubmission } from "@/lib/practice";
-import type { KbInfo, PracticeAttempt, PracticePart, PracticeQuestion } from "@/lib/types";
+import {
+  checkPracticeAnswer,
+  mergePracticeParts,
+  practiceSubmission,
+  type PracticeSubmission,
+} from "@/lib/practice";
+import type {
+  KbInfo,
+  PracticeAttempt,
+  PracticePart,
+  PracticeQuestion,
+} from "@/lib/types";
 
 export interface PracticeCardProps {
   part: PracticePart;
@@ -15,129 +47,432 @@ export interface PracticeCardProps {
   onReview: (artifactId: string, attemptId: string) => Promise<void>;
 }
 
-const buttonClass = "rounded-lg border border-line px-3 py-2 text-xs transition hover:bg-fill-2 disabled:cursor-not-allowed disabled:opacity-50";
-const verdicts = { correct: "回答正确", partial: "部分正确", incorrect: "需要修正", uncertain: "暂无法可靠判断" };
+const KIND_LABEL: Record<PracticeQuestion["kind"], string> = {
+  fill_blank: "填空题",
+  single_choice: "单选题",
+  short_answer: "简答题",
+};
 
-function Question({ question, index, ...props }: Omit<PracticeCardProps, "part"> & {
-  part: PracticePart; question: PracticeQuestion; index: number;
-}) {
-  const { part, sessionId, kbs, disabled, onAttempt, onReview } = props;
+const VERDICT_LABEL: Record<string, string> = {
+  correct: "回答正确",
+  partial: "部分正确",
+  incorrect: "需要修正",
+  uncertain: "暂无法确定",
+};
+
+/** 服务端既有记录 + 本地回执合流，按时间排序 */
+function mergedAttempts(question: PracticeQuestion, receipts: PracticeAttempt[]): PracticeAttempt[] {
+  const shell = {
+    part_id: "",
+    artifact_id: "",
+    revision: 1,
+    title: "",
+    introduction: "",
+  } as unknown as PracticePart;
+  return mergePracticeParts(
+    [{ ...shell, questions: [{ ...question, attempts: question.attempts }] }],
+    [{ ...shell, questions: [{ ...question, attempts: receipts }] }]
+  )[0].questions[0].attempts;
+}
+
+/** 把题干里的 ___ 切成前后两段，中间放落笔位 */
+function splitPrompt(prompt: string): { before: string; after: string } | null {
+  const i = prompt.indexOf("___");
+  if (i < 0) return null;
+  return { before: prompt.slice(0, i), after: prompt.slice(i + 3) };
+}
+
+function Question({
+  part,
+  question,
+  index,
+  total,
+  sessionId,
+  kbs,
+  disabled,
+  onAttempt,
+  onReview,
+}: PracticeCardProps & { question: PracticeQuestion; index: number; total: number }) {
   const [answer, setAnswer] = useState(() => question.attempts.at(-1)?.answer ?? "");
   const [receipts, setReceipts] = useState<PracticeAttempt[]>([]);
   const [kbId, setKbId] = useState("");
   const [busy, setBusy] = useState<"save" | "export" | "refresh" | null>(null);
   const [error, setError] = useState("");
-  const [exported, setExported] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  /** 作答片的全屏开关：默认小窗，点了右上角才铺满 */
+  const [expanded, setExpanded] = useState(false);
   const submission = useRef<PracticeSubmission | undefined>(undefined);
   const busyRef = useRef(false);
-  const merged = mergePracticeParts([{ ...part, questions: [question] }], [
-    { ...part, questions: [{ ...question, attempts: receipts }] },
-  ])[0].questions[0].attempts;
-  const latest = merged.at(-1);
+
+  const all = useMemo(() => mergedAttempts(question, receipts), [question, receipts]);
+  const latest = all.at(-1);
   const saved = latest?.answer === answer;
-  const local = answer.trim() ? checkPracticeAnswer(question, answer) : null;
+  /** 未作答：界面上没有任何按钮，只有题和落笔位 */
+  const answered = Boolean(latest && saved);
+
+  const localJudge = answer.trim() ? checkPracticeAnswer(question, answer) : null;
   const currentKb = kbs.some((kb) => kb.kb_id === kbId) ? kbId : "";
   const pending = latest?.review_status === "running";
 
-  function accept(attempt: PracticeAttempt) {
-    setReceipts((old) => mergePracticeParts([{ ...part, questions: [{ ...question, attempts: old }] }], [
-      { ...part, questions: [{ ...question, attempts: [attempt] }] },
-    ])[0].questions[0].attempts);
-    onAttempt(part.artifact_id, attempt);
-  }
+  const accept = useCallback(
+    (attempt: PracticeAttempt) => {
+      setReceipts((old) => {
+        const shell = {
+          part_id: "",
+          artifact_id: "",
+          revision: 1,
+          title: "",
+          introduction: "",
+        } as unknown as PracticePart;
+        return mergePracticeParts(
+          [{ ...shell, questions: [{ ...question, attempts: old }] }],
+          [{ ...shell, questions: [{ ...question, attempts: [attempt] }] }]
+        )[0].questions[0].attempts;
+      });
+      onAttempt(part.artifact_id, attempt);
+    },
+    [onAttempt, part, question]
+  );
 
-  async function act(kind: "save" | "export" | "refresh") {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(kind);
-    setError("");
-    try {
-      if (kind === "save") {
-        // Keep the identical payload after network failure; edits require a new ID.
-        const previous = submission.current ?? (latest ? {
-          attempt_id: latest.attempt_id, question_id: latest.question_id,
-          revision: latest.revision, answer: latest.answer,
-        } : undefined);
-        submission.current = practiceSubmission(previous, question.question_id, part.revision, answer, () => crypto.randomUUID());
-        accept(await api.submitPractice(sessionId, part.artifact_id, submission.current));
-      } else if (latest && kind === "refresh") {
-        accept(await api.getPracticeAttempt(sessionId, part.artifact_id, latest.attempt_id));
-      } else if (latest && currentKb && saved && !pending && !disabled) {
-        await api.exportPractice(sessionId, part.artifact_id, latest.attempt_id, currentKb);
-        setExported(latest.attempt_id);
-        // Only a successful export unlocks the model request.
-        try {
-          await onReview(part.artifact_id, latest.attempt_id);
-        } finally {
-          // A dropped SSE response can still have committed a result. GET never starts a model.
+  const act = useCallback(
+    async (kind: "save" | "export" | "refresh") => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      setBusy(kind);
+      setError("");
+      try {
+        if (kind === "save") {
+          /* 网络失败后要能原样重发：同一份 payload 保留，改内容才换新 id */
+          const previous =
+            submission.current ??
+            (latest
+              ? {
+                  attempt_id: latest.attempt_id,
+                  question_id: latest.question_id,
+                  revision: latest.revision,
+                  answer: latest.answer,
+                }
+              : undefined);
+          submission.current = practiceSubmission(
+            previous,
+            question.question_id,
+            part.revision,
+            answer,
+            () => crypto.randomUUID()
+          );
+          accept(await api.submitPractice(sessionId, part.artifact_id, submission.current));
+        } else if (latest && kind === "refresh") {
           accept(await api.getPracticeAttempt(sessionId, part.artifact_id, latest.attempt_id));
+        } else if (latest && currentKb && saved && !pending && !disabled) {
+          /* 模型评阅必须先把答案存进资料库 —— 这是后端的先后顺序 */
+          await api.exportPractice(sessionId, part.artifact_id, latest.attempt_id, currentKb);
+          try {
+            await onReview(part.artifact_id, latest.attempt_id);
+          } finally {
+            /* SSE 掉了也可能已经落库，GET 兜底取回执（GET 不触发模型） */
+            accept(await api.getPracticeAttempt(sessionId, part.artifact_id, latest.attempt_id));
+          }
         }
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "操作失败，请重试；你的答案已保留");
+      } finally {
+        busyRef.current = false;
+        setBusy(null);
       }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "操作失败，请重试；你的答案已保留");
-    } finally {
-      busyRef.current = false;
-      setBusy(null);
-    }
-  }
+    },
+    [accept, answer, currentKb, disabled, latest, onReview, part, pending, question, saved, sessionId]
+  );
 
-  const inputId = `practice-${part.part_id}-${question.question_id}`;
-  return <section className="min-w-0 space-y-3 border-t border-line pt-4" aria-label={`第 ${index + 1} 题`}>
-    <p className="whitespace-pre-wrap break-words text-sm font-medium">{index + 1}. {question.prompt}</p>
-    {question.kind === "single_choice" ? <fieldset className="space-y-2" disabled={!!busy}>
-      <legend className="sr-only">选择答案</legend>
-      {question.options.map((option) => <label key={option.id} className="flex min-w-0 cursor-pointer items-start gap-2 rounded-lg border border-line p-3 text-sm">
-        <input type="radio" name={inputId} value={option.id} checked={answer === option.id} onChange={() => setAnswer(option.id)} className="mt-1 shrink-0" />
-        <span className="whitespace-pre-wrap break-words">{option.id}. {option.text}</span>
-      </label>)}
-    </fieldset> : <div>
-      <label htmlFor={inputId} className="sr-only">第 {index + 1} 题答案</label>
-      <textarea id={inputId} value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={4000}
-        disabled={!!busy} rows={question.kind === "short_answer" ? 3 : 1} placeholder="写下你的答案"
-        className="w-full min-w-0 resize-y rounded-lg border border-line bg-transparent p-3 text-sm focus:border-accent focus:outline-none" />
-    </div>}
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className={buttonClass} disabled={!!busy || !answer.trim() || saved} onClick={() => void act("save")}>
-        {busy === "save" ? "正在保存…" : question.kind === "short_answer" ? "确认答案并查看示例" : "确认并保存答案"}
-      </button>
-      <span className="text-xs text-muted" aria-live="polite">{saved ? "已保存" : answer.trim() ? local === null
-        ? "尚未保存 · 简答确认后查看示例" : `本地检查：${local ? "正确" : "需要再想想"} · 尚未保存` : "填写后确认保存"}</span>
-    </div>
-    {latest && <div className="space-y-3 rounded-lg bg-fill-2 p-3 text-sm" aria-live="polite">
-      <p className="text-xs text-muted">已保存作答 {merged.length} 次 · {latest.correct === null ? "尚未作规则评分" : latest.correct ? "规则检查正确" : "规则检查未通过"}</p>
-      {!saved && <p className="whitespace-pre-wrap break-words text-xs">上次保存：{latest.answer}</p>}
-      {latest.example_answer && <p className="whitespace-pre-wrap break-words"><span className="font-medium">示例：</span>{latest.example_answer}</p>}
-      {latest.review_status === "running" && <p>AI 正在评阅，可刷新结果。</p>}
-      {latest.review_status === "failed" && <p>上次评阅未完成，答案已保留，可再次询问。</p>}
-      {latest.review_status === "done" && latest.review && <div className="space-y-2">
-        <p className="font-medium">{verdicts[latest.review.verdict]}</p>
-        <p className="whitespace-pre-wrap break-words">{latest.review.feedback}</p>
-        <p className="whitespace-pre-wrap break-words"><span className="font-medium">参考表达：</span>{latest.review.reference_answer}</p>
-      </div>}
-      {kbs.length ? <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={`${inputId}-kb`} className="text-xs">存入我的知识库</label>
-        <select id={`${inputId}-kb`} className="max-w-full min-w-0 rounded-lg border border-line bg-paper p-2 text-xs" value={currentKb} onChange={(e) => setKbId(e.target.value)} disabled={!!busy || pending}>
-          <option value="">请选择知识库</option>
-          {kbs.map((kb) => <option key={kb.kb_id} value={kb.kb_id}>{kb.name}</option>)}
-        </select>
-        <button type="button" className={buttonClass} disabled={!!busy || !!disabled || pending || !saved || !currentKb} onClick={() => void act("export")}>
-          {busy === "export" ? "正在存库并询问…" : "存入知识库并询问"}
+  const openSheet = () => {
+    if (disabled || busy) return;
+    setSheetOpen(true);
+  };
+  const closeSheet = () => {
+    setSheetOpen(false);
+    setExpanded(false);
+  };
+
+  const parts = question.kind === "fill_blank" ? splitPrompt(question.prompt) : null;
+
+  return (
+    <article className="pqs" data-practice-question={question.question_id}>
+      <p className="pqs-kind">
+        {KIND_LABEL[question.kind]}
+        {total > 1 ? ` · 第 ${index + 1} 题` : ""}
+      </p>
+
+      {/* ---------- 题干 + 落笔位 ---------- */}
+      {question.kind === "fill_blank" && parts ? (
+        <p className="pqs-stem">
+          {parts.before}
+          <button
+            type="button"
+            className="pqs-blank"
+            data-filled={answered ? "1" : "0"}
+            onClick={openSheet}
+            disabled={disabled}
+            aria-label="填空"
+          >
+            {answered ? latest?.answer : ""}
+          </button>
+          {parts.after}
+        </p>
+      ) : (
+        <p className="pqs-stem">{question.prompt}</p>
+      )}
+
+      {question.kind === "single_choice" && (
+        <div className="pqs-options" role="radiogroup" aria-label="选项">
+          {question.options.map((opt) => {
+            const pickedHere = latest?.answer === opt.id;
+            const isRight = answered && localJudge === true && pickedHere;
+            const isWrong = answered && localJudge === false && pickedHere;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                className="pqs-opt"
+                data-right={isRight ? "1" : "0"}
+                data-wrong={isWrong ? "1" : "0"}
+                disabled={disabled || !!busy || answered}
+                onClick={() => {
+                  setAnswer(opt.id);
+                  void (async () => {
+                    /* 单选不弹片：选了就存 */
+                    const previous = submission.current;
+                    submission.current = practiceSubmission(
+                      previous,
+                      question.question_id,
+                      part.revision,
+                      opt.id,
+                      () => crypto.randomUUID()
+                    );
+                    await act("save");
+                  })();
+                }}
+              >
+                <span className="pqs-opt-id">{opt.id}</span>
+                <span className="pqs-opt-text">{opt.text}</span>
+                {isRight && <span className="pqs-opt-tag">你选对了</span>}
+                {isWrong && <span className="pqs-opt-tag">你选的</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {question.kind === "short_answer" && (
+        <button
+          type="button"
+          className="pqs-lines"
+          data-filled={answered ? "1" : "0"}
+          onClick={openSheet}
+          disabled={disabled || !!busy || answered}
+        >
+          {answered ? latest?.answer : ""}
         </button>
-      </div> : <p className="text-xs text-muted">还没有自己的知识库，<Link href="/knowledge" className="underline">先去创建知识库</Link>，再存入作答并询问。</p>}
-      {exported === latest.attempt_id && <p className="text-xs text-muted">已存入知识库 · 帮我检查答案</p>}
-      <button type="button" className={buttonClass} disabled={!!busy} onClick={() => void act("refresh")}>刷新评阅结果</button>
-      {merged.length > 1 && <details className="text-xs"><summary className="cursor-pointer">查看先前作答</summary>
-        {merged.slice(0, -1).map((attempt, n) => <p key={attempt.attempt_id} className="mt-2 whitespace-pre-wrap break-words">{n + 1}. {attempt.answer}</p>)}
-      </details>}
-    </div>}
-    {error && <p role="alert" className="whitespace-pre-wrap break-words text-xs text-red-ink">{error}</p>}
-  </section>;
+      )}
+
+      {/* ---------- 判定：只在答完之后 ---------- */}
+      {answered && latest && (
+        <div
+          className="pqs-verdict"
+          data-ok={localJudge === true ? "1" : localJudge === false ? "0" : "2"}
+        >
+          {question.kind === "short_answer" ? (
+            latest.review_status === "running" ? (
+              <div className="pqs-reviewing">
+                <span>AI 正在看你的答案</span>
+                <span className="pqs-track" />
+              </div>
+            ) : latest.review_status === "done" && latest.review ? (
+              <div className="pqs-reading">
+                <div className="pqs-reading-bar" />
+                <div className="pqs-reading-body">
+                  <p className="pqs-reading-verdict">{VERDICT_LABEL[latest.review.verdict]}</p>
+                  <p className="pqs-reading-fb">{latest.review.feedback}</p>
+                  <div className="pqs-reading-ref">
+                    <b>参考表达</b>
+                    <p>{latest.review.reference_answer}</p>
+                  </div>
+                </div>
+              </div>
+            ) : latest.review_status === "failed" ? (
+              <div className="pqs-reading pqs-reading--failed">
+                <div className="pqs-reading-bar" />
+                <div className="pqs-reading-body">
+                  <p className="pqs-reading-verdict">这次没看成功</p>
+                  <p className="pqs-reading-fb">你的答案还在，可以直接再试一次。</p>
+                </div>
+              </div>
+            ) : (
+              <p className="pqs-hint">已保存，选一个资料库交给 AI 评阅</p>
+            )
+          ) : localJudge === true ? (
+            <div className="pqs-mark pqs-mark--ok">
+              <span>✓</span>
+              <p>
+                <b>{latest.answer}</b> 是对的。
+                {latest.example_answer ? <> 示例：{latest.example_answer}</> : null}
+              </p>
+            </div>
+          ) : localJudge === false ? (
+            <div className="pqs-mark pqs-mark--no">
+              <span>×</span>
+              <p>
+                再看看。你写的是 <b>{latest.answer}</b>。
+                {latest.example_answer ? <> 示例：{latest.example_answer}</> : null}
+              </p>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      {/* ---------- 答完后的动作：一律弱档，主按钮只留给落笔 ---------- */}
+      {answered && (
+        <div className="pqs-actions">
+          {all.length > 1 && (
+            <details className="pqs-history">
+              <summary>之前 {all.length - 1} 次</summary>
+              {all.slice(0, -1).map((a, n) => (
+                <p key={a.attempt_id}>
+                  {n + 1}. {a.answer}
+                </p>
+              ))}
+            </details>
+          )}
+          {question.kind === "short_answer" && kbs.length > 0 && (
+            <select
+              className="pqs-kb"
+              value={currentKb}
+              onChange={(e) => setKbId(e.target.value)}
+              aria-label="选择资料库"
+            >
+              <option value="">选一个资料库</option>
+              {kbs.map((kb) => (
+                <option key={kb.kb_id} value={kb.kb_id}>
+                  {kb.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {question.kind === "short_answer" && latest && (
+            <button
+              type="button"
+              className="pqs-btn"
+              disabled={!!busy || !!disabled || pending || latest.review_status === "done"}
+              onClick={() => void act("export")}
+            >
+              {busy === "export" ? "正在交给 AI…" : "交给 AI 看"}
+            </button>
+          )}
+          {question.kind === "short_answer" && latest?.review_status === "failed" && (
+            <button type="button" className="pqs-btn" disabled={!!busy} onClick={() => void act("refresh")}>
+              再试一次
+            </button>
+          )}
+        </div>
+      )}
+
+      {kbs.length === 0 && question.kind === "short_answer" && answered && (
+        <p className="pqs-hint">
+          还没有资料库，<Link href="/knowledge">先去建一个</Link>，再交给 AI 评阅。
+        </p>
+      )}
+
+      {error && (
+        <p role="alert" className="pqs-error">
+          {error}
+        </p>
+      )}
+
+      {/* ---------- 作答片：居中浮卡，默认小窗，可全屏 ---------- */}
+      {sheetOpen && (
+        <>
+          <div className="pqs-sheet-scrim" onClick={closeSheet} aria-hidden="true" />
+          <div
+            className="pqs-sheet"
+            data-full={question.kind === "short_answer" ? "1" : "0"}
+            data-fullscreen={expanded ? "1" : "0"}
+            role="dialog"
+            aria-modal="true"
+            aria-label="作答"
+          >
+            <div className="pqs-sheet-top">
+              <span>你的答案</span>
+              <span className="pqs-sheet-acts">
+                <button
+                  type="button"
+                  className="pqs-sheet-expand"
+                  aria-label={expanded ? "退出全屏" : "全屏书写"}
+                  title={expanded ? "退出全屏" : "全屏书写"}
+                  onClick={() => setExpanded((v) => !v)}
+                >
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    {expanded ? (
+                      <path
+                        d="M6 2v4H2M10 14v-4h4"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    ) : (
+                      <path
+                        d="M2 6V2h4M14 10v4h-4"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    )}
+                  </svg>
+                </button>
+                <button type="button" onClick={closeSheet}>
+                  取消
+                </button>
+              </span>
+            </div>
+            <textarea
+              className="pqs-sheet-input"
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              placeholder={question.kind === "short_answer" ? "写你的理解" : "写你的答案"}
+              rows={question.kind === "short_answer" ? 6 : 1}
+              autoFocus
+            />
+            <div className="pqs-sheet-foot">
+              <button
+                type="button"
+                className="pqs-btn pqs-btn--ink"
+                disabled={!!busy || !answer.trim()}
+                onClick={() => {
+                  closeSheet();
+                  void act("save");
+                }}
+              >
+                {busy === "save" ? "正在保存…" : "确认"}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </article>
+  );
 }
 
 export default function PracticeCard(props: PracticeCardProps) {
-  return <div className="my-4 min-w-0 space-y-4 rounded-2xl border border-line bg-paper p-4 sm:p-5" data-practice-card={props.part.artifact_id}>
-    <header><h3 className="text-base font-semibold">{props.part.title}</h3>
-      <p className="mt-1 whitespace-pre-wrap break-words text-xs text-muted">{props.part.introduction}</p></header>
-    {props.part.questions.map((question, index) => <Question key={question.question_id} {...props} question={question} index={index} />)}
-  </div>;
+  return (
+    <section className="pqs-card" data-practice-card={props.part.artifact_id}>
+      {props.part.questions.map((question, index) => (
+        <Question
+          key={question.question_id}
+          {...props}
+          question={question}
+          index={index}
+          total={props.part.questions.length}
+        />
+      ))}
+    </section>
+  );
 }
