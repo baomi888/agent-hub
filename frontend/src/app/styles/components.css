@@ -1246,3 +1246,41 @@ button.kb-chip-unbound:hover {
   padding-left: 0;
   padding-right: 0;
 }
+
+/* ★ 2026-12-02：已绑定资料库的图标形态（手机上顶栏改版）。
+   为什么加这一版：原来是「● 已绑定：六级资料库」文字胶囊，宽度随库名变，
+   手机上必被截断成「已绑定：六...」，既占宽度又没把状态说清。
+   现在只留图标，但状态必须一眼能看出来，所以：
+     · 金色描边 + 淡金底  = 有绑定
+     · 实心绿点          = "正在用"，和原来 .dots 的语义一致（绿=已生效）
+   完整库名走 title/aria-label，悬停或读屏都拿得到。 */
+.kb-chip--on {
+  padding: 4px 7px;
+  gap: 0;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent-ink);
+}
+.kb-chip--on:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.kb-chip-ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* 绿点压在图标右下角，像"在线"角标 —— 比并排多占 6px 强 */
+.kb-chip--on .dot {
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  margin-bottom: -6px;
+  box-shadow: 0 0 0 1.5px var(--card-bg);
+}

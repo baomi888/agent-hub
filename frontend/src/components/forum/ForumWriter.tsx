@@ -105,9 +105,23 @@ function Writer({ identity, name }: { identity: string; name: string }) {
     <header className="fw-header"><div className="fw-header-inner">
       <Link href="/forum" className="fw-back">← <span>知穗论坛</span></Link>
       <div className="fw-mode" role="group" aria-label="选择编辑器">
-        <button type="button" aria-pressed={draft.mode === "rich"} onClick={() => change({ mode: "rich" })}>富文本</button>
-        <button type="button" aria-pressed={draft.mode === "blocks"} onClick={() => change({ mode: "blocks" })}>Notion 块编辑</button>
+        {/* ★ 2026-12-02：这两个名字原来叫「富文本 / Notion 块编辑」。
+            线上反馈普通用户看不懂 —— 那是行业术语，用户不知道"块"是什么，
+            更不知道两者差别。现在改成直说能干什么：
+              「普通编辑」= 顶部一排按钮调格式，跟 Word 一样；
+              「可拖动编辑」= 唯一的真差异：每段左边有小圆点，能按住上下搬。
+            两者其余能力（加粗/标题/列表/图片/表格）其实完全一样，
+            所以名字里只体现那一个差异，避免暗示"这个不能那个能"。 */}
+        <button type="button" aria-pressed={draft.mode === "rich"} onClick={() => change({ mode: "rich" })}>普通编辑</button>
+        <button type="button" aria-pressed={draft.mode === "blocks"} onClick={() => change({ mode: "blocks" })}>可拖动编辑</button>
       </div>
+      {/* 选了「可拖动编辑」才出现的一句操作提示。
+          名字只能表达"能拖"，但用户第一次进来未必知道拖哪儿 ——
+          手柄是 hover 才显示的，手机上根本没有 hover。
+          所以这里点名"每段左边"，说完就够，不要写成一段说明。 */}
+      {draft.mode === "blocks" && (
+        <p className="fw-mode-hint">每段左边的小圆点，按住可以上下移动</p>
+      )}
       <div className="fw-header-actions"><span className="fw-save-state">{saved ? "草稿已保存" : ""}</span><button type="button" className="fw-preview" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? "继续编辑" : "预览"}</button><button type="button" className="fw-publish" disabled={sending} onClick={() => void submit()}>{sending ? "发布中…" : "发布文章"}</button></div>
     </div></header>
     <div className="fw-workspace">

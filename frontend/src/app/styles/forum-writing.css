@@ -99,3 +99,39 @@
   .fw-settings { grid-template-columns: 1fr; gap: 19px; padding: 22px 6px; }.fw-settings-fields { gap: 16px; }.fw-settings label { min-width: 140px; }.fw-paper-footer { padding: 12px 16px; }.fw-signature { padding: 0 12px; line-height: 1.8; }
   .fw-prose td,.fw-prose th { padding: 7px; font-size: 13px; }.fw-prose pre { padding: 13px; }.fw-paper { border-radius: 9px; }
 }
+
+/* ★ 2026-12-02：选「可拖动编辑」后的一句操作提示。
+   只在 blocks 模式出现 —— 手柄本身是 hover 才显示的，手机上没 hover，
+   不点明"每段左边"用户压根不知道能拖哪儿。 */
+.fw-mode-hint {
+  margin: 0 0 6px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill, 999px);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--accent-ink);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* ★ 2026-12-02：分享按钮在手机收成图标（顶栏宽度让给对话名）。
+   桌面 ≥900px 照旧显示文字，两边都不丢功能。 */
+.fw-share-chat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fw-share-ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (max-width: 899px) {
+  .fw-share-label { display: none; }
+  .fw-share-chat { padding: 6px; }
+}

@@ -1135,3 +1135,18 @@
   /* 长句折行，别像输入框那样被挤成一列 */
   overflow-wrap: anywhere;
 }
+
+/* ★ 2026-12-02 手机顶栏：让对话名能看全。
+   病历：顶栏一排塞了 菜单图标 / 对话图标 / 标题 / 已绑定胶囊 / 管理 / 分享 / 资料库开关
+   七样东西，360px 下标题只分到 60px，线上渲染成「P...」。
+   处理：标题自己 flex-1 吃满，绑定胶囊换成图标（.kb-chip--on），高度不变。 */
+.chat-title--fill {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+@media (max-width: 899px) {
+  /* 括号里不写死宽度，靠 flex 分配：右侧按钮是固定宽，剩下的全给标题 */
+  .chat-title--fill .chat-title-text {
+    font-size: var(--fs-md);
+  }
+}

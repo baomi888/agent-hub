@@ -1522,32 +1522,33 @@ export default function ChatArea({
             不会忽有忽无。会话名本身可长可短，所以用 truncate 而不是放大字号 ——
             它替代不了功能页那种 28px 的版块标题，那是"这是哪一页"，
             这里回答的是"这是哪一段对话"。 */}
-        <span className="chat-title min-w-0">
+        {/* ★ 2026-12-02：标题改成 flex-1 吃满剩余宽度。
+            原来标题是自然宽度、后面跟一个空的 flex-1 占位，
+            手机上一排六个元素时，空占位和标题抢空间，标题只剩 60px
+            → 渲染成「P...」。现在空占位删掉，标题自己撑开。 */}
+        <span className="chat-title chat-title--fill min-w-0">
           <NavIcon name="chat" className="chat-title-ic" />
           <span className="chat-title-text">{sessionTitle ?? "新对话"}</span>
         </span>
         {boundKb ? (
-          <span
-            className="kb-chip min-w-0 max-w-[38vw] sm:max-w-[44vw]"
-            title={kbNameMap?.[boundKb] ?? boundKb}
+          /* ★ 2026-12-02：手机上这排被 6 个元素挤满，标题只剩 60px，
+             渲染成「P...」（用户截图）。改成图标 + 状态点：
+               · 已绑定 = 金色描边 + 实心点 + 书签形图标，不给文字也看得出来
+               · 完整库名放 title / aria-label，点开或长按可见
+             按钮本身就是"解绑"入口，和原来的 × 一个功能，只是不再多占一截宽度。 */
+          <button
+            type="button"
+            className="kb-chip kb-chip--on"
+            title={`已绑定资料库：${kbNameMap?.[boundKb] ?? boundKb}${onUnbindKb ? "（点此解绑）" : ""}`}
+            aria-label={`已绑定资料库：${kbNameMap?.[boundKb] ?? boundKb}，点此解绑`}
+            onClick={onUnbindKb}
           >
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="kb-chip-ic">
+              <path d="M6 4h9l3 3v13H6z" />
+              <path d="M9 9h6M9 13h6" />
+            </svg>
             <span className="dot" />
-            <span className="kb-chip-name min-w-0 truncate">
-              已绑定：{kbNameMap?.[boundKb] ?? boundKb}
-            </span>
-            {onUnbindKb && (
-              <button
-                onClick={onUnbindKb}
-                title="解绑资料库"
-                aria-label="解绑资料库"
-                className="kb-unbind ml-0.5 text-faint transition hover:text-red"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className="h-3 w-3" aria-hidden="true">
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </button>
-            )}
-          </span>
+          </button>
         ) : (kbCount ?? 0) > 0 && onToggleKbPanel ? (
           // P3：手上有资料库却没绑到本会话 —— 必须说出来，否则用户以为资料"丢了"
           // （线上复现：传过资料的库还在，模型却说当前会话没绑定）。
@@ -1564,7 +1565,8 @@ export default function ChatArea({
             </span>
           </button>
         ) : null}
-        <div className="flex-1" />
+        {/* 这里原本有个空的 <div className="flex-1" /> 把标题往左挤。
+            2026-12-02 删掉：空间要留给标题，右侧按钮自己排就行。 */}
         {/* 多选删除入口（内测反馈③）。
             位置在顶栏右侧、资料库开关左边：它和"管理这个会话"是同一类动作，
             丢进消息菜单或设置页都找不到。只在有可删消息且上层接了删除能力时出现。 */}
