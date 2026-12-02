@@ -322,6 +322,9 @@ export default function ChatArea({
     setPending(next);
   };
   const scrollRef = useRef<HTMLDivElement>(null);
+  /** 「加载更早」的哨兵：滚到它进视口就自动续一页 */
+  const earlierSentinelRef = useRef<HTMLDivElement | null>(null);
+  const loadEarlierRef = useRef<() => void>(() => {});
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const attachRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -1466,6 +1469,33 @@ export default function ChatArea({
     });
   };
 
+  // 观察器里的回调只认 ref：handleLoadEarlier 每次渲染都是新函数，
+  // 进 deps 会让观察器在滚动过程中反复重建（每次重建都立刻重放一次触发判断）。
+  useEffect(() => {
+    loadEarlierRef.current = () => void handleLoadEarlier();
+  });
+
+  /** 滚到顶自动续一页。
+   *
+   * 只在「还有更早 + 没在加载」时挂观察器：一次可见性变化只换一页，
+   * 加载完我们把 scrollTop 补回去，哨兵退出视口，不会连环拉取。
+   * 哨兵保留 96px 提前量 —— 等真滚到最顶才动，用户会先看到上方一片空白。
+   */
+  useEffect(() => {
+    const root = scrollRef.current;
+    const node = earlierSentinelRef.current;
+    if (!root || !node || !hasMore || loadingEarlier) return;
+    if (typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) loadEarlierRef.current();
+      },
+      { root, rootMargin: "96px 0px 0px 0px", threshold: 0 },
+    );
+    io.observe(node);
+    return () => io.disconnect();
+  }, [hasMore, loadingEarlier]);
+
   return (
     <section className="book-spine flex h-full min-w-0 flex-1 flex-col">
       {/* 顶栏。
@@ -1706,7 +1736,13 @@ export default function ChatArea({
             <div className="chat-msgs">
               {/* 「加载更早」：会话只回最近 30 轮，更早的要自己往前翻。
                   放在列表最上方而不是顶栏 —— 它跟在历史断点的位置上，
-                  用户想知道"上面还有没有"时，眼睛本来就在扫这一处。 */}
+                  用户想知道"上面还有没有"时，眼睛本来就在扫这一处。
+                  ★ 滚到顶会自动续一页（见下面的 IntersectionObserver），
+                    这颗按钮留着当显式入口：自动加载被浏览器省电模式掐掉、
+                    或者用户就是想自己点的时候，它还在。 */}
+              {onLoadEarlier && hasMore && (
+                <div className="chat-earlier-sentinel" ref={earlierSentinelRef} aria-hidden="true" />
+              )}
               {onLoadEarlier && hasMore && (
                 <div className="chat-earlier">
                   <button

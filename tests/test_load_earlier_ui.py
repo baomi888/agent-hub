@@ -49,6 +49,16 @@ def test_chat_area_renders_the_button_and_keeps_scroll():
     assert "hasMore" in src
 
 
+def test_scroll_to_top_autoloads_one_page():
+    src = _read("components", "ChatArea.tsx")
+    # 滚到顶自动续一页：观察哨兵，不监听 scroll（scroll 每次位移都触发，太吵）
+    assert "IntersectionObserver" in src
+    assert "earlierSentinelRef" in src
+    # 只在「还有更早 + 没在加载」时挂观察器，否则连环拉取
+    assert "!hasMore || loadingEarlier" in src
+    assert 'rootMargin: "96px 0px 0px 0px"' in src
+
+
 def test_console_page_wires_the_three_props():
     src = _read("app", "(console)", "page.tsx")
     assert "hasMore, loadingEarlier, loadEarlier" in src
@@ -58,5 +68,6 @@ def test_console_page_wires_the_three_props():
 def test_style_exists_for_the_button():
     src = _read("app", "styles", "chat.css")
     assert ".chat-earlier-btn" in src
+    assert ".chat-earlier-sentinel" in src
     # 圆角必须走令牌（tests/test_radius_scale.py 只认三档）
     assert "var(--r-pill)" in src
