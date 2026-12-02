@@ -28,7 +28,6 @@ import { SkeletonCards } from "@/components/Skeleton";
 import ConsoleTabBar from "@/components/console/ConsoleTabBar";
 import { avatarIconName, avatarImageUrl } from "@/components/settings/UserAvatar";
 import { api, forumImgUrl } from "@/lib/api";
-import { compressImage } from "@/lib/compressImage";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { fmtNum, fmtWhen } from "@/lib/time";
 import type {
@@ -37,15 +36,8 @@ import type {
   ForumModQueue,
   ForumSort,
   ForumTopic,
-  PublicKbInfo,
 } from "@/lib/types";
 
-/** 标题上限，与后端 kb_board.MAX_TITLE 一致 */
-const TITLE_MAX = 60;
-/** 正文上限，与后端 kb_board.TOPIC_LEN 一致 */
-const BODY_MAX = 2000;
-/** 一帖最多几张图，与后端 service/forum_image.MAX_IMAGES 一致 */
-const IMG_MAX = 9;
 
 /**
  * 顶部公告条「关掉过」的标记。
@@ -185,32 +177,6 @@ export default function ForumPage() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [moreBusy, setMoreBusy] = useState(false);
-
-  // ---- 发帖 ----
-  const [compOpen, setCompOpen] = useState(false);
-  const [cTitle, setCTitle] = useState("");
-  const [cBody, setCBody] = useState("");
-  const [cPreview, setCPreview] = useState(false);
-  const [cCat, setCCat] = useState("");
-  const [cKb, setCKb] = useState("");
-  const [cTags, setCTags] = useState("");
-  const [kbs, setKbs] = useState<PublicKbInfo[]>([]);
-  const [sending, setSending] = useState(false);
-  const [cTip, setCTip] = useState("");
-  const titleRef = useRef<HTMLInputElement | null>(null);
-
-  // ---- 配图 ----
-  /**
-   * 已上传成功的图。存 hash + 尺寸，不存 File —— File 会一直占着用户手机内存，
-   * 而上传完就已经没用了。9 张 6MB 的原图留在内存里，中端手机会明显卡。
-   */
-  const [imgs, setImgs] = useState<
-    { hash: string; w: number; h: number; bytes: number }[]
-  >([]);
-  /** 正在压缩/上传的张数。用它禁用「加图」并按张数算剩余额度 */
-  const [imgBusy, setImgBusy] = useState(0);
-  const [imgTip, setImgTip] = useState("");
-  const fileRef = useRef<HTMLInputElement | null>(null);
 
   // ---- 我发的帖 ----
   const [mineOpen, setMineOpen] = useState(false);
@@ -405,7 +371,7 @@ export default function ForumPage() {
    * 真正在滚的是这个容器。锁 body 的话背景照样能滚，手指在遮罩上一划
    * 底下的列表就跟着走。
    */
-  const anyModal = compOpen || mineOpen || admOpen;
+  const anyModal = mineOpen || admOpen;
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
@@ -422,7 +388,6 @@ export default function ForumPage() {
       if (e.key !== "Escape") return;
       if (admOpen) setAdmOpen(false);
       else if (mineOpen) setMineOpen(false);
-      else setCompOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -452,110 +417,8 @@ export default function ForumPage() {
   };
 
   const openCompose = () => {
-    setCompOpen(true);
-    setCTip("");
-    // 默认选中当前正在看的板块 —— 用户点进"求资料"再点发帖，意思已经很明显了。
-    // 但「站务公告」只有管理员能发：普通人点进那个板块再点发帖时，不能把它
-    // 带进下拉，否则选项里没有这个 value，下拉框会显示成空白。
-    if (!cCat && cat && cats.some((c) => c.key === cat && c.postable)) setCCat(cat);
-    window.requestAnimationFrame(() => titleRef.current?.focus());
-    // 来源库清单只在第一次打开时拉：它是个几十条的下拉，不该每次开面板都拉一遍
-    if (kbs.length === 0) {
-      void (async () => {
-        try {
-          const r = await api.listPublicKbs();
-          setKbs(r.kbs);
-        } catch {
-          // 选不到库也能发纯话题
-        }
-      })();
-    }
-  };
-
-  /**
-   * 选图 → 压缩 → 上传，**一张一张串行做**。
-   *
-   * 并发上传 9 张会在用户自己的 4G 上互相抢带宽，总时间反而更长；压缩本身也吃
-   * 手机 CPU，同时开 9 个 canvas 会让中端机卡一下。串行还有个好处：中途某张
-   * 失败时，前面已经上传成功的图不会跟着丢。
-   *
-   * 压缩和上传都发生在用户设备上（见 lib/compressImage.ts）—— 服务端收到的是
-   * 400KB 的成品，只落盘不解码。这是这套方案能在那台 400MB 可用内存的机器上
-   * 跑起来的原因。
-   */
-  const onPickImages = async (picked: FileList | null) => {
-    const all = Array.from(picked || []);
-    if (!all.length) return;
-    setImgTip("");
-    const room = IMG_MAX - imgs.length - imgBusy;
-    if (room <= 0) {
-      setImgTip(`一帖最多 ${IMG_MAX} 张图`);
-      return;
-    }
-    const list = all.slice(0, room);
-    if (all.length > room) setImgTip(`还能加 ${room} 张，多出来的没放进去`);
-
-    setImgBusy((n) => n + list.length);
-    for (const f of list) {
-      try {
-        const c = await compressImage(f);
-        const up = await api.uploadForumImage(c.file);
-        // 用函数式更新：用户可能在上传途中又点了加图，闭包里的 imgs 是旧的。
-        // 同一张图选两次时 hash 相同，直接跳过 —— 服务端也会去重，但先在
-        // 前端拦掉就不会出现两个一模一样的缩略图。
-        setImgs((prev) =>
-          prev.length >= IMG_MAX || prev.some((p) => p.hash === up.hash)
-            ? prev
-            : [...prev, { hash: up.hash, w: up.w, h: up.h, bytes: up.bytes }]
-        );
-      } catch (e) {
-        setImgTip(e instanceof Error ? e.message : "这张图没传上去");
-      } finally {
-        setImgBusy((n) => n - 1);
-      }
-    }
-  };
-
-  const submit = async () => {
-    if (sending) return;
-    const title = cTitle.trim();
-    const body = cBody.trim();
-    // 禁用条件只看标题：这是"论坛"与"图片论坛"的分水岭 —— 写个标题就能发，
-    // 图可以不配。正文也要求非空的话，一句"周三晚缺两人"就没法发了。
-    if (!title) return setCTip("给话题起个标题");
-    if (!cCat) return setCTip("先选一个板块");
-    // 还在传的时候提交，发出去的帖会少几张图，而用户以为自己选了 9 张
-    if (imgBusy > 0) return setCTip("图片还在传，稍等一下");
-    setSending(true);
-    setCTip("");
-    try {
-      const r = await api.createForumTopic({
-        title,
-        body,
-        cat: cCat,
-        ...(cKb ? { kb_id: cKb } : {}),
-        ...(imgs.length ? { images: imgs.map((i) => i.hash) } : {}),
-        ...(cTags.trim() ? { tags: cTags.split(/[，,\s]+/).map((x) => x.trim()).filter(Boolean).slice(0, 5) } : {}),
-      });
-      setCompOpen(false);
-      setCTitle("");
-      setCBody("");
-      setCPreview(false);
-      setCKb("");
-      setCTags("");
-      setImgs([]);
-      setImgTip("");
-      if (r.topic) {
-        // 发完直接进详情：比停在列表里更符合"我要看我的帖"
-        router.push(topicHref(r.topic.id));
-      } else {
-        void load();
-      }
-    } catch (e) {
-      setCTip(e instanceof Error ? e.message : "发送失败，请稍后重试");
-    } finally {
-      setSending(false);
-    }
+    const selected = cat && cats.some((item) => item.key === cat && item.postable) ? `?cat=${encodeURIComponent(cat)}` : "";
+    router.push(`/forum/writing${selected}`);
   };
 
   const openMine = async () => {
@@ -641,7 +504,6 @@ export default function ForumPage() {
     }
   };
 
-  const postable = cats.filter((c) => c.postable);
   const catName = cat ? (cats.find((c) => c.key === cat)?.label ?? "") : "";
   /** 右栏只留"真的有人在聊"的：热榜排序在 0 回复时等于最新，和中间那栏重复 */
   const hotLive = hot.filter((t) => t.reply_n > 0);
@@ -1201,227 +1063,6 @@ export default function ForumPage() {
           </section>
         </aside>
       </div>
-
-      {/* ---------- 发帖 ---------- */}
-      {compOpen && (
-        <div
-          className="tb-mask on"
-          role="dialog"
-          aria-modal="true"
-          aria-label="发一个新话题"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setCompOpen(false);
-          }}
-        >
-          <div className="tb-comp">
-            <div className="tb-comp-h">
-              <h2>发一个新话题</h2>
-              <button
-                type="button"
-                className="tb-x"
-                onClick={() => setCompOpen(false)}
-                aria-label="关闭"
-              >
-                <CornIcon name="close" className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="tb-compose">
-              <div className="tb-field">
-                <label className="tb-label" htmlFor="tb-title">
-                  标题
-                </label>
-                <input
-                  id="tb-title"
-                  ref={titleRef}
-                  className="tb-input"
-                  value={cTitle}
-                  maxLength={TITLE_MAX}
-                  placeholder="一句话说清你要问什么"
-                  onChange={(e) => {
-                    setCTitle(e.target.value);
-                    if (cTip) setCTip("");
-                  }}
-                />
-              </div>
-
-              <div className="tb-field">
-                <div className="tb-label-row">
-                  <label className="tb-label" htmlFor="tb-body">正文</label>
-                  <button type="button" className="tb-preview-toggle" onClick={() => setCPreview((v) => !v)} aria-pressed={cPreview}>
-                    {cPreview ? "继续编辑" : "预览"}
-                  </button>
-                </div>
-                {cPreview ? (
-                  <div className="tb-compose-preview" aria-label="正文预览">
-                    {cBody.trim() ? cBody : "还没有写正文"}
-                  </div>
-                ) : (
-                  <textarea
-                    id="tb-body"
-                    className="tb-input tb-area"
-                    value={cBody}
-                    maxLength={BODY_MAX}
-                    placeholder="背景、你试过什么、卡在哪一步。写得越具体，越可能有人接话。"
-                    onChange={(e) => {
-                      setCBody(e.target.value);
-                      if (cTip) setCTip("");
-                    }}
-                  />
-                )}
-                <p className="tb-tip">
-                  {cBody.length}/{BODY_MAX}
-                  {/* @ 提醒（2026-11-23）：正文里写 @用户名（对方的知穗用户名），
-                      会通知到对方。仅登录用户生效 —— 匿名发帖的 @ 只在正文里显示。 */}
-                  {auth.me && <span className="tb-mention-hint">@用户名 可以提醒对方</span>}
-                </p>
-              </div>
-
-              {/* 配图放在正文之后、板块之前：读的人顺着"我要说什么"往下走，
-                  写完正文才想"要不要配张图"。放最上面会让人先去翻相册再想话题。 */}
-              <div className="tb-field">
-                <p className="tb-label">
-                  配图
-                </p>
-                <div className="tb-picks">
-                  {imgs.map((im, i) => (
-                    <div className="tb-pick" key={im.hash}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={forumImgUrl(im.hash)}
-                        alt={`配图 ${i + 1}`}
-                        width={im.w}
-                        height={im.h}
-                        loading="lazy"
-                      />
-                      <button
-                        type="button"
-                        className="tb-pick-x"
-                        aria-label={`删掉第 ${i + 1} 张`}
-                        onClick={() =>
-                          setImgs((p) => p.filter((x) => x.hash !== im.hash))
-                        }
-                      >
-                        <CornIcon name="close" className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
-                  {/* 正在处理的那张用一个骨架占位。没有它的话，用户点了 9 张图
-                      会看到方块一个一个凭空出现，中间那几秒像什么都没发生 */}
-                  {imgBusy > 0 && (
-                    <div className="tb-pick ghost" aria-hidden="true">
-                      <span />
-                    </div>
-                  )}
-                  {imgs.length + imgBusy < IMG_MAX && (
-                    <button
-                      type="button"
-                      className="tb-pick add"
-                      onClick={() => fileRef.current?.click()}
-                      disabled={imgBusy > 0}
-                    >
-                      <CornIcon name="plus" className="h-4 w-4" />
-                      <span>加图</span>
-                    </button>
-                  )}
-                </div>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  hidden
-                  onChange={(e) => {
-                    const picked = e.target.files;
-                    // 处理完把 value 清空：不清的话再选同一个文件不会触发 onChange
-                    void onPickImages(picked).then(() => {
-                      if (fileRef.current) fileRef.current.value = "";
-                    });
-                  }}
-                />
-                {/* 常规说明（"压好再传、不保留原图"）已按用户要求移除；
-                    imgTip 是**出错提示**，必须留着 —— 传图失败没反馈等于没反馈。 */}
-                {imgTip && <p className="tb-tip warn">{imgTip}</p>}
-              </div>
-
-              <div className="tb-field">
-                <p className="tb-label">板块</p>
-                <div className="tb-pills">
-                  {postable.map((c) => (
-                    <button
-                      key={c.key}
-                      type="button"
-                      className={"tb-pill" + (cCat === c.key ? " on" : "")}
-                      aria-pressed={cCat === c.key}
-                      onClick={() => {
-                        setCCat(c.key);
-                        if (cTip) setCTip("");
-                      }}
-                    >
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="tb-field">
-                <label className="tb-label" htmlFor="tb-tags">标签</label>
-                <input
-                  id="tb-tags"
-                  className="tb-input"
-                  value={cTags}
-                  maxLength={120}
-                  placeholder="用空格分开，例如 六级 听力 复习"
-                  onChange={(e) => setCTags(e.target.value)}
-                />
-                <p className="tb-tip">最多 5 个标签，方便别人找到这条话题。</p>
-              </div>
-
-              {/* 未登录时 /api/kb/public 是 401，库清单拿不到 —— 这个下拉会只剩
-                  一个「不关联」，看起来像坏了。拿不到就不显示：这个字段本来就是选填，
-                  少一个"只有一个选项的下拉"比多一个假控件好 */}
-              {kbs.length > 0 && (
-                <div className="tb-field">
-                  <label className="tb-label" htmlFor="tb-kb">
-                    关联资料库
-                  </label>
-                  <select
-                    id="tb-kb"
-                    className="tb-select"
-                    value={cKb}
-                    onChange={(e) => setCKb(e.target.value)}
-                  >
-                    <option value="">不关联</option>
-                    {kbs.map((k) => (
-                      <option key={k.kb_id} value={k.kb_id}>
-                        {k.name}
-                      </option>
-                    ))}
-                  </select>
-                  {/* 底部这句说明（"也会出现在那个库的留言板里"）已按用户要求移除：
-                      选了哪个库，发出来自然就看得到，不需要预先解释一遍。 */}
-                </div>
-              )}
-
-              {cTip && <p className="tb-comp-tip">{cTip}</p>}
-            </div>
-
-            <div className="tb-comp-f">
-              {/* 「发布后以 X 署名 / 发出去就是公开的 / 违规会下架」这段说明已按
-                  用户要求移除（2026-11-23）：署名在帖子头部自然看得到，
-                  公开与监管是平台常识，不必在每次发帖前都讲一遍。 */}
-              <button
-                type="button"
-                className="tb-pub"
-                disabled={sending || !cTitle.trim()}
-                onClick={() => void submit()}
-              >
-                {sending ? "发送中…" : cTitle.trim() ? "发布" : "先写标题"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ---------- 我发的帖 ---------- */}
       {mineOpen && (

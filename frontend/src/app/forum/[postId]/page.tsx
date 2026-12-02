@@ -9,7 +9,7 @@
  * 修一处坏一处，是这类页面最常见的债。
  *
  * 和留言板只有三处不同：
- *   1. 楼主那一层是**正文**（2000 字），不截断，要能读完。
+ *   1. 楼主那一层是完整图文文章（最多 20000 字），不截断。
  *   2. 顶栏与列表页同一套（tb-*），否则点进来像换了个站。
  *   3. **下架之后这一页仍然打得开**：链接可能已经被转发到班级群，
  *      点进来是 404 比"已下架"伤害更大。作者能看到原因并申诉，别人只看到下架。
@@ -17,6 +17,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import ArticleContent from "@/components/forum/ArticleContent";
 import { useParams, useRouter } from "next/navigation";
 
 import CornIcon from "@/components/CornIcon";
@@ -397,11 +398,11 @@ export default function ForumTopicPage() {
               ))}
           </span>
         </div>
-        <p className="kb-post-b">{p.body}</p>
+        {isRoot && data?.article ? <ArticleContent article={data.article} /> : <p className="kb-post-b">{p.body}</p>}
         {/* 配图跟着楼主正文走。放在标题下面会让"正文"和"图"被标题隔开，
             读起来像两个不相干的东西；放在楼层里则和这条帖是一个整体 */}
         {(() => {
-          const imgs = isRoot ? data?.topic?.images ?? [] : [];
+          const imgs = isRoot && !data?.article ? data?.topic?.images ?? [] : [];
           if (!imgs.length) return null;
           return (
             <div className={"tb-dimgs " + gridCls(imgs.length)}>
