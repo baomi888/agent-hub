@@ -15,10 +15,22 @@
   font-size: var(--fs-sm);
 }
 
+/* ★ 2026-12-02 修「公开知识库电脑端不能滑动」。
+ *
+ * 这里原本是 `min-height:100dvh; overflow-y:auto`，看着像"自己滚"，
+ * 实际两个条件都不成立：
+ *   1. overflow-y:auto 要生效，必须有**确定的高度**（height/max-height）。
+ *      只有 min-height 时盒子会被内容撑高，永远不产生滚动条；
+ *   2. 而 base.css 里 `html:not(:has(.console-scroll))` 已经把 html/body
+ *      设成 height:auto + overflow:visible，把滚动交给文档流。
+ *
+ * 结果＝两边都不滚：.lib-root 长到和内容一样高（实测 12 张卡时 1613px），
+ * 文档那边又以为内部容器会滚。整页一根滚动条都没有。
+ *
+ * 修法：让 .lib-root 回到普通文档流，滚动由 html/body 负责。
+ * 不要改回 overflow-y:auto —— 除非同时把高度钉死成 100dvh。 */
 .lib-root {
   min-height: 100dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   background: var(--bg-canvas);
   color: var(--ink);
 }
@@ -1234,9 +1246,12 @@
    overflow:hidden 收窄到只作用于工作台外壳，两边是配套的。 */
 .lib-root {
   min-height: 100dvh;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior-y: contain;
+  /* ★ 2026-12-02：这里原本还留着 `overflow-y:auto` + `overscroll-behavior-y:contain`，
+   *   与上面 11-30 那句"高内容自然长高、由**文档**去滚"正好打架 ——
+   *   盒子一旦被声明成滚动容器，即使只有 min-height，文档那边也会认为
+   *   "滚动归它管"。实测：12 张卡时 .lib-root 长到 1613px、scrollTop 恒为 0，
+   *   html/body 也滚不动，整页没有一根能用的滚动条。
+   *   既然滚动交给文档，这里就必须保持普通文档流（overflow 用默认的 visible）。 */
 }
 
 /* ---------- 2. 桌面：内容区从 1080 放到 1280 ----------
