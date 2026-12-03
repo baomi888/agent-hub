@@ -57,6 +57,7 @@ EXPECTED_CRONS = {
     "sediment.dialogue": "* * * * *",
     # 资料库上传异步建库（2026-11-18 P2）：同为事件驱动，每分钟排空 pending
     "kb.upload": "* * * * *",
+    "kb.topics": "* * * * *",
     # 每日提醒：时刻是**每个人自己设**的，所以不能是"每天 20:00 一次"，
     # 必须每 15 分钟一跳、由 service/push.py#due_subjects 判断"这一跳轮到谁"。
     # 改动这条 cron 前先看 core/reminder_store.py 的 MINUTE_STEPS（两处必须一致）。

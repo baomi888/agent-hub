@@ -10,12 +10,9 @@
   4. _StreamDraft 真的会把树编码进落库正文
 """
 
-import json
 
-import pytest
 
 from core import mindmap_marker as mk
-
 
 TREE = {"ok": True, "tree": {"text": "根", "children": [{"text": "甲"}, {"text": "乙"}]}}
 

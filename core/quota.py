@@ -420,6 +420,43 @@ def guard(uid: str, kind: str) -> None:
     ensure(uid, kind)
 
 
+def consume_upload_bytes(uid: str, n: int) -> int:
+    """扣实际上传字节，按日合计后向上取整 MB；兼容既有 MB 账本。
+
+    upload_bytes 保留精确用量，upload 继续供概览/历史与旧调用方读取。
+    旧账本及旧 worker 增加的整数 MB 按整 MB 计入，避免部署时额度被清零。
+    同一写事务内检查并更新两行，多个请求/worker 不能各自花掉同一份余额。
+    """
+    if n < 0:
+        raise ValueError("上传字节数不能为负数")
+    if _is_admin(uid):
+        return 0
+    mb = 1024 * 1024
+    limit = _limit_of("upload")
+    day = day_key()
+    with _conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        rows = conn.execute(
+            "SELECT kind, count FROM usage WHERE user_id=? AND day=? "
+            "AND kind IN ('upload', 'upload_bytes')", (uid, day),
+        ).fetchall()
+        counts = {row["kind"]: int(row["count"]) for row in rows}
+        used_bytes = counts.get("upload_bytes", 0)
+        rounded_mb = (used_bytes + mb - 1) // mb
+        used_bytes += max(0, counts.get("upload", 0) - rounded_mb) * mb
+        total_bytes = used_bytes + n
+        if limit and total_bytes > limit * mb:
+            metrics.inc("quota_rejected", {"kind": "upload"})
+            raise QuotaExceeded("upload", limit)
+        total_mb = (total_bytes + mb - 1) // mb
+        conn.executemany(
+            "INSERT INTO usage (user_id, day, kind, count) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(user_id, day, kind) DO UPDATE SET count = excluded.count",
+            [(uid, day, "upload_bytes", total_bytes), (uid, day, "upload", total_mb)],
+        )
+    return total_mb
+
+
 def consume(uid: str, kind: str, n: int = 1) -> int:
     """扣一次配额，超限抛 QuotaExceeded（不实际扣），否则返回扣后的当日用量。
 
@@ -427,6 +464,8 @@ def consume(uid: str, kind: str, n: int = 1) -> int:
     "超限时不扣"很重要：否则重试的请求会继续把计数推高，
     用户等到第二天零点还是解不开。
     """
+    if kind == "upload":
+        return consume_upload_bytes(uid, n * 1024 * 1024)
     if _is_admin(uid):
         return 0
     limit = _limit_of(kind)

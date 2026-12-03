@@ -248,7 +248,6 @@ def describe_document_images(file_path: str, limit: int = MAX_DOC_IMAGES) -> str
     picked = usable[:limit]
     truncated = len(usable) - len(picked)
 
-    from kb import image_text as image_text_mod
 
     started = time.time()
     lines: list[str] = []

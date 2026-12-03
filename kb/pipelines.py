@@ -38,6 +38,7 @@ import re
 import shutil
 import threading
 import time
+from contextlib import contextmanager
 
 from core import config
 from kb.rag_core import RagPipeline, _extract_topics_one, chroma_client
@@ -1058,7 +1059,28 @@ def get_file_names(owner: str, kb_id: str) -> list[str]:
         return [x.get("name", "") for x in _KB_FILES.get(kb_id, [])]
 
 
-def backfill_topics(owner: str, kb_id: str, sources: list[str]) -> int:
+@contextmanager
+def _topic_snapshot_lock(kb_id: str):
+    """Take both locks without waiting for the KB while holding the registry.
+
+    Deletion takes registry then KB; uploads may take KB then registry. A failed
+    nonblocking acquisition releases the registry before waiting, then reloads
+    the lock identity because deletion can remove it from the registry.
+    """
+    while True:
+        with _REGISTRY_LOCK:
+            mutex = kb_lock(kb_id)
+            if mutex.acquire(blocking=False):
+                try:
+                    yield
+                finally:
+                    mutex.release()
+                return
+        with mutex:
+            pass
+
+
+def backfill_topics(owner: str, kb_id: str, sources: list[str], *, strict: bool = False) -> int:
     """后台补抽主题标签并回写 metadata（上传返回后调用，失败静默）。
 
     2026-11-18：主题抽取原本串在上传主链路里（每来源一次 DeepSeek 调用，
@@ -1069,8 +1091,8 @@ def backfill_topics(owner: str, kb_id: str, sources: list[str]) -> int:
     偏置（_bias_rerank）对这些片段不生效；补抽后自动生效。这是静默降级，
     与主题抽取本来的"失败不影响入库"设计一致。
 
-    每个来源用一次 kb_lock，与同库的上传/rebuild/删文件互斥，避免并发写同一
-    collection。返回实际补抽的来源数（只统计成功写入标签的）。
+    在 kb_lock 内快照与回写，远程模型在锁外运行。回写前校验 ids/正文快照，
+    避免覆盖重传后的资料；strict=True 供独立 worker 传播错误并重试。
     """
     if not getattr(config, "TOPIC_EXTRACT_ENABLED", True) or not sources:
         return 0
@@ -1079,18 +1101,30 @@ def backfill_topics(owner: str, kb_id: str, sources: list[str]) -> int:
         if not src:
             continue
         try:
-            pipe = get_or_create(owner, kb_id)
-            with kb_lock(kb_id):
-                ids, head = pipe.preview_and_ids(src)
+            with _topic_snapshot_lock(kb_id):
+                if owner_of(kb_id) != owner:
+                    return done
+                pipe = get_or_create(owner, kb_id)
+                ids, head = pipe.preview_and_ids(src, strict=strict)
                 if not ids or not head.strip():
                     continue
-                tags = _extract_topics_one(head)
-                if not tags:
+            # Remote topic latency must never block another upload to this KB.
+            tags = _extract_topics_one(head, strict=True) if strict else _extract_topics_one(head)
+            if not tags:
+                continue
+            with _topic_snapshot_lock(kb_id):
+                if owner_of(kb_id) != owner:
+                    return done
+                current = get_or_create(owner, kb_id)
+                current_ids, current_head = current.preview_and_ids(src, strict=strict)
+                if current is not pipe or set(current_ids) != set(ids) or current_head != head:
                     continue
                 tstr = "|" + "|".join(tags) + "|"
-                if pipe.update_source_topics(ids, tstr):
+                if current.update_source_topics(ids, tstr, strict=strict):
                     done += 1
         except Exception as e:  # noqa: BLE001 —— 补抽是锦上添花，绝不影响主流程
+            if strict:
+                raise
             logging.getLogger(__name__).warning(
                 "backfill_topics failed kb=%s src=%s: %s", kb_id, src, e
             )

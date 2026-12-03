@@ -1158,8 +1158,8 @@ export default function Home() {
         favKbs={favKbs}
         onToggleFavorite={(kbId, on) => void toggleFavorite(kbId, on)}
         boundKb={boundKb}
-        onUpload={async (kbName, files, size, overlap) => {
-          const kbId = await uploadFiles(kbName, files, size, overlap);
+        onUpload={async (kbName, files, size, overlap, onProgress) => {
+          const kbId = await uploadFiles(kbName, files, size, overlap, onProgress);
           // 导入成功就顺手绑上：建库的意图本来就是「要用它」，
           // 之前让用户自己去勾方框，等于把系统分内事推给用户。
           if (kbId) await bindKb(kbId);

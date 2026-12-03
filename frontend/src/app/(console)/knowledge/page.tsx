@@ -12,13 +12,14 @@
 // 不新增后端端点 —— 这里的"新"只是**摆放方式**新，能力与首页面板一致。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import BuildProgress from "@/components/console/BuildProgress";
 import PageShell from "@/components/console/PageShell";
 import CornIcon from "@/components/CornIcon";
 import SedimentModal from "@/components/chat/SedimentModal";
 import PlazaPane from "@/components/library/PlazaPane";
 import { SkeletonLines, ToastHost } from "@/components/console/ui";
 import { api } from "@/lib/api";
+import { trackUploads, type FileUploadProgress } from "@/lib/uploadProgress";
+import UploadProgressList from "@/components/library/UploadProgressList";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useToast } from "@/lib/hooks/useToast";
 import { fmtNum, fmtWhen } from "@/lib/time";
@@ -67,8 +68,6 @@ export default function KnowledgePage() {
    */
   const [favKbs, setFavKbs] = useState<FavoriteKbInfo[]>([]);
   const [loading, setLoading] = useState(true);
-  /** 建库进度；null = 没在建。用户反馈"灰屏等多久不知道"，改成常驻小卡。 */
-  const [build, setBuild] = useState<{ percent: number; stage: string; elapsed: number } | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   /**
    * 手机上现在是"哪一屏"（2026-11-16 P1：资料库改 push）。
@@ -97,6 +96,7 @@ export default function KnowledgePage() {
   /** 公开期间别人能做什么：仅观看 / 可下载（2026-11-13） */
   const [pubAccess, setPubAccess] = useState<AccessMode>("preview");
   const [dragging, setDragging] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<FileUploadProgress[]>([]);
   /** 每个库上次用的切法（kb_id → 参数）。后端不记这件事，存在本地，
       和首页资料库面板共用同一份 baomi.kbChunk.v1 —— 两个入口改的是同一件事，
       不能各存一套。 */
@@ -211,7 +211,7 @@ export default function KnowledgePage() {
   };
 
   const upload = async (files: FileList | File[] | null) => {
-    if (!active || !files) return;
+    if (!active || !files || busy) return;
     const arr = Array.from(files);
     if (arr.length === 0) return;
     // ★ 2026-12-03：库可能已经被删了，但页面还停在旧快照上
@@ -238,20 +238,17 @@ export default function KnowledgePage() {
     }
     setBusy("upload");
     try {
-      // P2 异步上传：提交即返回，建库在 worker 后台做；这里轮询到终态。
-      // 失败原因由 job.error 带回，用户能看到具体原因而不是泛化文案。
-      const submitted = await api.startUpload(active.kb_id, arr, size, overlap);
-      const result = await api.pollUploadJob(submitted.job_id, ({ percent, stage, elapsed }) => {
-        setBuild({ percent, stage, elapsed });
-      });
-      if (result.error) throw new Error(result.error);
+      const result = await trackUploads(api, active.kb_id, arr, size, overlap, setUploadProgress);
       await refresh(active.kb_id);
+      if (result.failed || result.pending) {
+        showToast("info", `${result.succeeded} 个文件已入库${result.failed ? `，${result.failed} 个失败` : ""}${result.pending ? `，${result.pending} 个状态待确认，请稍后查看` : ""}`);
+        return;
+      }
       showToast("success", `收进 ${fmtNum(result.chunks)} 段`);
     } catch (e) {
       showToast("error", errMsg(e, "上传失败，请稍后重试"));
     } finally {
       setBusy(null);
-      setBuild(null);
       if (fileInput.current) fileInput.current.value = "";
     }
   };
@@ -462,12 +459,6 @@ export default function KnowledgePage() {
         style={{ display: "none" }}
         onChange={(e) => void upload(e.target.files)}
       />
-
-      {/* 建库进度：常驻右下角小卡。不做全屏遮罩 —— 建库是后台任务，
-          用户可以一边等一边翻页，满屏灰反而更像卡死。 */}
-      {build && (
-        <BuildProgress percent={build.percent} stage={build.stage} elapsed={build.elapsed} />
-      )}
 
       {loading ? (
         <div className="card card-pad">
@@ -801,8 +792,8 @@ export default function KnowledgePage() {
                     {busy === "upload" ? "正在上传并整理…" : "上传文件，或把文件拖到这里"}
                     <small>
                       {busy === "upload"
-                        ? "正在解析文档、生成向量，这一步较慢，请勿重复点击或关闭页面"
-                        : `支持 ${exts.join(" / ")}；Word、PPT 和图片里的字读不出来 —— 先把它们另存为 PDF 再放进来。`}
+                        ? "下方可查看每个文件的处理进度"
+                        : `支持 ${exts.join(" / ")}`}
                     </small>
                   </span>
                   <input
@@ -815,6 +806,7 @@ export default function KnowledgePage() {
                   />
                 </label>
 
+                <UploadProgressList files={uploadProgress.filter(file => file.kbId === active.kb_id)} />
                 {/* 网址入库：走的是同一个库的 import-url，不影响本地上传 */}
                 <div style={{ marginTop: 10 }}>
                   {urlOpen ? (
