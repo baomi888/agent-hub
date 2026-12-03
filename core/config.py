@@ -319,6 +319,8 @@ HEALTH_DETAIL = os.getenv("HEALTH_DETAIL", "0").strip().lower() in (
 # 调度与解释统一用这个时区。禁止裸 datetime.now()——容器镜像的 TZ 常常是 UTC，
 # 一旦漏带时区，「早上七点」会整体偏移 8 小时且不报错，只会安静地错。
 SCHEDULER_TZ = os.getenv("SCHEDULER_TZ", "Asia/Shanghai")
+# worker 内的上传待办扫描；0 关闭快速扫描，保留已有分钟补扫。
+KB_UPLOAD_POLL_SECONDS = max(0, int(os.getenv("KB_UPLOAD_POLL_SECONDS", "2")))
 # 每日总结的生成时刻（北京时间）。默认 23:30：留出当晚补记的时间，
 # 次日跑到点时昨天的会话已经全部落盘。写进 schedule_jobs.cron 的初始值，
 # 之后改周期以表为准（改表不用改代码、不用发版）。
