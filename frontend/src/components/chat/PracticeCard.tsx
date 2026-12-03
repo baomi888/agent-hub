@@ -461,18 +461,84 @@ function Question({
   );
 }
 
+/** 一组练习的收束：几道题、对了几道、逐条结果、下一步。
+ *
+ *  ★ 2026-12-03 补：设计稿 v6 里画过「汇总屏」，落地时漏了 —— 用户做完
+ *  三道题之后没有任何「这一组结束了」的收束，也不会知道下一句该说什么。
+ *  只在**每题都有定论**时才出现：有 pending（AI 还在评）就不收尾，
+ *  否则会出现「四道题对了三道，还有一道在评」这种半截总结。
+ */
+function Summary({
+  part,
+  receipts,
+  onAgain,
+}: {
+  part: PracticePart;
+  receipts: Record<string, PracticeAttempt>;
+  onAgain?: () => void;
+}) {
+  const rows = part.questions.map((q) => {
+    const att = receipts[q.question_id] ?? q.attempts.at(-1);
+    if (!att) return { q, mark: "pend" as const };
+    const reviewed = q.kind === "short_answer" ? att.review?.verdict : null;
+    if (reviewed === "correct") return { q, mark: "ok" as const };
+    if (reviewed === "incorrect") return { q, mark: "no" as const };
+    if (reviewed === "partial") return { q, mark: "ok" as const };
+    if (q.kind === "short_answer" && !att.review) return { q, mark: "pend" as const };
+    return { q, mark: att.correct ? ("ok" as const) : ("no" as const) };
+  });
+  const ok = rows.filter((r) => r.mark === "ok").length;
+  const allDecided = rows.every((r) => r.mark !== "pend");
+  if (!allDecided) return null;
+
+  return (
+    <div className="pqs-summary" data-practice-summary>
+      <h3>
+        {rows.length} 道题，对了 {ok} 道
+      </h3>
+      {part.introduction ? <p className="pqs-summary-note">{part.introduction}</p> : null}
+      {rows.map((r, i) => (
+        <div className="pqs-sum-row" key={r.q.question_id}>
+          <span className="pqs-sum-no">{i + 1}</span>
+          <span className="pqs-sum-q">{r.q.prompt.replace(/___/g, "____")}</span>
+          <span className="pqs-sum-mk" data-mk={r.mark}>
+            {r.mark === "ok" ? "✓" : r.mark === "no" ? "×" : "…"}
+          </span>
+        </div>
+      ))}
+      <div className="pqs-actions">
+        <button type="button" className="pqs-btn" onClick={onAgain}>
+          再来一组
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function PracticeCard(props: PracticeCardProps) {
+  /** 每题的最近一次回执，汇总屏要用它算「对了几道」。
+   *  不直接用 part.questions[].attempts 是因为作答后服务端数据不会立刻回来，
+   *  本地回执才是"刚做的这一下"。 */
+  const [receipts, setReceipts] = useState<Record<string, PracticeAttempt>>({});
+
+  const handleAttempt = (artifactId: string, attempt: PracticeAttempt) => {
+    setReceipts((old) => ({ ...old, [attempt.question_id]: attempt }));
+    props.onAttempt(artifactId, attempt);
+  };
+
   return (
     <section className="pqs-card" data-practice-card={props.part.artifact_id}>
       {props.part.questions.map((question, index) => (
         <Question
           key={question.question_id}
           {...props}
+          onAttempt={handleAttempt}
           question={question}
           index={index}
           total={props.part.questions.length}
         />
       ))}
+      <Summary part={props.part} receipts={receipts} />
     </section>
   );
 }

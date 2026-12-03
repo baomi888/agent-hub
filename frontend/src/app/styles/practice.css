@@ -623,3 +623,124 @@
     font-size: var(--fs-badge);
   }
 }
+/* ============================================================
+   练习组汇总 / 生成骨架 / 空态（v6 设计稿补全）—— 2026-12-03
+   设计稿：.oil-ui/practice-ui-2026-12-02/v6.html 的 .summary / .skel
+   ============================================================ */
+
+.pqs-summary {
+  padding-top: 8px;
+}
+
+.pqs-summary h3 {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--ink);
+  margin: 0 0 6px;
+  letter-spacing: 0.01em;
+}
+
+.pqs-summary-note {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  margin: 0 0 26px;
+}
+
+.pqs-sum-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.pqs-sum-row:last-child {
+  border-bottom: 0;
+}
+
+.pqs-sum-no {
+  flex: 0 0 auto;
+  width: 22px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.pqs-sum-q {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-md);
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+.pqs-sum-mk {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.pqs-sum-mk[data-mk="ok"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pqs-sum-mk[data-mk="no"] {
+  background: var(--red-ink);
+  color: #fff;
+}
+
+.pqs-sum-mk[data-mk="pend"] {
+  background: transparent;
+  border: 1px dashed var(--line-strong);
+  color: var(--text-3);
+}
+
+/* ---------- 生成中的骨架 ---------- */
+.pqs-skel {
+  background: var(--fill-2);
+  border-radius: 4px;
+  display: block;
+}
+
+.pqs-skel--kind {
+  width: 52px;
+  height: 11px;
+  margin-bottom: 18px;
+}
+
+.pqs-skel--line {
+  height: 14px;
+  margin-bottom: 12px;
+}
+
+.pqs-skel--w92 {
+  width: 92%;
+}
+
+.pqs-skel--w70 {
+  width: 70%;
+}
+
+.pqs-skel--slot {
+  height: 66px;
+  margin-top: 26px;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  border: 1px dashed var(--line-strong);
+}
+
+/* ---------- 空态 ---------- */
+.pqs-empty {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  line-height: 1.95;
+  color: var(--ink);
+  margin: 0;
+}
