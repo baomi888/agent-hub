@@ -1216,11 +1216,43 @@ def load_document(file_path: str, source_name: str | None = None):
                 f"PDF 解析失败：{e}。可能原因：① 扫描版 PDF（无文字层）需先 OCR；"
                 f"② 文件加密或损坏；③ 文件过大。建议转换为 TXT/Markdown 后再上传。"
             ) from e
+    # ★ 2026-12-03 文档内嵌插图（docx / pptx / pdf）
+    #
+    # 为什么接在这一层（而不是散进三条分支）：
+    #   前面 docx / pptx / pdf 各走各的函数，改三处容易漏也容易碰坏原有逻辑。
+    #   这里统一算一次，后面既用于"纯图片文档"的兜底，也拼进正文。
+    #
+    # ⚠️ 只算一次：视觉模型每张 0.9 秒，若校验里算一次、拼接时再算一次，
+    #    同一份文档要花两倍时间与费用。
+    #
+    # 上限 15 张，超限时正文里会写明"共 N 张、已提取前 15 张"，
+    # 让用户知道这是系统设定而不是读图失败（见 kb/doc_images.py）。
+    _illust = ""
+    if ext in (".docx", ".pptx", ".pdf"):
+        try:
+            from kb import doc_images as _di
+
+            _illust = _di.describe_document_images(file_path)
+        except Exception:  # noqa: BLE001 —— 抽图出任何问题都不能让上传失败
+            _illust = ""
+
+    # ★ 2026-12-03：纯图片 PDF / 截图版 Word 不能直接判"没内容"。
+    #
+    # 线上实测：一张用 PIL 导出的图片版 PDF，文字层为空，
+    # 原逻辑在这里直接抛「没有提取到任何文字内容」—— 但那类文件恰恰是
+    # 用户最常传的（扫描件、导出的图片版课件）。插图转写本来能读出来，
+    # 却因为这条校验提前退出，等于白做。
+    #
+    # 现在的顺序：先看文字；文字为空就用插图转写当正文；两者都没有才报错。
     if not docs or all(not (d.page_content or "").strip() for d in docs):
-        raise ValueError(
-            f"没有从 {ext} 里提取到任何文字内容。若为扫描件（图片版 PDF / 截图版 Word）"
-            f"请先 OCR，或导出为 TXT/Markdown 后再上传。"
-        )
+        if _illust:
+            docs = [Document(page_content=_illust, metadata={"image_only": True})]
+        else:
+            raise ValueError(
+                f"没有从 {ext} 里提取到任何文字内容，也没有可识别的插图。"
+                f"若为扫描件（图片版 PDF / 截图版 Word）请先 OCR，"
+                f"或导出为 TXT/Markdown 后再上传。"
+            )
 
     # 统一 source：用稳定的文件名而不是临时路径，并按页码保留定位信息
     for d in docs:
@@ -1228,30 +1260,14 @@ def load_document(file_path: str, source_name: str | None = None):
         if source_name:
             d.metadata["source"] = source_name
 
-    # ★ 2026-12-03 文档内嵌插图（docx / pptx / pdf）
-    #
-    # 为什么接在这里、而不是散进三条分支：
-    #   前面 docx / pptx / pdf 各走各的函数，改三处容易漏也容易碰坏原有逻辑。
-    #   这里在"docs 已成形、metadata 已设好"之后统一追加一段；
-    #   describe_document_images 对无图文档返回空串 → 一个字都不加，
-    #   所以既有行为完全不变。
-    #
-    # 位置必须在下面 math_text.clean_text 之前 —— 让插图说明也过一遍公式清洗，
-    # 保持整篇文本口径一致。
-    #
-    # 上限 15 张，超限时正文里会写明"共 N 张、已提取前 15 张"，
-    # 让用户知道这是系统设定而不是读图失败（见 kb/doc_images.py）。
-    if ext in (".docx", ".pptx", ".pdf") and docs:
-        try:
-            from kb import doc_images
-
-            illust = doc_images.describe_document_images(file_path)
-        except Exception:  # noqa: BLE001 —— 抽图出任何问题都不能让上传失败
-            illust = ""
-        if illust:
-            # 挂到最后一段之后，保持阅读顺序
-            last = docs[-1]
-            last.page_content = (last.page_content or "").rstrip() + "\n\n" + illust
+    # 把还没拼进去的插图段挂到最后一段之后（纯图片文档已经直接是正文，跳过）
+    if _illust and not (docs[0].metadata or {}).get("image_only"):
+        last = docs[-1]
+        body = (last.page_content or "").rstrip()
+        if _illust not in body:
+            # 用变量拼，避免源码里出现易被转义搞坏的字面量换行
+            sep = chr(10) + chr(10)
+            last.page_content = body + sep + _illust
 
     # 公式字体修复：PDF 里的 α、Σ、≤、矩阵括号常常以私有区字符出现
     # （U+F0xx），不清掉就是"入库即乱码"。见 kb/math_text.py 的说明。
