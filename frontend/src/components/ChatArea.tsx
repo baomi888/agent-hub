@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import ShareConversation from "./forum/ShareConversation";
 import { pickedConversationArticle } from "@/lib/forumArticle";
 import { browserDraftIdentity, createDraft, saveDraft } from "@/lib/forumDraft";
+import { useAuth } from "@/lib/hooks/useAuth";
 import MascotLogo from "./chat/MascotLogo";
 import CornIcon from "./CornIcon";
 import NavIcon from "./NavIcon";
@@ -1435,6 +1436,7 @@ export default function ChatArea({
    * 顺序按对话里的原始先后（不是勾选先后）—— 文章的叙事顺序
    * 不该取决于用户点选的顺序。
    */
+  const auth = useAuth();
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState("");
   const shareSelected = useCallback(async () => {
@@ -1445,9 +1447,10 @@ export default function ChatArea({
     if (!pickedMsgs.length) { setShareError("请选择要分享的对话"); return; }
     try {
       const converted = pickedConversationArticle(sessionTitle || "", pickedMsgs);
-      // 登录态拿不到时按未登录处理：草稿仍可存（论坛草稿本来就允许游客写），
-      // 身份只影响草稿归属，不能让"读不到 auth"变成点了没反应。
-      const identity = browserDraftIdentity(null);
+      // ★ 2026-12-03 修：这里原来写的是 browserDraftIdentity(null)，固定按"未登录"存，
+      // 而写作页读草稿时用的是真实用户 id（user:xxx），readDraft 一比对身份不符
+      // 就直接返回 null → 用户看到「草稿已丢失」。必须和 ShareConversation 用同一个口径。
+      const identity = browserDraftIdentity(auth.me?.user.id ?? null);
       const draft = createDraft(identity, converted.title, converted.article, true, converted.notices);
       saveDraft(sessionStorage, draft);
       setSharing(true);
@@ -1457,7 +1460,7 @@ export default function ChatArea({
       setSharing(false);
       setShareError(cause instanceof Error ? cause.message : "草稿保存失败，请检查浏览器存储空间后重试");
     }
-  }, [selIds, selected, messages, sessionTitle, sharing, exitSelect, router]);
+  }, [selIds, selected, messages, sessionTitle, sharing, exitSelect, router, auth.me]);
 
   // Esc 分层退出：先关确认框，再退出多选。一次 Esc 把两层一起关掉，
   // 用户会以为自己点错了地方（他只按了一下）。

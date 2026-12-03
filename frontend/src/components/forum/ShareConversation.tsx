@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { conversationArticle, type ShareMessage } from "@/lib/forumArticle";
@@ -11,6 +11,31 @@ export default function ShareConversation({ title, messages, busy }: { title?: s
   const auth = useAuth();
   const [error, setError] = useState("");
   const [sharing, setSharing] = useState(false);
+  /**
+   * ★ 2026-12-03 修「第二遍点了没反应」。
+   *
+   * 分享时会 setSharing(true) 然后 router.push 去写作页；但用户从写作页
+   * 返回聊天时，Next.js 的路由缓存会复用同一个组件实例（不重新挂载），
+   * sharing 仍是 true，按钮 disabled={sharing || ...} 就一直点不动。
+   * 表现就是：第一遍正常，第二遍完全没反应。
+   *
+   * 处理：页面重新变成可见（pageshow / visibilitychange）时把状态清掉。
+   * 不清 error：上一次的失败原因留着更有用，用户能看见为什么没成。
+   */
+  useEffect(() => {
+    const reset = () => setSharing(false);
+    const onVisible = () => { if (document.visibilityState === "visible") reset(); };
+    window.addEventListener("pageshow", reset);
+    // bfcache 恢复（手机浏览器从后台切回来最常见）不一定触发 pageshow，
+    // focus 兜一道，保证状态一定被清掉。
+    window.addEventListener("focus", reset);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("pageshow", reset);
+      window.removeEventListener("focus", reset);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
   if (!messages.length) return null;
   const generating = busy || messages.some(message => message.streaming);
   const share = () => {

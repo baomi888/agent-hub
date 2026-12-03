@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { conversationArticle, pickedConversationArticle, articleText, markdownArticle, publishArticle, emptyArticle } from '../src/lib/forumArticle.ts';
-import { saveDraft, readDraft, removeDraft, createDraft, draftIdentity } from '../src/lib/forumDraft.ts';
+import { saveDraft, readDraft, removeDraft, createDraft, draftIdentity, browserDraftIdentity } from '../src/lib/forumDraft.ts';
 
 const memory = () => {
   const values = new Map();
@@ -128,4 +128,23 @@ test('whole-conversation sharing still works after the refactor', () => {
   const text = articleText(article.article);
   assert.match(text, /问一/);
   assert.match(text, /答一/);
+});
+
+// ★ 2026-12-03：草稿身份必须一致，否则「草稿已丢失」。
+// 事故：ChatArea 的多选分享当时写死 browserDraftIdentity(null)，
+// 存成 anon:设备id；写作页却按 user:xxx 去读，readDraft 校验身份不符 → 返回 null。
+test('a draft saved as one identity cannot be read back as another', () => {
+  const store = memory();
+  const anonDraft = createDraft('anon:dev-1', '按未登录存的', emptyArticle(), true, []);
+  saveDraft(store, anonDraft);
+  // 写作页是按登录身份读的 —— 读不到，正是线上那个「草稿已丢失」
+  assert.equal(readDraft(store, 'user:u1', anonDraft.id), null, '身份不符必须读不到（这是校验的意义）');
+  // 同一身份才读得到
+  assert.equal(readDraft(store, 'anon:dev-1', anonDraft.id)?.title, '按未登录存的');
+});
+
+test('logged-in identity resolves to user:<id> so writer and sharer agree', () => {
+  // browserDraftIdentity 是两边共用的唯一口径，登录后必须稳定返回 user:<id>
+  assert.equal(browserDraftIdentity('u1'), 'user:u1');
+  assert.equal(browserDraftIdentity('u1'), browserDraftIdentity('u1'), '同一用户两次必须一致');
 });
