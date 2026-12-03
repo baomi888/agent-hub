@@ -262,10 +262,9 @@ export default function ChatArea({
   capValue,
   onCapChange,
   onSend,
-  // ★ 2026-12-02：练习按钮已下架（模型名不存在 + 窄屏竖排成柱子），
-  // 这个 prop 暂时没人用。用下划线前缀显式标记"故意未使用"，
-  // 免得被 lint 判成漏接；将来链路修好再在 composer-bar 里放回去。
-  onGeneratePractice: _onGeneratePractice,
+  // ★ 2026-12-03 重新启用：模型名校验已改成允许覆盖，链路能跑通了，
+  // 「快速练习」胶囊接回 composer-acts，不再是未使用参数。
+  onGeneratePractice,
   practiceKbs,
   onPracticeAttempt,
   onPracticeReview,

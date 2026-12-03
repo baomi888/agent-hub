@@ -74,8 +74,8 @@ export default function Home() {
     fontScale,
     useKb, setUseKb, useWeb, setUseWeb,
   } = prefs;
-  // 两枚能力开关的当前值（2026-10-31 批 B 起常驻，不再是 ?caps=1 的预览）。
-  // 由页面层持有是必须的：它要进请求体（use_kb / use_web），
+  // 能力开关的当前值（2026-10-31 批 B 起常驻，不再是 ?caps=1 的预览）。
+  // 由页面层持有是必须的：它要进请求体（use_kb / use_web / mindmap），
   // 住在 ChatArea 内部的 state 里就发不出去。
   const capValue = { kb: useKb, web: useWeb };
   const onCapChange = useCallback(
@@ -660,6 +660,10 @@ export default function Home() {
                     // 正常回答换成一份不该有的"干净版"。
                     ...(cleanAnswer && blocks.length > 0 ? { content: cleanAnswer } : {}),
                     blocks: blocks.length > 0 ? blocks : m.blocks,
+                    // 导图只在后端真给了字段时覆盖，避免把上一轮的导图带过来
+                    ...(ev.data.mindmap && typeof ev.data.mindmap === "object"
+                      ? { mindmap: ev.data.mindmap as UiMessage["mindmap"] }
+                      : {}),
                   };
                 }
                 // 后端没给（旧版本 / 异常分支）就保持原样，不要拿 undefined 覆盖
@@ -1087,6 +1091,14 @@ export default function Home() {
           onPracticeReview={(artifactId, attemptId) => sendMessage("帮我检查答案", undefined, undefined, false, undefined, {
             practice_review: { artifact_id: artifactId, attempt_id: attemptId },
           })}
+          /* 快速练习：直接发一句出题请求。有绑定资料库就让它先读库，没有就按对话上下文出。 */
+          onGeneratePractice={() =>
+            sendMessage(
+              boundKb
+                ? "根据当前对话和绑定的资料库，给我出一组练习题"
+                : "根据我们刚才聊的内容，给我出一组练习题",
+            )
+          }
           onStop={stopSending}
           onRetry={retryMessage}
           onNotice={showToast}
