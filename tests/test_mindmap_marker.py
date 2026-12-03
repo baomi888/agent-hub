@@ -84,3 +84,52 @@ def test_marker_survives_json_false_positives():
     text = "我想做个 mindmap，你帮我画一张思维导图吧。"
     assert mk.strip(text) == text
     assert mk.extract(text) is None
+
+# ---------- 2026-12-03 线上事故回归：截断 JSON 留在正文 ----------
+def test_drop_map_json_removes_unclosed_fence():
+    """★ 核心：输出被截断时围栏没有闭合，也要把 JSON 段剥掉。
+
+    线上实测 id=2620 的正文是 '```json\n{"title": ...' 一直到结尾，
+    前端 FENCE_RE 要求成对围栏 → 一条都删不掉 → 用户刷新后看到一坨花括号，
+    以为导图没了（其实图在下面）。
+    """
+    from core.mindmap_marker import drop_map_json
+
+    body = '```json\n{"title": "复习导图", "children": [{"text": "一、turtle'
+    assert drop_map_json(body) == ""
+
+
+def test_drop_map_json_removes_closed_fence():
+    from core.mindmap_marker import drop_map_json
+
+    body = '```json\n{"title": "根", "children": [{"text": "A"}]}\n```\n\n以上就是导图。'
+    out = drop_map_json(body)
+    assert "```json" not in out
+    assert "以上就是导图" in out
+
+
+def test_drop_map_json_keeps_ordinary_code():
+    """普通代码块不能被误删。"""
+    from core.mindmap_marker import drop_map_json
+
+    body = "```python\nprint('hi')\n```"
+    assert drop_map_json(body) == body
+
+
+def test_drop_map_json_keeps_non_map_json():
+    """用户问"给我个 JSON 示例"时，没有 children 的 JSON 要保留。"""
+    from core.mindmap_marker import drop_map_json
+
+    body = '```json\n{"name": "张三", "age": 18}\n```'
+    assert drop_map_json(body) == body
+
+
+def test_embed_strips_json_from_stored_content():
+    """★ 落库形态：正文里不能再有导图 JSON，但树必须还在。"""
+    from core import mindmap_marker as mk
+
+    raw = '```json\n{"title": "根", "children": [{"text": "A"}]}\n```'
+    stored = mk.embed(raw, {"text": "根", "children": [{"text": "A", "children": []}]})
+    stripped = mk.strip(stored)
+    assert "```json" not in stripped, "落库正文里还留着导图 JSON —— 刷新必看到花括号"
+    assert mk.extract(stored) is not None, "剥 JSON 不能把树也弄丢"

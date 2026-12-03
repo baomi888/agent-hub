@@ -486,14 +486,41 @@
   flex-direction: column;
 }
 
-/* 全屏态（用户点右上角按钮切）：铺满视口，用来写长内容 */
+/* 全屏态（用户点右上角按钮切）：铺满视口，用来写长内容。
+ *
+ * ★ 2026-12-03 修（用户真机反馈）：iPhone 上点全屏后**退出全屏的按钮
+ *   被刘海/状态栏盖住，看不见也点不到**（简答题、填空题都一样）。
+ *   根因：这里只有 `env(safe-area-inset-bottom)`，顶部写死 20px。
+ *   iPhone 的 safe-area-inset-top 约 47~59px，20px 直接把那排按钮顶出可视区。
+ *   注意 100dvh **已经包含了**刘海区域，所以必须显式把顶部安全区让出来，
+ *   否则内容会画到刘海底下（这不是"多留点边距"，是必须的避让）。
+ *   左右也不再写死 22px：横屏时左右各有 safe-area，写死会贴边。
+ */
 .pqs-sheet[data-fullscreen="1"] {
   width: 100vw;
+  /* 100dvh 在部分旧 iOS 上不支持 → 先用 100vh 兜底，支持则被后者覆盖 */
+  height: 100vh;
   height: 100dvh;
+  max-height: 100vh;
   max-height: 100dvh;
   border-radius: 0;
   border: 0;
-  padding: 20px 22px calc(24px + env(safe-area-inset-bottom));
+  padding-top: calc(20px + env(safe-area-inset-top, 0px));
+  padding-right: calc(22px + env(safe-area-inset-right, 0px));
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(22px + env(safe-area-inset-left, 0px));
+  /* 内容多时内部滚动，别把顶栏一起滚走 —— 退出按钮必须始终在 */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 全屏时顶栏贴住顶部并常驻：内容再长也能点到"退出全屏" */
+.pqs-sheet[data-fullscreen="1"] .pqs-sheet-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper, #faf6ee);
+  padding-bottom: 10px;
 }
 
 /* 小窗下的简答书写区：够写三四行就停，不撑满 */

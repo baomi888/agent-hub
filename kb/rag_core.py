@@ -1110,21 +1110,41 @@ def _pptx_text(file_path: str) -> str:
 
 
 def _image_text(file_path: str) -> str:
-    """图片 → 可检索的图片卡片文本（2026-11-23 新增）。
+    """图片 → 可检索文本（2026-11-23 建卡片；2026-12-03 加视觉转写）。
 
-    为什么不是"抽文字"：服务器没有 OCR（pytesseract / fitz 都没装），
-    现场装一套等于给"传张图"加依赖。但**图片必须能被检索到**——
-    用户传完课件截图后在对话里问"我传的那张图讲的是什么"，
-    连一条记录都搜不到就等于没传。
+    ## 历史
 
-    所以落一张卡片：文件名、尺寸、色彩模式、大小，外加一句明确的说明
-    「这是一张图片，正文需在对话里直接发给 AI 识别」。原文件留在
-    source 目录（api/kb.py 的 /{kb_id}/file 与 /file-content 能点到），
-    图片本身不丢。
+    最初只落一张**卡片**：文件名、尺寸、色彩模式、大小，外加
+    「这是一张图片，正文需在对话里直接发给 AI 识别」。
+    当时的判断是"服务器没装 OCR，抽不出字"。
 
-    Pillow 读不动（损坏 / 非图片）时退化成只记文件名与大小，
-    **不抛异常**：传图失败一半比"卡在解析"更让人困惑。
+    ## 为什么改
+
+    用户上传两张作业截图后问"分析我知识库里的图片"，AI 回答：
+    「我能检索到的是知识库中的文本片段，图片本身的像素内容不在检索结果里」。
+    —— 这是实话，卡片里根本没有内容，检索自然命不中。
+    而"往库里放课件截图/板书照片/试卷图片"正是大学生最常用的场景。
+
+    ## 现在
+
+    入库这一刻调一次视觉模型（kb/image_text.py），把图转成**可检索的文字**：
+    题目原文、板书要点、图表数值与趋势。转写失败（没配 key / 网络抖动 /
+    图片损坏 / 文件过大）自动退回原来的卡片 —— **绝不让上传失败**。
     """
+    # ★ 先试视觉转写。describe_image 内部吞掉所有异常，失败返回 None。
+    #   放在这里而不是 importer 里：所有图片入库路径最终都经过 _image_text，
+    #   一处接线就全覆盖（知识库导入、会话存进资料库、批量导入）。
+    body = None
+    try:
+        from kb import image_text as image_text_mod
+
+        body = image_text_mod.describe_image(file_path)
+    except Exception:  # noqa: BLE001 —— 转写模块本身出问题也不影响入库
+        body = None
+    if body:
+        return f"【图片】{os.path.basename(file_path)}（{max(1, (os.path.getsize(file_path) + 1023) // 1024)} KB）\n{body}"
+
+    # ---- 以下为视觉转写不可用时的原有卡片逻辑 ----
     name = os.path.basename(file_path)
     size_kb = max(1, (os.path.getsize(file_path) + 1023) // 1024)
     head = f"【图片】{name}（{size_kb} KB）"

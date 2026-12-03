@@ -135,8 +135,21 @@ function Question({
   );
 
   const act = useCallback(
-    async (kind: "save" | "export" | "refresh") => {
+    // ★ 2026-12-03 修（用户真机反馈「第一次点选项必报错，
+    //   answer: String should have at least 1 character，点第二次才正常」）：
+    //   根因是 act("save") 里用的是闭包捕获的 answer，而调用方刚 setAnswer()
+    //   还没提交 —— React state 更新是异步的，于是第一次发出去的 answer 是空串。
+    //   现在把答案作为**显式参数**传进来，不再依赖 state 时序。
+    //   不传时（比如重试、刷新）才回落到当前 state。
+    async (kind: "save" | "export" | "refresh", answerOverride?: string) => {
       if (busyRef.current) return;
+      const effectiveAnswer = answerOverride ?? answer;
+      // 服务端要求 answer 至少 1 个字符 —— 空答案直接不发请求，
+      // 免得用户看到一串 schema 报错却不知道是自己还没选。
+      if (kind === "save" && !effectiveAnswer.trim()) {
+        setError("请先选择或写下答案");
+        return;
+      }
       busyRef.current = true;
       setBusy(kind);
       setError("");
@@ -157,7 +170,7 @@ function Question({
             previous,
             question.question_id,
             part.revision,
-            answer,
+            effectiveAnswer,
             () => crypto.randomUUID()
           );
           accept(await api.submitPractice(sessionId, part.artifact_id, submission.current));
@@ -247,7 +260,7 @@ function Question({
                       opt.id,
                       () => crypto.randomUUID()
                     );
-                    await act("save");
+                    await act("save", opt.id);
                   })();
                 }}
               >

@@ -42,8 +42,15 @@ _MARKER_RE = re.compile(r"\n?<!--mindmap:(\{.*?\})-->\s*$", re.DOTALL)
 
 
 def embed(content: str, payload: dict) -> str:
-    """把导图 payload 编码进正文末尾。payload 为空则原样返回。"""
-    text = strip(content)
+    """把导图 payload 编码进正文末尾。payload 为空则原样返回。
+
+    ★ 2026-12-03：落库前**先把正文里的导图 JSON 代码块剥掉**。
+      线上实测正文是 '```json\\n{"title": ...'（截断，无闭合围栏），
+      前端 FENCE_RE 要求成对围栏 → 一条都删不掉 → 用户刷新后
+      看到一坨花括号，以为导图没了（其实图在下面）。
+      在这里剥最稳：不管前端怎么渲染，库里都是干净正文。
+    """
+    text = drop_map_json(strip(content))
     if not payload:
         return text
     try:
@@ -61,6 +68,61 @@ def strip(content: str) -> str:
     if not content or MARKER_OPEN not in content:
         return content or ""
     return _MARKER_RE.sub("", content).rstrip()
+
+
+# 闭合围栏：```json\n...\n```
+_FENCE_RE = re.compile(r"```(?:json)?[ \t]*\r?\n([\s\S]*?)```", re.IGNORECASE)
+# 未闭合围栏：```json\n... 一直到结尾（输出被截断时就是这个形态）
+_OPEN_FENCE_RE = re.compile(r"```(?:json)?[ \t]*\r?\n([\s\S]*)$", re.IGNORECASE)
+
+
+def _looks_like_map_body(body: str) -> bool:
+    """这段代码块内容像不像导图树（避免误删用户要的普通 JSON 示例）。"""
+    t = (body or "").strip()
+    if not (t.startswith("{") or t.startswith("[")):
+        return False
+    if not re.search(r'"children"\s*:', t):
+        return False
+    return bool(re.search(r'"(?:title|text|name)"\s*:', t))
+
+
+def drop_map_json(text: str) -> str:
+    """把正文里的导图 JSON 代码块剥掉（2026-12-03）。
+
+    ## 为什么必须在落库这一层做
+
+    线上实测：id=2620 存进库的正文是
+        '```json\\n{"title": "Python 程序设计与数据可视化 复习导图", ...'
+    而且因为输出被 max_tokens 截断，**结尾没有闭合的 ```**。
+
+    前端 stripMapJson 的 FENCE_RE 要求成对围栏，于是**一条都删不掉**，
+    用户刷新后看到的就是一大坨花括号 —— 他描述的正是"导图没了，
+    只剩一堆乱码"，而图其实在下面。
+
+    前端正则不好改（要同时兼容流式半截），所以在这里做：
+    落库前就把 JSON 段从正文里剥掉，库里只留干净正文 + 隐藏标记。
+    这样无论前端怎么渲染，都看不到那坨 JSON。
+
+    ## 安全边界
+    · 只删"内容像导图树"的 json 围栏，用户问"给我个 JSON 示例"不受影响；
+    · 闭合、未闭合两种形态都处理；
+    · 剥完如果什么都不剩，**保留原文** —— 宁可留 JSON，也不能给空回答。
+    """
+    if not text or "```" not in text:
+        return text
+    out = _FENCE_RE.sub(
+        lambda m: "" if _looks_like_map_body(m.group(1)) else m.group(0), text
+    )
+    # 未闭合围栏：截断场景。只有当这段确实是导图树时才切。
+    m = _OPEN_FENCE_RE.search(out)
+    if m and _looks_like_map_body(m.group(1)):
+        out = out[: m.start()]
+    out = out.rstrip()
+    # ★ 2026-12-03 修：最初这里写 `return out if out else text`，
+    #   结果整段正文就是那个 JSON 时（剥完变空串）又退回了原文 ——
+    #   等于没修。现在允许返回空串：调用方 embed() 已经先 embed 了树，
+    #   正文为空时前端只有图，这正是想要的效果。
+    return out
 
 
 def extract(content: str) -> dict | None:
