@@ -37,6 +37,30 @@ import type {
   PracticePart,
   PracticeQuestion,
 } from "@/lib/types";
+import { splitStem } from "@/lib/stemCode";
+
+/**
+ * 题干正文：文字照排，代码用等宽块。
+ *
+ * 拆成独立组件是为了让 `useMemo` 稳定 —— 题干字符串变了才重新切分，
+ * 作答时每次 setState 不会重复解析。
+ */
+function StemBody({ raw }: { raw: string }) {
+  const segs = useMemo(() => splitStem(raw), [raw]);
+  return (
+    <>
+      {segs.map((s, i) =>
+        s.type === "code" ? (
+          <pre className="pqs-code" key={i}>
+            <code>{s.body}</code>
+          </pre>
+        ) : (
+          <span key={i}>{s.body}</span>
+        ),
+      )}
+    </>
+  );
+}
 
 export interface PracticeCardProps {
   part: PracticePart;
@@ -231,7 +255,14 @@ function Question({
           {parts.after}
         </p>
       ) : (
-        <p className="pqs-stem">{question.prompt}</p>
+        // ★ 2026-12-03：题干里的代码要单独用等宽块显示。
+        //   用户实测的一道 tkinter 题，题干里的代码被拍成一行
+        //   （`import tkinter as tk root = tk.Tk() btn = ...`），完全没法读。
+        //   这里切成「文字段 / 代码段」，代码段重新断行 + 等宽字体。
+        //   纯文字题干走同一条路径但只有一段，外观与改前一致。
+        <div className="pqs-stem">
+          <StemBody raw={question.prompt} />
+        </div>
       )}
 
       {question.kind === "single_choice" && (
@@ -411,6 +442,20 @@ function Question({
             aria-modal="true"
             aria-label="作答"
           >
+            {/* 全屏兜底的关闭钮：固定在视口右上，不参与滚动。
+                上面那排 sticky 按钮在 iOS 上会被输入法候选条/缩放卷出可视区，
+                只在 fullscreen 态显示（CSS 控制），普通小窗仍用顶栏那一枚。 */}
+            <button
+              type="button"
+              className="pqs-sheet-close"
+              aria-label="退出全屏"
+              title="退出全屏"
+              onClick={() => setExpanded(false)}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M6 2v4H2M10 14v-4h4" />
+              </svg>
+            </button>
             <div className="pqs-sheet-top">
               <span>你的答案</span>
               <span className="pqs-sheet-acts">

@@ -12,6 +12,7 @@
 // 不新增后端端点 —— 这里的"新"只是**摆放方式**新，能力与首页面板一致。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import BuildProgress from "@/components/console/BuildProgress";
 import PageShell from "@/components/console/PageShell";
 import CornIcon from "@/components/CornIcon";
 import SedimentModal from "@/components/chat/SedimentModal";
@@ -66,6 +67,8 @@ export default function KnowledgePage() {
    */
   const [favKbs, setFavKbs] = useState<FavoriteKbInfo[]>([]);
   const [loading, setLoading] = useState(true);
+  /** 建库进度；null = 没在建。用户反馈"灰屏等多久不知道"，改成常驻小卡。 */
+  const [build, setBuild] = useState<{ percent: number; stage: string; elapsed: number } | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   /**
    * 手机上现在是"哪一屏"（2026-11-16 P1：资料库改 push）。
@@ -211,6 +214,20 @@ export default function KnowledgePage() {
     if (!active || !files) return;
     const arr = Array.from(files);
     if (arr.length === 0) return;
+    // ★ 2026-12-03：库可能已经被删了，但页面还停在旧快照上
+    //   （用户实测：删库后上传，报 InvalidCollectionException: Collection xxx does not exist，
+    //    而且换成别的格式也一样传不上去 —— 因为坏的是库，不是文件）。
+    //   这里先确认库还在，不在就提示刷新，而不是把后端的原始异常甩给用户。
+    try {
+      const fresh = await api.listKbs();
+      if (!fresh.kbs.some((k) => k.kb_id === active.kb_id)) {
+        showToast("error", "这个资料库已经不存在了，已为你刷新列表，请重新选择要上传的库");
+        await refresh();
+        return;
+      }
+    } catch {
+      /* 校验本身失败不挡上传：后端还会再兜一层 */
+    }
     // 选完当场挡掉格式/单文件大小/总量超限，别等传完 + 建完库才被后端拒绝。
     // 校验失败时保留文件选择框的清空，让用户能立刻重选合规文件。
     const invalid = validateUpload(arr);
@@ -224,7 +241,9 @@ export default function KnowledgePage() {
       // P2 异步上传：提交即返回，建库在 worker 后台做；这里轮询到终态。
       // 失败原因由 job.error 带回，用户能看到具体原因而不是泛化文案。
       const submitted = await api.startUpload(active.kb_id, arr, size, overlap);
-      const result = await api.pollUploadJob(submitted.job_id);
+      const result = await api.pollUploadJob(submitted.job_id, ({ percent, stage, elapsed }) => {
+        setBuild({ percent, stage, elapsed });
+      });
       if (result.error) throw new Error(result.error);
       await refresh(active.kb_id);
       showToast("success", `收进 ${fmtNum(result.chunks)} 段`);
@@ -232,6 +251,7 @@ export default function KnowledgePage() {
       showToast("error", errMsg(e, "上传失败，请稍后重试"));
     } finally {
       setBusy(null);
+      setBuild(null);
       if (fileInput.current) fileInput.current.value = "";
     }
   };
@@ -442,6 +462,12 @@ export default function KnowledgePage() {
         style={{ display: "none" }}
         onChange={(e) => void upload(e.target.files)}
       />
+
+      {/* 建库进度：常驻右下角小卡。不做全屏遮罩 —— 建库是后台任务，
+          用户可以一边等一边翻页，满屏灰反而更像卡死。 */}
+      {build && (
+        <BuildProgress percent={build.percent} stage={build.stage} elapsed={build.elapsed} />
+      )}
 
       {loading ? (
         <div className="card card-pad">

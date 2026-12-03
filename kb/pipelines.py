@@ -47,6 +47,10 @@ from kb.rag_core import RagPipeline, _extract_topics_one, chroma_client
 _PIPELINES: dict[str, RagPipeline] = {}
 # { kb_id: [{"name","chunks","added_at"}, ...] }  —— 落盘到 kb_files.json，重启不丢
 _KB_FILES: dict[str, list[dict]] = {}
+# 最近一次 _load_files 读到的磁盘 mtime。
+# 与 _KB_NAMES_MTIME 同一个用途：别的进程（worker）改了文件清单就重读。
+# 没有它的话，API 进程会一直用上传前的旧副本 —— 用户传完文件在列表里看不到。
+_KB_FILES_MTIME: float | None = None
 # { safe_kb_id: 中文显示名 }
 _KB_NAMES: dict[str, str] = {}
 # { kb_id: RLock }  —— 建库 / 重建按库串行，避免两个上传同时往一个 collection 里写
@@ -167,7 +171,11 @@ def _atomic_write_json(path: str, data) -> None:
 
 def _load_files() -> None:
     """从磁盘加载文件清单。调用方需持有 _REGISTRY_LOCK。"""
-    global _KB_FILES
+    global _KB_FILES, _KB_FILES_MTIME
+    # 先记下 mtime 再读：读的过程中如果又被别的进程写了，
+    # 这里记的是"读之前"的时间戳，下一轮会判定为变过、再读一次。
+    # 反过来先读后记，就可能把一个没读到的新版本记成"已加载"，永久漏掉。
+    _KB_FILES_MTIME = _mt(_files_path())
     try:
         with open(_files_path(), encoding="utf-8") as f:
             data = json.load(f)
@@ -228,6 +236,17 @@ def _reload_names_if_changed() -> None:
     """别的进程改过注册表就重读。调用方需持有 _REGISTRY_LOCK。"""
     if _KB_NAMES_MTIME is None or _mt(_names_path()) != _KB_NAMES_MTIME:
         _load_names()
+
+
+def _reload_files_if_changed() -> None:
+    """别的进程改过文件清单就重读。调用方需持有 _REGISTRY_LOCK。
+
+    与 _reload_names_if_changed 同一个道理：上传任务跑在 worker 进程，
+    文件记录写在 worker 的内存 + 磁盘；API 进程不重读就永远看不到新文件，
+    用户会觉得"传完了但列表里没有，得退出重进才出来"。
+    """
+    if _KB_FILES_MTIME is None or _mt(_files_path()) != _KB_FILES_MTIME:
+        _load_files()
 
 
 def _load_owners() -> None:
@@ -567,6 +586,13 @@ def _get_or_create_raw(kb_id: str) -> RagPipeline:
         if kb_id not in _PIPELINES:
             # 锁内建实例：两个并发上传同时打进来时不会各建一个，
             # 否则后建的会顶掉前一个，而前一个可能正拿着它做 embedding
+            import logging as _lg
+
+            _lg.getLogger(__name__).warning(
+                "KBDEBUG get_or_create 建实例 kb_id=%r -> collection=%r",
+                kb_id,
+                f"kb_{kb_id}",
+            )
             _PIPELINES[kb_id] = RagPipeline(f"kb_{kb_id}")
             _KB_FILES.setdefault(kb_id, [])  # 已有落盘记录时不能覆盖成空列表
         return _PIPELINES[kb_id]
@@ -684,6 +710,14 @@ def list_all(owner: str) -> list[dict]:
         _reload_names_if_changed()
         # 公开标记同样可能被别的进程（worker/另一个 API 实例）改过
         _reload_public_if_changed()
+        # ★ 2026-12-03 用户实测：传完文件要退出页面再进来才看得见。
+        #   根因就在这里 —— 名字表和公开标记都会按 mtime 重读，
+        #   **唯独文件清单没有**。而上传任务跑在 worker 进程，
+        #   文件记录写进了 worker 的内存和磁盘；API 进程的 _KB_FILES
+        #   还是上传前的旧副本，于是列表里看不到刚传的文件。
+        #   退出重进之所以"好使"，是因为整页重新加载会重建状态。
+        #   修法：文件和名字一样，按 mtime 变了就重读。
+        _reload_files_if_changed()
         for col_name in all_collections:
             if not col_name.startswith("kb_"):
                 continue
@@ -1001,6 +1035,11 @@ def get_files(owner: str, kb_id: str) -> list[dict]:
     if owner_of(kb_id) != owner:
         return []
     with _REGISTRY_LOCK:
+        # ★ 2026-12-03：读之前先对齐磁盘。
+        # 上传任务跑在 worker 进程，文件记录写在 worker 内存 + 磁盘；
+        # API 进程的 _KB_FILES 是旧副本。不重读的话，用户传完文件
+        # 在列表里看不到，必须退出页面重进（整页重建状态）才出现。
+        _reload_files_if_changed()
         out = []
         for x in _KB_FILES.get(kb_id, []):
             rec = dict(x)
@@ -1014,6 +1053,8 @@ def get_file_names(owner: str, kb_id: str) -> list[str]:
     if owner_of(kb_id) != owner:
         return []
     with _REGISTRY_LOCK:
+        # 同 get_files：跨进程场景下内存副本可能是旧的
+        _reload_files_if_changed()
         return [x.get("name", "") for x in _KB_FILES.get(kb_id, [])]
 
 

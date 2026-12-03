@@ -61,17 +61,22 @@ export function HybridTraceView({
   const nodeCount = nodes.length;
   const failCount = nodes.filter((it) => it.status === "failed").length;
 
+  // ★ 2026-12-03：文案从「执行轨迹 / N 步已完成」改成用户看得懂的说法。
+//   用户原话是「为什么没有像 DeepSeek/豆包那样的思考过程」——
+//   形态其实已经一样了（流式展开、收尾自动收起），卡在**标题像日志**：
+//   「执行轨迹」「2 步已完成」读起来像给工程师看的，不是给做题的人看的。
+//   改成「思考过程 / 想了 2 步」，与豆包的说法对齐。
   let summary: string;
-  if (running) summary = "正在执行…";
-  else if (nodeCount === 0) summary = "已完成";
-  else if (failCount > 0) summary = `${nodeCount} 步 · ${failCount} 步失败`;
-  else summary = `${nodeCount} 步已完成`;
+  if (running) summary = "正在思考…";
+  else if (nodeCount === 0) summary = "已想好";
+  else if (failCount > 0) summary = `想了 ${nodeCount} 步 · ${failCount} 步出错`;
+  else summary = `想了 ${nodeCount} 步`;
 
   return (
     <details className="hybrid-trace" open={running || undefined}>
       <summary className="hybrid-trace-head">
         <CornIcon name="bolt" />
-        <span className="hybrid-trace-title">执行轨迹</span>
+        <span className="hybrid-trace-title">思考过程</span>
         <em className="hybrid-trace-summary">{summary}</em>
         {/* 失败必须在不展开时也看得见 —— 藏起来的失败等于没失败 */}
         {failCount > 0 && !running && <em className="hybrid-trace-bad">{failCount} 步失败</em>}

@@ -246,5 +246,16 @@ def run_one(job_key: str, subject_id: str, planned_at: int) -> dict:
         _log.info("kb.upload done job=%s kb=%s chunks=%s", job_id, d["kb_id"], total)
         return {"tokens_out": int(total)}
     except Exception as e:  # noqa: BLE001 —— 转成任务失败，让 worker 做重试分级
-        _set_job(job_id, status="failed", error=f"{type(e).__name__}: {e}"[:500])
+        # ★ 2026-12-03 用户实测：删库后前端还停在旧快照上，上传报
+        #   `InvalidCollectionException: Collection xxxx does not exist`，
+        #   三种格式全都传不上去，而且这句英文没人看得懂。
+        #   集合不存在 = 库已经被删了，不是文件的问题 —— 换成能照做的提示。
+        msg = f"{type(e).__name__}: {e}"
+        if "InvalidCollection" in msg or "does not exist" in msg:
+            msg = (
+                "这个资料库已经不存在了（可能刚被删除），请刷新页面后重新选择资料库再上传。"
+            )
+        elif "Expected metadata" in msg:
+            msg = "文件里有无法识别的空片段，请换一个文件重试。"
+        _set_job(job_id, status="failed", error=msg[:300])
         raise
