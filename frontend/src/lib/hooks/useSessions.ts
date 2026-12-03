@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { uid } from "@/lib/id";
 import { stripPlanHint } from "@/components/ChatArea";
 import type { Conversation, PracticePart, WebSource } from "@/lib/types";
-import type { UiMessage } from "@/components/chat/types";
+import type { ChatAttachment, UiMessage } from "@/components/chat/types";
 import type { ShowToast } from "./useToast";
 
 /**
@@ -22,6 +22,40 @@ import type { ShowToast } from "./useToast";
 /** 后端 batch-delete 单次最多接受 200 个 id（api/sessions.py 的 Field 上限） */
 const BATCH_DELETE_MAX = 200;
 
+/**
+ * 后端 messages.attachments → 前端 ChatAttachment。
+ *
+ * ★ 2026-12-02：修「退出再进 / 换设备 后图片消失」。后端现在会把附件元数据
+ * 跟着消息一起返回（{name, type, size, path, index}），这里拼成可渲染的形态。
+ *
+ * 没有 url 的老消息（attachments 为 []）不会走到这里 —— 它们在库里就是空的，
+ * 界面上什么都不显示，不报错。
+ */
+function toUiAttachments(raw: unknown): ChatAttachment[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const out: ChatAttachment[] = [];
+  raw.forEach((a, i) => {
+    if (!a || typeof a !== "object") return;
+    const rec = a as Record<string, unknown>;
+    const name = typeof rec.name === "string" ? rec.name : "";
+    const type = typeof rec.type === "string" ? rec.type : "";
+    if (!name) return;
+    out.push({
+      id: `${i}-${name}`,
+      name,
+      type,
+      size: typeof rec.size === "number" ? rec.size : 0,
+      // 后端存的是绝对路径（data/chat_uploads/xxx.jpg），URL 只要最后一段文件名。
+      // 2026-12-02 新增 GET /api/chat/uploads/{name}，带归属校验。
+      url:
+        typeof rec.path === "string" && rec.path
+          ? `/api/chat/uploads/${encodeURIComponent(String(rec.path).replace(/^.*[\\/]/, ""))}`
+          : "",
+    });
+  });
+  return out.length ? out : undefined;
+}
+
 function toUi(
   role: string,
   content: string,
@@ -30,6 +64,7 @@ function toUi(
   webSources?: WebSource[],
   status?: string,
   parts?: PracticePart[],
+  attachments?: unknown,
 ): UiMessage | null {
   if (role === "system") return null;
   if (status === "streaming" && !parts?.length) return null;
@@ -41,6 +76,7 @@ function toUi(
     dbId,
     parts,
     webSources: webSources?.length ? webSources : undefined,
+    attachments: toUiAttachments(attachments),
     ...(status === "interrupted" ? { stopped: true } : {}),
   };
 }
@@ -54,10 +90,13 @@ function toUiList(
     web_sources?: WebSource[];
     status?: string;
     parts?: PracticePart[];
+    attachments?: unknown;
   }[],
 ) {
   return messages
-    .map((m) => toUi(m.role, m.content, m.refs, m.id, m.web_sources, m.status, m.parts))
+    .map((m) =>
+      toUi(m.role, m.content, m.refs, m.id, m.web_sources, m.status, m.parts, m.attachments),
+    )
     .filter(Boolean) as UiMessage[];
 }
 

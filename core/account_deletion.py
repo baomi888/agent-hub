@@ -47,6 +47,24 @@ def record_upload(uid: str, kind: str, name: str) -> None:
         db.execute("INSERT OR IGNORE INTO owned_uploads VALUES (?,?,?)", (uid, kind, name))
 
 
+def owns_upload(uid: str, kind: str, name: str) -> bool:
+    """这个用户是否上传过这个文件（按 owned_uploads 记账判定）。
+
+    ★ 2026-12-02：给「按文件名取回聊天附件」做归属校验用。
+    没有它的话，猜文件名就能取走别人的图。
+    参数校验与 record_upload 同口径：只认一层文件名，挡路径穿越。
+    """
+    if kind not in _KINDS or not name or Path(name).name != name or "/" in name or "\\" in name:
+        return False
+    ensure_tables()
+    with session._get_conn() as db:
+        row = db.execute(
+            "SELECT 1 FROM owned_uploads WHERE owner_id=? AND kind=? AND name=? LIMIT 1",
+            (uid, kind, name),
+        ).fetchone()
+    return row is not None
+
+
 def _quote(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 

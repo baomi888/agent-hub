@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# 每日备份：SQLite 三个库 + 知识库注册表 + 向量库，保留最近 7 份。
+# 每日备份：SQLite 三个库 + 知识库注册表 + 向量库，保留最近 3 份。
+#
+# ★ 2026-12-02：向量库改**每周日**才打包。
+#   实测每日备份约 300-390M，其中 300M 全是 chroma_db.tar.gz，
+#   三个库加起来才 42M。向量库一周才变几次，天天重打纯浪费 ——
+#   7 份备份里 1.8G 是同一个 tar 包的七个副本。
 #
 # 用法（一条命令）：
 #   bash ops/backup.sh
@@ -14,7 +19,7 @@ set -uo pipefail
 
 ROOT="${BAOMI_ROOT:-/root}"
 DEST="${BAOMI_BACKUP_DIR:-$ROOT/backups}"
-KEEP=7
+KEEP=3
 DAY="$(date +%F)"
 OUT="$DEST/$DAY"
 
@@ -69,10 +74,17 @@ for f in "$ROOT"/data/kb_*.json; do
 done
 
 # ---- 3. 向量库（知识库正文切片，丢了就要用户重新上传，最不可再生）----
+# ★ 只在周日打包（date +%u 的 7 = 周日）。其余天备份目录里不放它，
+#   恢复时用最近一个周日的 chroma_db.tar.gz。设 BAOMI_FORCE_CHROMA=1 可临时强制。
+DOW="$(date +%u)"
 if [ -d "$ROOT/chroma_db" ]; then
-  tar -czf "$OUT/chroma_db.tar.gz" -C "$ROOT" chroma_db 2>/dev/null &&
-    echo "  ok  chroma_db.tar.gz  ($(du -h "$OUT/chroma_db.tar.gz" | cut -f1))" ||
-    echo "  [!] chroma_db 打包失败"
+  if [ "$DOW" = "7" ] || [ "${BAOMI_FORCE_CHROMA:-0}" = "1" ]; then
+    tar -czf "$OUT/chroma_db.tar.gz" -C "$ROOT" chroma_db 2>/dev/null &&
+      echo "  ok  chroma_db.tar.gz  ($(du -h "$OUT/chroma_db.tar.gz" | cut -f1))" ||
+      echo "  [!] chroma_db 打包失败"
+  else
+    echo "  跳过 chroma_db（每周日才打包，今天是周 $DOW）"
+  fi
 else
   echo "  跳过 chroma_db（目录不存在）"
 fi

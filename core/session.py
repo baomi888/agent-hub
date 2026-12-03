@@ -424,6 +424,22 @@ def _init_db() -> None:
         except Exception:
             pass
 
+        # ★ 2026-12-02：消息附件落库（用户反馈「之前对话发的图片后面显示不了了」）。
+        #
+        # 根因：messages 表压根没有附件字段 —— 图片只在请求时被视觉模型看了一遍，
+        # 从来没写进消息记录。所以退出再进、换设备，图必然消失。**不是显示坏了，
+        # 是从一开始就没存。**
+        #
+        # 存什么：只存**元数据 JSON**（文件名 / 类型 / 大小 / 索引），正文文件还在
+        # uploads 目录里，不搬。前端按索引去 GET 缩略图。
+        # 为什么用 '[]' 默认值而不是 NULL：读的地方统一 json.loads，不用到处判空。
+        try:
+            conn.execute(
+                "ALTER TABLE messages ADD COLUMN attachments TEXT NOT NULL DEFAULT '[]'"
+            )
+        except Exception:
+            pass
+
         # 进程重启会把内存里的流式连接一起带走，那些 status='streaming' 的行
         # 再也不会有人来 UPDATE，会永远卡在"生成中"。启动时统一改判为 interrupted。
         #
@@ -629,6 +645,7 @@ def add_message(
     truncated: bool = False,
     web_sources: list[dict] | None = None,
     status: str = MSG_STATUS_DONE,
+    attachments: list[dict] | None = None,
 ) -> int:
     """追加一条消息，返回 message id。同时更新会话的 updated_at。
 
@@ -646,11 +663,15 @@ def add_message(
     web_sources_json = json.dumps(
         web_sources or [], ensure_ascii=False, separators=(",", ":")
     )
+    attachments_json = json.dumps(
+        attachments or [], ensure_ascii=False, separators=(",", ":")
+    )
     with _get_conn() as conn:
         conn.execute(
             "INSERT INTO messages "
-            "(conversation_id, role, content, refs, truncated, web_sources, status, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "(conversation_id, role, content, refs, truncated, web_sources, status, "
+            "attachments, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 sid,
                 role,
@@ -659,6 +680,7 @@ def add_message(
                 1 if truncated else 0,
                 web_sources_json,
                 status,
+                attachments_json,
                 now,
             ),
         )
@@ -922,7 +944,10 @@ def get_messages(
         streaming 是另一台设备正在生成的行，内容还不完整，不能进上下文；
         interrupted 是断连留下的半截回答，进上下文时要标注，不能装作完整答案。
     """
-    cols = "m.id, m.role, m.content, m.refs, m.web_sources, m.status, m.created_at"
+    cols = (
+        "m.id, m.role, m.content, m.refs, m.web_sources, m.status, "
+        "m.attachments, m.created_at"
+    )
     join = (
         "FROM messages m JOIN conversations c ON m.conversation_id = c.id "
         "WHERE m.conversation_id = ? AND c.owner_id = ?"
@@ -956,6 +981,13 @@ def get_messages(
         except (TypeError, ValueError):
             parsed = []
         m["web_sources"] = parsed if isinstance(parsed, list) else []
+        # 附件同理解析：老行没有这一列的值（迁移后默认 '[]'），一律给空列表，
+        # 前端不用判 null。
+        try:
+            att = json.loads(m.get("attachments") or "[]")
+        except (TypeError, ValueError):
+            att = []
+        m["attachments"] = att if isinstance(att, list) else []
     if not msgs:
         return []
 
@@ -1088,7 +1120,7 @@ def get_messages_by_ids(owner: str, sid: str, ids: list[int]) -> list[dict]:
     placeholders = ",".join("?" * len(clean))
     with _get_conn() as conn:
         rows = conn.execute(
-            "SELECT m.id, m.role, m.content, m.web_sources, m.status, m.created_at "
+            "SELECT m.id, m.role, m.content, m.web_sources, m.status, m.attachments, m.created_at "
             "FROM messages m JOIN conversations c ON m.conversation_id = c.id "
             f"WHERE m.conversation_id = ? AND c.owner_id = ? AND m.id IN ({placeholders}) "
             "ORDER BY m.id ASC",
@@ -1102,6 +1134,11 @@ def get_messages_by_ids(owner: str, sid: str, ids: list[int]) -> list[dict]:
         except (TypeError, ValueError):
             parsed = []
         m["web_sources"] = parsed if isinstance(parsed, list) else []
+        try:
+            att = json.loads(m.get("attachments") or "[]")
+        except (TypeError, ValueError):
+            att = []
+        m["attachments"] = att if isinstance(att, list) else []
     return msgs
 
 

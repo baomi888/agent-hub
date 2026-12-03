@@ -49,7 +49,7 @@ import uuid
 from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from pydantic import BaseModel, Field, model_validator
 from starlette.background import BackgroundTask
@@ -71,6 +71,8 @@ from core import (
     upload,
 )
 from core import context_compress as ctxcompress
+from core import kb_images as kb_images_mod
+from core import mindmap as mindmap_mod
 from core import router as route_engine
 from core import scenarios as scenarios_mod
 from core import session as store
@@ -383,6 +385,14 @@ class ChatRequest(BaseModel):
         "拼在服务端是为了：(1) 让格式指令和历史一起进模型（前端改写会让当前轮丢上下文）；"
         "(2) 入库存原始问题，不污染历史。",
     )
+    # ★ 2026-12-03：导图**不需要前端开关**，由 core.mindmap.wants_mindmap(question)
+    #   从提问里自动判定（"画个思维导图/整理成脑图/出个大纲"）。
+    #   这个字段保留只为兼容内部调用与回归测试（显式置 true 可强制出图），
+    #   前端默认不发，工具栏也不再放按钮——少一个常驻按钮，也省得用户先去找它。
+    mindmap: bool = Field(
+        default=False,
+        description="强制按思维导图产出。前端一般不发；默认由后端从提问里自动识别意图。",
+    )
     # ---- L4 真实人工确认（2026-11-17 接线）----
     # 这两个字段**只在前端点击确认后**由前端从 POST /api/chat/approval 拿到并回传。
     # 模型看不到它们，也写不进工具参数（工具 schema 里没有这两个参数）；
@@ -653,6 +663,37 @@ def _cleanup_old_uploads() -> None:
             pass
 
 
+@router.get("/uploads/{name}")
+async def get_chat_upload(
+    name: str,
+    uid: str = Depends(get_current_user),
+) -> FileResponse:
+    """按文件名取回自己上传过的聊天附件。
+
+    ★ 2026-12-02：修「图片过一会儿就看不到了」。原来 chat_uploads 目录
+    **没有任何 HTTP 入口**：图片上传后只躺在磁盘上，前端显示靠的是浏览器本地
+    blob（URL.createObjectURL），刷新即失效、换设备更是完全没有 ——
+    附件元数据存进消息表也没用，因为无处可取。
+
+    归属：只认 owned_uploads 里记过「这个 uid 传过这个文件名」的。
+    不验归属的话，猜文件名就能取走别人的图。
+    """
+    # 文件名必须就是一层文件名：挡 ../ 和子目录穿越
+    if not name or name != os.path.basename(name) or "/" in name or "\\" in name:
+        raise HTTPException(status_code=404, detail="附件不存在")
+
+    from core.account_deletion import owns_upload
+
+    if not await asyncio.to_thread(owns_upload, uid, "chat", name):
+        # 归属失败一律 404（项目约定：不暴露"存在但不是你的"）
+        raise HTTPException(status_code=404, detail="附件不存在")
+
+    path = os.path.join(CHAT_UPLOAD_DIR, name)
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="附件不存在")
+    return FileResponse(path)
+
+
 @router.post("/upload")
 async def upload_attachments(
     files: list[UploadFile] = File(...),  # noqa: B008 -- FastAPI 依赖注入惯例
@@ -776,6 +817,34 @@ def _has_attachments(attachments: list[dict]) -> bool:
     return bool(attachments)
 
 
+# 存进 messages.attachments 的字段白名单。
+# ★ 为什么不全存：请求里的附件可能带 data_url（base64 正文，一张图几百 KB）。
+#   把它写进消息表，40M 的库会迅速膨胀，而且前端渲染也用不到 —— 它只需要
+#   "叫什么、什么类型、多大、从哪取"。正文文件本来就在 uploads 目录里。
+_ATTACH_KEEP = ("name", "type", "size", "path", "index")
+
+
+def _attachments_for_store(attachments: list[dict]) -> list[dict]:
+    """把请求里的附件收敛成可安全落库的元数据列表。
+
+    2026-12-02：修「退出再进 / 换设备 后图片消失」。根因是没有地方存它——
+    图片只在请求时被看一遍，之后永远取不回来。
+    """
+    out: list[dict] = []
+    for a in attachments or []:
+        if not isinstance(a, dict):
+            continue
+        item = {k: a.get(k) for k in _ATTACH_KEEP if a.get(k) is not None}
+        # 只留图片和文档，其它（录音等）没有可视化形态，存了也没处显示
+        t = str(item.get("type") or "").lower()
+        if not (t.startswith("image/") or t.startswith("application/") or t.startswith("text/")):
+            continue
+        if not item.get("name"):
+            continue
+        out.append(item)
+    return out
+
+
 def _any_image_usable(attachments: list[dict]) -> bool:
     """附件里是否至少有一张图能真正解码。
 
@@ -828,17 +897,53 @@ def _load_image_bytes(path: str) -> tuple[bytes, str]:
     return doc_extract.load_image_bytes(path)
 
 
+def _has_kb_image(docs_scores) -> bool:
+    """命中片段里有没有图片卡片。
+
+    单独包一层是因为 `count_kb_image_hits` 在 core.kb_images 里、
+    且它内部会吞异常；这里只关心"要不要多走一次视觉调用"。
+    """
+    try:
+        return kb_images_mod.count_kb_image_hits(docs_scores) > 0
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _mindmap_payload(acc_text: str) -> dict:
+    """把模型回答转成 done 帧里的 mindmap 字段。
+
+    单独抽成函数是为了让三条路径（vision / rag / llm）共用同一套解析与降级逻辑，
+    避免每个分支各写一遍、口径漂移。任何异常都在 core.mindmap 内部吞掉并降级，
+    这里再兜一层：导图失败绝不能影响已经生成好的正文。
+    """
+    try:
+        return mindmap_mod.build(acc_text or "")
+    except Exception:  # noqa: BLE001
+        log.warning("mindmap payload 构建失败", exc_info=True)
+        return {"ok": False, "degraded": False, "reason": "导图生成失败"}
+
+
 def _build_vision_user_message(
     question: str,
     attachments: list[dict],
     extracted: doc_extract.ExtractResult | None = None,
+    extra_images: list[str] | None = None,
 ) -> HumanMessage:
     """组装多模态用户消息：文本（含文档抽取文字）+ 图片。
 
     `extracted` 由调用方提前算好并复用到 question 里，避免重复读盘/抽文字。
     不传时仍按纯图片链路工作（兼容旧调用）。
+
+    `extra_images`（2026-12-02 新增）：**知识库命中的原图** data URL。
+    以前知识库里检索到的图片只把 `_image_text()` 的元数据卡片当纯文本塞进
+    【参考资料】，模型看到的是「这是一张图片」而不是那张图 ——
+    用户问"我传的那张图讲的是什么"时必然答不出。现在把原图一起送过去。
+    这些图由 core/kb_images.py 产出（已做归属校验与数量上限），这里不再复查。
     """
     content: list[dict] = [{"type": "text", "text": question or "请描述这张图片"}]
+
+    def _push(url: str) -> None:
+        content.append({"type": "image_url", "image_url": {"url": url}})
 
     if extracted is None:
         for a in attachments:
@@ -855,16 +960,16 @@ def _build_vision_user_message(
             if not url:
                 log.warning("跳过无法解码的图片附件：%s", os.path.basename(resolved))
                 continue
-            content.append(
-                {
-                    "type": "image_url",
-                    "image_url": {"url": url},
-                }
-            )
+            _push(url)
     else:
         # 文档内嵌图（docx media / PDF 含图页）与直接上传的图片一起送模型
         for url in doc_extract.extract_images(extracted):
-            content.append({"type": "image_url", "image_url": {"url": url}})
+            _push(url)
+
+    # 知识库原图排在**附件图之后**：先看用户这一轮直接给的，再看检索命中的。
+    for url in extra_images or []:
+        _push(url)
+
     return HumanMessage(content=content)
 
 
@@ -1459,6 +1564,10 @@ async def _chat_stream_impl(
     await asyncio.to_thread(quota.consume, uid, "ask")
 
     kb_id = req.kb_id_override or conv.get("kb_id")
+    # ★ 导图由提问自动判定（req.mindmap 只是显式强制的后门，前端不发）。
+    #   判定放在这里而不是循环里：question 在这一层已经是最终文本
+    #   （含上下文改写之前），用户原话说什么就算什么，避免改写把"画个导图"洗掉。
+    want_map = bool(req.mindmap) or mindmap_mod.wants_mindmap(req.question or "")
     # 前端可以塞任意 kb_id（kb_id_override），这里必须认一次主。
     # 不是自己的库按"没绑"处理：题照答，但不带别人的资料。
     # 例外：全站公开库允许挂载——认主放行的是「只读检索」，
@@ -1532,7 +1641,14 @@ async def _chat_stream_impl(
         should_gen_title = False
     else:
         user_msg_id = await asyncio.to_thread(
-            store.add_message, uid, req.sid, "user", req.question
+            store.add_message,
+            uid,
+            req.sid,
+            "user",
+            req.question,
+            # ★ 2026-12-02：附件元数据跟着用户消息一起落库。
+            # 不存的话，退出再进 / 换设备 就再也看不到这张图了。
+            attachments=_attachments_for_store(req.attachments),
         )
         should_gen_title = (await asyncio.to_thread(store.count_messages, uid, req.sid)) <= 2
 
@@ -1643,6 +1759,10 @@ async def _chat_stream_impl(
                 "涉及数学公式时请使用 LaTeX，行内用 $...$，独立成行用 $$...$$。"
             )
             vision_system += scenarios_mod.get_scenario_prompt(req.scenario)
+            # 知识库命中的**原图**（2026-12-02）：检索到图片卡片时把那张图本身
+            # 一起送给视觉模型。没有这一步，模型只能看到 _image_text() 写的
+            # 元数据卡片（文件名/尺寸），答不出"图上写的是什么"。
+            kb_images: list[str] = []
             if kb_id and kb_exists:
                 try:
                     # 同步检索会堵事件循环（embed_query 实测约 250ms），必须丢线程。
@@ -1669,6 +1789,16 @@ async def _chat_stream_impl(
                             f"【参考资料】\n{references}\n\n【用户问题】\n{req.question}"
                         )
                         vision_system += grounding_note(g)
+                        # 命中项里有图片卡片 → 把原图取回来。
+                        # 丢线程：要读盘 + Pillow 解码，别堵事件循环。
+                        # 归属/路径/数量上限由 core.kb_images 内部负责，
+                        # 任何异常都在它内部吞掉，这里再兜一层保险。
+                        try:
+                            kb_images = await asyncio.to_thread(
+                                kb_images_mod.images_for_docs, uid, kb_id, docs_scores
+                            )
+                        except Exception:
+                            kb_images = []
                 except Exception:
                     yield _sse("status", {"text": "知识库检索失败，已仅按图片作答"})
 
@@ -1676,6 +1806,11 @@ async def _chat_stream_impl(
             # L0 的资料边界规则放在它前面（保密条款必须保持在 system 最末）。
             vision_system += data_boundary.clause()
             vision_system += prompt_security.security_clause()
+            # 导图格式要求放在保密条款**之后**：它只是输出格式，不是安全边界，
+            # 不该插进 data_boundary / security_clause 之间打乱既有顺序。
+            if want_map:
+                yield _sse("status", {"text": "正在生成导图..."})
+                vision_system += mindmap_mod.MINDMAP_SYSTEM_PROMPT
             messages = [SystemMessage(content=vision_system)]
             for m in ctxcompress.assemble_history(uid, req.sid, history):
                 if m["role"] == "user":
@@ -1687,7 +1822,10 @@ async def _chat_stream_impl(
             if attachment_text:
                 vision_question = f"{attachment_text}\n\n{vision_question}"
             messages.append(
-                _build_vision_user_message(vision_question, req.attachments, extracted=extracted)
+                _build_vision_user_message(
+                    vision_question, req.attachments, extracted=extracted,
+                    extra_images=kb_images,
+                )
             )
 
             acc = _Acc()
@@ -1741,6 +1879,8 @@ async def _chat_stream_impl(
                     # 用户那条消息自己的 id（见 979 行处的说明）
                     "user_message_id": user_msg_id,
                     "parts": [],
+                    # 只在自动判定要导图时出现，旧前端忽略未知键，零影响
+                    **({"mindmap": _mindmap_payload(acc_text)} if want_map else {}),
                 },
             )
             return
@@ -2301,6 +2441,7 @@ async def _chat_stream_impl(
                 req.scenario,
                 # 查询改写用原文（改写要看逐轮字面），喂模型用压缩后的上下文
                 ctxcompress.assemble_history(uid, req.sid, history),
+                mindmap=want_map,
             )
 
             acc = _Acc()
@@ -2433,6 +2574,8 @@ async def _chat_stream_impl(
                 # ★ 2026-11-23：被剥出来的资料块。前端放进「思考过程」折叠区，
                 #   用户仍能展开看检索到了什么，但它不再把正文挤到几屏之外。
                 "blocks": draft.trailing_blocks,
+                # 只在自动判定要导图时出现；旧前端忽略未知键，零影响
+                **({"mindmap": _mindmap_payload(acc_text)} if want_map else {}),
                 # 用户那条消息自己的 id：前端据此回填 dbId，
                 # 让「存进资料库」在**刚发完、还没刷新**的时候就点得到
                 "user_message_id": user_msg_id,
@@ -2544,6 +2687,7 @@ async def _build_messages(
     scenario: str | None = None,
     history=None,
     before_id: int | None = None,
+    mindmap: bool = False,
 ) -> list:
     """组装 LLM 输入：历史 + 已检索到的参考资料。
 
@@ -2583,6 +2727,20 @@ async def _build_messages(
         history_raw = list(reversed(kept))
     messages = []
     references = _references_text(docs_scores) if kb_id else ""
+    # ★ 2026-12-03：命中图片卡片时，**真的把原图发给视觉模型**读一遍。
+    #   不加这段的话，模型只看到"格式 PNG，尺寸 1206×2622"这类元信息，
+    #   会直接答"我无法分析画面内容"——这正是用户反馈的问题。
+    #   失败一律静默降级（describe_kb_images 内部吞异常），不影响文字资料。
+    if references and kb_id and _has_kb_image(docs_scores):
+        try:
+            descriptions = await asyncio.to_thread(
+                kb_images_mod.describe_kb_images, owner, kb_id, docs_scores
+            )
+        except Exception:  # noqa: BLE001
+            descriptions = []
+        extra = kb_images_mod.describe_text(descriptions)
+        if extra:
+            references = references + "\n\n" + extra
     if references:
         system = (
             SYSTEM_PROMPT
@@ -2603,6 +2761,12 @@ async def _build_messages(
             + prompt_security.security_clause()
         )
     messages.append(SystemMessage(content=system))
+    # 导图格式要求：追加在 system 最末（保密条款之后），不改上面两段既有拼装顺序。
+    # 只影响本轮喂给模型的提示，不落库。
+    if mindmap:
+        messages[-1] = SystemMessage(
+            content=system + mindmap_mod.MINDMAP_SYSTEM_PROMPT
+        )
     for m in history_raw:
         if m["role"] == "user":
             messages.append(HumanMessage(content=m["content"]))

@@ -18,6 +18,7 @@ import type { IssuedApproval, ToolApprovalRequest, WebSource } from "@/lib/types
 import { useCopy } from "@/lib/useCopy";
 import HubMark from "./HubMark";
 import { BlocksTrace } from "./BlocksTrace";
+import MindMapView, { type MapNode } from "./MindMapView";
 import { stripLegacyBlocks } from "./legacyBlocks";
 import PracticeCard from "./PracticeCard";
 import type { KbInfo, PracticeAttempt } from "@/lib/types";
@@ -308,6 +309,15 @@ const Bubble = memo(function Bubble({
               "这次参考了什么"，再给答案；但它默认收起，不占正文的地方。
               流式期间不渲染 —— 剥离只在 done 时定稿，中途还没有干净正文。 */}
           {!m.streaming && <BlocksTrace blocks={m.blocks} />}
+
+          {/* 思维导图：只在后端真解析出树时渲染成图（ok=true）。
+              解析失败不画卡片 —— 正文本身就是兜底的大纲，不要多一块空壳。 */}
+          {!m.streaming && m.mindmap?.ok && m.mindmap.tree ? (
+            <MindMapView
+              tree={m.mindmap.tree as MapNode}
+              fileName={m.mindmap.tree.text || "思维导图"}
+            />
+          ) : null}
 
           {(m.hybridTrace?.length || m.hybridMode || m.hybridRunId) && (
             <HybridTraceView
@@ -619,6 +629,30 @@ const Bubble = memo(function Bubble({
               </svg>
               <span>转发</span>
             </button>
+
+            {/* ★ 2026-12-02：断连/切走导致只写了一半时，给一个「继续写完」。
+                和「重试」的区别是先说清楚代价：
+                  · 重试 —— 丢掉这半截，从问题重新答一遍（费一次完整 token）
+                  · 继续 —— 接着这半截往下写（省 token，但有可能接重复）
+                以前只有「重试」，用户看到半截只有一个选择：从头再来。 */}
+            {m.stopped && onRetry && userQuestion && (
+              <button
+                onClick={() =>
+                  onRetry(
+                    m.id,
+                    "刚才那条回答没写完就断了。请接着上面已经写的部分**继续往下写完**，" +
+                      "不要重复已经写过的内容，也不要重新开头，直接从断掉的地方续。",
+                  )
+                }
+                title="接着这半截往下写完（不会重新开头）"
+                className="flex items-center gap-1 rounded-lg border border-accent-line px-2.5 py-1 text-xs text-accent-ink transition hover:border-accent hover:bg-accent-soft"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+                <span>继续写完</span>
+              </button>
+            )}
 
             {onRetry && userQuestion && (
               <button
