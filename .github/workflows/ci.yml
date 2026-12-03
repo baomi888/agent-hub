@@ -123,7 +123,7 @@ jobs:
           DEEPSEEK_API_KEY: ci-fake-key-not-used-offline-0000
           EMBEDDING_API_KEY: ci-fake-key-not-used-offline-0000
           EMBEDDING_BASE_URL: https://example.invalid/v1
-        run: python -m pytest tests/test_kb_upload_async.py tests/test_kb_upload_state.py tests/test_upload_quota.py -q
+        run: python -m pytest tests/test_kb_upload_async.py tests/test_kb_upload_state.py tests/test_upload_quota.py tests/test_kb_images.py -q
 
       - name: Practice HTTP, persistence and model contracts (offline)
         env:
