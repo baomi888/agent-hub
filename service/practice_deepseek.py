@@ -92,11 +92,30 @@ ASSESS_PAIR = SchemaPair(
 class DeepSeekPracticeAdapter:
     model = MODEL
 
-    def __init__(self, client: Any, configured_model: str = MODEL, json_mode: bool = True):
-        if configured_model != MODEL:
-            raise ValueError(f"练习模型必须配置为 {MODEL}")
+    def __init__(
+        self,
+        client: Any,
+        configured_model: str = MODEL,
+        json_mode: bool = True,
+        *,
+        strict_model: bool = False,
+    ):
+        """装配适配器。
+
+        ★ 2026-12-02 改：原先把 `DEEPSEEK_MODEL != MODEL` 直接抛 ValueError，
+        于是线上 `.env` 只要不是 `deepseekv4.1flash-1017`（实际是 `deepseek-chat`）
+        整个练习链路起不来。实测 `deepseek-chat` 生成与评阅都正常 ——
+        那是把内部默认值当成了硬约束。
+
+        现在默认**允许覆盖**：契约仍由 `MODEL` 那一套 prompt 与 schema 校验，
+        模型名只是个字符串。真要钉死模型时显式传 `strict_model=True`
+        （契约冒烟测试、灰度对比时用）。
+        """
+        if strict_model and configured_model != MODEL:
+            raise ValueError(f"练习模型被固定为 {MODEL}，当前配置是 {configured_model}")
         self.client = client
         self.json_mode = json_mode
+        self.model_name = configured_model or MODEL
 
     async def generate(self, question: str, source_snapshot: str) -> PracticeDraft:
         return await self._request(

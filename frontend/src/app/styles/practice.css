@@ -1,0 +1,746 @@
+/* ============================================================
+   AI 练习卡（v6 设计稿落地）—— 2026-12-02
+
+   设计稿：.oil-ui/practice-ui-2026-12-02/v6.html
+   全部色值走 tokens.css，没有新增颜色。
+
+   三条不可改的语法：
+   ① 三种题型 = 三种落笔位（金线 / 选项列 / 横格书写区）
+   ② 两态：未答只有题和落笔位，答完才出判定
+   ③ 金色只表示「正确 / 主操作」，「你选的」靠文字标签
+   ============================================================ */
+
+.pqs-card {
+  margin: 18px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+}
+
+/* ---------- 一题 ---------- */
+.pqs {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.pqs-kind {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+  margin-bottom: 14px;
+}
+
+/* 题干：全屏字重最重的东西。衬线 + 大字号是「纸上的题」的关键 */
+.pqs-stem {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  line-height: 1.95;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+  margin: 0;
+}
+
+/* ---------- 落笔位一：填空的金线 ---------- */
+/* 热区给手指 44px，视觉上只有一条线 —— 点击面积和视觉面积分开 */
+/* 热区给手指 44px，视觉上只有一条线 —— 点击面积和视觉面积分开。
+   ★ inline-**block** 而不是 inline：`min-width` 在 inline 元素上不生效，
+   实测渲染出来只有 ~60px（设计稿是 120px）。这是这个占位符第三次在宽度上翻车
+   （v4 是 66→76 抖动，v5 是被句子撑断），根因都是 inline 不认宽。 */
+.pqs-blank {
+  display: inline-block;
+  vertical-align: baseline;
+  position: relative;
+  width: 120px;
+  min-height: 44px;
+  padding: 12px 8px 10px;
+  margin: 0 -4px;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.6;
+  color: var(--accent-ink);
+  text-align: center;
+  cursor: text;
+  border-radius: var(--r-ctl);
+  transition: background 0.16s ease;
+}
+
+.pqs-blank::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 9px;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0.55);
+  transform-origin: center;
+  transition: transform 0.3s cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+.pqs-blank[data-filled="1"]::before {
+  transform: scaleX(1);
+}
+
+.pqs-blank:hover {
+  background: var(--accent-soft);
+}
+
+.pqs-blank:hover::before {
+  transform: scaleX(1);
+}
+
+.pqs-blank:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-accent);
+}
+
+/* ---------- 落笔位二：选项列 ---------- */
+.pqs-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.pqs-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 52px;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-serif);
+  font-size: var(--fs-lg);
+  line-height: 1.6;
+  color: var(--ink);
+  transition: background 0.16s, border-color 0.16s;
+}
+
+.pqs-opt:hover:not(:disabled) {
+  background: var(--fill-2);
+}
+
+.pqs-opt:disabled {
+  cursor: default;
+}
+
+.pqs-opt-id {
+  flex: 0 0 auto;
+  width: 20px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  padding-top: 2px;
+}
+
+/* 金色只表示正确 */
+.pqs-opt[data-right="1"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pqs-opt[data-right="1"] .pqs-opt-id {
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+
+.pqs-opt[data-wrong="1"] {
+  border-color: var(--red-ink);
+  background: var(--red-soft, rgba(156, 59, 38, 0.06));
+}
+
+.pqs-opt[data-wrong="1"] .pqs-opt-id {
+  color: var(--red-ink);
+}
+
+.pqs-opt-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 「你选的」用文字，不和金色抢 */
+.pqs-opt-tag {
+  flex: 0 0 auto;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  align-self: center;
+}
+
+/* ---------- 落笔位三：横格书写区 ---------- */
+.pqs-lines {
+  display: block;
+  width: 100%;
+  min-height: 160px;
+  margin-top: 26px;
+  padding: 0 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  text-align: left;
+  cursor: text;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 31px,
+    var(--line) 31px,
+    var(--line) 32px
+  );
+  font-family: var(--font-serif);
+  font-size: var(--fs-lg);
+  line-height: 32px;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+.pqs-lines:disabled {
+  /* ★ 已答态仍要有格线：设计稿里作答是「写在格子里」的，
+     全撤掉会让它看起来像一坨普通段落。只去掉那条「可点」的下边线。 */
+  cursor: default;
+  border-bottom-color: transparent;
+}
+
+/* ---------- 判定 ---------- */
+.pqs-verdict {
+  margin-top: 28px;
+}
+
+.pqs-mark {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+.pqs-mark > span {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.pqs-mark--ok > span {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pqs-mark--no > span {
+  background: var(--red-ink);
+  color: #fff;
+}
+
+.pqs-mark p {
+  margin: 0;
+}
+
+.pqs-mark b {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* 评阅中：一条扫过的金线，不是转圈 */
+.pqs-reviewing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.pqs-track {
+  flex: 1;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--fill-3);
+  overflow: hidden;
+  position: relative;
+}
+
+.pqs-track::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: pqs-sweep 1.7s ease-in-out infinite;
+}
+
+@keyframes pqs-sweep {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pqs-track::after {
+    animation: none;
+  }
+}
+
+/* 评阅结果：竖线 + 批注 */
+.pqs-reading {
+  display: flex;
+  gap: 14px;
+}
+
+.pqs-reading-bar {
+  flex: 0 0 auto;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.pqs-reading--failed .pqs-reading-bar {
+  background: transparent;
+  border-left: 2px dashed var(--line-strong);
+}
+
+.pqs-reading-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.pqs-reading-verdict {
+  font-size: var(--fs-md);
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+
+.pqs-reading-fb {
+  font-size: var(--fs-sm);
+  line-height: 1.75;
+  color: var(--text-2);
+  margin: 0 0 14px;
+}
+
+.pqs-reading-ref {
+  border-left: 2px solid var(--accent-line);
+  padding-left: 12px;
+}
+
+.pqs-reading-ref b {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-weight: 400;
+  margin-bottom: 4px;
+}
+
+.pqs-reading-ref p {
+  font-family: var(--font-serif);
+  font-size: var(--fs-sm);
+  line-height: 1.75;
+  color: var(--text-2);
+  margin: 0;
+}
+
+/* ---------- 动作：一律弱档 ---------- */
+.pqs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.pqs-btn {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  padding: 11px 18px;
+  min-height: 44px;
+  cursor: pointer;
+  transition: background 0.16s;
+}
+
+.pqs-btn:hover:not(:disabled) {
+  background: var(--fill-2);
+}
+
+.pqs-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 唯一的深墨主按钮：只出现在作答片的「确认」上 */
+.pqs-btn--ink {
+  background: var(--ink);
+  color: var(--bg-canvas);
+  border-color: var(--ink);
+  /* 和输入框同宽：不再用 flex:1 撑满，占满整条会显得比输入框「重」 */
+  width: 100%;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  padding: 14px 22px;
+}
+
+.pqs-btn--ink:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.pqs-history {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.pqs-history summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.pqs-history p {
+  /* ★ 展开后的历史条目要能看出「这是历史」，加一条左竖线做缩进 */
+  margin: 8px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+  color: var(--text-2);
+  line-height: 1.65;
+}
+
+.pqs-kb {
+  max-width: 200px;
+  min-width: 0;
+  padding: 10px 12px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--bg-canvas);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  color: var(--ink);
+}
+
+.pqs-hint {
+  margin-top: 14px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  line-height: 1.6;
+}
+
+.pqs-hint a {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pqs-error {
+  margin-top: 14px;
+  font-size: var(--fs-xs);
+  color: var(--red-ink);
+  line-height: 1.6;
+}
+
+/* ---------- 作答片 ---------- */
+.pqs-sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(61, 47, 26, 0.28);
+}
+
+.pqs-sheet {
+  /* ★ 2026-12-02 用户要求：作答片一律**居中**，不贴底。
+     填空和理解题原来都在屏幕下方，视线要来回跳；居中和被点的那个空位更近。 */
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 61;
+  width: min(520px, calc(100vw - 32px));
+  /* ★ 默认是**小窗**：只够写一两行。想写长内容点右上角的全屏按钮展开。
+     用户原话：「一开始不要弹窗这么大，给小弹窗但又有全屏按钮，多给用户一个选择」 */
+  max-height: min(520px, calc(100dvh - 96px));
+  overflow: auto;
+  background: var(--bg-canvas);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-card);
+  box-shadow: 0 12px 40px rgba(80, 60, 30, 0.18), 0 2px 8px rgba(80, 60, 30, 0.08);
+  /* 下内边距比上边多一档：卡片浮在正中时，下方要有呼吸，
+     否则会贴着输入框显得被挤住（用户原话：「下面没留空隙很丑」） */
+  padding: 20px 22px 26px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 全屏态（用户点右上角按钮切）：铺满视口，用来写长内容 */
+.pqs-sheet[data-fullscreen="1"] {
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  border: 0;
+  padding: 20px 22px calc(24px + env(safe-area-inset-bottom));
+}
+
+/* 小窗下的简答书写区：够写三四行就停，不撑满 */
+.pqs-sheet[data-full="1"] .pqs-sheet-input {
+  min-height: 132px;
+  max-height: 240px;
+}
+
+.pqs-sheet[data-fullscreen="1"] .pqs-sheet-input {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.pqs-sheet-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  letter-spacing: 0.04em;
+  flex: 0 0 auto;
+}
+
+.pqs-sheet-acts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 全屏/退出全屏：图标按钮，44px 触控区，和「取消」并排 */
+.pqs-sheet-expand {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  border-radius: var(--r-ctl);
+}
+
+.pqs-sheet-expand:hover {
+  background: var(--fill-2);
+  color: var(--ink);
+}
+
+.pqs-sheet-expand svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pqs-sheet-top button {
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  padding: 0 4px;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line-strong);
+}
+
+.pqs-sheet-input {
+  width: 100%;
+  /* ★ 用户反馈：「下面没长完」—— 原来只有一条下划线。
+     现在给一个完整的输入框：1px 边线 + 纸底 + 内边距。 */
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctl);
+  background: var(--step-2);
+  padding: 14px 14px;
+  text-align: left;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  color: var(--accent-ink);
+  outline: none;
+  caret-color: var(--accent);
+  /* iOS Safari：<16px 聚焦时自动放大整页 */
+  min-height: 48px;
+}
+
+.pqs-sheet[data-full="1"] .pqs-sheet-input {
+  flex: 1 1 auto;
+  text-align: left;
+  font-size: 20px;
+  line-height: 32px;
+  border-bottom: 0;
+  padding: 0 2px;
+  resize: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 31px,
+    var(--line) 31px,
+    var(--line) 32px
+  );
+}
+
+.pqs-sheet-input::placeholder {
+  color: var(--text-3);
+  font-family: var(--font-serif);
+}
+
+.pqs-sheet-foot {
+  display: flex;
+  margin-top: 16px;
+  flex: 0 0 auto;
+}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 480px) {
+  .pqs-stem {
+    font-size: 20px;
+    line-height: 1.9;
+  }
+
+  .pqs-sheet {
+    width: 100vw;
+  }
+
+  .pqs-opt-tag {
+    font-size: var(--fs-badge);
+  }
+}
+/* ============================================================
+   练习组汇总 / 生成骨架 / 空态（v6 设计稿补全）—— 2026-12-03
+   设计稿：.oil-ui/practice-ui-2026-12-02/v6.html 的 .summary / .skel
+   ============================================================ */
+
+.pqs-summary {
+  padding-top: 8px;
+}
+
+.pqs-summary h3 {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--ink);
+  margin: 0 0 6px;
+  letter-spacing: 0.01em;
+}
+
+.pqs-summary-note {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  margin: 0 0 26px;
+}
+
+.pqs-sum-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.pqs-sum-row:last-child {
+  border-bottom: 0;
+}
+
+.pqs-sum-no {
+  flex: 0 0 auto;
+  width: 22px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.pqs-sum-q {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-md);
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+.pqs-sum-mk {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.pqs-sum-mk[data-mk="ok"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pqs-sum-mk[data-mk="no"] {
+  background: var(--red-ink);
+  color: #fff;
+}
+
+.pqs-sum-mk[data-mk="pend"] {
+  background: transparent;
+  border: 1px dashed var(--line-strong);
+  color: var(--text-3);
+}
+
+/* ---------- 生成中的骨架 ---------- */
+.pqs-skel {
+  background: var(--fill-2);
+  border-radius: 4px;
+  display: block;
+}
+
+.pqs-skel--kind {
+  width: 52px;
+  height: 11px;
+  margin-bottom: 18px;
+}
+
+.pqs-skel--line {
+  height: 14px;
+  margin-bottom: 12px;
+}
+
+.pqs-skel--w92 {
+  width: 92%;
+}
+
+.pqs-skel--w70 {
+  width: 70%;
+}
+
+.pqs-skel--slot {
+  height: 66px;
+  margin-top: 26px;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  border: 1px dashed var(--line-strong);
+}
+
+/* ---------- 空态 ---------- */
+.pqs-empty {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  line-height: 1.95;
+  color: var(--ink);
+  margin: 0;
+}

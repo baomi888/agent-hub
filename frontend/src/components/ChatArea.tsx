@@ -2078,6 +2078,23 @@ export default function ChatArea({
                 理由：想说话的那一刻人正在输入框这儿（刚被答错、刚发现按钮不好用），
                 顶栏右上的小图标太不显眼，内测第一批人的意见最容易在这里丢掉。
                 内容和设置页共用 FeedbackCard，只是装在弹窗里。 */}
+            {/* ★ 2026-12-02 新增「快速练习」：点一下按当前对话上下文 / 绑定的资料库出题，
+                不用手打「考考我」。
+                手机档撤掉「工具集」让出这个位置（见 chat.css 的 ≤899 一档）——
+                工具集是外链跳走，快速练习是留在对话里的事，后者更该占这个位。 */}
+            {onGeneratePractice && (
+              <button
+                type="button"
+                onClick={onGeneratePractice}
+                disabled={sending}
+                title="按当前对话出一组练习题"
+                aria-label="快速练习：按当前对话出一组练习题"
+                className="fb-mode-cta"
+              >
+                <span className="fb-mode-dot" aria-hidden="true" />
+                <span className="fb-mode-text">快速练习</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setFbOpen(true)}

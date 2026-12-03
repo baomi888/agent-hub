@@ -90,9 +90,17 @@ def test_wrong_contract_assessment_retries_and_disabling_json_mode_is_explicit()
 
 
 def test_adapter_rejects_other_model_and_cancellation_is_not_retried():
+    """★ 2026-12-02 改：模型名默认**允许覆盖**，只有显式 strict_model 才拒。
+
+    原来无条件拒，导致线上 .env 是 deepseek-chat 时整条练习链路起不来；
+    实测 deepseek-chat 生成与评阅都正常，模型名不该是硬约束。
+    这里两个方向都断言：不钉死时放行并记住实际模型名，钉死时才抛。
+    """
     module = adapter_module()
+    adapter = module.DeepSeekPracticeAdapter(Client([]), configured_model="different")
+    assert adapter.model_name == "different"
     with pytest.raises(ValueError, match="deepseekv4.1flash-1017"):
-        module.DeepSeekPracticeAdapter(Client([]), configured_model="different")
+        module.DeepSeekPracticeAdapter(Client([]), configured_model="different", strict_model=True)
     client = Client([asyncio.CancelledError()])
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(module.DeepSeekPracticeAdapter(client).generate("考我", "source"))
