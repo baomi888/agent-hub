@@ -1667,6 +1667,13 @@ async def _chat_stream_impl(
     #   判定放在这里而不是循环里：question 在这一层已经是最终文本
     #   （含上下文改写之前），用户原话说什么就算什么，避免改写把"画个导图"洗掉。
     want_map = bool(req.mindmap) or mindmap_mod.wants_mindmap(req.question or "")
+    # ★ 2026-12-03：导图必须给更大的输出预算。
+    #   实测事故：max_tokens=2048 时，一份 40 节点的导图 JSON 被切在
+    #   '{"text": "...", "children":' 中间 —— 后果是
+    #     ① 解析不出树 → 刷新后导图消失（库里正文是半截 JSON）
+    #     ② 输出没结束 → 前端永远等不到 done，只能手动中断
+    #   导图是"结构化长输出"，比普通问答长 3~5 倍，单独给 8192。
+    _out_tokens = 8192 if want_map else 2048
     # 前端可以塞任意 kb_id（kb_id_override），这里必须认一次主。
     # 不是自己的库按"没绑"处理：题照答，但不带别人的资料。
     # 例外：全站公开库允许挂载——认主放行的是「只读检索」，
@@ -2201,7 +2208,7 @@ async def _chat_stream_impl(
                             before_id=user_msg_id,
                         )
                         async for frame in _stream_llm(
-                            get_llm(max_tokens=2048),
+                            get_llm(max_tokens=_out_tokens),
                             fb_messages,
                             request,
                             acc,
@@ -2574,7 +2581,7 @@ async def _chat_stream_impl(
             acc = _Acc()
             try:
                 async for frame in _stream_llm(
-                    get_llm(max_tokens=2048),
+                    get_llm(max_tokens=_out_tokens),
                     messages,
                     request,
                     acc,
@@ -2605,7 +2612,7 @@ async def _chat_stream_impl(
             acc = _Acc()
             try:
                 async for frame in _stream_llm(
-                    get_llm(max_tokens=2048),
+                    get_llm(max_tokens=_out_tokens),
                     messages,
                     request,
                     acc,
