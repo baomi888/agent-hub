@@ -69,6 +69,8 @@ export default function KnowledgePage() {
   const [loading, setLoading] = useState(true);
   /** 建库进度；null = 没在建。用户反馈"灰屏等多久不知道"，改成常驻小卡。 */
   const [build, setBuild] = useState<{ percent: number; stage: string; elapsed: number } | null>(null);
+  /** 取消建库等待用的中断信号（只停前端轮询，后端任务照跑） */
+  const buildAbort = useRef<AbortController | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   /**
    * 手机上现在是"哪一屏"（2026-11-16 P1：资料库改 push）。
@@ -241,15 +243,25 @@ export default function KnowledgePage() {
       // P2 异步上传：提交即返回，建库在 worker 后台做；这里轮询到终态。
       // 失败原因由 job.error 带回，用户能看到具体原因而不是泛化文案。
       const submitted = await api.startUpload(active.kb_id, arr, size, overlap);
-      const result = await api.pollUploadJob(submitted.job_id, ({ percent, stage, elapsed }) => {
-        setBuild({ percent, stage, elapsed });
-      });
+      const ac = new AbortController();
+      buildAbort.current = ac;
+      const result = await api.pollUploadJob(
+        submitted.job_id,
+        ({ percent, stage, elapsed }) => setBuild({ percent, stage, elapsed }),
+        ac.signal,
+      );
       if (result.error) throw new Error(result.error);
       await refresh(active.kb_id);
       showToast("success", `收进 ${fmtNum(result.chunks)} 段`);
     } catch (e) {
-      showToast("error", errMsg(e, "上传失败，请稍后重试"));
+      // 用户点了取消：不是错误，告诉他后台还在跑就够了
+      if (e instanceof DOMException && e.name === "AbortError") {
+        showToast("info", "已收起进度。资料还在后台收，稍后到列表里看结果");
+      } else {
+        showToast("error", errMsg(e, "上传失败，请稍后重试"));
+      }
     } finally {
+      buildAbort.current = null;
       setBusy(null);
       setBuild(null);
       if (fileInput.current) fileInput.current.value = "";
@@ -466,7 +478,12 @@ export default function KnowledgePage() {
       {/* 建库进度：常驻右下角小卡。不做全屏遮罩 —— 建库是后台任务，
           用户可以一边等一边翻页，满屏灰反而更像卡死。 */}
       {build && (
-        <BuildProgress percent={build.percent} stage={build.stage} elapsed={build.elapsed} />
+        <BuildProgress
+          percent={build.percent}
+          stage={build.stage}
+          elapsed={build.elapsed}
+          onCancel={() => buildAbort.current?.abort()}
+        />
       )}
 
       {loading ? (

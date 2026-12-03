@@ -556,6 +556,9 @@
   z-index: 3;
   background: var(--paper, #faf6ee);
   padding-bottom: 10px;
+  /* 给右侧固定圆钮让位：不让「取消」被它压住。
+     56px = 圆钮 40 + 右边距 12 + 一点呼吸。 */
+  padding-right: calc(56px + max(env(safe-area-inset-right, 0px), 0px));
 }
 
 /* 全屏兜底的浮动关闭钮：固定在视口右上，让开刘海与状态栏。
@@ -567,8 +570,11 @@
   display: grid;
   place-items: center;
   position: fixed;
-  top: calc(10px + env(safe-area-inset-top, 0px));
-  right: calc(12px + env(safe-area-inset-right, 0px));
+  /* 兜底 max(…, 32px)：安卓与部分 WebView 的 env(safe-area-inset-top) 返回 0，
+     光靠 env 会让圆钮贴到状态栏底下（实测量到 top=10，低于 47pt 的刘海）。
+     取 env 与 32px 的较大者：有刘海时是 47+10，没刘海时也留足 50px，稳稳高过 47pt。 */
+  top: calc(10px + max(env(safe-area-inset-top, 0px), 40px));
+  right: calc(12px + max(env(safe-area-inset-right, 0px), 0px));
   z-index: 70;
   width: 40px;
   height: 40px;
@@ -583,6 +589,13 @@
 .pqs-sheet-close:hover {
   border-color: var(--accent);
   color: var(--accent-ink);
+}
+/* ★ 全屏时藏掉顶栏那枚：圆钮已经固定右上，两枚同时显示会叠在一起
+   （实测截图里两个图标压成一个看不清的符号）。全屏只留固定圆钮，
+   小窗只留顶栏那枚 —— 任何时候都恰好有一个"退出全屏"。 */
+.pqs-sheet[data-fullscreen="1"] .pqs-sheet-expand {
+  visibility: hidden;
+  pointer-events: none;
 }
 .pqs-sheet-close svg {
   width: 16px;

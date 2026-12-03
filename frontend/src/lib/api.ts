@@ -738,12 +738,23 @@ export const api = {
   pollUploadJob: (
     jobId: string,
     onProgress?: (p: { elapsed: number; percent: number; stage: string; chunks?: number }) => void,
+    /** 取消信号：abort 后停止轮询并 reject AbortError 语义的错。
+     *  注意后端 job 不会被终止 —— 这里只让前端不再等它。 */
+    signal?: AbortSignal,
   ): Promise<{ chunks: number; error: string | null }> =>
     new Promise((resolve, reject) => {
       const started = Date.now();
       const INTERVAL = 1500;
       const MAX_WAIT = 10 * 60 * 1000;
+      if (signal?.aborted) {
+        reject(new DOMException("已取消", "AbortError"));
+        return;
+      }
       const tick = async () => {
+        if (signal?.aborted) {
+          reject(new DOMException("已取消", "AbortError"));
+          return;
+        }
         try {
           const job = await request<UploadJob>(`/api/kb/upload-jobs/${encodeURIComponent(jobId)}`);
           if (onProgress) {
