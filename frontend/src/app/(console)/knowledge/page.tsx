@@ -18,6 +18,8 @@ import SedimentModal from "@/components/chat/SedimentModal";
 import PlazaPane from "@/components/library/PlazaPane";
 import { SkeletonLines, ToastHost } from "@/components/console/ui";
 import { api } from "@/lib/api";
+import { trackUploads, type FileUploadProgress } from "@/lib/uploadProgress";
+import UploadProgressList from "@/components/library/UploadProgressList";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useToast } from "@/lib/hooks/useToast";
 import { fmtNum, fmtWhen } from "@/lib/time";
@@ -94,6 +96,7 @@ export default function KnowledgePage() {
   /** 公开期间别人能做什么：仅观看 / 可下载（2026-11-13） */
   const [pubAccess, setPubAccess] = useState<AccessMode>("preview");
   const [dragging, setDragging] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<FileUploadProgress[]>([]);
   /** 每个库上次用的切法（kb_id → 参数）。后端不记这件事，存在本地，
       和首页资料库面板共用同一份 baomi.kbChunk.v1 —— 两个入口改的是同一件事，
       不能各存一套。 */
@@ -208,7 +211,7 @@ export default function KnowledgePage() {
   };
 
   const upload = async (files: FileList | File[] | null) => {
-    if (!active || !files) return;
+    if (!active || !files || busy) return;
     const arr = Array.from(files);
     if (arr.length === 0) return;
     // 选完当场挡掉格式/单文件大小/总量超限，别等传完 + 建完库才被后端拒绝。
@@ -221,12 +224,12 @@ export default function KnowledgePage() {
     }
     setBusy("upload");
     try {
-      // P2 异步上传：提交即返回，建库在 worker 后台做；这里轮询到终态。
-      // 失败原因由 job.error 带回，用户能看到具体原因而不是泛化文案。
-      const submitted = await api.startUpload(active.kb_id, arr, size, overlap);
-      const result = await api.pollUploadJob(submitted.job_id);
-      if (result.error) throw new Error(result.error);
+      const result = await trackUploads(api, active.kb_id, arr, size, overlap, setUploadProgress);
       await refresh(active.kb_id);
+      if (result.failed || result.pending) {
+        showToast("info", `${result.succeeded} 个文件已入库${result.failed ? `，${result.failed} 个失败` : ""}${result.pending ? `，${result.pending} 个状态待确认，请稍后查看` : ""}`);
+        return;
+      }
       showToast("success", `收进 ${fmtNum(result.chunks)} 段`);
     } catch (e) {
       showToast("error", errMsg(e, "上传失败，请稍后重试"));
@@ -775,8 +778,8 @@ export default function KnowledgePage() {
                     {busy === "upload" ? "正在上传并整理…" : "上传文件，或把文件拖到这里"}
                     <small>
                       {busy === "upload"
-                        ? "正在解析文档、生成向量，这一步较慢，请勿重复点击或关闭页面"
-                        : `支持 ${exts.join(" / ")}；Word、PPT 和图片里的字读不出来 —— 先把它们另存为 PDF 再放进来。`}
+                        ? "下方可查看每个文件的处理进度"
+                        : `支持 ${exts.join(" / ")}`}
                     </small>
                   </span>
                   <input
@@ -789,6 +792,7 @@ export default function KnowledgePage() {
                   />
                 </label>
 
+                <UploadProgressList files={uploadProgress.filter(file => file.kbId === active.kb_id)} />
                 {/* 网址入库：走的是同一个库的 import-url，不影响本地上传 */}
                 <div style={{ marginTop: 10 }}>
                   {urlOpen ? (

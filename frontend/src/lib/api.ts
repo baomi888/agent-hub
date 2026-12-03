@@ -45,6 +45,7 @@ import type {
   TaskSummary,
 } from "./types";
 import { detailToMessage } from "./errors";
+import { uploadRequest } from "./uploadTransport";
 import type { MeOut, UserOut, Template, ApplyTemplateResult, UsageSummary } from "./types";
 import type { ProfileSnapshot, TagTaxonomy, TemplateRecommend } from "./types";
 import type { TodaySnapshot } from "./types";
@@ -123,7 +124,7 @@ function notifyAuthorized() {
  * 而这个仓库里 detail 的措辞是改过的（见 tryRequest 里那段注释）。
  * 全站统一附上 status，读取方用 `(e as ApiStatusError).status`。
  */
-export type ApiStatusError = Error & { status?: number };
+export type ApiStatusError = Error & { status?: number; retryAfter?: number };
 
 /** GET /api/kb/upload-jobs/{job_id} 的异步上传任务状态。 */
 export interface UploadJob {
@@ -133,6 +134,10 @@ export interface UploadJob {
   chunks: number;
   error: string | null;
   attempts: number;
+  stage?: "queued" | "waiting_lock" | "parsing" | "indexing" | "registering" | "done" | "error" | "retrying";
+  stage_timings_ms?: Record<string, number>;
+  next_attempt_at?: number | null;
+  topics_status?: string;
 }
 
 function httpErr(res: Response, message: string): ApiStatusError {
@@ -167,7 +172,7 @@ async function httpError(res: Response): Promise<ApiStatusError> {
   }
   if (res.status === 429) {
     const wait = retryAfter && retryAfter > 0 ? `（约 ${Math.ceil(retryAfter)} 秒后可重试）` : "";
-    return httpErr(res, `${detail}${wait}`);
+    return Object.assign(httpErr(res, `${detail}${wait}`), { retryAfter });
   }
   return httpErr(res, detail);
 }
@@ -692,32 +697,11 @@ export const api = {
       .finally(() => clearTimeout(timer));
   },
   // ---------- 异步上传（P2）：提交即返回 job_id，建库在 worker 后台做 ----------
-  startUpload: (kbId: string, files: FileList | File[], chunkSize = 500, chunkOverlap = 50) => {
-    const fd = new FormData();
-    Array.from(files).forEach((f) => fd.append("files", f));
-    // 提交很快（只落盘 + 写队列），但保留 180s 超时兜住"卡在落盘"的极端情况；
-    // 错误中文化与 uploadFiles 一致（走 httpError + 网络错误转换）。
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 180_000);
-    return fetch(
-      `/api/kb/${kbId}/upload-async?chunk_size=${chunkSize}&chunk_overlap=${chunkOverlap}`,
-      { method: "POST", body: fd, credentials: "include", signal: controller.signal }
-    )
-      .then(async (res) => {
-        if (!res.ok) throw await httpError(res);
-        return res.json() as Promise<{ job_id: string; run_id: string; kb_id: string; status: string }>;
-      })
-      .catch((e) => {
-        if ((e as Error)?.name === "AbortError") {
-          throw new Error("上传超时，请检查网络后重试");
-        }
-        if (e instanceof TypeError) {
-          throw new Error("网络连接失败，请检查网络后重试");
-        }
-        throw e;
-      })
-      .finally(() => clearTimeout(timer));
-  },
+  startUpload: (kbId: string, files: FileList | File[], chunkSize = 500, chunkOverlap = 50, onProgress?: (percent: number | null) => void) =>
+    uploadRequest<{ job_id: string; run_id: string; kb_id: string; status: string }>(
+      `/api/kb/${encodeURIComponent(kbId)}/upload-async?chunk_size=${chunkSize}&chunk_overlap=${chunkOverlap}`,
+      files, onProgress, httpError,
+    ),
   /** 轮询异步上传任务状态；走 request 自动获得 401 广播 + detail 中文化。 */
   uploadJob: (jobId: string) =>
     request<UploadJob>(`/api/kb/upload-jobs/${encodeURIComponent(jobId)}`),
@@ -725,7 +709,7 @@ export const api = {
    * 轮询异步上传任务到终态。worker 每分钟 tick，间隔 1.5s 足够跟得上又不刷屏。
    * 10 分钟总上限兜住"worker 挂了导致永远 processing"——到点抛可读错误。
    */
-  pollUploadJob: (jobId: string): Promise<{ chunks: number; error: string | null }> =>
+  pollUploadJob: (jobId: string, onProgress?: (job: UploadJob) => void): Promise<{ chunks: number; error: string | null }> =>
     new Promise((resolve, reject) => {
       const started = Date.now();
       const INTERVAL = 1500;
@@ -733,6 +717,7 @@ export const api = {
       const tick = async () => {
         try {
           const job = await request<UploadJob>(`/api/kb/upload-jobs/${encodeURIComponent(jobId)}`);
+          onProgress?.(job);
           if (job.status === "done") {
             resolve({ chunks: job.chunks, error: null });
             return;
@@ -746,12 +731,12 @@ export const api = {
           return;
         }
         if (Date.now() - started >= MAX_WAIT) {
-          reject(new Error("建库耗时过长，请稍后到资料库页查看结果或重试"));
+          reject(new Error("后台仍可能继续处理，请稍后到资料库页查看结果"));
           return;
         }
         setTimeout(tick, INTERVAL);
       };
-      setTimeout(tick, INTERVAL);
+      void tick();
     }),
   // ---------- 知识库文件级管理 ----------
   listKbFiles: (kbId: string) =>
