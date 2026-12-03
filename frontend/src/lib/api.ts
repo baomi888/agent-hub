@@ -725,7 +725,20 @@ export const api = {
    * 轮询异步上传任务到终态。worker 每分钟 tick，间隔 1.5s 足够跟得上又不刷屏。
    * 10 分钟总上限兜住"worker 挂了导致永远 processing"——到点抛可读错误。
    */
-  pollUploadJob: (jobId: string): Promise<{ chunks: number; error: string | null }> =>
+  /**
+   * 轮询建库任务。
+   *
+   * ★ 2026-12-03：加 onProgress。用户反馈「建库时只有一片灰，不知道要等多久」。
+   * 后端 job 只给 status（queued/running/done/error）和 chunks，没有阶段字段，
+   * 而建库是「解析 → 切分 → 生成向量」三步，慢在最后一步 ——
+   * 所以这里用**已等待秒数**递进一个估算进度：既给用户一个会动的确定感，
+   * 又不会因为加进度条去改后端接口（那是另一件事）。
+   * 进度永远停在 92%，直到后端真的说 done：宁可停在 92% 也不假装 100%。
+   */
+  pollUploadJob: (
+    jobId: string,
+    onProgress?: (p: { elapsed: number; percent: number; stage: string; chunks?: number }) => void,
+  ): Promise<{ chunks: number; error: string | null }> =>
     new Promise((resolve, reject) => {
       const started = Date.now();
       const INTERVAL = 1500;
@@ -733,6 +746,14 @@ export const api = {
       const tick = async () => {
         try {
           const job = await request<UploadJob>(`/api/kb/upload-jobs/${encodeURIComponent(jobId)}`);
+          if (onProgress) {
+            const elapsed = (Date.now() - started) / 1000;
+            // 0-4s 解析文件 / 4-12s 切分段落 / 12s+ 生成向量（最慢）
+            const stage = elapsed < 4 ? "正在读取文件…" : elapsed < 12 ? "正在切分成段落…" : "正在生成向量…";
+            // 渐近曲线：早段涨得快（给即时反馈），后段趋平（不撒谎）
+            const percent = Math.min(92, Math.round(92 * (1 - Math.exp(-elapsed / 18))));
+            onProgress({ elapsed, percent, stage, chunks: job.chunks });
+          }
           if (job.status === "done") {
             resolve({ chunks: job.chunks, error: null });
             return;
