@@ -1228,6 +1228,31 @@ def load_document(file_path: str, source_name: str | None = None):
         if source_name:
             d.metadata["source"] = source_name
 
+    # ★ 2026-12-03 文档内嵌插图（docx / pptx / pdf）
+    #
+    # 为什么接在这里、而不是散进三条分支：
+    #   前面 docx / pptx / pdf 各走各的函数，改三处容易漏也容易碰坏原有逻辑。
+    #   这里在"docs 已成形、metadata 已设好"之后统一追加一段；
+    #   describe_document_images 对无图文档返回空串 → 一个字都不加，
+    #   所以既有行为完全不变。
+    #
+    # 位置必须在下面 math_text.clean_text 之前 —— 让插图说明也过一遍公式清洗，
+    # 保持整篇文本口径一致。
+    #
+    # 上限 15 张，超限时正文里会写明"共 N 张、已提取前 15 张"，
+    # 让用户知道这是系统设定而不是读图失败（见 kb/doc_images.py）。
+    if ext in (".docx", ".pptx", ".pdf") and docs:
+        try:
+            from kb import doc_images
+
+            illust = doc_images.describe_document_images(file_path)
+        except Exception:  # noqa: BLE001 —— 抽图出任何问题都不能让上传失败
+            illust = ""
+        if illust:
+            # 挂到最后一段之后，保持阅读顺序
+            last = docs[-1]
+            last.page_content = (last.page_content or "").rstrip() + "\n\n" + illust
+
     # 公式字体修复：PDF 里的 α、Σ、≤、矩阵括号常常以私有区字符出现
     # （U+F0xx），不清掉就是"入库即乱码"。见 kb/math_text.py 的说明。
     mt_codes = _pdf_mtextra_codes(file_path) if ext == ".pdf" else None
