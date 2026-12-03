@@ -487,6 +487,21 @@ export default function Home() {
             );
             break;
           }
+          case "mindmap_partial": {
+            // ★ 2026-12-03 流式导图预览（对齐豆包那种"一块块长出来"）。
+            //   后端边吐 JSON 边尝试解析，解析出半棵树就先推过来。
+            //   这里直接挂到消息上，卡片在流式期间也能画 —— 用户不用干等。
+            //   定稿时 done 帧会带完整树覆盖它，所以这里不需要"最终态"判断。
+            if (ev.data && (ev.data as { ok?: boolean }).ok) {
+              const partial = ev.data as { ok: boolean; tree: { text: string; children?: unknown[] } };
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === asstId ? { ...m, mindmap: partial } : m,
+                ),
+              );
+            }
+            break;
+          }
           case "sources": {
             // 引用溯源：把检索到的原文片段挂到这条回答上，角标可展开
             const items = (ev.data.items ?? []) as RefSource[];

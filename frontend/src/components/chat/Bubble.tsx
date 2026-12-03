@@ -343,7 +343,8 @@ const Bubble = memo(function Bubble({
           {/* 思维导图：只在真解析出树时渲染成图。
               树可以来自 done 帧，也可以来自正文隐藏标记（刷新后靠这个）。
               解析失败不画卡片 —— 正文本身就是兜底的大纲，不要多一块空壳。 */}
-          {!m.streaming && mapTree ? (
+          {/* 流式期间就渲染：后端边吐边解析出半棵树就推过来，让用户看到"在长"。 */}
+          {mapTree ? (
             <>
               <MindMapView
                 tree={mapTree}
@@ -353,7 +354,7 @@ const Bubble = memo(function Bubble({
               {/* C2：用户明确要求"出导图前问一句要什么格式"。
                   做成可点卡片而不是让模型用文字反问 —— 点一下比打字快。
                   选完立刻按该比例重排，不等后端。 */}
-              {!chosenAspect ? (
+              {!m.streaming && !chosenAspect ? (
                 <MapAspectAsk onPick={setChosenAspect} />
               ) : null}
             </>

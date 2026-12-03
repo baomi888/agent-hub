@@ -1060,6 +1060,45 @@ class _StreamDraft:
         # ★ 2026-12-03 导图树：非空时在正文末尾追加隐藏标记一起落库。
         #   不新增表列（零迁移），刷新后前端从 content 里剥出来重画。
         self.mindmap_tree: dict | None = None
+        # 流式预览用：上次尝试解析时的正文长度（见 poll_partial_map）
+        self._map_polled = 0
+
+    def poll_partial_map(self) -> dict | None:
+        """流式过程中尝试解析出"半棵树"，用于边生成边预览（2026-12-03）。
+
+        用户反馈："出图过程中有很长时间看不到东西，豆包是会一块块长出来的"。
+        根因是导图只在 done 帧才发，中间只有转圈。
+
+        做法：每积累若干字符就尝试解析一次；解析不出来就返回 None（不报错）。
+        为了不拖慢流式，做三重收敛：
+          · 只在文本明显变长时才重试（_map_polled 记上次长度）
+          · 只在确实出现过 ```json 时才试（避免普通回答白跑正则）
+          · 解析失败一律吞掉 —— 半截 JSON 本来就解析不了，属正常现象
+        """
+        if not self.text or "```" not in self.text:
+            return None
+        # 至少多攒 60 字才重试一次，避免每个 token 都跑一遍解析。
+        # ★ 第一次必须无条件跑：短回答（不到 120 字）否则永远拿不到预览。
+        #   第一版没留这个口子，测试里 78 字的完整 JSON 直接返回 None。
+        _polled = getattr(self, "_map_polled", 0)
+        if _polled and len(self.text) - _polled < 60:
+            return None
+        self._map_polled = len(self.text)
+        try:
+            node = mindmap_mod.parse_model_output(self.text)
+        except Exception:  # noqa: BLE001 预览失败绝不能影响正文
+            return None
+        if node is None:
+            return None
+        # MapNode 是 __slots__ 的轻量类，既没有 model_dump 也不能直接 dict()
+        # —— 它有现成的 to_dict()。第一版漏了这层转换，SSE 序列化会炸。
+        try:
+            tree = node.to_dict() if hasattr(node, "to_dict") else None
+        except Exception:  # noqa: BLE001 转不出来就当没有预览，正文照常
+            return None
+        if not tree:
+            return None
+        return {"ok": True, "tree": tree}
 
     def wants_flush(self) -> bool:
         """是否该写一次库了。纯内存判断，可以逐 token 调用。"""
@@ -1407,6 +1446,10 @@ async def _stream_llm(
                 for part in (guard.feed(delta) if guard is not None else [delta]):
                     acc.text += part
                     yield _sse("token", {"text": part})
+                    # 导图流式预览：解析出半棵树就先推给前端画出来
+                    _mp = draft.poll_partial_map() if want_map else None
+                    if _mp:
+                        yield _sse("mindmap_partial", _mp)
                     # 边流边存：断连时这几百字就是"有没有留下东西"的差别
                     # （见 _StreamDraft 的说明）。判断是纯内存比较，逐 token 调无成本。
                     if draft is not None:
@@ -1422,6 +1465,10 @@ async def _stream_llm(
                     )
                     acc.text, tail = _leak_blocked_reply(acc.text)
                     yield _sse("token", {"text": tail})
+                    # 导图流式预览：解析出半棵树就先推给前端画出来
+                    _mp = draft.poll_partial_map() if want_map else None
+                    if _mp:
+                        yield _sse("mindmap_partial", _mp)
                     return
         if guard is not None:
             # 流正常结束：把未下发的安全尾巴吐出去（过滤器只压着 48 字）
@@ -1429,6 +1476,10 @@ async def _stream_llm(
             for part in guard.flush():
                 acc.text += part
                 yield _sse("token", {"text": part})
+                # 导图流式预览：解析出半棵树就先推给前端画出来
+                _mp = draft.poll_partial_map() if want_map else None
+                if _mp:
+                    yield _sse("mindmap_partial", _mp)
         # 正常结束才判截断：走到这里说明上游把流跑完了（不是断连、不是异常）。
         # 截断帧放在 token 之后、done 之前——前端读到时正文已经渲染完，
         # 提示条出现在最后，符合"先给内容再给限制"的顺序。
@@ -2353,6 +2404,10 @@ async def _chat_stream_impl(
                                     ):
                                         full_text += part
                                         yield _sse("token", {"text": part})
+                                        # 导图流式预览：解析出半棵树就先推给前端画出来
+                                        _mp = draft.poll_partial_map() if want_map else None
+                                        if _mp:
+                                            yield _sse("mindmap_partial", _mp)
                                         # agent 不走 _stream_llm，落库钩子得在这里也接一次
                                         # （2026-11-19 两设备同会话修复：边流边存）
                                         draft.text = full_text
@@ -2369,6 +2424,10 @@ async def _chat_stream_impl(
                                         )
                                         full_text, tail = _leak_blocked_reply(full_text)
                                         yield _sse("token", {"text": tail})
+                                        # 导图流式预览：解析出半棵树就先推给前端画出来
+                                        _mp = draft.poll_partial_map() if want_map else None
+                                        if _mp:
+                                            yield _sse("mindmap_partial", _mp)
                                         break
 
                         # -- updates 模式：payload={node: {"messages": [...]}}，工具调用/返回 --
@@ -2403,6 +2462,10 @@ async def _chat_stream_impl(
                     for part in agent_guard.flush():
                         full_text += part
                         yield _sse("token", {"text": part})
+                        # 导图流式预览：解析出半棵树就先推给前端画出来
+                        _mp = draft.poll_partial_map() if want_map else None
+                        if _mp:
+                            yield _sse("mindmap_partial", _mp)
 
                 # L4：本轮若触发了高风险工具的待确认请求，把卡片信息推给前端。
                 # 注意这里**不发 token**——token 只能由用户点击 /api/chat/approval
