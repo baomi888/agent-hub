@@ -28,7 +28,7 @@
 - [x] 运行上传、scheduler、主题相关 pytest；运行 Ruff、TypeScript、ESLint、前端构建。
 - [x] 浏览器用隔离测试数据验证多文件进度、阶段变化、部分失败和两个入口。
 - [x] 规格复核及代码复核，修复确认的问题。
-- [ ] 创建 issue、推送 codex/upload-progress 分支、创建关联 PR；报告实际优化和验证限制，不合并或部署。
+- [x] 创建 [issue #42](https://github.com/baomi888/agent-hub/issues/42)、推送 codex/upload-progress 分支、创建 [PR #43](https://github.com/baomi888/agent-hub/pull/43)；报告实际优化和验证限制，不合并或部署。
 
 ## 验证记录
 
