@@ -1523,6 +1523,29 @@ class RagPipeline:
                 embedding_function=get_embeddings(),
                 collection_name=self.collection_name,
             )
+        else:
+            # ★ 2026-12-03 用户实测踩到：删库后上传全部失败，
+            #   报 `InvalidCollectionException: Collection xxx does not exist`。
+            #
+            #   原因：这个对象可能持有**已被删掉**的集合句柄。
+            #   delete() 只把 self._vs 置 None，但别的路径（如 add_chunks 里
+            #   先前拿到的实例、或同一 KB 的另一个对象）仍握着旧句柄；
+            #   更要命的是 Chroma 的底层集合在删除后不会自动重建，
+            #   于是后续每次 add 都撞在"集合不存在"上 —— 用户看到的就是
+            #   "删了库之后 PPT/Word/PDF 全传不上"。
+            #
+            #   对策：每次取用时健康检查一次，句柄失效就重建。
+            #   检查本身很轻（一次 count()），比让用户撞错误墙划算得多。
+            try:
+                self._vs._collection.count()  # noqa: SLF001 —— 轻量探活
+            except Exception:  # noqa: BLE001
+                self._vs = None
+                self._vs = Chroma(
+                    client=chroma_client(),
+                    persist_directory=config.PERSIST_DIR,
+                    embedding_function=get_embeddings(),
+                    collection_name=self.collection_name,
+                )
         return self._vs
 
     def add_chunks(self, chunks) -> int:
