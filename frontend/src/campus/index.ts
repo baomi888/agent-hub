@@ -12,7 +12,19 @@ export { CAMPUS_KEYS, LEGACY_KEYS, CAMPUS_PREFIX } from "./storage/keys";
 export { readJson, writeJson, removeJson, readWithMigration, isCampusKey } from "./storage";
 
 export { computeGpa, scoreToGpa, parseLegacyGpa, SAMPLE_ROWS } from "./logic/gpa";
-export { shuffle, drawWinners, drawOutcome, parseNames } from "./logic/draw";
+export {
+  secureRng,
+  createSeededRng,
+  shuffle,
+  expandTickets,
+  poolSize,
+  drawTickets,
+  tally,
+  parseEntryInput,
+  parseNames,
+  MAX_ENTRY_COUNT,
+  MAX_ENTRIES,
+} from "./logic/draw";
 export {
   DAY_LABELS,
   MIN_PERIOD_COUNT,
@@ -178,7 +190,7 @@ export type { WakeLockLike } from "./logic/fullscreen";
 export { whoAmI, pushSessions, pushTasks, pullAll, syncAll } from "./logic/focusSync";
 export type { SyncStatus, SyncSnapshot, SyncOutcome } from "./logic/focusSync";
 
-export type { DrawOutcome } from "./logic/draw";
+export type { Rng } from "./logic/draw";
 export type { WordSession } from "./logic/words";
 export type { DayBlock, ImportResult } from "./logic/schedule";
 export type { DeadlineStatus } from "./logic/deadline";
@@ -215,4 +227,9 @@ export type {
   PeriodSummary,
   DrilldownTask,
   CategoryDrilldown,
+  DrawEntry,
+  Ticket,
+  TallyLine,
+  DrawStage,
+  DrawState,
 } from "./types";

@@ -1602,16 +1602,22 @@ textarea.input {
     left: 0;
     right: 0;
     /* 浏览器（Safari）浮动底栏会压在页面之上，且不进 env()。
-       --vv-occlusion 由 ViewportOcclusion 用 visualViewport 现算，
-       PWA 里恒为 0，所以这条在 PWA 中等于原来的 bottom: 0 */
-    bottom: var(--vv-occlusion, 0px);
+       --vv-occlusion 由 ViewportOcclusion 用 visualViewport 现算。
+       bottom 的实际取值见下方 2026-12-03 那条（含安卓补偿），此处不再重复声明。 */
     z-index: 40;
     /* 用卡片色而不是 --panel：浅色下 --panel 和页面底是同一个米色，
        整条 tab 只剩一根 1px 的线，看着像文字浮在内容上。抬一档才是"压在最上面的那一层"。 */
     background: var(--card-bg);
     border-top: 1px solid var(--line);
     box-shadow: 0 -2px 10px -6px rgba(61, 47, 26, 0.28);
-    padding: 3px 6px calc(3px + env(safe-area-inset-bottom, 0px));
+    /* ★ 2026-12-03 安卓适配：padding-bottom 里的安全区取三者的最大值。
+   · env(safe-area-inset-bottom)：iOS 真值（安卓多数机型给 0）
+   · --android-nav-h：安卓系统手势条/三键栏实测补偿（ViewportOcclusion 写入）
+   · 0px 兜底
+   用 max() 而不是相加：两者说的是同一块空间，加起来会凭空多一条空白带。
+   同时把 bottom 也抬起来，否则整条栏仍压在系统栏下面。 */
+    bottom: calc(max(var(--vv-occlusion, 0px), var(--android-nav-h, 0px)));
+    padding: 3px 6px calc(3px + max(env(safe-area-inset-bottom, 0px), var(--android-nav-h, 0px)));
   }
   .dark .tabbar {
     box-shadow: 0 -2px 10px -6px rgba(0, 0, 0, 0.6);

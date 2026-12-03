@@ -110,10 +110,18 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             tokens.css 看到这个标记就把 --app-safe-top 兜到 24px。
 
             为什么写在内联脚本里而不是 useEffect：补丁晚一帧，用户会看到
-            页面先往上顶一次再落下来 —— 装到主屏的启动画面之后那一下最刺眼。 */}
+            页面先往上顶一次再落下来 —— 装到主屏的启动画面之后那一下最刺眼。
+
+            ★ 2026-12-03 修 iPhone PWA 顶部毛玻璃：
+            iPad 判据里的 `Macintosh + maxTouchPoints>1` 是给 iPadOS 13+ 的
+            桌面 UA 用的，但 iPhone 冷启动（尤其 PWA 从后台恢复）时
+            maxTouchPoints 偶尔读到 >1，于是 iPhone 也被打上 data-safe-top=ipad，
+            凭空吃到 24px 玻璃条补偿 —— 顶部出现一条糊带；点一下别的页面、
+            路由重挂后属性被纠正，糊带就消失（正是用户描述的现象）。
+            现在先明确排除 iPhone/iPod，再做 Macintosh 兜底判定。 */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var s=localStorage.getItem('theme');var f=new URLSearchParams(location.search).get('theme');var d=f?f==='dark':s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark');if(window.__zhisuiApp)document.documentElement.classList.add('in-app');var p={};try{p=JSON.parse(localStorage.getItem('baomi.prefs')||'{}')}catch(e){}if(p.fontScale)document.documentElement.setAttribute('data-fs',p.fontScale);var tb=localStorage.getItem('baomi.tabbar');document.documentElement.setAttribute('data-tabbar',tb==='fixed'?'fixed':'collapsed');var ua=navigator.userAgent||'';var ip=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);if(ip){var de=document.documentElement;de.setAttribute('data-ipad','1');var st=navigator.standalone===true;try{st=st||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: minimal-ui)').matches}catch(e2){}if(st||window.__zhisuiApp)de.setAttribute('data-safe-top','ipad')}}catch(e){}})();`,
+            __html: `(function(){try{var s=localStorage.getItem('theme');var f=new URLSearchParams(location.search).get('theme');var d=f?f==='dark':s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark');if(window.__zhisuiApp)document.documentElement.classList.add('in-app');var p={};try{p=JSON.parse(localStorage.getItem('baomi.prefs')||'{}')}catch(e){}if(p.fontScale)document.documentElement.setAttribute('data-fs',p.fontScale);var tb=localStorage.getItem('baomi.tabbar');document.documentElement.setAttribute('data-tabbar',tb==='fixed'?'fixed':'collapsed');var ua=navigator.userAgent||'';var isPhone=/iPhone|iPod/.test(ua);var ip=!isPhone&&(/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1));if(ip){var de=document.documentElement;de.setAttribute('data-ipad','1');var st=navigator.standalone===true;try{st=st||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: minimal-ui)').matches}catch(e2){}if(st||window.__zhisuiApp)de.setAttribute('data-safe-top','ipad')}}catch(e){}})();`,
           }}
         />
         {/* Safari 15 及更早只认这个传统标签：缺了它，从主屏打开会退化成带地址栏的 Safari 窗口。

@@ -12,16 +12,20 @@
    ============================================================ */
 
 /*
- * ★ 这里曾经有个 .campus-scroll（height:100dvh + overflow-y:auto）。
- *   2026-11-13 第三轮删掉了：工具集并进 (console) 路由组，滚动容器由外壳的
- *   .console-scroll 提供。再留一层就是「外壳里套外壳」——
- *   100dvh 比父容器高，会出现两条滚动条，而且底部让位要写两遍（外壳一遍、
- *   这里一遍），改一处忘一处就是最后一条永远压在 tab 底下。
- *
- *   同理删掉的还有：900px 断点里的 tab 让位、`body:has(.tab-sheet)` 锁滚动、
- *   .campus-bar（返回栏）、.campus-head（页头）——
- *   前两条外壳已经做了，后两条由 PageShell 和侧栏接管。
+ * 滚动容器。
+ * 全局 base.css（工作台外壳）把 html/body 设成 height:100% + overflow:hidden，
+ * 板块路由没有外壳包裹，于是内容一超出视口就被裁掉，页面「钉死」不能滚。
+ * 这里自己开一层：高度锁视口，纵向滚动，滚动条贴在视口右边而不是 880px 栏目边上。
+ * overscroll-behavior: contain 防止滚到底后把滚动接力给外层（预览里会连带整页弹一下）。
  */
+.campus-scroll {
+  height: 100vh;
+  height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
 
 .campus-shell {
   --campus-max: 880px;
@@ -81,14 +85,10 @@
   --ev-cell-bg: rgba(61, 47, 26, 0.075);
   --ev-cell-line: rgba(61, 47, 26, 0.14);
 
-  /* 版心仍是 880（六个工具按这个宽度排的，单词卡另有 1080）。
-     外面套着 .console-scroll 与 .console-page，两层内边距已经给足，
-     这里再写 28/16/72 的话顶部会多出 28px、底部多出 72px —— 页头被顶下去一大截。
-     所以内边距归零，只负责限宽和居中。 */
   width: 100%;
   max-width: var(--campus-max);
   margin: 0 auto;
-  padding: 0;
+  padding: 28px 16px 72px;
   color: var(--ink);
 }
 
@@ -279,16 +279,30 @@
   }
 }
 
-/* ---------- 返回栏（已删除，2026-11-13 第三轮） ---------- */
+/* ---------- 页头 ---------- */
 
-/*
- * 这一段原来放着 .campus-bar / .campus-back / .campus-brand。
- * 它们存在的前提是「这一页不套外壳、宽屏没有侧栏、PWA 独立窗口没有后退键」——
- * 并进 (console) 之后这个前提彻底消失了：宽屏有侧栏、手机有底部 tab，
- * 返回入口不再需要自己造一个。DOM 与样式一并删除，不留在文件里。
- *
- * 页头（.campus-head / .campus-title / .campus-sub）同理，已交给 PageShell。
- */
+.campus-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.campus-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-title);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+
+.campus-sub {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.7;
+  color: var(--text-3);
+}
 
 /* ---------- 工具切换（横向滚动，窄屏不换行挤压） ---------- */
 
@@ -573,7 +587,7 @@
   color: var(--text-2);
   background: transparent;
   border: 1px solid var(--line);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
@@ -758,8 +772,9 @@
 
 /* 窄屏三列会挤成一团，直接堆叠 */
 @media (max-width: 560px) {
-  /* 这里原来写 padding: 20px 12px 56px。内边距已交还给 .console-page /
-     .console-scroll（它们各自在 900 断点收过一档），这一层只留内容间距。 */
+  .campus-shell {
+    padding: 20px 12px 56px;
+  }
 
   .campus-stats {
     grid-template-columns: 1fr;
@@ -776,24 +791,6 @@
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-md);
-  /*
-   * 为什么这一层需要定位基准（2026-11-13 第三轮，并进控制台外壳后才发现）：
-   *
-   * 表头有一格是 `<th><span class="sr-only">操作</span></th>`，那是 Tailwind 的
-   * sr-only —— `position: absolute` + 1px。表格没有定位祖先时，它相对**初始包含块**
-   * 定位，静态位置落在页面第 869px 处，于是 document.documentElement.scrollHeight
-   * 从 844 变成 870。
-   *
-   * html 是 `overflow: hidden`（工作台是固定视口外壳），这一截用户滚轮滚不动，
-   * 但 `window.scrollTo` 仍有 26px 余量：焦点跳到视口外的输入框时浏览器会把整页
-   * 推上去，fixed 的底部 tab 与背景瞬间错位一下。量出来的证据是
-   * 「/tools 能滚 26px，/reminders 和 /settings 都是 0」—— 不是外壳的问题。
-   *
-   * 给它一个定位基准就收干净了（实测 870 → 844）。不给 .campus-shell 加，
-   * 是因为 shell 里还有一批 absolute 元素（工具溢出菜单等）依赖更近的祖先，
-   * 动 shell 会连它们一起搬。
-   */
-  position: relative;
 }
 
 .campus-table th {
@@ -819,81 +816,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--text-2);
   text-align: center;
-}
-
-/*
- * 空表：一行状态，不加虚线框。
- *
- * 原来这里是 `<p class="campus-empty">还没有课程。点「添加课程」手动录入，
- * 或「载入示例」先看看效果。</p>` —— 虚线框 28px 上下内边距，框里那句话在念
- * 上方 20px 处两个按钮的名字。表头还在场，本身已经说明「这里会列课程」，
- * 缺的是数据不是说明。
- */
-.campus-row-empty {
-  padding: 18px 6px;
-  color: var(--text-3);
-  text-align: center;
-}
-
-/*
- * 换算表（GPA）：摘要一行、展开两列。
- *
- * 收起时高度是「一行 fs-sm」，和「加权均分」那句口径文案基本等高 ——
- * 切算法时卡片不再跳（换之前 390 宽下整行差 48px）。
- * 不用 `max-height` 硬裁：表格行数随算法变（标准 10 档 / 北大合并后 8 档）。
- */
-.campus-scale {
-  width: 100%;
-  max-width: 320px;
-  border-collapse: collapse;
-  font-size: var(--fs-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.campus-scale th,
-.campus-scale td {
-  padding: 4px 8px;
-  text-align: left;
-  border-bottom: 1px solid var(--line);
-}
-
-.campus-scale th {
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  color: var(--text-3);
-  border-bottom-color: var(--line-strong);
-}
-
-.campus-scale td {
-  color: var(--text-2);
-}
-
-/* 这一列是数字，右对齐才能一眼扫出「几档对应 4.0」 */
-.campus-scale td.is-num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.campus-scale tr:last-child td {
-  border-bottom: 0;
-}
-
-/*
- * 「加权均分」那一档的口径句。
- *
- * 它和上面收起态的 <summary> 是同一张卡里的两种状态，切换时高度必须一致，
- * 否则 select 一改，下面的成绩单就跳 5px：
- *   summary  = fs-sm(14) × lh-body(1.65) + padding 2×2 = 27.1px，margin-top 12
- *   card-note = fs-md(15) × 1.6 = 24px，margin-top 10  ← 差 5.1px
- * 这里把四个量（字号 / 行高 / padding / margin）全对齐到 summary 那一侧。
- * 不写死 px：字号与行高仍走令牌，令牌一调两边一起走。
- */
-.campus-scale-note {
-  margin: 12px 0 0;
-  padding: 2px 0;
-  font-size: var(--fs-sm);
-  line-height: var(--lh-body);
-  color: var(--text-2);
 }
 
 /* ---------- 空态 ---------- */
@@ -970,18 +892,7 @@
 }
 
 .campus-details summary {
-  padding: 2px 0;
   cursor: pointer;
-}
-
-/* 可点的东西要有可点的反馈：导入教程那处 summary 原来只有 cursor:pointer，
-   触屏上等于零提示 */
-.campus-details summary:hover {
-  color: var(--accent-ink);
-}
-
-.campus-details[open] summary {
-  margin-bottom: 6px;
 }
 
 .campus-prompt {
@@ -1213,11 +1124,7 @@
  * 弹窗开着时，背景那层滚动容器不再吃滚轮。
  * 现在只剩「本轮完成」提醒用得到 —— 最近记录 / 专注统计已改成页面内展开，不再锁滚动。
  */
-/* 锁滚动的目标跟着搬家（2026-11-13 第三轮）：
-   原来是 .campus-scroll（这一页自己的滚动容器），并进 (console) 之后那个容器没了，
-   滚动发生在外壳的 .console-scroll 上。类名 body.campus-modal-open 保持不变 ——
-   scrollLock.ts 只负责打这个类，改目标只该动 CSS 这一处。 */
-body.campus-modal-open .console-scroll {
+body.campus-modal-open .campus-scroll {
   overflow: hidden;
 }
 
@@ -1307,13 +1214,13 @@ body.campus-modal-open .console-scroll {
   margin-bottom: 16px;
   overflow: hidden;
   background: var(--fill-3);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 .campus-pomo-fill {
   height: 100%;
   background: var(--accent);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   transition: width 0.25s linear;
 }
 
@@ -1438,7 +1345,7 @@ body.campus-modal-open .console-scroll {
   white-space: nowrap;
   background: var(--fill-3);
   border: 1px solid var(--line);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -1492,7 +1399,7 @@ body.campus-modal-open .console-scroll {
 .campus-pomo-sound-sum::before {
   content: "▸";
   flex: 0 0 auto;
-  font-size: var(--fs-badge);
+  font-size: 10px;
   color: var(--text-3);
   transition: transform 0.15s ease;
 }
@@ -1630,7 +1537,7 @@ body.campus-modal-open .console-scroll {
   color: var(--accent-ink);
   background: var(--accent-soft);
   border: 1px solid var(--accent-line);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 .campus-pomo-done-title {
@@ -1782,7 +1689,7 @@ body.campus-modal-open .console-scroll {
   font-size: var(--fs-xs);
   color: var(--text-2);
   background: var(--fill-3);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 .campus-task-act {
@@ -1901,7 +1808,7 @@ body.campus-modal-open .console-scroll {
   font-size: var(--fs-xs);
   color: var(--text-2);
   background: var(--fill-2);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 .campus-pomo-log-dur {
@@ -1970,20 +1877,6 @@ body.campus-modal-open .console-scroll {
   font-size: var(--fs-xs);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
-}
-
-/*
- * 行内动作按钮补到 44px 热区。
- *
- * 不给全局 `.campus-btn` 加：那是六个工具共用的，44px 会把 GPA 表和课表的
- * 每一行都撑高，是拿一页的可用性换另一页的。倒计时这一页不同 ——
- * 它是手机上「我交了」的唯一入口，28px 高在真机上要瞄两次才点得中。
- * 视觉上仍是原尺寸，多出来的 16px 靠 padding 摊到上下，看不出变化。
- */
-.campus-dl-item .campus-btn {
-  min-height: 44px;
-  padding-top: 0;
-  padding-bottom: 0;
 }
 
 .campus-dl-days {
@@ -2125,7 +2018,7 @@ body.campus-modal-open .console-scroll {
   white-space: nowrap;
   background: transparent;
   border: 1px dashed var(--line-strong);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   cursor: pointer;
 }
 
@@ -2476,13 +2369,6 @@ body.campus-modal-open .console-scroll {
  * 10px 单字，混在「周一 8」后面还挤得下；B4 把每列压到 45px 时也不会溢出 ——
  * 只放一个字是有意的，写成「放假」「调休」在窄列里会换行。
  *
- * ★ 这里是全站唯一**故意不进 --fs-badge 11px 底线**的一组（还有同文件里
- *   compact 周视图的几个：.campus-week.is-compact 的 mark/date/room/teacher、
- *   .campus-daycell-dow/-mark、窄屏的 .campus-week-slot-time）。
- *   原因不是"忘了改"：它们的容器宽度是算出来的 41–45px 栅格，11px 的「休」
- *   加上内边距会把「周一 8」顶出格子，而周视图一溢出就是整列错位。
- *   改这一组之前先量 B4 窄列，别照抄"全站 ≥11px"这句话。
- *
  * 颜色之外还有字（A06）：色弱用户分不出灰和橙，但「休」和「班」两个字认得出来。
  */
 .campus-week-mark {
@@ -2491,7 +2377,7 @@ body.campus-modal-open .console-scroll {
   font-size: 10px;
   font-weight: 600;
   line-height: 14px;
-  border-radius: var(--r-ctl);
+  border-radius: 4px;
 }
 
 .campus-week-mark.is-off {
@@ -2788,7 +2674,7 @@ body.campus-modal-open .console-scroll {
   white-space: nowrap;
   background: var(--fill-3);
   border: 1px solid var(--line);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   cursor: pointer;
 }
 
@@ -2990,7 +2876,7 @@ body.campus-modal-open .console-scroll {
   /* 圆角跟参考图：8 → 12px，块内边距收窄换出每行多半个字 */
   .campus-week-block {
     padding: 4px 3px;
-    border-radius: var(--r-card);
+    border-radius: 12px;
   }
 
   /*
@@ -3052,9 +2938,19 @@ body.campus-modal-open .console-scroll {
     margin-top: auto;
   }
 
-  /* 页头与返回栏的收缩规则已随 .campus-head / .campus-bar 一并删除：
-     页头现在是 PageShell 的 .pg-head，手机上的压缩由 console.css 的
-     .pg-head / .pg-head--compact 统一管，不在这里另写一份。 */
+  /* 页头瘦身：说明段整段收掉，标题降一档 —— 手机上没人来这一页读介绍 */
+  .campus-head {
+    gap: 0;
+    margin-bottom: 12px;
+  }
+
+  .campus-shell {
+    padding-top: 12px;
+  }
+
+  .campus-sub {
+    display: none;
+  }
 
   /*
    * 工具标签在窄屏是横向滑动（见上面 720px 那条注释），这里只把密度压下来：
@@ -3198,7 +3094,7 @@ body.campus-modal-open .console-scroll {
   color: var(--accent-ink);
   vertical-align: middle;
   background: var(--accent-soft);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 .campus-fullscreen-body {
@@ -3261,12 +3157,12 @@ body.campus-modal-open .console-scroll {
   color: var(--text-2);
   background: var(--fill-3);
   border: 1px solid var(--line);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   cursor: pointer;
 }
 
 .campus-chip small {
-  font-size: var(--fs-badge);
+  font-size: 10px;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
@@ -3288,13 +3184,13 @@ body.campus-modal-open .console-scroll {
   margin-bottom: 14px;
   overflow: hidden;
   background: var(--fill-3);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 .campus-words-fill {
   height: 100%;
   background: var(--accent);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   transition: width 0.2s ease;
 }
 
@@ -3363,7 +3259,7 @@ body.campus-modal-open .console-scroll {
 }
 
 .campus-flip-eg-tag {
-  font-size: var(--fs-badge);
+  font-size: 10px;
   color: var(--text-3);
   letter-spacing: 0.08em;
 }
@@ -3415,7 +3311,7 @@ body.campus-modal-open .console-scroll {
  * 1440 的屏幕上左右各空掉 280 —— 一整页内容被捏在中间，看起来像没做完。
  *
  * 这里用 :has() 按「内容是谁」挑容器，而不是给 .campus-shell 加类：
- * 路由薄壳（app/(console)/tools/page.tsx）不用动，其他五个工具照旧 880。
+ * 路由薄壳（app/(campus)/tools/page.tsx）不用动，其他五个工具照旧 880。
  * 不支持 :has() 的浏览器退化成 880，也就是现状，不会崩。
  */
 .campus-shell:has(#campus-panel-words) {
@@ -3449,7 +3345,7 @@ body.campus-modal-open .console-scroll {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
   background: var(--fill-3);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 /* 级别 chip：选中态原来是「浅金底 + 金字」，跟旁边没选中的灰字只差一点明度。
@@ -3610,7 +3506,7 @@ body.campus-modal-open .console-scroll {
   width: 6px;
   height: 6px;
   background: var(--line-strong);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   transition: width 0.2s ease;
 }
 
@@ -3659,7 +3555,7 @@ body.campus-modal-open .console-scroll {
   width: 5px;
   height: 5px;
   background: var(--accent);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 #campus-panel-words .campus-flip-word {
@@ -3674,7 +3570,7 @@ body.campus-modal-open .console-scroll {
   width: 30px;
   height: 2px;
   background: var(--accent);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   opacity: 0.9;
 }
 
@@ -3929,7 +3825,7 @@ body.campus-modal-open .console-scroll {
   color: var(--text-3);
   background: transparent;
   border: 0;
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   cursor: pointer;
   transition: var(--t-color);
 }
@@ -4398,7 +4294,7 @@ body.campus-modal-open .console-scroll {
   font-weight: 500;
   line-height: 1.6;
   vertical-align: middle;
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 #campus-panel-words .campus-rb-mark.is-unsure {
@@ -4478,13 +4374,13 @@ body.campus-modal-open .console-scroll {
   margin: 0 16px;
   overflow: hidden;
   background: var(--fill-2);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 #campus-panel-words .campus-deck-progress-fill {
   height: 100%;
   background: var(--accent);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   transition: width 0.2s ease;
 }
 
@@ -4587,7 +4483,7 @@ body.campus-modal-open .console-scroll {
   width: 5px;
   height: 5px;
   background: var(--accent);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 /* 词头：词 + 一道金短线。翻面时整组让到左边，短线就是「词」与「义」的分界 */
@@ -4603,7 +4499,7 @@ body.campus-modal-open .console-scroll {
   width: 36px;
   height: 2px;
   background: var(--accent);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   opacity: 0.9;
 }
 
@@ -4701,7 +4597,7 @@ body.campus-modal-open .console-scroll {
   color: var(--text-2);
   background: transparent;
   border: 1px solid var(--line-strong);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   cursor: pointer;
   transition: var(--t-color);
 }
@@ -4901,40 +4797,1108 @@ body.campus-modal-open .console-scroll {
   }
 }
 
-/* ---------- 群抽签 ---------- */
+/* ---------- 群抽签（0.9.0） ---------- */
 
-.campus-draw-col {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 12px;
+/*
+ * 抽签面板的强调色跟着标签页走（紫），不跟着全局的 --accent（金）。
+ * 一个面板里出现两种强调色，看起来像两个产品拼在一起。
+ */
+#campus-panel-draw {
+  --draw-accent: var(--t-draw-ink);
+  --draw-accent-soft: color-mix(in srgb, var(--t-draw) 13%, transparent);
+  --draw-accent-line: color-mix(in srgb, var(--t-draw) 34%, transparent);
+
+  /* 转盘六色：只在这一处定义，扇区按条目顺序轮取 */
+  --draw-wheel-1: #b3a3da;
+  --draw-wheel-2: #e0bc8c;
+  --draw-wheel-3: #a2c2ab;
+  --draw-wheel-4: #e2a9a1;
+  --draw-wheel-5: #a8c0dc;
+  --draw-wheel-6: #d9cb8c;
+  --draw-wheel-ink: #342a44;
+  --draw-wheel-line: rgba(255, 255, 255, 0.55);
 }
 
-.campus-draw-head {
-  flex: 0 0 100%;
+.dark #campus-panel-draw {
+  /* 深色下扇区要往**暗**里走、文字往亮里走：
+     之前年历表踩过的坑是「深色卡片再叠一层深色」，九种颜色糊成一片暗褐。
+     这六色把明度压到 0.17 附近、色相拉开，靠描边分隔，反而分得清。
+     每色对白字都在 4.5:1 以上（紫 4.67 / 琥珀 4.60 / 绿 4.60 / 砖红 5.4 / 蓝 5.2 / 橄榄 4.55） */
+  --draw-wheel-1: #7a63cf;
+  --draw-wheel-2: #9c6a2b;
+  --draw-wheel-3: #4a8157;
+  --draw-wheel-4: #a1544b;
+  --draw-wheel-5: #40709c;
+  --draw-wheel-6: #7d7834;
+  --draw-wheel-ink: #ffffff;
+  /* 分隔线要看得见：0.14 在深底上等于没有，六块颜色会连成一圈 */
+  --draw-wheel-line: rgba(255, 255, 255, 0.3);
+  --draw-accent-soft: color-mix(in srgb, var(--t-draw) 22%, transparent);
+  --draw-accent-line: color-mix(in srgb, var(--t-draw) 42%, transparent);
+}
+
+/* 深色的盘要托得更高：底色 #292217、扇区明度 0.17，不压影会像印在纸上的贴纸 */
+.dark .campus-draw-wheel {
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.45));
+}
+
+/* 中心毂在深色下几乎与扇区同色，靠描边立住 */
+.dark .campus-draw-wheel-hub {
+  stroke: rgba(255, 255, 255, 0.32);
+}
+
+/* 深色下签条格与滚动槽用 --bg-canvas(#211B11) 比卡片(#292217)还暗，
+   看起来像卡上戳了几个洞；改成「比卡片略亮 + 描边」 */
+.dark .campus-draw-chip,
+.dark .campus-draw-reel-slot {
+  background: rgba(237, 224, 196, 0.055);
+  border-color: rgba(237, 224, 196, 0.16);
+}
+
+.dark .campus-draw-chip:hover {
+  border-color: rgba(237, 224, 196, 0.3);
+}
+
+/* 份数与删除在深色下默认太淡，45% 不透明度等于看不见 */
+.dark .campus-draw-chip-count {
+  opacity: 0.9;
+}
+
+.dark .campus-draw-chip-del {
+  opacity: 0.6;
+}
+
+.dark .campus-draw-chip:hover .campus-draw-chip-del {
+  opacity: 1;
+}
+
+/* ----- 设置区 ----- */
+
+.campus-draw-setup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.campus-draw-title {
+  flex: 1 1 240px;
+}
+
+.campus-draw-need {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.campus-draw-need-label {
   font-size: var(--fs-xs);
   color: var(--text-3);
 }
 
-.campus-draw-head.is-ok {
-  color: var(--accent-ink);
+/* 数量用步进器而不是数字框：手机上点数字框会弹全键盘，
+   而这里的操作永远是「+1 / −1」 */
+.campus-draw-stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  overflow: hidden;
+  background: var(--bg-canvas);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
 }
 
-.campus-draw-name {
-  padding: 4px 10px;
+.campus-draw-stepper button {
+  width: 34px;
+  height: 100%;
+  padding: 0;
+  font-size: 17px;
+  line-height: 1;
+  color: var(--text-2);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.campus-draw-stepper button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--fill-3);
+}
+
+.campus-draw-stepper button:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.campus-draw-stepper b {
+  min-width: 36px;
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: center;
+}
+
+/* ----- 玩法切换 ----- */
+
+.campus-draw-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.campus-draw-stage-btn {
+  padding: 6px 15px;
   font-size: var(--fs-md);
   color: var(--text-2);
   background: var(--fill-3);
   border: 1px solid var(--line);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.campus-draw-name.is-win {
-  font-weight: 600;
-  color: var(--accent-ink);
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
+.campus-draw-stage-btn:hover {
+  color: var(--ink);
+  background: var(--fill-2);
+  border-color: var(--line-strong);
 }
+
+.campus-draw-stage-btn.is-on {
+  font-weight: 600;
+  color: var(--draw-accent);
+  background: var(--draw-accent-soft);
+  border-color: var(--draw-accent-line);
+}
+
+/* ----- 签条格子 ----- */
+
+.campus-draw-grid {
+  display: grid;
+  /* 140px 起步：一份 140px 里，名字能分到 90px 左右（约 6 个字），
+     再窄就只剩「林…」「冯…」，等于看不出是谁 */
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.campus-draw-blank {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 18px 14px;
+  font-size: var(--fs-md);
+  line-height: 1.7;
+  color: var(--text-3);
+  text-align: center;
+  background: var(--fill-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
+.campus-draw-blank span {
+  padding: 1px 5px;
+  margin: 0 2px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.95em;
+  color: var(--text-2);
+  background: var(--fill-3);
+  border-radius: 4px;
+}
+
+.campus-draw-chip {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  padding: 5px 5px 5px 10px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.12s ease;
+}
+
+.campus-draw-chip:hover {
+  border-color: var(--line-strong);
+}
+
+.campus-draw-chip-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-md);
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 份数是个按钮，不是标签：点一下就改，改完不用重新输入一遍 */
+/*
+ * 份数角标默认是"裸字"，不给底 —— 给底会在深色下变成一块看不清的色块，
+ * 一排六个格子全是方块，反而盖住了名字。只有份数 > 1 时才值得上色。
+ */
+.campus-draw-chip-count {
+  flex: 0 0 auto;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 2px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  opacity: 0.75;
+  cursor: pointer;
+}
+
+.campus-draw-chip-count:hover {
+  color: var(--ink);
+  background: var(--fill-3);
+  opacity: 1;
+}
+
+.campus-draw-chip-count.is-multi {
+  min-width: 26px;
+  padding: 0 5px;
+  font-weight: 600;
+  color: var(--draw-accent);
+  background: var(--draw-accent-soft);
+  opacity: 1;
+}
+
+.campus-draw-chip-input {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 20px;
+  padding: 0 2px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  text-align: center;
+  background: var(--card-bg);
+  border: 1px solid var(--draw-accent);
+  border-radius: 5px;
+}
+
+.campus-draw-chip-del {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--text-3);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+
+.campus-draw-chip:hover .campus-draw-chip-del {
+  opacity: 1;
+}
+
+.campus-draw-chip-del:hover {
+  color: var(--red-ink);
+  background: var(--fill-3);
+}
+
+/* ----- 添加行与批量粘贴 ----- */
+
+.campus-draw-add {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.campus-draw-add .campus-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/*
+ * 添加行里的份数框。
+ *
+ * 抽签用途太杂，不该要求用户记「名字 ×9」这套写法 ——
+ * 份数做成看得见的输入框，跟名字并排，改起来才是改设置。
+ */
+.campus-draw-count {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  align-items: center;
+  /* 高度交给内容撑：写死会和旁边的输入框差 2px，一行三个控件对不齐 */
+  padding: 6px 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  background: var(--bg-canvas);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.12s ease;
+}
+
+.campus-draw-count:focus-within {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+
+.campus-draw-count input {
+  width: 38px;
+  padding: 0;
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: center;
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+/* 上下箭头会在窄框里把数字挤掉半个，而且这里手打两位数更快 */
+.campus-draw-count input::-webkit-outer-spin-button,
+.campus-draw-count input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.campus-draw-count input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.campus-draw-note {
+  margin: 8px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.campus-draw-bulk {
+  margin-top: 10px;
+  padding: 12px;
+  background: var(--fill-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
+.campus-draw-bulk .campus-add-row {
+  margin-top: 8px;
+}
+
+.campus-draw-tip {
+  margin: 8px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+/* ----- 记住 / 清空 ----- */
+
+.campus-draw-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.campus-draw-remember {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: var(--fs-md);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.campus-draw-remember input {
+  accent-color: var(--t-draw);
+}
+
+.campus-draw-remember span {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.campus-draw-clear {
+  margin-left: auto;
+}
+
+.campus-draw-clear.is-danger {
+  font-weight: 600;
+  color: var(--red-ink);
+  border-color: color-mix(in srgb, var(--red) 45%, transparent);
+}
+
+/* ----- 舞台外壳 ----- */
+
+.campus-draw-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  padding: 4px 0 16px;
+}
+
+.campus-draw-stage-empty {
+  padding: 36px 12px;
+  font-size: var(--fs-md);
+  color: var(--text-3);
+  text-align: center;
+}
+
+.campus-draw-stage-note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  text-align: center;
+  /* 手机上这句会折两行，不加这条会留一个「签条。」的孤字 */
+  text-wrap: pretty;
+}
+
+.campus-draw-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+/*
+ * 主操作按钮。三处要注意：
+ * 1. 必须显式 justify-content: center —— .campus-btn 是 inline-flex，
+ *    默认 flex-start，一加 min-width 文字就贴到左边，右边空一大块。
+ * 2. 字号抬到 16px：这是全场唯一的主操作，跟正文一个字号会被淹没。
+ * 3. letter-spacing 会在末字后面多留一格，视觉上整体偏左；用等量的
+ *    text-indent 补回来，看起来才是真正居中。
+ */
+.campus-draw-go {
+  justify-content: center;
+  min-width: 208px;
+  padding: 11px 30px;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-indent: 0.06em;
+}
+
+/* 抽签的强调色是紫的，不是全局的金 —— 底和字都要显式给，
+   否则字会继承 .campus-btn 的深灰，压在深紫底上等于没有字 */
+#campus-panel-draw .campus-draw-go:not(:disabled) {
+  color: #ffffff;
+  background: var(--draw-accent);
+  border-color: var(--draw-accent);
+}
+
+#campus-panel-draw .campus-draw-go:not(:disabled):hover {
+  background: color-mix(in srgb, var(--draw-accent) 84%, black);
+  border-color: color-mix(in srgb, var(--draw-accent) 84%, black);
+}
+
+.dark #campus-panel-draw .campus-draw-go:not(:disabled) {
+  color: #241f30;
+}
+
+.dark #campus-panel-draw .campus-draw-go:not(:disabled):hover {
+  background: color-mix(in srgb, var(--draw-accent) 82%, white);
+  border-color: color-mix(in srgb, var(--draw-accent) 82%, white);
+}
+
+/* ----- 转盘 ----- */
+
+.campus-draw-wheel-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+}
+
+.campus-draw-wheel {
+  display: block;
+  /*
+   * 392px 不是随手定的：扇区上的字是按 viewBox 单位算的，
+   * 盘在屏幕上每小一圈，字就跟着缩一圈 —— 30 个扇区时 320px 只剩 11px，
+   * 放到 392 才有 13px，正好是「不用凑近也能认」那条线。
+   */
+  width: min(392px, 86vw);
+  height: auto;
+  overflow: visible;
+  /* 盘面压一层薄影：卡片是暖纸色，盘也是暖色系，不托起来会"贴"在卡上 */
+  filter: drop-shadow(0 6px 14px rgba(60, 44, 20, 0.18));
+}
+
+/*
+ * 必须是直接子选择器：外层那个 `<g>`（负责旋转）没有 class，
+ * 用后代选择器会把它一起选中，结果整盘（含抽中的那块）全被压暗，
+ * 看上去像"转盘坏了"，而不是"这个扇区中奖了"。
+ */
+.campus-draw-wheel.has-hit > g > g:not(.is-hit) path,
+.campus-draw-wheel.has-hit > g > g:not(.is-hit) text {
+  opacity: 0.52;
+}
+
+.campus-draw-wheel.has-hit > g > g.is-hit path {
+  stroke: var(--draw-wheel-ink);
+  stroke-width: 4;
+}
+
+/*
+ * 深色下"退一步"分两档：底色退到 0.58、文字只退到 0.84。
+ * 一起退到 0.52 时，没中奖的那几个名字基本读不出来了 ——
+ * 用户还要靠它们确认「我确实在名单里，只是没抽到」。
+ */
+.dark .campus-draw-wheel.has-hit > g > g:not(.is-hit) path {
+  opacity: 0.58;
+}
+
+/* 文字只轻微退让，区分交给中奖块那圈白边 */
+.dark .campus-draw-wheel.has-hit > g > g:not(.is-hit) text {
+  opacity: 0.84;
+}
+
+.campus-draw-wheel g path,
+.campus-draw-wheel g text {
+  transition: opacity 0.35s ease;
+}
+
+/*
+ * 字号不写在这里：它由 WheelStage 按「扇区数量 + 扇区宽度」逐块算出来，
+ * 以内联 style 传进来。写死一个 13px 就是上一版的问题 ——
+ * 盘放大到 320px 屏上显示时只剩 11px，六个名字全成了一团小字。
+ */
+.campus-draw-wheel-text {
+  font-weight: 600;
+  fill: var(--draw-wheel-ink);
+  pointer-events: none;
+  user-select: none;
+}
+
+.campus-draw-wheel-hub {
+  fill: var(--card-bg);
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+
+/* 指针用墨色而不是强调紫：紫针压在紫扇区上等于没有指针，
+   而墨色在浅色模式下压浅扇区、在深色模式下（墨色是米白）压饱和扇区，两头都够亮 */
+.campus-draw-wheel-pin {
+  fill: var(--ink);
+  stroke: var(--card-bg);
+  stroke-width: 2;
+}
+
+/*
+ * 扇区窄到写不下名字时，盘上只标编号，对照表放在盘下。
+ * 只在真的降级时才出现 —— 平时多一块表反倒像没做完的表单。
+ */
+.campus-draw-wheel-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 4px 12px;
+  width: 100%;
+  max-width: 340px;
+  /* 名单长的时候（五十来个扇区全降级）不能把整页顶下去，框内滚 */
+  max-height: 152px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  background: var(--fill-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.campus-draw-wheel-legend li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.campus-draw-wheel-legend b {
+  flex: 0 0 auto;
+  min-width: 14px;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--draw-accent);
+  text-align: right;
+}
+
+.campus-draw-wheel-legend span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----- 翻卡 ----- */
+
+.campus-draw-deck {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  padding: 6px 0;
+}
+
+.campus-draw-card {
+  width: 108px;
+  height: 146px;
+  perspective: 760px;
+}
+
+.campus-draw-card.is-idle:nth-child(1) {
+  transform: rotate(-5deg) translateX(12px);
+}
+
+.campus-draw-card.is-idle:nth-child(3) {
+  transform: rotate(5deg) translateX(-12px);
+}
+
+.campus-draw-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.62s cubic-bezier(0.3, 0.92, 0.24, 1);
+}
+
+.campus-draw-card.is-open .campus-draw-card-inner {
+  transform: rotateY(180deg);
+}
+
+.campus-draw-card-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  overflow: hidden;
+  text-align: center;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  backface-visibility: hidden;
+}
+
+.campus-draw-card-back {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--draw-accent);
+  background:
+    repeating-linear-gradient(
+      45deg,
+      var(--draw-accent-soft) 0 6px,
+      transparent 6px 12px
+    ),
+    var(--fill-4);
+  border-color: var(--draw-accent-line);
+}
+
+.campus-draw-card-no {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.campus-draw-card-front {
+  transform: rotateY(180deg);
+  background: linear-gradient(165deg, var(--draw-accent-soft), var(--card-bg) 72%);
+  border-color: color-mix(in srgb, var(--draw-accent) 42%, transparent);
+}
+
+/*
+ * 深色下 accent-soft 只有 22% 透明度，铺在卡片底上等于没有渐变，
+ * 卡片会跟卡片背景连成一片。这里改成实色混，让正面比底色亮出一档。
+ */
+.dark .campus-draw-card-front {
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--t-draw) 30%, var(--card-bg)),
+    var(--card-bg) 76%
+  );
+  border-color: color-mix(in srgb, var(--t-draw) 55%, transparent);
+}
+
+/* 卡背的斜纹同理：fill-4 在深色下是 2.5% 白，纹路根本看不见 */
+.dark .campus-draw-card-back {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      color-mix(in srgb, var(--t-draw) 22%, transparent) 0 6px,
+      transparent 6px 12px
+    ),
+    color-mix(in srgb, var(--card-bg) 92%, white);
+  border-color: color-mix(in srgb, var(--t-draw) 45%, transparent);
+}
+
+.campus-draw-card-rank {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--draw-accent);
+  opacity: 0.8;
+}
+
+.campus-draw-card-name {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: 1.32;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+/* ----- 滚动 ----- */
+
+.campus-draw-roller-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  width: 100%;
+}
+
+.campus-draw-reel-slot {
+  position: relative;
+  flex: 0 0 clamp(96px, 20vw, 132px);
+  height: 76px;
+  overflow: hidden;
+  background: var(--bg-canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+/*
+ * 上下淡出用伪元素画在「槽」上，不能画在滚动带上 ——
+ * 滚动带的高度是容器的几十倍，渐变百分比会按带子自身算，
+ * 可见的那一行正好落在最淡的 0–3% 区间，名字会整片透明。
+ */
+.campus-draw-reel-slot::before,
+.campus-draw-reel-slot::after {
+  content: "";
+  position: absolute;
+  right: 1px;
+  left: 1px;
+  z-index: 2;
+  height: 15px;
+  pointer-events: none;
+}
+
+.campus-draw-reel-slot::before {
+  top: 1px;
+  background: linear-gradient(var(--bg-canvas), transparent);
+}
+
+.campus-draw-reel-slot::after {
+  bottom: 1px;
+  background: linear-gradient(transparent, var(--bg-canvas));
+}
+
+.campus-draw-reel {
+  display: flex;
+  flex-direction: column;
+  transition-property: transform;
+  transition-timing-function: cubic-bezier(0.08, 0.82, 0.08, 1);
+  will-change: transform;
+}
+
+.campus-draw-reel-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0 8px;
+  overflow: hidden;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.campus-draw-reel-idle {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-3);
+  opacity: 0.5;
+}
+
+/* ----- 签筒 ----- */
+
+.campus-draw-tube-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.campus-draw-slips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+}
+
+.campus-draw-slips-idle {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.campus-draw-slip {
+  padding: 8px 15px;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: #4a3a22;
+  background: linear-gradient(180deg, #fbf4e2, #eddfbc);
+  border: 1px solid rgba(120, 95, 50, 0.32);
+  border-radius: 5px;
+  opacity: 0;
+  transform: translateY(26px) rotate(-3deg);
+  transition: opacity 0.3s ease, transform 0.42s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.campus-draw-slip.is-out {
+  opacity: 1;
+  transform: translateY(0) rotate(0);
+}
+
+.dark .campus-draw-slip {
+  color: #f2e7cd;
+  background: linear-gradient(180deg, #4b3f29, #3a3120);
+  border-color: rgba(242, 231, 205, 0.2);
+}
+
+.campus-draw-tube {
+  position: relative;
+  width: 172px;
+  transform-origin: 50% 92%;
+}
+
+.campus-draw-tube.is-shaking {
+  animation: campus-draw-shake 0.52s ease-in-out;
+}
+
+@keyframes campus-draw-shake {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  22% {
+    transform: rotate(-4deg);
+  }
+  48% {
+    transform: rotate(3.4deg);
+  }
+  72% {
+    transform: rotate(-2deg);
+  }
+}
+
+.campus-draw-tube-sticks {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+  justify-content: center;
+  height: 56px;
+  margin-bottom: -14px;
+}
+
+.campus-draw-tube-stick {
+  display: block;
+  width: 10px;
+  background: linear-gradient(180deg, #f7ecd2, #dcc79b);
+  border: 1px solid rgba(120, 95, 50, 0.3);
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+}
+
+.dark .campus-draw-tube-stick {
+  background: linear-gradient(180deg, #d9c69c, #b89e6b);
+  border-color: rgba(0, 0, 0, 0.35);
+}
+
+.campus-draw-tube-body {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  height: 126px;
+  background: linear-gradient(180deg, #cbac72, #a8894f 55%, #8a6e3b);
+  border: 1px solid rgba(90, 70, 35, 0.45);
+  border-radius: 12px 12px 22px 22px;
+  box-shadow:
+    inset 0 10px 18px rgba(0, 0, 0, 0.18),
+    0 6px 16px rgba(0, 0, 0, 0.14);
+}
+
+.dark .campus-draw-tube-body {
+  background: linear-gradient(180deg, #7d6440, #5f4c2f 55%, #4a3d26);
+  border-color: rgba(242, 231, 205, 0.18);
+}
+
+.campus-draw-tube-word {
+  font-size: 30px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.62);
+  letter-spacing: 0.12em;
+}
+
+/* ----- 结果 ----- */
+
+/* 标题用抽签紫：这张卡是"结论"，跟上面两张设置卡不是同一类东西 */
+.campus-draw-result .campus-card-title {
+  color: var(--draw-accent);
+}
+
+.campus-draw-winners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* 抽中的人就是这一刻的全部答案，字号必须压过页面其他所有字 */
+.campus-draw-winner {
+  display: inline-flex;
+  gap: 2px;
+  align-items: baseline;
+  padding: 10px 18px;
+  font-size: clamp(22px, 4.4vw, 29px);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--draw-accent);
+  background: var(--draw-accent-soft);
+  border: 1px solid var(--draw-accent-line);
+  border-radius: var(--radius-md);
+}
+
+.campus-draw-winner b {
+  font-size: 0.6em;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.campus-draw-missed {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.campus-draw-missed summary {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--fs-md);
+  color: var(--text-3);
+  cursor: pointer;
+  list-style: none;
+}
+
+.campus-draw-missed summary::-webkit-details-marker {
+  display: none;
+}
+
+.campus-draw-missed-fold::after {
+  content: "展开";
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.campus-draw-missed[open] .campus-draw-missed-fold::after {
+  content: "收起";
+}
+
+.campus-draw-missed-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.campus-draw-missed-list span {
+  padding: 3px 10px;
+  font-size: var(--fs-md);
+  color: var(--text-2);
+  background: var(--fill-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+/* ----- 窄屏 ----- */
+
+@media (max-width: 560px) {
+  .campus-draw-grid {
+    /* 手机上 354px 可用宽度 ÷ 128px ≈ 2.7，正好落到 2 列 ——
+       强行塞 3 列的话每个名字只剩两三个字 */
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 6px;
+  }
+
+  .campus-draw-add {
+    flex-wrap: wrap;
+  }
+
+  .campus-draw-add .campus-input {
+    flex: 1 1 100%;
+  }
+
+  .campus-draw-add .campus-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .campus-draw-wheel {
+    width: min(336px, 88vw);
+  }
+
+  .campus-draw-card {
+    width: 92px;
+    height: 124px;
+  }
+
+  .campus-draw-roller-grid {
+    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  }
+}
+
+/* 减少动效：抽签的"转"本身是效果，但结果不能因此看不出来，
+   所以这里只把时长压到极短，而不是关掉 */
+@media (prefers-reduced-motion: reduce) {
+  .campus-draw-tube.is-shaking {
+    animation: none;
+  }
+
+  .campus-draw-reel,
+  .campus-draw-card-inner,
+  .campus-draw-slip {
+    transition-duration: 0.12s;
+  }
+}
+
 
 /* ---------- 番茄钟 · 双时间行与全屏舞台（B3） ---------- */
 
@@ -5089,7 +6053,7 @@ body.campus-modal-open .console-scroll {
   color: var(--accent-ink);
   white-space: nowrap;
   background: var(--accent-soft);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 .campus-stage-meta {
@@ -5148,13 +6112,13 @@ body.campus-modal-open .console-scroll {
   margin-top: 6px;
   overflow: hidden;
   background: var(--fill-3);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 .campus-stage-fill {
   height: 100%;
   background: var(--accent);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
   transition: width 0.25s linear;
 }
 
@@ -5254,12 +6218,8 @@ body.campus-modal-open .console-scroll {
 /* ---------- 番茄钟 · 云同步状态条（B6） ---------- */
 
 /*
- * 只在「自动同步办不到」时出现（SyncBar 在正常态直接返回 null）：
- * 未登录 / 同步失败。同步是进页面、网络恢复、页面重新可见时自动跑的，
- * 成功不该占一行版面。
- *
- * 所以这里只有两种配色。原来 is-synced / is-syncing / is-checking 的圆点规则
- * 在没有常显状态之后成了死规则，已删 —— 留着会让人以为还存在第三种显示态。
+ * 放在番茄钟最上面：位置高于所有数据，「数据在哪」应该在看到数字之前就交代清楚。
+ * 四种状态用同一套结构，只换圆点颜色 —— 用户读的是那行字，不是颜色。
  */
 .campus-sync {
   display: flex;
@@ -5281,12 +6241,32 @@ body.campus-modal-open .console-scroll {
   border-radius: 50%;
 }
 
+.campus-sync.is-synced .campus-sync-dot {
+  background: var(--accent);
+}
+
 .campus-sync.is-error .campus-sync-dot {
   background: var(--red);
 }
 
 .campus-sync.is-guest .campus-sync-dot {
   background: var(--line-strong);
+}
+
+.campus-sync.is-syncing .campus-sync-dot,
+.campus-sync.is-checking .campus-sync-dot {
+  background: var(--accent);
+  animation: campus-sync-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes campus-sync-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 .campus-sync-text {
@@ -5313,72 +6293,6 @@ body.campus-modal-open .console-scroll {
 
 .campus-sync-btn {
   flex: 0 0 auto;
-}
-
-/* ---------- 工具页「别处更新了」（规格 6.2） ---------- */
-
-/*
- * 只做 DOM 边界、不产生盒子。
- * 宿主用它判断「焦点在不在面板里 / 有没有弹窗」，`display: contents` 保证
- * 版式和「工具组件直接挂在 shell 下」一模一样，不会多出一层高度或间距。
- */
-.campus-panel-slot {
-  display: contents;
-}
-
-/*
- * 外部（另一台设备）更新了数据、但此刻不适合静默重挂时的提示条。
- * 固定在视口底部而不是塞进内容流：塞进流里会把课表往下推一格，
- * 用户正在看的那一行会跳走 —— 一条提示不该改变正在看的版面。
- */
-.campus-remote {
-  position: fixed;
-  left: 50%;
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  z-index: 30;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  width: min(560px, calc(100vw - 24px));
-  padding: 10px 12px;
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-  background: var(--card-bg);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--campus-radius);
-  box-shadow: var(--shadow-2);
-  transform: translateX(-50%);
-}
-
-.campus-remote-text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.campus-remote-btn {
-  flex: 0 0 auto;
-}
-
-.campus-remote-dismiss {
-  flex: 0 0 auto;
-  padding: 4px 2px;
-  color: var(--text-3);
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-.campus-remote-dismiss:hover {
-  color: var(--ink);
-}
-
-/* 手机上按钮不换行：文字占满整行、按钮掉第二行时，这条提示会涨到三行高 */
-@media (max-width: 560px) {
-  .campus-remote {
-    flex-wrap: nowrap;
-    gap: 8px;
-    padding: 8px 10px;
-  }
 }
 
 /* ---------- 番茄钟 · 专注统计与下钻（B4） ---------- */
@@ -5547,7 +6461,7 @@ body.campus-modal-open .console-scroll {
   width: 10px;
   height: 10px;
   background: var(--pie);
-  border-radius: var(--r-pill);
+  border-radius: 3px;
 }
 
 .campus-pie-seg {
@@ -5709,14 +6623,14 @@ body.campus-modal-open .console-scroll {
   height: 6px;
   overflow: hidden;
   background: var(--line);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 .campus-drill-bar i {
   display: block;
   height: 100%;
   background: var(--accent);
-  border-radius: var(--r-pill);
+  border-radius: 999px;
 }
 
 .campus-drill-value {
@@ -6025,8 +6939,9 @@ body.campus-modal-open .console-scroll {
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
 
-  /* .campus-shell 原来在这里补 72px + 安全区。内边距归零后这一步由
-     .console-scroll 承担（它的 padding-bottom 里已经带了 env(safe-area-inset-bottom)）。 */
+  .campus-shell {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
 }
 
 
