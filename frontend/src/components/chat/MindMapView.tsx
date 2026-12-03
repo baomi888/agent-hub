@@ -410,6 +410,13 @@ async function svgToPng(svg: string, scale = 2): Promise<Blob | null> {
   const w = m ? Number(m[1]) : 900;
   const h = m ? Number(m[2]) : 600;
   const img = new Image();
+  // ★ 2026-12-03：必须显式给 img 定尺寸。
+  //   踩过的坑：不给尺寸时浏览器按 SVG 自带的 width/height 载入，
+  //   再 drawImage 缩放到 canvas 时，若两者比例有微小出入会**按比例拉伸**，
+  //   左侧那一列（根节点）就被裁掉了 —— 用户下载的图缺主体框就是这个。
+  //   显式赋值后 drawImage 按 1:1 原样贴图，不会偏。
+  img.width = w * scale;
+  img.height = h * scale;
   // data URL 而不是 blob URL：canvas 才不会被跨域标记污染，
   // 否则 toBlob 会抛 SecurityError（这也是 SVG 里不能用外部字体/CSS 的原因）
   const src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
@@ -423,8 +430,11 @@ async function svgToPng(svg: string, scale = 2): Promise<Blob | null> {
   canvas.height = h * scale;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  ctx.fillStyle = COLORS.bg;
+  // 先铺底色（SVG 自己也有背景，这里只是防止边缘透明）
+  ctx.fillStyle = MAP_BG;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // 明确按 canvas 尺寸画，且不加任何偏移 —— 之前 0,0,w,h 与 img 默认尺寸
+  // 不完全一致时会拉伸。现在 img 已定死同尺寸，等价于 1:1 贴图。
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   return await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }
@@ -533,25 +543,39 @@ export default function MindMapView({
 
   const safeName = fileName.replace(/[\\/:*?"<>|]/g, "_").slice(0, 40) || "思维导图";
 
+  // ★ 2026-12-03 关键修复：导出必须用**无动画**的 SVG。
+  //   屏幕上的 svg 带 class="mm-node" + animation-delay，靠 CSS 动画淡入。
+  //   canvas 画 SVG 时**不会播放 CSS 动画**，元素停在第 0 帧（opacity 还没到 1），
+  //   于是导出的 PNG 里节点是缺的 —— 用户反馈"下载的图没有最上面主体那个框"
+  //   就是这个原因（屏幕上正常，下载下来少一块）。
+  const plainSvg = useMemo(
+    () => toSvg(tree, collapsed, { orientation: orient, animate: false }),
+    [tree, collapsed, orient],
+  );
+
   const onPng = useCallback(async () => {
     setBusy("png");
     try {
       // 导出用 2 倍图；全屏与否不影响分辨率（画的始终是原尺寸矢量）
-      const blob = await svgToPng(svg);
+      const blob = await svgToPng(plainSvg);
       if (blob) download(blob, `${safeName}.png`);
     } finally {
       setBusy(null);
     }
-  }, [svg, safeName]);
+  }, [plainSvg, safeName]);
 
   const onSvg = useCallback(() => {
     setBusy("svg");
     try {
-      download(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), `${safeName}.svg`);
+      // SVG 也用无动画版：别人拿到文件多半是再编辑/打印，动画只会添乱
+      download(
+        new Blob([plainSvg], { type: "image/svg+xml;charset=utf-8" }),
+        `${safeName}.svg`,
+      );
     } finally {
       setBusy(null);
     }
-  }, [svg, safeName]);
+  }, [plainSvg, safeName]);
 
   // 只做整图折叠/展开。
   // 节点级点击折叠需要把 SVG 元素和树节点对应起来（给每个 rect 嵌 data-path），

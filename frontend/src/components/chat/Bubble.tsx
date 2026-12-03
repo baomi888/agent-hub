@@ -353,10 +353,13 @@ const Bubble = memo(function Bubble({
               />
               {/* C2：用户明确要求"出导图前问一句要什么格式"。
                   做成可点卡片而不是让模型用文字反问 —— 点一下比打字快。
-                  选完立刻按该比例重排，不等后端。 */}
-              {!m.streaming && !chosenAspect ? (
-                <MapAspectAsk onPick={setChosenAspect} />
-              ) : null}
+                  选完立刻按该比例重排，不等后端。
+                  ★ 2026-12-03 修：**不能等 m.streaming 结束**。
+                  用户实测："图出来了，但要等很久才问我格式；点一下中断
+                  就立刻出现" —— 说明卡片早就在 DOM 里、被 !m.streaming
+                  挡住了。图已经画出来就说明树已到手，这时就该能选，
+                  否则用户盯着图干等十几秒。 */}
+              {!chosenAspect ? <MapAspectAsk onPick={setChosenAspect} /> : null}
             </>
           ) : null}
 

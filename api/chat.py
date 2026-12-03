@@ -1138,6 +1138,27 @@ class _StreamDraft:
         #   不改表结构，因此没有任何迁移风险（见 core/mindmap_marker 的说明）。
         #   放在 _clean_text 里是因为它是**所有**写库路径的唯一出口：
         #   正常收尾、断连中断、出错收尾三条路都不会漏。
+        #   ★ 2026-12-03 补第二重兜底（实测发现的漏洞）：
+        #   原实现只看 self.mindmap_tree，但那个字段**只有 rag 分支**
+        #   调 _mindmap_for 时才会被赋值。实测线上库：全库 0 条带标记，
+        #   而消息正文里明明白白躺着完整的 json 代码块 —— 说明走
+        #   hybrid（智能联网）/ agent 分支时，图在前端能画出来（前端
+        #   现场解析 JSON），但**一个字都没落库**，用户一刷新就没了。
+        #   这里改成：没有 mindmap_tree 时，直接从正文里再解析一次。
+        try:
+            if not self.mindmap_tree:
+                node = mindmap_mod.parse_model_output(self._clean)
+                # ★ parse_model_output 返回 MapNode（__slots__ 类），
+                #   不是 dict。embed 里要 json.dumps，直接塞对象会
+                #   TypeError: Object of type MapNode is not JSON serializable
+                #   —— 流式预览里踩过一模一样的坑，这里再踩了一次。
+                #   一律转成 dict 再往下走。
+                if node is not None:
+                    self.mindmap_tree = (
+                        node.to_dict() if hasattr(node, "to_dict") else None
+                    )
+        except Exception:  # noqa: BLE001 解析失败不影响存正文
+            self.mindmap_tree = None
         if self.mindmap_tree:
             return mindmap_marker.embed(self._clean, self.mindmap_tree)
         return self._clean
@@ -1446,14 +1467,17 @@ async def _stream_llm(
                 for part in (guard.feed(delta) if guard is not None else [delta]):
                     acc.text += part
                     yield _sse("token", {"text": part})
-                    # 导图流式预览：解析出半棵树就先推给前端画出来
-                    _mp = draft.poll_partial_map() if want_map else None
-                    if _mp:
-                        yield _sse("mindmap_partial", _mp)
                     # 边流边存：断连时这几百字就是"有没有留下东西"的差别
                     # （见 _StreamDraft 的说明）。判断是纯内存比较，逐 token 调无成本。
                     if draft is not None:
                         draft.text = acc.text
+                        # 导图流式预览：poll_partial_map 自己判断"有没有 ``` +
+                        # 攒够没有"，不需要外部传 want_map。
+                        # ★ 早先这行用了 want_map，但本函数作用域里没有它 →
+                        #   NameError → 所有普通回答只吐半句（全套测试抓到的）。
+                        _mp = draft.poll_partial_map()
+                        if _mp:
+                            yield _sse("mindmap_partial", _mp)
                         if draft.wants_flush():
                             await draft.flush()
                 if guard is not None and guard.blocked:
@@ -1465,10 +1489,6 @@ async def _stream_llm(
                     )
                     acc.text, tail = _leak_blocked_reply(acc.text)
                     yield _sse("token", {"text": tail})
-                    # 导图流式预览：解析出半棵树就先推给前端画出来
-                    _mp = draft.poll_partial_map() if want_map else None
-                    if _mp:
-                        yield _sse("mindmap_partial", _mp)
                     return
         if guard is not None:
             # 流正常结束：把未下发的安全尾巴吐出去（过滤器只压着 48 字）
@@ -1476,10 +1496,6 @@ async def _stream_llm(
             for part in guard.flush():
                 acc.text += part
                 yield _sse("token", {"text": part})
-                # 导图流式预览：解析出半棵树就先推给前端画出来
-                _mp = draft.poll_partial_map() if want_map else None
-                if _mp:
-                    yield _sse("mindmap_partial", _mp)
         # 正常结束才判截断：走到这里说明上游把流跑完了（不是断连、不是异常）。
         # 截断帧放在 token 之后、done 之前——前端读到时正文已经渲染完，
         # 提示条出现在最后，符合"先给内容再给限制"的顺序。
@@ -1527,23 +1543,23 @@ async def chat_stream(
     （与下面「限流放在 event_generator 外面」是同一个理由）。且必须抢在
     `quota.consume` 之前 —— 排队失败的人不该被白扣一次每日额度。
     """
-    # ★ 2026-12-02：练习链路**下线**（用户反馈"根据刚才的对话生成练习"点了就报
-    # 「练习模型必须配置为 deepseekv4.1flash-1017」）。
+    # ★ 2026-12-03：**重新打开**自动识别（此前 12-02 因链路跑不通被人为关闭）。
     #
-    # 根因不是模型编借口 —— 是后端**真实**抛的：
-    #   service/practice_deepseek.py 里 MODEL 硬编码成 "deepseekv4.1flash-1017"
-    #   （DeepSeek 根本没有这个模型），DeepSeekPracticeAdapter.__init__ 校验
-    #   config.DEEPSEEK_MODEL == MODEL，而线上是 deepseek-chat → 直接 ValueError
-    #   → stream_practice 回 422。
+    # 历史脉络（别被旧注释误导）：
+    #   · 12-02 之前：DeepSeekPracticeAdapter.__init__ 里有一条
+    #     `config.DEEPSEEK_MODEL != MODEL` 就抛 ValueError 的硬校验，
+    #     而线上 DEEPSEEK_MODEL 是 deepseek-chat，于是每次都回 422 ——
+    #     当时把"内部默认模型名"当成了硬约束。
+    #   · 12-02 已修：改成 strict_model=False 默认允许覆盖，
+    #     注释里写明"实测 deepseek-chat 生成与评阅都正常"。
+    #     所以那个 422 的根因**早就不存在了**，开关却一直没打开。
+    #   · 12-03 复查还发现意图正则有个缝：正则要求"给我"后面直接跟数量词，
+    #     于是"给我出几道练习题"（给我+出+几道）匹配不上 —— 已在
+    #     service/practice.py 修好，并补了测试。
     #
-    # 也就是说这条链路**从来就没跑通过**，而且 `detect_practice_intent` 会让
-    # 用户随口一句"生成练习/出题"就自动切进来，等于把一句正常提问变成必然失败。
-    #
-    # 用户指示：功能没开发完就不要放在当前页面。
-    # 所以**先摘掉自动识别**，让这类问题回到普通问答（模型现场出题就行，
-    # 本来也做得出来）。`req.practice`（显式请求）暂时保留，留给后续真正
-    # 修好模型配置后再放开 —— 那时把下面这行的 `and False` 去掉即可。
-    _PRACTICE_AUTO_ROUTE = False  # ← 练习模型配好、链路跑通后再置 True
+    # 为什么现在敢开：parts 回填在 api/practice_review.py 里是完整的
+    # （120/245/253 行），前端 PracticeCard + practice.css 也已部署。
+    _PRACTICE_AUTO_ROUTE = True
     wants_practice = req.practice or (
         _PRACTICE_AUTO_ROUTE and not req.attachments and detect_practice_intent(req.question)
     )
