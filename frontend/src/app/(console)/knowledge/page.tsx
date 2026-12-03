@@ -214,6 +214,20 @@ export default function KnowledgePage() {
     if (!active || !files || busy) return;
     const arr = Array.from(files);
     if (arr.length === 0) return;
+    // ★ 2026-12-03：库可能已经被删了，但页面还停在旧快照上
+    //   （用户实测：删库后上传，报 InvalidCollectionException: Collection xxx does not exist，
+    //    而且换成别的格式也一样传不上去 —— 因为坏的是库，不是文件）。
+    //   这里先确认库还在，不在就提示刷新，而不是把后端的原始异常甩给用户。
+    try {
+      const fresh = await api.listKbs();
+      if (!fresh.kbs.some((k) => k.kb_id === active.kb_id)) {
+        showToast("error", "这个资料库已经不存在了，已为你刷新列表，请重新选择要上传的库");
+        await refresh();
+        return;
+      }
+    } catch {
+      /* 校验本身失败不挡上传：后端还会再兜一层 */
+    }
     // 选完当场挡掉格式/单文件大小/总量超限，别等传完 + 建完库才被后端拒绝。
     // 校验失败时保留文件选择框的清空，让用户能立刻重选合规文件。
     const invalid = validateUpload(arr);
