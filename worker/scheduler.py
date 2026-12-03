@@ -64,9 +64,11 @@ from core import config
 # 时区必须在 apscheduler 之前定好：下面显式传 timezone，这里设的环境变量是给人看的说明
 os.environ["APSCHEDULER_TIMEZONE"] = config.SCHEDULER_TZ
 
+from apscheduler.jobstores.memory import MemoryJobStore  # noqa: E402
 from apscheduler.jobstores.sqlalchemy import SQLAlchemyJobStore  # noqa: E402
 from apscheduler.schedulers.blocking import BlockingScheduler  # noqa: E402
 from apscheduler.triggers.cron import CronTrigger  # noqa: E402
+from apscheduler.triggers.interval import IntervalTrigger  # noqa: E402
 
 from core import scheduler as sched  # noqa: E402
 
@@ -75,6 +77,7 @@ WORKER_VERSION = "0.1.0"
 # 心跳任务不在 schedule_jobs 表里：它不是「业务任务」，不该出现在 /api/schedule/jobs。
 # 有它才能保证心跳年龄 ≤ 60s（只靠 5 分钟的 dispatch 写心跳，判定 down 会慢很多）。
 HEARTBEAT_JOB_ID = "_worker_heartbeat"
+UPLOAD_POLL_JOB_ID = "_upload_pending"
 
 # 失败重试扫描挂在哪个 job 上（cron 已与 dispatch 错开分钟，避免同一分钟抢 SQLite 写锁）
 RETRY_JOB_KEY = "delegate.retry"
@@ -309,19 +312,25 @@ def _run_job(job_key: str, planned_at: int) -> dict:
     return stats
 
 
-def run_pending(limit: int = 50) -> dict:
-    """把手动触发（run-now 写的 pending 行）跑掉。
+def run_pending(limit: int = 50, job_keys: list[str] | None = None) -> dict:
+    """逐项领取并执行手动/事件触发的 pending 行。
 
     只领「有业务实现」的 job：对方模块还没挂上时，pending 行留在表里等实现，
     不会被吞成一条假的 failed（手动触发的那一次不该凭空消失）。
     """
     stats = {"pending": 0, "succeeded": 0, "failed": 0}
-    if not _handlers:
+    handlers = dict(_handlers)
+    keys = sorted(handlers) if job_keys is None else sorted(set(job_keys) & handlers.keys())
+    if not keys:
         return stats
-    for row in sched.claim_pending(limit=limit, job_keys=sorted(_handlers)):
-        module = _handlers.get(row["job_key"])
-        if module is None:
-            continue
+    # Don't reserve a whole backlog before executing a slow job: another tick
+    # must still be able to claim a later upload while topics/model work waits.
+    for _ in range(max(0, int(limit))):
+        rows = sched.claim_pending(limit=1, job_keys=keys)
+        if not rows:
+            break
+        row = rows[0]
+        module = handlers[row["job_key"]]
         stats["pending"] += 1
         stats[
             _execute_one(
@@ -329,6 +338,11 @@ def run_pending(limit: int = 50) -> dict:
             )
         ] += 1
     return stats
+
+
+def _poll_uploads() -> None:
+    """Fast path for a single pending upload, using the existing worker executor."""
+    run_pending(limit=1, job_keys=["kb.upload"])
 
 
 def run_retries(limit: int = 50) -> dict:
@@ -427,12 +441,13 @@ def _sync_next_run() -> None:
 def build_scheduler() -> BlockingScheduler:
     """按 schedule_jobs 表建 BlockingScheduler（SQLAlchemyJobStore → data/scheduler.db）。
 
-    周期一律从表里读，不写死在代码里：改周期只改表，不用改代码、不用发版。
+    业务周期从表读取；内部心跳和上传快速扫描独立于业务排期，
+    上传扫描间隔由 KB_UPLOAD_POLL_SECONDS 控制。
     """
     sched.ensure_tables()
     tz = ZoneInfo(config.SCHEDULER_TZ)
     store = SQLAlchemyJobStore(url=jobstore_url())
-    sch = BlockingScheduler(jobstores={"default": store}, timezone=tz)
+    sch = BlockingScheduler(jobstores={"default": store, "upload-poll": MemoryJobStore()}, timezone=tz)
     for j in sched.list_jobs():
         if not j["enabled"]:
             _log_json("job_disabled", job_key=j["job_key"], cron=j["cron"])
@@ -449,6 +464,18 @@ def build_scheduler() -> BlockingScheduler:
             misfire_grace_time=300,
             coalesce=True,  # 堆积的多次触发合并成一次
             max_instances=1,  # 同一个 job 不并发，SQLite 是单写者
+        )
+    if config.KB_UPLOAD_POLL_SECONDS:
+        sch.add_job(
+            _poll_uploads,
+            IntervalTrigger(seconds=config.KB_UPLOAD_POLL_SECONDS, timezone=tz),
+            id=UPLOAD_POLL_JOB_ID,
+            jobstore="upload-poll",
+            name="上传待办快速领取",
+            replace_existing=True,
+            misfire_grace_time=5,
+            coalesce=True,
+            max_instances=1,
         )
     sch.add_job(
         _beat,
