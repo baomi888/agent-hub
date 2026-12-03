@@ -128,7 +128,7 @@ const MD_INLINE_BASE =
 // splitMath 先把 `**` 和结尾 `**` 分到两个碎片里，两边都配不上对，
 // 用户看到的就是截图里那两个孤零零的星号。
 // 这三个 token 的边界与 lib/math.tsx 保持一致（不吞 $$ 的左半、不吞 $5）。
-const INLINE_MATH_TOKEN = String.raw`\$(?![\\$])([^$\n]{1,300}?)\$(?![\d$])`;
+const INLINE_MATH_TOKEN = String.raw`\$(?![$])((?:[^$\\]|\\.){1,300}?)(?<!\\)\$(?![\d$])`;
 const BLOCK_MATH_TOKEN = String.raw`\$\$([\s\S]+?)\$\$`;
 const PAREN_MATH_TOKEN = String.raw`\\\(([\s\S]+?)\\\)`;
 const BRACKET_MATH_TOKEN = String.raw`\\\[([\s\S]+?)\\\]`;
@@ -279,6 +279,119 @@ function renderInlinePlain(
 }
 
 // 表格单元格等复用的行内渲染在 renderMarkdown 内部定义（要带上 cites 才认得出角标）
+
+// ============ 列表层级（2026-12-02 修复"缩进被吃掉"） ============
+// 旧实现把 `- ` 之后的缩进用 replace(/^\s*[-*•]\s+/, "") 直接丢掉，
+// 三行缩进的子树渲染成三个平级圆点 —— 模型给出的层级信息在渲染层被销毁。
+// 现场截图（江蓉版线代第三章，"4.1 本章学习任务清单 / 4.1.1 …"）就是这形态。
+//
+// 还原规则（刻意保守，宁可少嵌套也不乱嵌套）：
+//   - 用**空格数**判定层级，tab 按 2 空格折算；每 2 空格算一层，最多 4 层；
+//   - 只有缩进**严格大于**当前栈顶时才开子列表；缩进回到某层就弹回该层；
+//   - 缩进不规整（比如 1 空格）按就近层级对齐，不会抛错也不会丢文字；
+//   - 列表类型可以交错（无序里嵌有序），子列表用**当前行自己的标记类型**。
+const LIST_ITEM_RE = {
+  ul: /^(\s*)[-*•]\s+(.*)$/,
+  ol: /^(\s*)\d+[.、)]\s*(.*)$/,
+} as const;
+
+export interface ListNode {
+  text: string;
+  children: ListNode[];
+  /** 这一层子列表是 ul 还是 ol —— 由第一个子项自己的写法决定 */
+  childType: "ul" | "ol";
+}
+
+function indentWidth(ws: string): number {
+  let n = 0;
+  for (const ch of ws) n += ch === "\t" ? 2 : 1;
+  return n;
+}
+
+function matchListItem(line: string, type: "ul" | "ol"): { indent: number; text: string } | null {
+  const m = LIST_ITEM_RE[type].exec(line);
+  return m ? { indent: indentWidth(m[1]), text: m[2] } : null;
+}
+
+/** 从 lines[start] 起收集一个完整列表（含嵌套），返回树与结束下标 */
+function collectListItems(
+  lines: string[],
+  start: number,
+  type: "ul" | "ol"
+): { items: ListNode[]; end: number } {
+  const root: ListNode[] = [];
+  // 栈里记录每一层的缩进与它挂着的兄弟数组。
+  // ★ 栈底用第 0 项的缩进值，不是 -1：用 -1 会让第 2 个同级项（indent 0 > -1）
+  //   被误判成"缩进变深"，平铺列表凭空长出一层嵌套。
+  const firstIndent = matchListItem(lines[start], type)?.indent ?? 0;
+  const stack: Array<{ indent: number; arr: ListNode[] }> = [{ indent: firstIndent, arr: root }];
+  let i = start;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    // 空行：列表内部允许空行（模型分层时常空一行），但空行后必须仍是列表项
+    if (!line.trim()) {
+      const peek = lines.slice(i + 1).find((l) => l.trim());
+      if (peek === undefined) break;
+      const next = matchListItem(peek, type) ?? matchListItem(peek, type === "ul" ? "ol" : "ul");
+      if (!next) break;
+      i++;
+      continue;
+    }
+    // 本行属于哪种标记优先按本行自己判定，允许 ul/ol 交错嵌套
+    let hit = matchListItem(line, type);
+    let hitType = type;
+    if (!hit) {
+      const alt = type === "ul" ? "ol" : "ul";
+      const altHit = matchListItem(line, alt);
+      if (!altHit) break;
+      hit = altHit;
+      hitType = alt;
+    }
+
+    const prevArr = stack[stack.length - 1].arr;
+    const node: ListNode = { text: hit.text, children: [], childType: "ul" };
+
+    // 缩进变深 → 作为上一项的子树
+    if (hit.indent > stack[stack.length - 1].indent && prevArr.length > 0) {
+      const parent = prevArr[prevArr.length - 1];
+      parent.childType = hitType;
+      parent.children.push(node);
+      stack.push({ indent: hit.indent, arr: parent.children });
+      i++;
+      continue;
+    }
+
+    // 否则弹回到不深于当前缩进的那一层，作为同级追加
+    while (stack.length > 1 && hit.indent < stack[stack.length - 1].indent) stack.pop();
+    stack[stack.length - 1].arr.push(node);
+    // 硬上限 4 层：更深的缩进直接并入第 4 层，不丢文字
+    if (stack.length > 4) stack.length = 4;
+    i++;
+  }
+  return { items: root, end: i };
+}
+
+/** 递归渲染列表节点：文本交给 inlineOf（公式/粗体/角标照常） */
+function renderListNode(
+  node: ListNode,
+  key: string,
+  inlineOf: (s: string, k: string) => ReactNode
+): ReactNode {
+  const kids = node.children.length ? (
+    node.childType === "ol" ? (
+      <ol className="md-ol">{node.children.map((c, i) => renderListNode(c, `${key}-${i}`, inlineOf))}</ol>
+    ) : (
+      <ul className="md-ul">{node.children.map((c, i) => renderListNode(c, `${key}-${i}`, inlineOf))}</ul>
+    )
+  ) : null;
+  return (
+    <li key={key}>
+      {inlineOf(node.text, key)}
+      {kids}
+    </li>
+  );
+}
 
 /** 解析一行表格单元格：| a | b | → [a, b]（容忍首尾无竖线） */
 function splitTableRow(line: string): string[] {
@@ -625,13 +738,13 @@ export function renderMarkdown(
       continue;
     }
 
-    // 无序列表（连续行收成一组；缩进两层以内都算同级，嵌套列表暂不展开）
+    // 无序列表（连续行收成一组，按缩进还原层级 —— 见 collectListItems）
     if (/^\s*[-*•]\s+/.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*[-*•]\s+/, ""));
+      const collected = collectListItems(lines, i, "ul");
+      i = collected.end;
       out.push(
         <ul key={nk()} className="md-ul">
-          {items.map((it, ii) => <li key={ii}>{inlineOf(it, `${ii}-u`)}</li>)}
+          {collected.items.map((node, ii) => renderListNode(node, `${ii}-u`, inlineOf))}
         </ul>
       );
       continue;
@@ -639,11 +752,11 @@ export function renderMarkdown(
 
     // 有序列表（1. / 1、 / 1)）
     if (/^\s*\d+[.、)]\s*/.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && /^\s*\d+[.、)]\s*/.test(lines[i])) items.push(lines[i++].replace(/^\s*\d+[.、)]\s*/, ""));
+      const collected = collectListItems(lines, i, "ol");
+      i = collected.end;
       out.push(
         <ol key={nk()} className="md-ol">
-          {items.map((it, ii) => <li key={ii}>{inlineOf(it, `${ii}-o`)}</li>)}
+          {collected.items.map((node, ii) => renderListNode(node, `${ii}-o`, inlineOf))}
         </ol>
       );
       continue;

@@ -378,7 +378,20 @@ log "6. 前端依赖与构建（2G 内存约 3~8 分钟，请耐心等）"
     npm install --no-audit --no-fund || die "前端依赖安装失败"
   fi
   ok "前端依赖安装完成"
-  NODE_OPTIONS="--max-old-space-size=1536" npm run build || die "前端构建失败，请把上面的报错发我"
+  # ★ 2026-12-03：--max-old-space-size 从 1536 降到 1024，这是线上 OOM 的直接原因。
+  #
+  #   这台机器只有 1.7G 物理内存 + 7G swap。原来给 Node 1536M 的堆上限等于
+  #   "告诉它你可以一直长"，V8 于是迟迟不 GC，堆一路膨胀到把系统内存吃光被 OOM killer
+  #   干掉；即使没被杀，也会因为疯狂换页导致 postcss/turbopack 子进程通信超时，
+  #   报成 `Node.js subprocess crashed while evaluating loaders [postcss]` ——
+  #   看起来像 loader 的 bug，其实是内存压力。
+  #
+  #   实测（2026-12-03 11:21 那次构建）：上限 1024 时可用内存最低掉到 78MB 但**构建成功**
+  #   （DONE_0），构建完立刻回到 1.2G。同一个仓库用 1536 连续失败 3 次。
+  #   原理是收紧上限反而逼 V8 更早回收，峰值更低。
+  #
+  #   ⚠️ 不要再调大。真要调，先加机器内存；加 swap 治不了换页超时。
+  NODE_OPTIONS="--max-old-space-size=1024" npm run build || die "前端构建失败，请把上面的报错发我"
   ok "前端构建完成"
   cd "$ROOT"
 fi

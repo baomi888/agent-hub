@@ -33,7 +33,7 @@ export type MathSeg = { type: "text" | "inline" | "block"; value: string };
  *   - 收尾的 `$` 后面不能是数字、也不能是另一个 `$`：前者防「$5 到 $10」粘连，
  *     后者防吃掉块级公式的右两个 $。
  */
-const INLINE_MATH_RE = /\$(?![\\$])([^$\n]{1,300}?)\$(?![\d$])/g;
+const INLINE_MATH_RE = /\$(?![$])((?:[^$\\]|\\.){1,300}?)(?<!\\)\$(?![\d$])/g;
 /** 块级公式：$$...$$ 或 \[...\]，允许跨行 */
 const BLOCK_MATH_RE = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g;
 /** \(...\) 也是行内公式，Word 复制粘贴和部分模型偏爱这种写法 */
@@ -83,6 +83,12 @@ export function splitMath(text: string): MathSeg[] {
     for (const m of s.matchAll(re)) {
       const idx = m.index ?? 0;
       const tok = m[0];
+      // 取组顺序必须与 `${PAREN_MATH_RE.source}|${INLINE_MATH_RE.source}` 的拼接一致：
+      //   m[1]=PAREN 的内容组，m[2]=INLINE 的内容组。
+      // ★ 2026-12-02：INLINE 的内容组本来写成 (?:...)，是**非捕获组**，于是
+      //   `m[1] ?? m[2]` 在 $...$ 上取到 undefined → looksLikeMath("") 恒假 →
+      //   所有 $...$ 被当成普通文本原样漏出。现在 INLINE 的组改成捕获组 (…)，
+      //   这个 m[2] 才真的接得住内容。改 INLINE_MATH_RE 的分组时这里必须同步。
       const inner = m[1] ?? m[2] ?? "";
       const isParen = tok.startsWith("\\(");
       const ok = isParen || looksLikeMath(inner);

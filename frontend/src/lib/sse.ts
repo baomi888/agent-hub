@@ -40,6 +40,13 @@ export async function* streamChat(
      */
     use_kb?: boolean;
     use_web?: boolean;
+    /**
+     * 思维导图（2026-12-03）：`true` 时后端追加导图格式要求并在 done 帧带回结构化树。
+     *
+     * 与 use_kb/use_web **不是一组**：那两个成对出现且优先于 `mode`，
+     * 而 mindmap 只是输出形态，独立发送、不参与 `_resolve_switches` 的判断。
+     */
+    mindmap?: boolean;
     /** 兼容字段：后端仅在 use_kb/use_web 都没传时使用。前端继续带着，作为兜底。 */
     mode?: string;
     kb_id_override?: string;

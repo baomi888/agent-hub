@@ -73,6 +73,7 @@ from core import (
 from core import context_compress as ctxcompress
 from core import kb_images as kb_images_mod
 from core import mindmap as mindmap_mod
+from core import mindmap_marker
 from core import router as route_engine
 from core import scenarios as scenarios_mod
 from core import session as store
@@ -909,6 +910,26 @@ def _has_kb_image(docs_scores) -> bool:
         return False
 
 
+def _mindmap_for(draft, acc_text: str) -> dict:
+    """生成导图 payload，并把它挂到 draft 上等待落库。
+
+    ★ 为什么必须在这里挂：导图树原先只活在 done 帧里，刷新/退出重进就没了，
+      用户看到的是正文里一大坨 JSON（线上实测就是这样，被当成乱码）。
+      挂到 draft.mindmap_tree 后，_clean_text() 会把它编码成正文末尾的
+      隐藏标记一起存进 messages.content —— **不改表结构，零迁移风险**。
+
+    只挂"解析成功"的树：降级成 Markdown 大纲时没有图可重画，
+    存了也没用，还平白撑大正文。
+    """
+    payload = _mindmap_payload(acc_text)
+    try:
+        if payload.get("ok") and payload.get("tree"):
+            draft.mindmap_tree = payload
+    except Exception:  # noqa: BLE001 挂载失败不影响本轮回答
+        log.warning("导图树挂载到 draft 失败", exc_info=True)
+    return payload
+
+
 def _mindmap_payload(acc_text: str) -> dict:
     """把模型回答转成 done 帧里的 mindmap 字段。
 
@@ -1036,6 +1057,9 @@ class _StreamDraft:
         self._clean = ""
         self._blocks_stripped = False
         self.trailing_blocks: list[dict] = []
+        # ★ 2026-12-03 导图树：非空时在正文末尾追加隐藏标记一起落库。
+        #   不新增表列（零迁移），刷新后前端从 content 里剥出来重画。
+        self.mindmap_tree: dict | None = None
 
     def wants_flush(self) -> bool:
         """是否该写一次库了。纯内存判断，可以逐 token 调用。"""
@@ -1069,6 +1093,14 @@ class _StreamDraft:
             self._clean = clean
             self.trailing_blocks = blocks
             self._blocks_stripped = True
+        # ★ 2026-12-03 导图树落库（零迁移方案）：
+        #   把结构化树编码成正文末尾的隐藏标记，随消息一起存进 messages.content。
+        #   这样刷新/退出重进后前端还能从 content 里剥出来重画图 ——
+        #   不改表结构，因此没有任何迁移风险（见 core/mindmap_marker 的说明）。
+        #   放在 _clean_text 里是因为它是**所有**写库路径的唯一出口：
+        #   正常收尾、断连中断、出错收尾三条路都不会漏。
+        if self.mindmap_tree:
+            return mindmap_marker.embed(self._clean, self.mindmap_tree)
         return self._clean
 
     def clean_text_for_ui(self, fallback: str) -> str:
@@ -1880,7 +1912,7 @@ async def _chat_stream_impl(
                     "user_message_id": user_msg_id,
                     "parts": [],
                     # 只在自动判定要导图时出现，旧前端忽略未知键，零影响
-                    **({"mindmap": _mindmap_payload(acc_text)} if want_map else {}),
+                    **({"mindmap": _mindmap_for(draft, acc_text)} if want_map else {}),
                 },
             )
             return
@@ -1962,6 +1994,14 @@ async def _chat_stream_impl(
                         "【联网检索结果】（本轮已替你搜过，直接用这些结果作答；"
                         "不要用同样的问题再搜一遍）\n" + web_block + "\n\n【用户问题】\n" + prompt_question
                     )
+                # ★ 2026-12-03：导图要求同样作用于 hybrid/agent 分支。
+                #   之前只加在 rag 分支的 system 里，用户开着「智能联网」
+                #   走的是这两条分支，完全绕过那段代码（线上实测：判定 True、
+                #   提示词也能组装，但用户只拿到 ASCII 大纲）。
+                #   拼在 goal（本轮文本）而不是 system：system 前缀要稳定才能命中
+                #   KV 缓存，而"这一轮要不要导图"是每轮都变的。
+                if want_map:
+                    hybrid_goal = hybrid_goal + "\n\n" + mindmap_mod.MINDMAP_SYSTEM_PROMPT
                 ctx = TaskContext(
                     owner_id=uid,
                     goal=hybrid_goal,
@@ -2214,6 +2254,14 @@ async def _chat_stream_impl(
                     _loc_note = location_note(location_ctx)
                     if _loc_note:
                         user_content = user_content + "\n\n" + _loc_note.strip()
+                # ★ 2026-12-03：导图格式要求也要覆盖 agent 分支。
+                #   原先只加在 rag 分支的 system 里，用户开着「智能联网」提问时
+                #   走的是 agent 分支，完全绕过那段代码 —— 实测线上就是这样：
+                #   判定 True、提示词能拼进 system，但用户仍然只拿到 ASCII 大纲。
+                #   agent 分支按既有口径把**每轮变化的内容拼在用户消息**，
+                #   不拼 system（system 前缀要稳定才能命中 KV 缓存）。
+                if want_map:
+                    user_content = user_content + "\n\n" + mindmap_mod.MINDMAP_SYSTEM_PROMPT
                 messages.append(HumanMessage(content=user_content))
 
                 # LangGraph checkpoint thread_id = 会话 id，天然多轮记忆。
@@ -2575,7 +2623,7 @@ async def _chat_stream_impl(
                 #   用户仍能展开看检索到了什么，但它不再把正文挤到几屏之外。
                 "blocks": draft.trailing_blocks,
                 # 只在自动判定要导图时出现；旧前端忽略未知键，零影响
-                **({"mindmap": _mindmap_payload(acc_text)} if want_map else {}),
+                **({"mindmap": _mindmap_for(draft, acc_text)} if want_map else {}),
                 # 用户那条消息自己的 id：前端据此回填 dbId，
                 # 让「存进资料库」在**刚发完、还没刷新**的时候就点得到
                 "user_message_id": user_msg_id,

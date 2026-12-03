@@ -1284,3 +1284,211 @@ button.kb-chip-unbound:hover {
   margin-bottom: -6px;
   box-shadow: 0 0 0 1.5px var(--card-bg);
 }
+
+/* ============ 思维导图卡片（2026-12-03） ============ */
+/* 只有后端解析出结构化树时才渲染，所以这里只需要负责"好看"，
+  不需要考虑空态/错误态的样式（错误态由正文的大纲兜底）。 */
+.mm-wrap {
+  margin: 10px 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 2px;               /* 直角+细线，与站点基调一致 */
+  background: #F7F2E7;
+  overflow: hidden;
+  /* 宽度永远不超过消息气泡：SVG 超宽时由 .mm-canvas 横向滚动，不外溢 */
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.mm-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #FBF6EA;
+  /* 工具栏不许被内容撑宽：它是 flex 行，宽度跟着卡片走 */
+  min-width: 0;
+}
+.mm-title {
+  flex: 1 1 auto;
+  /* ★ min-width:0 是关键：没有它，长标题的 min-content 会把工具栏顶宽，
+     按钮被挤出卡片外（本地预览截图里标题栏塌掉就是这个原因） */
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mm-actions {
+  display: flex;
+  gap: 6px;
+  /* 按钮永不被压缩：宁可标题省略号，也不能让"下载图片"折成两行 */
+  flex: 0 0 auto;
+  flex-shrink: 0;
+}
+.mm-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 3px 10px;
+  border: 1px solid rgba(122, 81, 13, 0.25);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--accent-ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mm-btn:hover:not(:disabled) { background: rgba(200, 137, 42, 0.12); }
+.mm-btn:disabled { opacity: 0.55; cursor: default; }
+.mm-btn-primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #FFFDF7;
+}
+.mm-btn-primary:hover:not(:disabled) { background: #C8892A; border-color: #C8892A; }
+.mm-canvas {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px;
+}
+.mm-canvas svg { display: block; max-width: none; }
+
+/* 手机：按钮换行，别把标题挤没 */
+@media (max-width: 560px) {
+  .mm-bar { flex-wrap: wrap; }
+  .mm-title { flex-basis: 100%; }
+  .mm-actions { width: 100%; justify-content: flex-end; }
+}
+
+/* 缩放容器：transform 不改布局，所以真实占位由外层 .mm-canvas 的 height 撑住 */
+.mm-scaler { will-change: transform; }
+
+/* ---- 全屏 ----
+   两条路径共用同一套外观：
+   1) 原生 Fullscreen API 成功 → 元素本身变成全屏，:fullscreen 生效
+   2) API 被拒（iOS Safari 内联元素限制 / iframe 未授权）→ .mm-full 兜底成固定遮罩 */
+.mm-wrap:fullscreen,
+.mm-wrap.mm-full {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  background: #F7F2E7;
+}
+.mm-wrap:fullscreen .mm-canvas,
+.mm-wrap.mm-full .mm-canvas {
+  /* 全屏时画布吃掉剩余高度并允许双向滚动：图再大也能看全 */
+  flex: 1;
+  height: auto !important;
+  overflow: auto;
+  padding: 12px;
+}
+/* 全屏下不缩放（scale 由 JS 设成 1 以外的值时会被这条覆盖掉），
+   用户想看细节就滚动，而不是把字缩成蚂蚁 */
+.mm-wrap:fullscreen .mm-scaler,
+.mm-wrap.mm-full .mm-scaler {
+  transform: none !important;
+}
+
+/* 手机：默认状态也不留横向滚动条，一屏看全（缩放由 JS 算） */
+@media (max-width: 640px) {
+  .mm-canvas { overflow-x: hidden; }
+  .mm-btn { padding: 4px 8px; font-size: 11.5px; }
+  .mm-actions { gap: 4px; }
+}
+
+/* ==================== 导图比例询问卡 + 流式占位（2026-12-03） ==================== */
+
+/* 流式期间"正在生成思维导图"：正文被藏起来了，得给个反馈，
+   否则用户看到空白以为卡死。配色沿用米白纸感，不引入新色系。 */
+.mm-stream-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(200, 137, 42, 0.08);
+  border: 1px solid rgba(200, 137, 42, 0.25);
+  color: var(--accent-ink);
+  font-size: 13px;
+}
+.mm-stream-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #C8892A;
+  animation: mmPulse 1.1s ease-in-out infinite;
+}
+@keyframes mmPulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-stream-dot { animation: none; opacity: 1; }
+}
+
+/* 比例询问卡：三选一，点一下就定，不用打字 */
+.mm-ask {
+  margin: 10px 0 4px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #FBF7EE;
+  border: 1px solid #E4D8C2;
+}
+.mm-ask-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #3A2E22;
+  margin-bottom: 10px;
+}
+.mm-ask-opts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mm-ask-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 7px;
+  background: #FFFFFF;
+  border: 1px solid #E4D8C2;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color .15s, background .15s;
+}
+.mm-ask-btn:hover {
+  border-color: #C8892A;
+  background: #FFFDF7;
+}
+.mm-ask-btn.is-picked {
+  border-color: #C8892A;
+  background: rgba(200, 137, 42, 0.1);
+}
+.mm-ask-k {
+  font-size: 13px;
+  font-weight: 600;
+  color: #3A2E22;
+}
+.mm-ask-d {
+  font-size: 11.5px;
+  color: #8A7A66;
+}
+.mm-ask-hint {
+  margin-top: 9px;
+  font-size: 11.5px;
+  color: #A0907C;
+}
+@media (max-width: 640px) {
+  .mm-ask { padding: 12px; }
+  .mm-ask-opts { gap: 6px; }
+  .mm-ask-btn { padding: 7px 10px; }
+}

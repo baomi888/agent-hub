@@ -84,6 +84,22 @@ export interface UiMessage {
    */
   blocks?: RetrievedBlock[];
   /**
+   * 思维导图产物（2026-12-03）。只在用户勾了「思维导图」时有值。
+   *
+   * 后端 `core/mindmap.py` 已经把模型输出校验成结构化树（深度≤4、节点≤120），
+   * 前端只负责画和下载，不再做容错判断。
+   * ok=false 时带 markdown 大纲兜底，界面按普通大纲显示，不给导图卡片。
+   */
+  mindmap?: {
+    ok: boolean;
+    tree?: { text: string; children?: unknown[] };
+    markdown?: string;
+    degraded?: boolean;
+    reason?: string;
+  };
+  /** 预留：将来要把用户选的比例落库时用。目前状态在 Bubble 本地，不落库。 */
+  mapAspect?: string;
+  /**
    * 本轮计划卡片的主题名（如「学习计划」），来自 SSE done 帧（仅 plan 请求有值）。
    *
    * 为什么由后端给：主题可能是从**历史**推断出来的——用户问「计划再细一点」，

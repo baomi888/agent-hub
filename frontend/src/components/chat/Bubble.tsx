@@ -8,6 +8,7 @@ import type { ChatAttachment, UiMessage } from "./types";
 import { TOOL_META, toolLabel } from "./constants";
 import { parseRefs, renderContent, renderMarkdown } from "./content";
 import { stripPhantomCitations } from "@/lib/citations";
+import { MAP_PENDING_HINT, mkExtract, mkStrip, stripMapJson } from "@/lib/mindmapJson";
 import CornIcon from "../CornIcon";
 import PlanCard, { detectPlanTopic, isPlanRequest, parsePlan } from "./plan";
 import { HybridTraceView } from "@/components/HybridTrace";
@@ -19,6 +20,7 @@ import { useCopy } from "@/lib/useCopy";
 import HubMark from "./HubMark";
 import { BlocksTrace } from "./BlocksTrace";
 import MindMapView, { type MapNode } from "./MindMapView";
+import MapAspectAsk from "./MapAspectAsk";
 import { stripLegacyBlocks } from "./legacyBlocks";
 import PracticeCard from "./PracticeCard";
 import type { KbInfo, PracticeAttempt } from "@/lib/types";
@@ -96,6 +98,12 @@ const Bubble = memo(function Bubble({
     () => new Map((m.sources ?? []).map((s) => [s.id, s])),
     [m.sources]
   );
+
+  // C2：导图比例。存在组件本地即可 —— 它只是"这张图怎么排"的显示偏好，
+  // 不需要落库，也不需要跨组件共享（刷新后回默认横版，用户点一下就能换）。
+  // 之所以不放上层 messages：那要求 ChatArea 拿到 setMessages，
+  // 而它并不持有（状态在页面层），为一个显示偏好去穿三层不划算。
+  const [chosenAspect, setChosenAspect] = useState<string | null>(null);
 
   const handleCopy = async () => {
     const ok = await copy(m.content);
@@ -237,6 +245,28 @@ const Bubble = memo(function Bubble({
         refIds: refIdxs,
         webIds: new Set(cites.keys()),
       });
+  // ★ 2026-12-03 导图：正文里的 JSON 代码块不能给用户看。
+  //   流式期间模型在吐 ```json，前端原来当普通代码块渲染 —— 用户看到一坨
+  //   花括号以为是乱码（线上实测）。这里两条路都剥：
+  //     · 流式：正在吐的那段整段隐藏，换成「正在生成思维导图…」
+  //     · 定稿：从落库正文里剥掉隐藏标记（<!--mindmap:...-->），图由树重画
+  //   注意剥的是**显示用**的副本，m.content 本身不动：
+  //   赞踩/复制/存资料库都还要拿到原始内容。
+  const mapSplit = stripMapJson(
+    mkStrip(shownContent),
+  );
+  const shownFinal = mapSplit.text;
+  // 导图树有两个来源，都要认：
+  //   ① done 帧的 m.mindmap —— 刚答完的这一轮有；
+  //   ② 正文隐藏标记 —— **刷新 / 退出重进后只剩这个**（后端落库时嵌进去的）。
+  // 只认 ① 的话用户一退出图就没了，正文里只剩那坨 JSON（线上实测）。
+  const mapTree: MapNode | null = (() => {
+    const fromMsg = m.mindmap?.ok ? (m.mindmap.tree as MapNode | undefined) : undefined;
+    if (fromMsg) return fromMsg;
+    const fromBody = mkExtract(m.content);
+    if (fromBody?.ok && fromBody.tree) return fromBody.tree as MapNode;
+    return null;
+  })();
   // 正文已经内联了资料库角标时，末尾不再重复排一排同样的数字。
   // 老消息（改造前存的，正文里没有 [n]）仍然走末尾那排 —— 那是它唯一的入口。
   let inlineKbCited = false;
@@ -310,13 +340,23 @@ const Bubble = memo(function Bubble({
               流式期间不渲染 —— 剥离只在 done 时定稿，中途还没有干净正文。 */}
           {!m.streaming && <BlocksTrace blocks={m.blocks} />}
 
-          {/* 思维导图：只在后端真解析出树时渲染成图（ok=true）。
+          {/* 思维导图：只在真解析出树时渲染成图。
+              树可以来自 done 帧，也可以来自正文隐藏标记（刷新后靠这个）。
               解析失败不画卡片 —— 正文本身就是兜底的大纲，不要多一块空壳。 */}
-          {!m.streaming && m.mindmap?.ok && m.mindmap.tree ? (
-            <MindMapView
-              tree={m.mindmap.tree as MapNode}
-              fileName={m.mindmap.tree.text || "思维导图"}
-            />
+          {!m.streaming && mapTree ? (
+            <>
+              <MindMapView
+                tree={mapTree}
+                fileName={mapTree.text || "思维导图"}
+                aspect={chosenAspect}
+              />
+              {/* C2：用户明确要求"出导图前问一句要什么格式"。
+                  做成可点卡片而不是让模型用文字反问 —— 点一下比打字快。
+                  选完立刻按该比例重排，不等后端。 */}
+              {!chosenAspect ? (
+                <MapAspectAsk onPick={setChosenAspect} />
+              ) : null}
+            </>
           ) : null}
 
           {(m.hybridTrace?.length || m.hybridMode || m.hybridRunId) && (
@@ -376,7 +416,7 @@ const Bubble = memo(function Bubble({
           ) : !m.streaming && isPlanRequest(userQuestion) ? (
             (() => {
               const plan = parsePlan(m.content);
-              if (!plan) return renderMarkdown(shownContent, false, cites, knownUrls, refAnchor);
+              if (!plan) return renderMarkdown(shownFinal, false, cites, knownUrls, refAnchor);
               // 优先用后端回传的主题（能从历史推断）；没有才退回本句关键词匹配。
               // PlanCard 只用到 topic.name（抬头文案），hint 在这里给空串即可。
               const topic = m.planTopic
@@ -384,7 +424,15 @@ const Bubble = memo(function Bubble({
                 : detectPlanTopic(userQuestion);
               return <PlanCard data={plan} content={m.content} topic={topic} onCopy={handleCopy} />;
             })()
+          ) : m.streaming && !m.content && mapSplit.pending ? (
+            // 导图流式：正文整段是 ```json，被藏起来了，给一句"正在生成思维导图"
+            <div className="mm-stream-hint">
+              <span className="mm-stream-dot" />
+              {MAP_PENDING_HINT}
+            </div>
           ) : m.streaming && !m.content ? (
+            // 导图流式：模型正在吐 ```json，正文被整段藏起来了。
+            // 这时候不能显示空白（用户以为卡住），给一句"正在生成思维导图"。
             <div className="thinking-loader">
               <div className="thinking-dots">
                 <div className="thinking-dot" />
@@ -403,7 +451,7 @@ const Bubble = memo(function Bubble({
           ) : (
             <>
               {/* AI 正文走 markdown 渲染：标题/列表/表格/代码块/链接都排出来 */}
-              {renderMarkdown(shownContent, !!m.streaming, cites, knownUrls, refAnchor)}
+              {renderMarkdown(shownFinal, !!m.streaming, cites, knownUrls, refAnchor)}
               {m.stopped && <span className="stopped-tag">已停止生成</span>}
               {/* 流式光标不在这里渲染：它不是一段文字，是"这一句还没写完"的记号。
                   span 跟在 markdown 块后面会另起一行、单独挂个 ▍，很怪；
