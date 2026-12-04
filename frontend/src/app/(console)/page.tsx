@@ -1104,12 +1104,11 @@ export default function Home() {
             ...m, parts: applyPracticeAttempt(m.parts, artifactId, attempt),
           } : m))}
           onPracticeReview={(artifactId, attemptId) => sendMessage("帮我检查答案", undefined,
-            // ★ 2026-12-04 交卷即自动评阅后，这条原本由用户手点的"帮我检查答案"
-            //   变成了系统自动发的请求。如果气泡照原样显示，一轮 5 道题就会在
-            //   对话里刷出 5 条"帮我检查答案"，把学生的对话搅乱。
-            //   用 display 把它换成中性的状态说明：AI 收到的仍是原指令，
-            //   用户看到的是"刚作答的那题正在被看"。
-            "正在批改这道题…", false, undefined, {
+            // ★ 2026-12-04 后续：整组批阅（A1）上线后，做题过程中**不再自动评阅**，
+            //   所以这条 onPracticeReview 已经是兜底通道 —— 只有卡片上的
+            //   「再交一次」这类显式动作才会走到。气泡文案保持中性，
+            //   避免再出现"正在批改这道题…"这种让人以为每题都在批的说法。
+            "我来看看这道题", false, undefined, {
             practice_review: { artifact_id: artifactId, attempt_id: attemptId },
           })}
           /* 快速练习：直接发一句出题请求。有绑定资料库就让它先读库，没有就按对话上下文出。 */
