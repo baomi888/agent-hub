@@ -125,6 +125,14 @@ class DeepSeekPracticeAdapter:
                 "source_snapshot": source_snapshot,
             },
             "根据学习资料及用户要求生成 1–6 题。仅使用 fill_blank、single_choice、short_answer。"
+            # ★ 2026-12-04：用户要求「根据我的描述出题」——他说了哪一章、
+            #   什么题型，就必须照办，不能自己按对话上下文随便凑一组。
+            #   原提示词完全没提这件事：用户说「第三章的填空题」，
+            #   模型照样出三单选一简答，等于把"描述"当空气。
+            "**用户的要求（章节范围、知识点、题型、数量）是硬约束，逐条照做**："
+            "① 指定题型时只用他说的那几种；说判断题，就用 single_choice 且选项只有「正确」「错误」两项；"
+            "② 指定章节/知识点时，题目必须落在这个范围内，不要扩展到别的内容；"
+            "③ 没说数量就出 3–5 题，说了按他说的数量给。"
             "每题 question_id 唯一。fill_blank 仅一个严格为三个下划线 ___ 的空，answers 是精确允许的答案；"
             "single_choice 的 answers 仅一个已存在选项 ID，选项 ID 唯一；"
             "short_answer 必须提供 rubric 和 example_answer，answers/options 留空。"

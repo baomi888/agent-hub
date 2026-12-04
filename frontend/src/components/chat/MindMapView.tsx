@@ -595,6 +595,21 @@ export default function MindMapView({
 
   return (
     <div className={`mm-wrap${isFull ? " mm-full" : ""}`} ref={wrapRef}>
+      {/* ★ 2026-12-04 退出全屏的兜底钮（仅全屏态显示，CSS 控制）。
+          用户实测（平板）：点全屏后找不到退出按钮 —— 工具栏被撑出屏幕了。
+          只修容器高度不够稳：原生 Fullscreen、iOS 地址栏、分屏都可能
+          再把它挤走。这一枚固定贴视口右上，不参与任何布局与滚动。 */}
+      {isFull && (
+        <button
+          type="button"
+          className="mm-exit-full"
+          onClick={toggleFull}
+          aria-label="退出全屏"
+          title="退出全屏"
+        >
+          ✕
+        </button>
+      )}
       <div className="mm-bar">
         <span className="mm-title">{tree.text}</span>
         <div className="mm-actions">

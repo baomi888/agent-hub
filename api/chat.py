@@ -836,6 +836,15 @@ def _attachments_for_store(attachments: list[dict]) -> list[dict]:
         if not isinstance(a, dict):
             continue
         item = {k: a.get(k) for k in _ATTACH_KEEP if a.get(k) is not None}
+        # ★ 2026-12-04 用户实测：退出重进后图片全没了，库里 attachments 是 []。
+        #   根因是**字段名两边对不上**：前端 SSE 发的是 filename，
+        #   这里只认 name —— item.get("name") 恒空，整条被 continue 丢掉，
+        #   于是每张图都存不进去（附件入库这条路等于没接上）。
+        #   两个键都认，并统一归一成 name 再落库。
+        if not item.get("name"):
+            alt = a.get("filename") or a.get("file_name")
+            if alt:
+                item["name"] = alt
         # 只留图片和文档，其它（录音等）没有可视化形态，存了也没处显示
         t = str(item.get("type") or "").lower()
         if not (t.startswith("image/") or t.startswith("application/") or t.startswith("text/")):
