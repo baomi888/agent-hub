@@ -891,3 +891,105 @@
   .pqs-review-p,
   .pqs-review-item { line-height: 1.7; }
 }
+
+/* ==================== 整组批阅面板（2026-12-04） ====================
+ * 用户要求：全部做完 → 点「交卷」→ 统一批改 → 出解析。
+ * 这里是交卷前后的面板：待交卷 / 批改中 / 批改结果。 */
+.pqs-batch {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--ink, #3d2f1a) 14%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--paper, #faf6ee) 60%, transparent);
+}
+.pqs-batch--pending {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pqs-batch-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.pqs-batch-title {
+  font-weight: 600;
+  font-size: 15px;
+}
+.pqs-batch-count {
+  font-size: 13px;
+  opacity: 0.65;
+}
+.pqs-batch-overview {
+  line-height: 1.8;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--ink, #3d2f1a) 16%, transparent);
+}
+.pqs-batch-items {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+.pqs-batch-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pqs-batch-item-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.pqs-batch-no {
+  flex: 0 0 auto;
+  min-width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink, #3d2f1a) 8%, transparent);
+}
+.pqs-batch-q {
+  flex: 1;
+  font-weight: 500;
+  line-height: 1.6;
+}
+.pqs-batch-mk {
+  flex: 0 0 auto;
+  font-weight: 700;
+}
+.pqs-batch-mk[data-v="correct"] { color: #3f7d43; }
+.pqs-batch-mk[data-v="incorrect"] { color: #a63a2e; }
+.pqs-batch-mk[data-v="partial"],
+.pqs-batch-mk[data-v="uncertain"] { color: var(--accent-ink, #875B10); }
+.pqs-batch-fb {
+  padding-left: 28px;
+  line-height: 1.75;
+}
+.pqs-batch-ref {
+  margin-left: 28px;
+  font-size: 13.5px;
+  opacity: 0.8;
+  line-height: 1.7;
+}
+.pqs-batch-hint {
+  font-size: 12.5px;
+  opacity: 0.6;
+  align-self: center;
+}
+.pqs-btn--primary {
+  background: var(--ink, #3d2f1a);
+  color: var(--paper, #faf6ee);
+  border-color: transparent;
+}
+.pqs-btn--primary:disabled {
+  opacity: 0.45;
+}
+@media (max-width: 640px) {
+  .pqs-batch { padding: 12px; }
+  .pqs-batch-fb,
+  .pqs-batch-ref { padding-left: 0; margin-left: 0; }
+}

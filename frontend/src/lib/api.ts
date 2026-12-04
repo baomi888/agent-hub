@@ -341,6 +341,20 @@ export const api = {
     request<{ artifact_id: string; attempt_id: string; kb_id: string }>(`/api/practice/${encodeURIComponent(sid)}/${encodeURIComponent(artifactId)}/export`, {
       method: "POST", body: JSON.stringify({ attempt_id: attemptId, kb_id: kbId }),
     }),
+  /** 整组批阅（2026-12-04，方案 A1）：交卷后一次评完整组。
+   *
+   *  与单题评阅的区别：
+   *    · 不需要导出到资料库（后端也不用 exported_kb_id）
+   *    · 一次请求 → 一份总评 + 逐题讲解
+   *    · 已批过的直接回放，不会重复烧模型 */
+  batchReviewPractice: (sid: string, artifactId: string) =>
+    request<{
+      status: "done";
+      overview: string;
+      items: { question_id: string; verdict: string; feedback: string; reference_answer?: string }[];
+    }>(`/api/practice/${encodeURIComponent(sid)}/${encodeURIComponent(artifactId)}/batch-review`, {
+      method: "POST",
+    }),
   // ---------- 会话 ----------
   listSessions: () =>
     request<{ sessions: Conversation[] }>("/api/sessions/"),

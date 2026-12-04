@@ -203,32 +203,18 @@ function Question({
             () => crypto.randomUUID()
           );
           accept(await api.submitPractice(sessionId, part.artifact_id, submission.current));
-          // ★★ 2026-12-04 用户要求：「题目做完了最后加上去就有完整的解析，
-          //    不要再让用户特意选知识库然后让 AI 评审」。
+          // ★★ 2026-12-04 修正：**每题保存后不评阅**（用户明确要求「全部做完再统一批改」）。
           //
-          //    原来要三步：存答案 → 手动选一个资料库 → 点「交给 AI 看」。
-          //    其中"选资料库"这一步是**前端自作主张加的**：
-          //    后端 stream_practice 的评阅只认 sid / artifact_id / attempt_id，
-          //    review_context 也不收 kb_id —— 选库对评阅本身毫无作用，
-          //    只是把答案导出一份进库而已。对做题的人纯属多余工序。
+          //    上一版在这里直接调 onReview，结果每选一个选项就往会话里发一条
+          //    「正在批改这道题…」，而且必然报错——
+          //    后端 core/practice_store.py claim_review 里有硬校验：
+          //        if not attempt["exported_kb_id"]:
+          //            raise PracticeConflict("save this answer to a knowledge base before review")
+          //    评阅前必须已经 export 进资料库。我之前看到 stream_practice 不收
+          //    kb_id 就断定"不需要资料库"，是误判 —— 它校验的是数据库里的
+          //    exported_kb_id 字段，不是入参。
           //
-          //    现在：存完答案立刻评阅，一步到位。
-          //    · 评阅失败不影响答案（答案已经落库），卡片给重试入口
-          //    · 评阅是异步流式的，失败静默降级为"这次没看成功"，不打断做题
-          try {
-            const saved = submission.current;
-            await onReview(part.artifact_id, saved.attempt_id);
-          } catch {
-            /* 评阅失败：答案已保存，卡片会显示"这次没看成功"并可重试 */
-          } finally {
-            /* SSE 掉了也可能已经落库，GET 兜底取回执（GET 不触发模型） */
-            try {
-              const saved = submission.current;
-              accept(await api.getPracticeAttempt(sessionId, part.artifact_id, saved.attempt_id));
-            } catch {
-              /* 取回执失败就保持本地状态，不覆盖用户刚填的答案 */
-            }
-          }
+          //    现在这里只存答案，评阅统一由「交卷」按钮触发（见 Summary）。
         } else if (latest && kind === "refresh") {
           accept(await api.getPracticeAttempt(sessionId, part.artifact_id, latest.attempt_id));
         } else if (latest && currentKb && saved && !pending && !disabled) {
@@ -595,9 +581,36 @@ export default function PracticeCard(props: PracticeCardProps) {
    *  本地回执才是"刚做的这一下"。 */
   const [receipts, setReceipts] = useState<Record<string, PracticeAttempt>>({});
 
+  // ★ 2026-12-04 整组批阅（方案 A1）的本地状态。
+  //   用户要求：全部做完 → 点「交卷」→ 统一批改 → 出解析。
+  //   所以这里只在按下交卷时才发请求，做题过程中一次模型都不碰。
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchError, setBatchError] = useState("");
+  const [batch, setBatch] = useState<{
+    overview: string;
+    items: { question_id: string; verdict: string; feedback: string; reference_answer?: string }[];
+  } | null>(null);
+
   const handleAttempt = (artifactId: string, attempt: PracticeAttempt) => {
     setReceipts((old) => ({ ...old, [attempt.question_id]: attempt }));
     props.onAttempt(artifactId, attempt);
+  };
+
+  /** 交卷：一次评完整组。 */
+  const submitBatch = async () => {
+    if (batchBusy) return;
+    setBatchBusy(true);
+    setBatchError("");
+    try {
+      const result = await api.batchReviewPractice(props.sessionId, props.part.artifact_id);
+      setBatch({ overview: result.overview, items: result.items });
+    } catch (cause) {
+      setBatchError(
+        cause instanceof Error ? cause.message : "批改没成功，你的答案还在，可以直接再交一次",
+      );
+    } finally {
+      setBatchBusy(false);
+    }
   };
 
   return (
@@ -612,6 +625,15 @@ export default function PracticeCard(props: PracticeCardProps) {
           total={props.part.questions.length}
         />
       ))}
+      {/* 整组批阅面板：总评 + 逐题讲解 */}
+      <BatchPanel
+        part={props.part}
+        receipts={receipts}
+        busy={batchBusy}
+        error={batchError}
+        result={batch}
+        onSubmit={() => void submitBatch()}
+      />
       {/* ★ 2026-12-04 二次修：「再来一组」点了还是没反应。
           上一轮只补了外层 practice 对象的 onAgain，但中间这一层 <Summary>
           没把它传下去 —— 三跳（props → Summary → button）只通了两跳。
@@ -678,6 +700,110 @@ function ReviewBody({ text }: { text: string }) {
           </p>
         ),
       )}
+    </div>
+  );
+}
+
+/**
+ * 整组批阅面板（2026-12-04，方案 A1）。
+ *
+ * 用户要求：「全部练习做完 → 系统统一批改 → 出解析」，
+ * 并且**不要再让用户特意选知识库再点 AI 评审**。
+ *
+ * 所以这里只有一颗「交卷」按钮：
+ *   · 一道都没答 → 按钮禁用（后端也会拦，省一次模型调用）
+ *   · 没交过     → 显示「交卷」，点了才发请求
+ *   · 批改中     → 转圈 + 「正在批改整组…」
+ *   · 批改成功   → 一段总评 + 逐题讲解
+ *   · 批改失败   → 红字提示 + 可以再点一次（答案不会丢）
+ */
+function BatchPanel({
+  part,
+  receipts,
+  busy,
+  error,
+  result,
+  onSubmit,
+}: {
+  part: PracticePart;
+  receipts: Record<string, PracticeAttempt>;
+  busy: boolean;
+  error: string;
+  result: { overview: string; items: { question_id: string; verdict: string; feedback: string; reference_answer?: string }[] } | null;
+  onSubmit: () => void;
+}) {
+  const answeredCount = part.questions.filter(
+    (q) => (receipts[q.question_id] ?? q.attempts.at(-1)) != null,
+  ).length;
+  const allAnswered = answeredCount === part.questions.length;
+
+  // 已经批过：只展示结果，不再显示交卷按钮
+  if (result) {
+    return (
+      <div className="pqs-batch" data-practice-batch>
+        <div className="pqs-batch-head">
+          <span className="pqs-batch-title">整组批改</span>
+          <span className="pqs-batch-count">
+            {part.questions.length} 道题
+          </span>
+        </div>
+        <div className="pqs-batch-overview">
+          <ReviewBody text={result.overview} />
+        </div>
+        <div className="pqs-batch-items">
+          {result.items.map((item) => {
+            const q = part.questions.find((x) => x.question_id === item.question_id);
+            const idx = part.questions.findIndex((x) => x.question_id === item.question_id);
+            return (
+              <div className="pqs-batch-item" key={item.question_id}>
+                <div className="pqs-batch-item-head">
+                  <span className="pqs-batch-no">{idx + 1}</span>
+                  <span className="pqs-batch-q">{q?.prompt.replace(/___/g, "____") ?? item.question_id}</span>
+                  <span className="pqs-batch-mk" data-v={item.verdict}>
+                    {item.verdict === "correct" ? "✓" : item.verdict === "incorrect" ? "×" : "…"}
+                  </span>
+                </div>
+                <div className="pqs-batch-fb">
+                  <ReviewBody text={item.feedback} />
+                </div>
+                {item.reference_answer ? (
+                  <div className="pqs-batch-ref">
+                    <b>参考答案</b> {item.reference_answer}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pqs-batch pqs-batch--pending" data-practice-batch>
+      <div className="pqs-batch-head">
+        <span className="pqs-batch-title">
+          {busy ? "正在批改整组…" : allAnswered ? "全部答完了，可以交卷" : `已答 ${answeredCount}/${part.questions.length}`}
+        </span>
+      </div>
+      {error ? (
+        <p className="pqs-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="pqs-actions">
+        <button
+          type="button"
+          className="pqs-btn pqs-btn--primary"
+          disabled={busy || answeredCount === 0}
+          onClick={onSubmit}
+        >
+          {busy ? "正在批改…" : result === null && error ? "再交一次" : "交卷，看解析"}
+        </button>
+        {!allAnswered && answeredCount > 0 && !busy ? (
+          <span className="pqs-batch-hint">还有 {part.questions.length - answeredCount} 道没答，也可以先交</span>
+        ) : null}
+      </div>
     </div>
   );
 }
