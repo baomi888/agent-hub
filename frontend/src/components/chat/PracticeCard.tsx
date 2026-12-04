@@ -389,7 +389,10 @@ function Question({
                 </div>
               </div>
             ) : (
-              <p className="pqs-hint">已保存，选一个资料库交给 AI 评阅</p>
+              // ★ 2026-12-04：交卷即自动评阅后，这句「已保存，选一个资料库交给 AI 评阅」
+              //   已经过时 —— 不再需要选库、也不再需要手动点。
+              //   这里只是评阅还没回来的过渡态，改说"正在批改"，别让用户再去找按钮。
+              <p className="pqs-hint">已保存，正在批改…</p>
             )
           ) : localJudge === true ? (
             <div className="pqs-mark pqs-mark--ok">
