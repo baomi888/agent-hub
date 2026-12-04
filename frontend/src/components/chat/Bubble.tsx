@@ -263,8 +263,20 @@ const Bubble = memo(function Bubble({
   const mapTree: MapNode | null = (() => {
     const fromMsg = m.mindmap?.ok ? (m.mindmap.tree as MapNode | undefined) : undefined;
     if (fromMsg) return fromMsg;
+    // ★★ 2026-12-04 修「退出重进后导图消失」（用户反复实测）。
+    //   mkExtract 返回的是**树本身** { text, children }，不是信封。
+    //   这里原来按信封取 .ok / .tree —— 两个字段都不存在，
+    //   条件恒假 → 返回 null → 刷新后导图永远不画。
+    //   实时那一轮能看见，是因为走的是上面 m.mindmap（那个才是信封）。
+    //   原来那句注释"只认 ① 的话用户一退出图就没了"写的就是这个 bug，
+    //   但修的时候把两种形状搞混了，等于没修上。
     const fromBody = mkExtract(m.content);
-    if (fromBody?.ok && fromBody.tree) return fromBody.tree as MapNode;
+    if (fromBody && typeof fromBody === "object") {
+      // 兼容两种形状：信封 { ok, tree } / 裸树 { text, children }
+      const env = fromBody as { ok?: boolean; tree?: MapNode; text?: string };
+      if (env.tree) return env.tree;
+      if (env.text) return fromBody as unknown as MapNode;
+    }
     return null;
   })();
   // 正文已经内联了资料库角标时，末尾不再重复排一排同样的数字。
