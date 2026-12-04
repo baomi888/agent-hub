@@ -59,9 +59,14 @@ _HAS_INTENT = re.compile(
     r"出题|出几道|出一些|出点|出一道|出几题|出\s*\d+\s*道"
     r"|出[一二三四五六七八九十]|来几道|来点题|来几题|来一道"
     r"|帮我出|给我出|帮忙出|给我来|帮我弄|考考|考一下"
-    r"|测验|测试一下|练习一下|做几道|做点题|做题|刷题|想要|需要|来点|搞点|整点"
+    r"|测验|测试一下|练习一下|做几道|做点题|做题|刷题|想要|需要|来点|搞点|整点|再来一组|再来一组同类|换一组|下一组|再出一组"
 )
 _HAS_NOUN = re.compile(r"题|练习|测验|测试|考卷|试卷")
+# 单独出现就等于"给我出题"的短语（不需要再出现"题"字）
+_STANDALONE_INTENT = re.compile(
+    r"再来一组|再来一组同类|换一组|下一组|再出一组|再来几道|再来点|再练一组"
+    r"|下一批|换一批|继续出题|继续练习"
+)
 
 
 _REQUEST = re.compile(
@@ -83,6 +88,11 @@ def detect_practice_intent(question: str) -> bool:
     text = re.sub(r"[“「『\"][^”」』\"]*[”」』\"]", "", question)
     if re.search(r"(?:是什么意思|有什么意义|如何出题|怎么出题|出题(?:思路|方法|背景|意图|依据|原因|特点))", text):
         return False
+    # ★ 2026-12-04：这些短语**本身就等于"给我出题"**，不带"题"字也要认。
+    #   用户实测："再来一组"「换一组」这类追练说法说出口就该出题，
+    #   而不是要求他必须带"练习题"三个字。
+    if _STANDALONE_INTENT.search(text) and not _NEGATIVE.search(text):
+        return True
     # 关键词组合：意图 + 名词同时出现即触发（用户要求"沾了出题就触发"）
     mi = _HAS_INTENT.search(text)
     if mi and _HAS_NOUN.search(text):

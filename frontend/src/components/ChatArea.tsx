@@ -1864,6 +1864,18 @@ export default function ChatArea({
                         practice={sessionId && onPracticeAttempt && onPracticeReview ? {
                           sessionId, kbs: practiceKbs ?? [], disabled: sending || playing,
                           onAttempt: onPracticeAttempt, onReview: onPracticeReview,
+                          // ★ 2026-12-04 用户实测：「点『再来一组』没有反应」。
+                          //   根因是 PracticeCard 里 onAgain 是可选 props，
+                          //   而这里从来没传过 —— 按钮渲染出来了，onClick 却是 undefined。
+                          //   现在接上：按**上一组的题材**再出一组（用户要的是"同类变式"，
+                          //   不是随机新题）。用输入框同一条发送链路，落进对话历史，
+                          //   这样"再来一组"本身也变成一条可回看的消息。
+                          onAgain: () => {
+                            if (sending || playing) return;
+                            // 走和输入框同一条发送链路：既出题，也把"再来一组"
+                            // 本身留成一条可回看的消息（用户能顺着历史再练）
+                            onSend("再来一组同类的练习题");
+                          },
                         } : undefined}
                       />
                     </BubbleErrorBoundary>

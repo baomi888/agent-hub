@@ -334,11 +334,19 @@ function Question({
                 <div className="pqs-reading-bar" />
                 <div className="pqs-reading-body">
                   <p className="pqs-reading-verdict">{VERDICT_LABEL[latest.review.verdict]}</p>
-                  <p className="pqs-reading-fb">{latest.review.feedback}</p>
-                  <div className="pqs-reading-ref">
-                    <b>参考表达</b>
-                    <p>{latest.review.reference_answer}</p>
-                  </div>
+                  {/* ★ 2026-12-04 用户实测：「交给 AI 评审后回答排版是乱的」。
+                      原因：这里原来是一个 <p>，把整段评阅塞进去。
+                      而评阅内容现在是分条讲的（① 为什么 / ② 错在哪 / ③ 依据 / ④ 下一步），
+                      里面带 \n 换行 —— 但 <p> 在 HTML 里**会把换行折叠成空格**，
+                      所以四段讲解全挤成一大坨，看着像排版坏了。
+                      改成按行拆开渲染：空行分段、编号行单独成条。 */}
+                  <ReviewBody text={latest.review.feedback} />
+                  {latest.review.reference_answer ? (
+                    <div className="pqs-reading-ref">
+                      <b>参考表达</b>
+                      <ReviewBody text={latest.review.reference_answer} />
+                    </div>
+                  ) : null}
                 </div>
               </div>
             ) : latest.review_status === "failed" ? (
@@ -598,5 +606,66 @@ export default function PracticeCard(props: PracticeCardProps) {
       ))}
       <Summary part={props.part} receipts={receipts} />
     </section>
+  );
+}
+/**
+ * 评阅正文渲染器。
+ *
+ * ★ 2026-12-04 用户实测：「交给 AI 评审后，回答的排版是乱的」。
+ *   原来评阅内容整个塞进一个 <p>：HTML 会把 \n 折叠成空格，
+ *   于是「①为什么 ②错在哪 ③判断依据 ④下一步」四段讲解挤成一大坨，
+ *   读起来像排版坏了 —— 其实是换行被吃了，不是文案问题。
+ *
+ * 这里按行拆开：
+ *   · 空行      → 分段（视觉留白，让四段讲解分得开）
+ *   · 以 ①②③④ / 1. 2. / - · 开头的行 → 单独成条，左对齐缩进
+ *   · 其余行    → 普通段落
+ * 不引入 markdown 渲染器：评阅文案是受控输出，用最小规则就够，
+ * 也避免用户答案里的符号被当成 markdown 语法。
+ */
+function ReviewBody({ text }: { text: string }) {
+  const lines = String(text || "")
+    .replace(/\r\n/g, "\n")
+    .split("\n");
+  // 把连续非空行合并成一段；遇到空行或"条目行"就断开
+  const blocks: { kind: "p" | "item"; text: string }[] = [];
+  const ITEM_RE = /^\s*(?:[①②③④⑤⑥⑦⑧⑨⑩]|[-·•]\s|\d+[.、)]\s*)/;
+  let buf: string[] = [];
+  const flush = () => {
+    if (buf.length) {
+      blocks.push({ kind: "p", text: buf.join(" ").trim() });
+      buf = [];
+    }
+  };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) {
+      flush();
+      continue;
+    }
+    if (ITEM_RE.test(line)) {
+      flush();
+      blocks.push({ kind: "item", text: line.replace(ITEM_RE, "").trim() });
+      continue;
+    }
+    buf.push(line);
+  }
+  flush();
+  if (!blocks.length) return null;
+  return (
+    <div className="pqs-review-body">
+      {blocks.map((b, i) =>
+        b.kind === "item" ? (
+          <div className="pqs-review-item" key={i}>
+            <span className="pqs-review-dot" aria-hidden="true" />
+            <span>{b.text}</span>
+          </div>
+        ) : (
+          <p className="pqs-review-p" key={i}>
+            {b.text}
+          </p>
+        ),
+      )}
+    </div>
   );
 }

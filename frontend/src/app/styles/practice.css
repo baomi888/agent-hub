@@ -854,3 +854,40 @@
   color: var(--ink);
   margin: 0;
 }
+
+/* ==================== 评阅正文排版（2026-12-04） ====================
+ * 用户反馈「交给 AI 评审后回答的排版是乱的」。
+ * 根因是评阅内容是带换行的分条讲解，却被塞进单个 <p> —— 换行被折叠成空格，
+ * 四段讲解挤成一大坨。这里给拆开后的段落/条目补上间距与缩进。 */
+.pqs-review-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+.pqs-review-p {
+  margin: 0;
+  line-height: 1.75;
+}
+.pqs-review-item {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  line-height: 1.75;
+  /* 条目整体轻微缩进，和普通段落区分开，读起来像"分点讲" */
+  padding-left: 2px;
+}
+.pqs-review-dot {
+  flex: 0 0 auto;
+  width: 5px;
+  height: 5px;
+  margin-top: 0.72em;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent, #C8892A) 70%, transparent);
+}
+/* 手机：行距略收，避免评阅一屏放不下 */
+@media (max-width: 640px) {
+  .pqs-review-body { gap: 7px; }
+  .pqs-review-p,
+  .pqs-review-item { line-height: 1.7; }
+}

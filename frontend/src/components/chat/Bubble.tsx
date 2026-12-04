@@ -83,7 +83,10 @@ const Bubble = memo(function Bubble({
   onApproveTool?: (issued: IssuedApproval, req: ToolApprovalRequest) => void;
   practice?: { sessionId: string; kbs: KbInfo[]; disabled: boolean;
     onAttempt: (artifactId: string, attempt: PracticeAttempt) => void;
-    onReview: (artifactId: string, attemptId: string) => Promise<void> };
+    onReview: (artifactId: string, attemptId: string) => Promise<void>;
+    /** 「再来一组」：按上一组题材再出一组同类练习（2026-12-04 补上，
+     *  之前 PracticeCard 声明了这个 props 但调用方从没传，按钮点了没反应）。 */
+    onAgain?: () => void };
 }) {
   const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
   // 「踩」后展开的改进原因输入框：点踩即记一票，这里只收集可选的文字补充
