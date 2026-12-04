@@ -69,6 +69,11 @@ export interface PracticeCardProps {
   disabled?: boolean;
   onAttempt: (artifactId: string, attempt: PracticeAttempt) => void;
   onReview: (artifactId: string, attemptId: string) => Promise<void>;
+  /** 「再来一组」：按上一组题材再出一组同类练习。
+   *  ★ 2026-12-04：这个 props 从设计起就有（PracticeCard → Summary → 按钮），
+   *  但**三跳里两跳是空的**：PracticeCardProps 没声明、ChatArea 没传、
+   *  Summary 没往下传。所以按钮一直是死的。现在三处一次补齐。 */
+  onAgain?: () => void;
 }
 
 const KIND_LABEL: Record<PracticeQuestion["kind"], string> = {
@@ -198,6 +203,32 @@ function Question({
             () => crypto.randomUUID()
           );
           accept(await api.submitPractice(sessionId, part.artifact_id, submission.current));
+          // ★★ 2026-12-04 用户要求：「题目做完了最后加上去就有完整的解析，
+          //    不要再让用户特意选知识库然后让 AI 评审」。
+          //
+          //    原来要三步：存答案 → 手动选一个资料库 → 点「交给 AI 看」。
+          //    其中"选资料库"这一步是**前端自作主张加的**：
+          //    后端 stream_practice 的评阅只认 sid / artifact_id / attempt_id，
+          //    review_context 也不收 kb_id —— 选库对评阅本身毫无作用，
+          //    只是把答案导出一份进库而已。对做题的人纯属多余工序。
+          //
+          //    现在：存完答案立刻评阅，一步到位。
+          //    · 评阅失败不影响答案（答案已经落库），卡片给重试入口
+          //    · 评阅是异步流式的，失败静默降级为"这次没看成功"，不打断做题
+          try {
+            const saved = submission.current;
+            await onReview(part.artifact_id, saved.attempt_id);
+          } catch {
+            /* 评阅失败：答案已保存，卡片会显示"这次没看成功"并可重试 */
+          } finally {
+            /* SSE 掉了也可能已经落库，GET 兜底取回执（GET 不触发模型） */
+            try {
+              const saved = submission.current;
+              accept(await api.getPracticeAttempt(sessionId, part.artifact_id, saved.attempt_id));
+            } catch {
+              /* 取回执失败就保持本地状态，不覆盖用户刚填的答案 */
+            }
+          }
         } else if (latest && kind === "refresh") {
           accept(await api.getPracticeAttempt(sessionId, part.artifact_id, latest.attempt_id));
         } else if (latest && currentKb && saved && !pending && !disabled) {
@@ -393,43 +424,17 @@ function Question({
               ))}
             </details>
           )}
-          {question.kind === "short_answer" && kbs.length > 0 && (
-            <select
-              className="pqs-kb"
-              value={currentKb}
-              onChange={(e) => setKbId(e.target.value)}
-              aria-label="选择资料库"
-            >
-              <option value="">选一个资料库</option>
-              {kbs.map((kb) => (
-                <option key={kb.kb_id} value={kb.kb_id}>
-                  {kb.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {question.kind === "short_answer" && latest && (
-            <button
-              type="button"
-              className="pqs-btn"
-              disabled={!!busy || !!disabled || pending || latest.review_status === "done"}
-              onClick={() => void act("export")}
-            >
-              {busy === "export" ? "正在交给 AI…" : "交给 AI 看"}
-            </button>
-          )}
+          {/* ★ 2026-12-04 用户要求：「题目做完了最后加上去就有完整的解析，
+              不要再让用户特意选知识库然后让 AI 评审」。
+              原来这里有「选一个资料库」下拉 + 「交给 AI 看」按钮，
+              现在答案一交就自动评阅（见 act("save") 分支），这两件都删了。
+              只保留简答题评阅失败时的「再试一次」——那是兜底，不是常规流程。 */}
           {question.kind === "short_answer" && latest?.review_status === "failed" && (
-            <button type="button" className="pqs-btn" disabled={!!busy} onClick={() => void act("refresh")}>
+            <button type="button" className="pqs-btn" disabled={!!busy || !!disabled} onClick={() => void act("save")}>
               再试一次
             </button>
           )}
         </div>
-      )}
-
-      {kbs.length === 0 && question.kind === "short_answer" && answered && (
-        <p className="pqs-hint">
-          还没有资料库，<Link href="/knowledge">先去建一个</Link>，再交给 AI 评阅。
-        </p>
       )}
 
       {error && (
@@ -604,7 +609,11 @@ export default function PracticeCard(props: PracticeCardProps) {
           total={props.part.questions.length}
         />
       ))}
-      <Summary part={props.part} receipts={receipts} />
+      {/* ★ 2026-12-04 二次修：「再来一组」点了还是没反应。
+          上一轮只补了外层 practice 对象的 onAgain，但中间这一层 <Summary>
+          没把它传下去 —— 三跳（props → Summary → button）只通了两跳。
+          现在补齐，这是真正的断点。 */}
+      <Summary part={props.part} receipts={receipts} onAgain={props.onAgain} />
     </section>
   );
 }
