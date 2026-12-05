@@ -692,11 +692,13 @@ function ReviewBody({ text }: { text: string }) {
         b.kind === "item" ? (
           <div className="pqs-review-item" key={i}>
             <span className="pqs-review-dot" aria-hidden="true" />
-            <span>{b.text}</span>
+            <span>
+              <RichText text={b.text} />
+            </span>
           </div>
         ) : (
           <p className="pqs-review-p" key={i}>
-            {b.text}
+            <RichText text={b.text} />
           </p>
         ),
       )}
@@ -806,4 +808,58 @@ function BatchPanel({
       </div>
     </div>
   );
+}
+
+/**
+ * 行内排版：把批改文案里的 `**重点**` 和英文术语渲染成不同样式。
+ *
+ * ★ 2026-12-05 用户要求：「批改后的文字和字母排版可以优化一下，
+ *   具体优化参考我们之前是怎么排版和标重点的」。
+ *
+ * 问题是：模型输出带 markdown 的 `**封装**`，之前被当纯文本原样显示，
+ * 用户看到的是一堆星号；英文术语（technological / sustainability）
+ * 也跟中文正文同一字体同一颜色，混在句子里很难扫读。
+ *
+ * 这里做两件事：
+ *   ① `**xxx**` → 加粗重点（--accent-ink 深金，和项目其他重点标注一致）
+ *   ② 英文单词/短语 → 等宽字体 + 淡底，和 .pqs-code 的处理同源，
+ *      让术语在中文里"一眼能挑出来"
+ * 只做这两种最小替换，不引 markdown 渲染器 —— 评阅文案是受控输出，
+ * 规则越少越不容易把用户答案里的符号误当语法。
+ */
+function RichText({ text }: { text: string }) {
+  // 先按 **…** 切段，段内再挑英文
+  const parts: React.ReactNode[] = [];
+  const boldRe = /\*\*([^*]+)\*\*/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let key = 0;
+  const pushPlain = (s: string) => {
+    if (!s) return;
+    // 英文单词 / 连字符短语 / 括号内英文，整体当一个术语块
+    const enRe = /[A-Za-z][A-Za-z0-9'’\-]*(?:\s+[A-Za-z][A-Za-z0-9'’\-]*)*/g;
+    let p = 0;
+    let e: RegExpExecArray | null;
+    while ((e = enRe.exec(s)) !== null) {
+      if (e.index > p) parts.push(<span key={key++}>{s.slice(p, e.index)}</span>);
+      parts.push(
+        <code className="pqs-term" key={key++}>
+          {e[0]}
+        </code>,
+      );
+      p = e.index + e[0].length;
+    }
+    if (p < s.length) parts.push(<span key={key++}>{s.slice(p)}</span>);
+  };
+  while ((m = boldRe.exec(text)) !== null) {
+    if (m.index > last) pushPlain(text.slice(last, m.index));
+    parts.push(
+      <strong className="pqs-key" key={key++}>
+        {m[1]}
+      </strong>,
+    );
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) pushPlain(text.slice(last));
+  return <>{parts}</>;
 }
