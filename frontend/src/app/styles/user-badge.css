@@ -88,6 +88,12 @@
   background: linear-gradient(150deg, #6a6592, #3f3b5c);
 }
 
+/* 橙子（专属定制牌）：暗红底 + 橙字，和卡面同一套配色 */
+.ub-orange {
+  background: linear-gradient(150deg, #8e2a24, #5a1512);
+  color: #ffb066;
+}
+
 /* 深色主题：底色本来就是深的，这里只把描边和阴影提亮一点，
    保持和浅色下「同样醒目」的观感 */
 .dark .ub {

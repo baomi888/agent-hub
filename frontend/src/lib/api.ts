@@ -368,7 +368,7 @@ export const api = {
   /** 日调用榜（近 7 天）。只返回前 10 名，且只给 昵称 + 名次 + 次数。 */
   getDailyBoard: () =>
     request<{
-      rows: { uid: string; name: string; calls: number; rank: number; badge?: string }[];
+      rows: { uid: string; name: string; calls: number; rank: number; badge?: string; avatar?: string }[];
       days: number;
     }>("/api/me/daily-board"),
 

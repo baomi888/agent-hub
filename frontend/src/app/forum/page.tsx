@@ -25,6 +25,7 @@ import { useRouter } from "next/navigation";
 
 import CornIcon from "@/components/CornIcon";
 import UserBadge from "@/components/UserBadge";
+import UserAvatar from "@/components/settings/UserAvatar";
 import { SkeletonCards } from "@/components/Skeleton";
 import ConsoleTabBar from "@/components/console/ConsoleTabBar";
 import { avatarIconName, avatarImageUrl } from "@/components/settings/UserAvatar";
@@ -146,7 +147,7 @@ export default function ForumPage() {
   const [stat, setStat] = useState({ total: 0, replies: 0, today: 0 });
   // 排行榜预览：只取前 3 名（完整榜单在 /me/rank 页签里也能看）
   const [rankTop, setRankTop] = useState<
-    { uid: string; name: string; calls: number; badge?: string }[]
+    { uid: string; name: string; calls: number; badge?: string; avatar?: string }[]
   >([]);
   /** 当前是不是在看「排行榜」tab（原地切换，不跳页） */
   const [showRank, setShowRank] = useState(false);
@@ -973,7 +974,12 @@ export default function ForumPage() {
               <p className="tb-rank-cap">日调用榜 · 本周</p>
               {rankTop.slice(0, 3).map((r, i) => (
                 <div className={"tb-rk-top p" + (i + 1)} key={r.uid}>
-                  <div className="tb-rk-av">{(r.name || "匿").slice(0, 1)}</div>
+                  {/* 头像走 UserAvatar：设过头像就显示头像，没设过才退回首字母 */}
+                  <UserAvatar
+                    avatar={r.avatar}
+                    name={r.name || "匿"}
+                    className="tb-rk-av"
+                  />
                   <div className="tb-rk-who">
                     <div className="tb-rk-nm">
                       <span>{r.name || "匿名"}</span>
@@ -990,6 +996,11 @@ export default function ForumPage() {
               {rankTop.slice(3).map((r, i) => (
                 <div className="tb-rk-row" key={r.uid}>
                   <span className="tb-rk-no">{i + 4}</span>
+                  <UserAvatar
+                    avatar={r.avatar}
+                    name={r.name || "匿"}
+                    className="tb-rk-av-sm"
+                  />
                   <span className="tb-rk-nm2">{r.name || "匿名"}</span>
                   {r.badge && <UserBadge code={r.badge} compact />}
                   <span className="tb-rk-val">{r.calls} 次</span>

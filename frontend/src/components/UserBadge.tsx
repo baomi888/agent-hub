@@ -21,6 +21,7 @@ const BADGE_META: Record<string, { label: string; cls: string; title: string }> 
   green: { label: "青穗", cls: "ub-green", title: "芒种计划第 3 名" },
   zhi: { label: "知穗", cls: "ub-zhi", title: "参加 S1 即得" },
   admin: { label: "管理员", cls: "ub-admin", title: "知穗 · 站务" },
+  orange: { label: "橙子", cls: "ub-orange", title: "专属定制" },
 };
 
 /** 身份牌的展示名与配色，页面外也复用（比如「我的」页） */
@@ -30,7 +31,8 @@ export function badgeMeta(code?: string | null) {
 }
 
 /** 牌位优先级：管理员优先展示，其次奖项，最后知穗 */
-const PRIORITY = ["admin", "gold", "silver", "green", "zhi"];
+/* orange 是专属定制牌，给它的主人最高优先级 —— 主人要的是「戴上就看见橙子」 */
+const PRIORITY = ["orange", "admin", "gold", "silver", "green", "zhi"];
 
 /**
  * 从一堆牌里挑一枚最该展示的。

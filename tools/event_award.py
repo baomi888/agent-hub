@@ -16,7 +16,7 @@ CSV 格式（表头必须完全一致）：
     小红,silver,25,1
     小刚,green,20,1
 
-    badge 取值：gold | silver | green | zhi | admin（留空表示不发牌）
+    badge 取值：gold | silver | green | zhi | admin | orange（留空表示不发牌）
     vip_days：发几张天数的 VIP 卡，空或 0 表示不发
     reset_cards：发几张重置卡，空或 0 表示不发
 
@@ -46,7 +46,7 @@ if ROOT not in sys.path:
 
 from core import event_assets  # noqa: E402
 
-VALID_BADGES = {"gold", "silver", "green", "zhi", "admin", ""}
+VALID_BADGES = {"gold", "silver", "green", "zhi", "admin", "orange", ""}
 
 
 def _resolve_uid(username: str) -> str | None:

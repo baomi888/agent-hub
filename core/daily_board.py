@@ -79,18 +79,23 @@ def daily_board(days: int = 7, limit: int = 10) -> list[dict]:
 
         top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:max(1, limit)]
 
-        # 批量取昵称：拿不到就留空，调用方兜底成「匿名」，绝不暴露 uid
+        # 批量取昵称 + 头像：拿不到就留空，调用方兜底成「匿名」，绝不暴露 uid
         uids = [u for u, _ in top]
         marks = ",".join("?" * len(uids))
         names: dict[str, str] = {}
+        avatars: dict[str, str] = {}
         try:
             for u in con.execute(
-                f"SELECT id, username, nickname FROM users WHERE id IN ({marks})",
+                f"SELECT id, username, nickname, avatar"
+                f" FROM users WHERE id IN ({marks})",
                 tuple(uids),
             ):
                 # 论坛名 = 用户名（和 _board_authors 同口径），没有才用昵称
                 names[u["id"]] = ((u["username"] or "").strip()
                                   or (u["nickname"] or "").strip() or "")
+                # 头像三态："" / "icon:xxx" / "img:hash"，原样带给前端，
+                # 前端统一交给 UserAvatar 渲染（和侧栏、设页同一套）
+                avatars[u["id"]] = (u["avatar"] or "").strip()
         except Exception:
             pass
 
@@ -110,7 +115,7 @@ def daily_board(days: int = 7, limit: int = 10) -> list[dict]:
 
         return [
             {"uid": u, "name": names.get(u, ""), "calls": c,
-             "badge": badges.get(u, "")}
+             "badge": badges.get(u, ""), "avatar": avatars.get(u, "")}
             for u, c in top
         ]
     except Exception:

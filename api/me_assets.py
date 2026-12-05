@@ -178,5 +178,7 @@ def daily_board(days: int = 7, uid: str = Depends(get_current_user)) -> dict:
             "calls": int(r.get("calls") or 0),
             "rank": i,
             "badge": (r.get("badge") or "").strip(),
+            # 头像原样透传（""/"icon:x"/"img:hash"），前端交给 UserAvatar 渲染
+            "avatar": (r.get("avatar") or "").strip(),
         })
     return {"rows": out, "days": days}

@@ -2078,6 +2078,17 @@
 .tb-rk-top.p3 .tb-rk-av { width: 32px; height: 32px; font-size: 12px; flex-basis: 32px;
   background: linear-gradient(160deg, #6fa287, #35604c); }
 
+/* 4~10 名的小头像。前三名尺寸由上面 p1/p2/p3 决定，这里只管 24px 这一档。
+   图片头像会被 UserAvatar 用 object-fit 裁进圆里，不会变形。 */
+.tb-rk-av-sm {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
 .tb-rk-who { flex: 1; min-width: 0; }
 
 .tb-rk-nm {

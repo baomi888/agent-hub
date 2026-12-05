@@ -26,7 +26,7 @@ from core import quota as quota_mod
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
 # 可发的身份牌（和前端 BADGE_CARDS 保持一致）
-_VALID_BADGES = {"gold", "silver", "green", "zhi", "admin"}
+_VALID_BADGES = {"gold", "silver", "green", "zhi", "admin", "orange"}
 
 
 def _db() -> str:
@@ -52,7 +52,7 @@ def _require_admin(uid: str) -> None:
 class GrantIn(BaseModel):
     uid: str = Field(..., min_length=1)
     username: str = ""          # 可选；给了就和 uid 做一致性校验
-    badge: str = ""             # gold / silver / green / zhi / admin，空=不发
+    badge: str = ""             # gold/silver/green/zhi/admin/orange，空=不发
     vip_days: int = Field(0, ge=0, le=3650)
     reset_cards: int = Field(0, ge=0, le=99)
 

@@ -182,6 +182,24 @@
   --s1-safel:rgba(242,212,142,.18); --s1-sh:rgba(0,0,0,.60);
 }
 
+/* ---------- 橙子（定制牌，全站仅一人） ----------
+   暗红卡面 + 橙色文字/纹章。对比度按暗红底取浅橙，保证看得清。 */
+.s1card--orange{
+  --s1-c1:#7C1F24; --s1-c2:#5E1519; --s1-c3:#45100F; --s1-c4:#2B0808; --s1-c5:#5A1418;
+  --s1-ring:conic-gradient(from 196deg,#FFB067,#B4471C 34deg,#FFC98A 76deg,#8E2F12 128deg,#FFA85C 208deg,#A03A14 268deg,#FFC084 316deg,#FFB067);
+  --s1-core:radial-gradient(circle at 40% 26%,#5E1815,#2A0806 72%,#160404);
+  --s1-halo:radial-gradient(circle,rgba(255,168,92,.34),rgba(255,168,92,0) 70%);
+  --s1-glyph:#FF9A47; --s1-txt:#FFD9B0; --s1-foil:#FFB067;
+  --s1-line:rgba(255,176,103,.24); --s1-footbg:rgba(255,176,103,.10);
+  --s1-chipbg:rgba(255,176,103,.14); --s1-chipbd:rgba(255,176,103,.38);
+  --s1-safel:rgba(255,176,103,.18); --s1-sh:rgba(0,0,0,.62);
+}
+/* 卡名「橙子」用亮橙实色，是这张牌唯一要抢眼的东西 */
+.s1card--orange .c-name{
+  color:#FF9E4A;
+  text-shadow:0 0 18px rgba(255,158,74,.35);
+}
+
 /* ---------- 未获得 ---------- */
 .s1card--locked .s1seal__ring{background:conic-gradient(from 196deg,#9A9282,#6B6455,#A8A08E,#5C5648,#9A9282)}
 .s1card--locked .s1seal__core svg{opacity:.45}

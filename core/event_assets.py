@@ -122,7 +122,7 @@ CREATE INDEX IF NOT EXISTS idx_card_user ON reset_card(user_id, used_at);
 -- 身份牌：永久，没有 revoked_at
 CREATE TABLE IF NOT EXISTS user_badge (
     user_id    TEXT NOT NULL,
-    code       TEXT NOT NULL,             -- gold|silver|green|zhi|admin
+    code       TEXT NOT NULL,             -- gold|silver|green|zhi|admin|orange
     event_code TEXT NOT NULL,
     granted_at INTEGER NOT NULL,
     PRIMARY KEY (user_id, code)

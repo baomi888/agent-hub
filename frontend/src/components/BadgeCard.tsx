@@ -13,13 +13,18 @@
 
 import type { CSSProperties } from "react";
 
-/** 五档身份牌。code 与后端 user_badge.code 一致；tier 是 s1.css 的配色类。 */
+/** 六档身份牌。code 与后端 user_badge.code 一致；tier 是 s1.css 的配色类。
+ *
+ *  ★ orange「橙子」是**定制牌**，全球只有一位用户拥有。
+ *    它只出现在该用户自己的「我的」里 —— 后端 /api/me/assets 只返回
+ *    「当前登录者自己的牌」，所以别的账号天然看不到。 */
 export const BADGE_CARDS = [
   { code: "gold", name: "金穗", cond: "芒种计划第 1 名", no: "No.1", tier: "s1card--gold" },
   { code: "silver", name: "银穗", cond: "芒种计划第 2 名", no: "No.2", tier: "s1card--silver" },
   { code: "green", name: "青穗", cond: "芒种计划第 3 名", no: "No.3", tier: "s1card--jade" },
   { code: "zhi", name: "知穗", cond: "参加 S1 即得", no: "No.S1", tier: "s1card--ink" },
   { code: "admin", name: "管理员", cond: "知穗 · 站务", no: "No.0", tier: "s1card--admin" },
+  { code: "orange", name: "橙子", cond: "专属定制", no: "No.★", tier: "s1card--orange" },
 ] as const;
 
 export function badgeCard(code?: string | null) {
@@ -35,7 +40,21 @@ const WHEAT_PATH = (
   </>
 );
 
-/** 卡面同心圆纹理（设计稿里的 c-mark） */
+/** 橙子纹章（定制牌「橙子」专用）。
+ *  做法：一颗带蒂叶的橙子轮廓 + 瓣线，线框风格和其它麦穗一致，
+ *  不填充，靠 currentColor 取主题色，所以配色全交给 CSS。 */
+const ORANGE_PATH = (
+  <>
+    {/* 果身 */}
+    <circle cx="12" cy="13.5" r="7.2" />
+    {/* 蒂 */}
+    <path d="M12 6.3c.3-1.5 1-2.4 2.2-2.9" />
+    {/* 叶 */}
+    <path d="M14.2 3.4c1.9-.6 3.4.1 4.1 1.5-1.7.9-3.3.6-4.1-1.5Z" />
+    {/* 果瓣：三条经线 */}
+    <path d="M12 6.4v14.2M7.1 9.6c2.4 1.6 2.4 6.2 0 7.8M16.9 9.6c-2.4 1.6-2.4 6.2 0 7.8" opacity=".55" />
+  </>
+);
 const MARK = (
   <svg className="c-mark" viewBox="0 0 200 200" fill="none" stroke="currentColor">
     <circle cx="100" cy="100" r="96" strokeWidth=".7" />
@@ -111,7 +130,7 @@ export default function BadgeCard({
           <div className="s1seal__core">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-              {WHEAT_PATH}
+              {meta.code === "orange" ? ORANGE_PATH : WHEAT_PATH}
             </svg>
           </div>
         </div>
