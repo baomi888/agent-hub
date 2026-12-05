@@ -534,6 +534,13 @@ COMPRESS_KEEP_TURNS_EXPANDED = int(os.getenv("COMPRESS_KEEP_TURNS_EXPANDED", "12
 # 压缩块自身预算：字符上限 / 段数上限，超限折叠最早的段
 COMPRESS_MAX_SUMMARY_CHARS = int(os.getenv("COMPRESS_MAX_SUMMARY_CHARS", "4000"))
 COMPRESS_MAX_SEGMENTS = int(os.getenv("COMPRESS_MAX_SEGMENTS", "12"))
+# 触发比例（0~1）：全量历史字符数 > MAX_CONTEXT_CHARS × 该值才压。
+COMPRESS_TRIGGER_RATIO = float(os.getenv("COMPRESS_TRIGGER_RATIO", "0.8"))
+# 压缩段里「用户提问」每条保留多少字：长会话被压后，早期问题必须还能看见，
+# 否则模型会答"你没问过"，用户表现为"很早的问题被压没了"。
+# 提问行整句保留到这个额度（超了只截尾，不整条丢）；助手行只留首/末句。
+COMPRESS_USER_KEEP_CHARS = int(os.getenv("COMPRESS_USER_KEEP_CHARS", "200"))
+COMPRESS_ASSIST_KEEP_CHARS = int(os.getenv("COMPRESS_ASSIST_KEEP_CHARS", "80"))
 
 # ---------- 知识库沉淀与按主题建库（板块 D）----------
 # 总开关：置 0 后 maybe_compress 不再排沉淀任务、「检索无库」也不再提议建库。
