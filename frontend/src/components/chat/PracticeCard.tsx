@@ -664,10 +664,37 @@ function ReviewBody({ text }: { text: string }) {
   // 把连续非空行合并成一段；遇到空行或"条目行"就断开
   const blocks: { kind: "p" | "item"; text: string }[] = [];
   const ITEM_RE = /^\s*(?:[①②③④⑤⑥⑦⑧⑨⑩]|[-·•]\s|\d+[.、)]\s*)/;
+  // ★★ 2026-12-05 兜底：模型偶尔仍返回**一整段没有换行**的长文
+  //    （用户实测：解析挤成一坨，不像书本）。后端提示词已强制它分行，
+  //    但模型不一定每次都照做 —— 前端再兜一层：某段长到 120 字以上
+  //    且内部有句号/分号，就按句末标点切开，至少读起来是分段的。
+  //    这是源文本没结构时的最后一道防线，不替代后端约束。
+  const splitLong = (line: string): string[] => {
+    if (line.length <= 120) return [line];
+    const parts = line
+      .split(/(?<=[。；])/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length <= 1) return [line];
+    // 太短的碎片并回前一段，避免"是的。"这种单独成段
+    const out: string[] = [];
+    for (const p of parts) {
+      if (out.length && (p.length < 12 || out[out.length - 1].length < 12)) {
+        out[out.length - 1] += p;
+      } else {
+        out.push(p);
+      }
+    }
+    return out;
+  };
+
   let buf: string[] = [];
   const flush = () => {
     if (buf.length) {
-      blocks.push({ kind: "p", text: buf.join(" ").trim() });
+      const merged = buf.join(" ").trim();
+      for (const piece of splitLong(merged)) {
+        blocks.push({ kind: "p", text: piece });
+      }
       buf = [];
     }
   };
