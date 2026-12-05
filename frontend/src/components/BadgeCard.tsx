@@ -15,11 +15,11 @@ import type { CSSProperties } from "react";
 
 /** 五档身份牌。code 与后端 user_badge.code 一致；tier 是 s1.css 的配色类。 */
 export const BADGE_CARDS = [
-  { code: "gold", name: "金穗", cond: "芒种计划第 1 名", no: "No.1", tier: "card--gold" },
-  { code: "silver", name: "银穗", cond: "芒种计划第 2 名", no: "No.2", tier: "card--silver" },
-  { code: "green", name: "青穗", cond: "芒种计划第 3 名", no: "No.3", tier: "card--jade" },
-  { code: "zhi", name: "知穗", cond: "参加 S1 即得", no: "No.S1", tier: "card--ink" },
-  { code: "admin", name: "管理员", cond: "知穗 · 站务", no: "No.0", tier: "card--admin" },
+  { code: "gold", name: "金穗", cond: "芒种计划第 1 名", no: "No.1", tier: "s1card--gold" },
+  { code: "silver", name: "银穗", cond: "芒种计划第 2 名", no: "No.2", tier: "s1card--silver" },
+  { code: "green", name: "青穗", cond: "芒种计划第 3 名", no: "No.3", tier: "s1card--jade" },
+  { code: "zhi", name: "知穗", cond: "参加 S1 即得", no: "No.S1", tier: "s1card--ink" },
+  { code: "admin", name: "管理员", cond: "知穗 · 站务", no: "No.0", tier: "s1card--admin" },
 ] as const;
 
 export function badgeCard(code?: string | null) {
@@ -85,10 +85,10 @@ export default function BadgeCard({
       onClick={onClick}
       disabled={locked}
       className={[
-        "card",
+        "s1card",
         meta.tier,
-        small ? "card--sm" : "",
-        locked ? "card--locked" : "",
+        small ? "s1card--sm" : "",
+        locked ? "s1card--locked" : "",
         "s1-card-btn",
         flipping ? "is-flipping" : "",
         worn ? "is-worn" : "",
@@ -105,10 +105,10 @@ export default function BadgeCard({
       </div>
       {MARK}
       <div className="c-mid">
-        <div className="seal">
-          <div className="seal__halo" />
-          <div className="seal__ring" />
-          <div className="seal__core">
+        <div className="s1seal">
+          <div className="s1seal__halo" />
+          <div className="s1seal__ring" />
+          <div className="s1seal__core">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
               {WHEAT_PATH}

@@ -21,23 +21,23 @@
   transition: transform 0.18s ease, filter 0.18s ease;
 }
 
-/* ★ 设计稿的 .card 是固定高 + overflow:hidden，靠 .c-foot 的负 margin 贴底。
+/* ★ 设计稿的 .s1card 是固定高 + overflow:hidden，靠 .c-foot 的负 margin 贴底。
    挪到产品页面后卡宽从 290 缩到 148，内容比算出来的高度高，
    底部 No.1/永久身份牌 就被 overflow 切掉了。
    这里让高度跟着内容走，只保留最小高度守住比例 —— 卡片是按钮，
    不能让内容溢出到看不见。 */
-/* ★ 设计稿的 .card 是固定高 + overflow:hidden，靠 .c-foot 的负 margin 贴底。
+/* ★ 设计稿的 .s1card 是固定高 + overflow:hidden，靠 .c-foot 的负 margin 贴底。
    挪到产品页面后卡宽从 290 缩到 148，里面字号没等比缩，
    内容比算出来的高度高，底部 No.1/永久身份牌 会被 overflow 切掉。
    这里改成按比例算高（1:1.4 保持设计稿的卡片比例），最小高度兜住内容。 */
-.s1-card-btn.card {
+.s1-card-btn.s1card {
   /* 用 aspect-ratio 保持卡面比例；1:1.45 比设计稿的 1:1.4 略高一点 ——
      小卡面里字号没等比缩，1:1.4 会把底部 No.X/永久身份牌 裁掉半行。 */
   height: auto;
   aspect-ratio: 1 / 1.45;
   min-height: 0;
   overflow: hidden;
-  /* ★ 兜底底色。设计稿的 .card 靠多层 background-image 出纹理 + 渐变，
+  /* ★ 兜底底色。设计稿的 .s1card 靠多层 background-image 出纹理 + 渐变，
      那条规则在 Next/Turbopack 下整条被丢弃（实测 computed backgroundImage = none），
      卡片变透明，浅色字直接压在浅色纸面上 → 字看不见。
      这里用 background-color 补纯色底，即使纹理层失效也不影响可读性。 */
@@ -45,25 +45,25 @@
 }
 
 /* 每档各自的兜底底色，取设计稿渐变的中间调 */
-.s1-card-btn.card--gold {
+.s1-card-btn.s1card--gold {
   background-color: #7a5716;
 }
-.s1-card-btn.card--silver {
+.s1-card-btn.s1card--silver {
   background-color: #5f6b7d;
 }
-.s1-card-btn.card--jade {
+.s1-card-btn.s1card--jade {
   background-color: #23664e;
 }
-.s1-card-btn.card--ink {
+.s1-card-btn.s1card--ink {
   background-color: #16161b;
 }
-.s1-card-btn.card--admin {
+.s1-card-btn.s1card--admin {
   background-color: #221f3a;
 }
 
 /* 卡片四角是圆的，内容层要自己裁一下，否则底纹会从圆角外露出来 */
-.s1-card-btn.card > .c-mark,
-.s1-card-btn.card > .safeline {
+.s1-card-btn.s1card > .c-mark,
+.s1-card-btn.s1card > .safeline {
   border-radius: 20px;
 }
 
@@ -441,7 +441,7 @@
   display: flex;
   flex-direction: column;
   color: #f0e4c8;
-  /* ★ 设计稿这里也是多层 background-image；同 .card 的教训，
+  /* ★ 设计稿这里也是多层 background-image；同 .s1card 的教训，
      构建可能丢弃整条规则，所以先给一层纯色底兜住。 */
   background-color: #241e12;
   background-image: linear-gradient(148deg, #3d3220 0%, #241e12 46%, #0d0904 100%);
@@ -665,7 +665,7 @@
   color: #e8dcc0;
   cursor: pointer;
   border: 0;
-  /* 同 .card 的教训：先给纯色底，纹理层被构建丢弃也不至于透明 */
+  /* 同 .s1card 的教训：先给纯色底，纹理层被构建丢弃也不至于透明 */
   background-color: #1e160b;
   background-image: linear-gradient(160deg, #3e3320, #1e160b);
   box-shadow:
