@@ -285,17 +285,26 @@ def detect_plan_topic(*texts: str) -> dict | None:
     return None
 
 
-async def _resolve_plan_topic(uid: str, sid: str, question: str) -> dict | None:
+async def _resolve_plan_topic(
+    uid: str, sid: str, question: str, before_id: int | None = None
+) -> dict | None:
     """P2：定这份计划的主题——先看本轮提问，命不中再回看历史（近 → 远）。
 
-    ⚠️ 调用时机必须在"本轮用户消息落库之前"：否则历史里混进当前这句，
-    回看就白做了（补的正是这句话缺的主语）。
+    ⚠️ 回看必须排除本轮这句：2026-12-05 起用户消息在准备阶段之前就落库了，
+    所以调用方传 `before_id`（本轮提问的 message id），这里按 `id < before_id`
+    取历史。传 None 时口径与旧版一致（只有"落库之前调用"才该这么传）。
     """
     topic = detect_plan_topic(question)
     if topic is not None or config.PLAN_TOPIC_HISTORY_MESSAGES <= 0:
         return topic
     try:
-        recent = await asyncio.to_thread(store.get_messages, uid, sid, include_system=False)
+        recent = await asyncio.to_thread(
+            store.get_messages,
+            uid,
+            sid,
+            include_system=False,
+            before_id=before_id,
+        )
     except Exception:
         return None
     texts = [m.get("content") or "" for m in reversed(recent) if m.get("role") == "user"][
@@ -1064,6 +1073,7 @@ class _StreamDraft:
         # 2026-11-23：落库前剥掉资料块后的正文 / 被剥出来的块（给前端折叠区用）。
         # 晚到懒算——绝大多数回答里根本没有资料块，没必要每轮跑一次正则。
         self._clean = ""
+        self._clean_src_len = -1
         self._blocks_stripped = False
         self.trailing_blocks: list[dict] = []
         # ★ 2026-12-03 导图树：非空时在正文末尾追加隐藏标记一起落库。
@@ -1136,9 +1146,15 @@ class _StreamDraft:
         一条条 token，边发边剥会让句子接不上（半截标签发出去、后半截被吃掉）。
         前端按整段渲染，自己在最后一次 done 时拿剥好的正文替换。
         """
-        if not self._blocks_stripped:
+        # ★ 2026-12-05：按 self.text 长度做缓存键，文本长了就重剥。
+        #   原来只剥离一次就永久缓存，于是第一次 flush 时剥好的 _clean
+        #   被反复返回 —— 正文在长，落库的永远停在第一份快照上，
+        #   线上表现就是"回答卡在 400 字"。
+        #   重剥成本 = 一次正则，只在 flush 时刻（每 400 字 / 4 秒）发生。
+        if not (self._blocks_stripped and len(self.text) == self._clean_src_len):
             clean, blocks = data_boundary.strip_blocks(self.text)
             self._clean = clean
+            self._clean_src_len = len(self.text)
             self.trailing_blocks = blocks
             self._blocks_stripped = True
         # ★ 2026-12-03 导图树落库（零迁移方案）：
@@ -1235,6 +1251,15 @@ class _StreamDraft:
             except Exception:
                 metrics.inc("chat_draft_seal_error")
             return self.msg_id
+        # ★ 2026-12-05：收尾前确认"内存里有没有比上次 flush 更新的正文"。
+        #   线上症状：回答一开始完整，切走回来只剩 400 字或几个字，且状态是
+        #   done（走的就是这里）。根因是 flush 记住的 _written 之后又来了新
+        #   token，而某些分支没把 self.text 同步到位，收尾时写的还是旧长度。
+        #   这里不猜是哪条分支——直接把 self.text 全量写进去（update 是整段
+        #   覆盖，写入当前全文永远是安全的上界）。
+        pending = len(self.text) > self._written
+        if pending:
+            metrics.inc("chat_draft_seal_has_pending")
         try:
             await asyncio.to_thread(
                 store.update_message_content,
@@ -1273,6 +1298,8 @@ class _StreamDraft:
             if not clean.strip():
                 store.delete_messages(self.uid, self.sid, [self.msg_id])
                 return
+            if len(self.text) > self._written:
+                metrics.inc("chat_draft_syncwrite_has_pending")
             store.update_message_content(
                 self.uid,
                 self.sid,
@@ -1693,64 +1720,15 @@ async def _chat_stream_impl(
     kb_exists = bool(
         kb_id and await asyncio.to_thread(pipelines.exists, uid, kb_id, allow_public=True)
     )
-    plan = await _plan_route(req, req.question, kb_id, kb_exists)
-    mode = plan.mode
-
-    # RAG 分支但知识库不存在 → 降级为 agent（检索必然空，别让用户等一次空检索）
-    if mode == "rag" and not kb_exists:
-        mode = "agent"
-
-    # 喂给模型的本轮提问（plan 请求才带格式要求）；落库/标题/画像一律用原始 req.question
-    # P2：计划主题先看本轮提问；命不中（"计划再细一点"这类没主语的追问）就回看最近
-    # 几轮用户消息，把主题续上，避免退化成与话题无关的通用模板。
-    # 注意：此刻用户这条消息还没落库（add_message 在下面），所以历史里不含本轮问题。
-    plan_topic: dict | None = None
-    prompt_question = req.question
-    if req.plan:
-        plan_topic = await _resolve_plan_topic(uid, req.sid, req.question)
-        prompt_question = _augment_plan(req.question, True, plan_topic)
-
-    # 解析用户地理定位，两种来源都要接住（天气/本地问答免手输城市）：
-    #   ① 浏览器定位（HTTPS / localhost 才可用）→ 带 lat/lon，精度最高
-    #   ② 公网 http 下浏览器 geolocation 不可用 → 前端改调 /api/geo/locate
-    #      由服务端按来源 IP 兜底，只有 city、没有坐标
-    # 以前只认 ①：拿不到 lat/lon 就整条置 None，② 的结果会被白白丢掉。
-    location_ctx: dict | None = None
-    if isinstance(req.location, dict):
-        raw_city = req.location.get("city")
-        city = raw_city.strip() if isinstance(raw_city, str) else ""
-        try:
-            flat = float(req.location.get("lat"))
-            flon = float(req.location.get("lon"))
-            have_xy = True
-        except (TypeError, ValueError):
-            flat = flon = 0.0
-            have_xy = False
-
-        if have_xy:
-            # 有坐标：逆地理补城市名。后端没高德 Key 时返回 None，
-            # 天气工具会退到 Open-Meteo 按坐标查，只是展示名变成「你所在位置」。
-            if not city:
-                try:
-                    from agent.tools import reverse_geocode_city
-
-                    rg = await asyncio.to_thread(reverse_geocode_city, flat, flon)
-                    city = rg.strip() if isinstance(rg, str) else ""
-                except Exception:
-                    city = ""
-            location_ctx = {"lat": flat, "lon": flon, "city": city}
-        elif city:
-            location_ctx = {"city": city}
-
-    # ★ 用户这条消息的 id 必须回给前端。消息下方的「存进资料库」靠它定位，
-    #   缺了它，刚发的消息要等刷新、从历史接口补 dbId 之后才点得到 ——
-    #   也就是"发完当下看不见，刷新才有"，最容易让新功能看起来没上线。
+    # ★ 2026-12-05 修（线上反馈"发完问题切到别的界面，回来那条问题不见了"）：
+    # 提问必须先落库，再进任何慢准备（路由模型、主题回看、定位解析）。
+    # 以前 add_message 排在 _plan_route 之后，而准备阶段是在 handler 里 await 的
+    # —— 前端切界面会 abort fetch，ASGI 随即取消请求任务，取消点正好落在那些
+    # await 上，add_message 永远执行不到：库里连"用户问过什么"都没有，切回来
+    # 自然"问题消失"。先落提问还有个副作用是好的：回答崩了也能看到自己问过什么。
     #
-    # ★ L4 重发不重复落库（2026-11-17）：用户点了「允许执行」之后，前端会带
-    #   approval_token **重发同一句话**。那一句在第一次尝试时已经写进库了，
-    #   这里再写一遍，用户刷新后会看到同一句话出现两次（历史里凭空多一问）。
-    #   所以带 token 的重发只跑模型、不记账。user_msg_id 回 0，前端据此跳过回填
-    #   （它本来就拿着那条消息的 dbId）。
+    # ★ L4 重发不重复落库（2026-11-17）：带 approval_token 的重发只跑模型、
+    #   不记账。user_msg_id 回 0，前端据此跳过回填（它本来就拿着那条的 dbId）。
     if req.approval_token and req.turn_id:
         user_msg_id = 0
         should_gen_title = False
@@ -1765,7 +1743,9 @@ async def _chat_stream_impl(
             # 不存的话，退出再进 / 换设备 就再也看不到这张图了。
             attachments=_attachments_for_store(req.attachments),
         )
-        should_gen_title = (await asyncio.to_thread(store.count_messages, uid, req.sid)) <= 2
+        should_gen_title = (
+            await asyncio.to_thread(store.count_messages, uid, req.sid)
+        ) <= 2
 
     # ★ 空壳先落（2026-11-19）：assistant 行在**流开始前**就 INSERT，正文靠 UPDATE 填。
     # 这样客户端断连把 event_generator 取消掉时，已生成的部分还在库里。
@@ -1782,6 +1762,64 @@ async def _chat_stream_impl(
             status=store.MSG_STATUS_STREAMING,
         ),
     )
+
+    try:
+        plan = await _plan_route(req, req.question, kb_id, kb_exists)
+        mode = plan.mode
+
+        # RAG 分支但知识库不存在 → 降级为 agent（检索必然空，别让用户等一次空检索）
+        if mode == "rag" and not kb_exists:
+            mode = "agent"
+
+        # 喂给模型的本轮提问（plan 请求才带格式要求）；落库/标题/画像一律用原始 req.question
+        # P2：计划主题先看本轮提问；命不中（"计划再细一点"这类没主语的追问）就回看最近
+        # 几轮用户消息，把主题续上，避免退化成与话题无关的通用模板。
+        # 提问此刻已经落库，所以主题回看必须用 before_id 把本轮这句排除掉。
+        plan_topic: dict | None = None
+        prompt_question = req.question
+        if req.plan:
+            plan_topic = await _resolve_plan_topic(
+                uid, req.sid, req.question, before_id=user_msg_id or None
+            )
+            prompt_question = _augment_plan(req.question, True, plan_topic)
+
+        # 解析用户地理定位，两种来源都要接住（天气/本地问答免手输城市）：
+        #   ① 浏览器定位（HTTPS / localhost 才可用）→ 带 lat/lon，精度最高
+        #   ② 公网 http 下浏览器 geolocation 不可用 → 前端改调 /api/geo/locate
+        #      由服务端按来源 IP 兜底，只有 city、没有坐标
+        # 以前只认 ①：拿不到 lat/lon 就整条置 None，② 的结果会被白白丢掉。
+        location_ctx: dict | None = None
+        if isinstance(req.location, dict):
+            raw_city = req.location.get("city")
+            city = raw_city.strip() if isinstance(raw_city, str) else ""
+            try:
+                flat = float(req.location.get("lat"))
+                flon = float(req.location.get("lon"))
+                have_xy = True
+            except (TypeError, ValueError):
+                flat = flon = 0.0
+                have_xy = False
+
+            if have_xy:
+                # 有坐标：逆地理补城市名。后端没高德 Key 时返回 None，
+                # 天气工具会退到 Open-Meteo 按坐标查，只是展示名变成「你所在位置」。
+                if not city:
+                    try:
+                        from agent.tools import reverse_geocode_city
+
+                        rg = await asyncio.to_thread(reverse_geocode_city, flat, flon)
+                        city = rg.strip() if isinstance(rg, str) else ""
+                    except Exception:
+                        city = ""
+                location_ctx = {"lat": flat, "lon": flon, "city": city}
+            elif city:
+                location_ctx = {"city": city}
+    except BaseException:
+        # 准备阶段被取消（用户切走）或抛错：提问已经安全落库，但助手空壳必须收掉，
+        # 否则库里留下一条永远 streaming 的行 —— 前端对 streaming 整条跳过，
+        # 下次进来又是一次"这轮不见了"。取消要继续向上传播，否则 SSE 收尾会卡住。
+        draft.seal_sync()
+        raise
 
     # 本轮打开的上游异步生成器登记处：收尾统一关闭（见 _Upstreams 的说明）
     upstreams = _Upstreams()
@@ -2859,15 +2897,9 @@ async def _build_messages(
     # 截断最新一轮会让模型答非所问。参考 core/config.CHAT_HISTORY_MAX_CHARS。
     budget = config.CHAT_HISTORY_MAX_CHARS
     if budget and budget > 0:
-        kept: list = []
-        total = 0
-        for m in reversed(history_raw):
-            c = len(m.get("content") or "")
-            if kept and total + c > budget:
-                break
-            kept.append(m)
-            total += c
-        history_raw = list(reversed(kept))
+        # 裁剪交给压缩层：它会把"压缩前置"那条钉住（那是最旧的一条，直接按
+        # 最新往旧丢会先丢它——早期问题的摘要就白压了）。
+        history_raw = ctxcompress.trim_with_prelude(history_raw, budget)
     messages = []
     references = _references_text(docs_scores) if kb_id else ""
     # ★ 2026-12-03：命中图片卡片时，**真的把原图发给视觉模型**读一遍。
