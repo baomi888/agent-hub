@@ -138,6 +138,8 @@ export interface BoardPost {
     admin: boolean;
     /** 作者 uid（2026-11-23，供「关注」按钮用；匿名帖带 anon: 前缀） */
     uid?: string;
+    /** S1 身份牌 code：gold/silver/green/zhi/admin；没戴为空串 */
+    badge?: string;
   };
   /** 是不是自己写的（前端据此高亮） */
   mine: boolean;
@@ -2106,7 +2108,7 @@ export interface ForumTopic {
   appeal_at: number;
   /** 被举报次数。列表里不显示，管理台用它排序 */
   report_n: number;
-  author: { name: string; avatar: string; admin: boolean; uid?: string };
+  author: { name: string; avatar: string; admin: boolean; uid?: string; badge?: string };
   /** 来源知识库；不挂库的话题为 null */
   kb: { id: string; name: string; official: boolean } | null;
   /**

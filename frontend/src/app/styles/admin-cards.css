@@ -1,0 +1,332 @@
+/* ==========================================================
+   S1 发卡后台（/admin-cards，仅管理员）
+   颜色全部走 tokens.css 的变量，**不写死 hex** ——
+   写死会在深色模式下变成「浅底浅字」看不见（主人 2026-12-05 反馈）。
+   只有 accent 那几处刻意用金色，深色下也看得清。
+   ========================================================== */
+.ac-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 18px 14px 40px;
+  height: 100dvh;
+  overflow-y: auto;
+  color: var(--ink);
+  background: var(--step-1);
+}
+
+.ac-head {
+  margin-bottom: 16px;
+}
+
+.ac-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.ac-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.ac-sec {
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--step-2);
+}
+
+.ac-sec-t {
+  margin-bottom: 10px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--accent-ink);
+}
+
+/* ---- 搜索 ---- */
+.ac-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ac-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  /* 移动端 <16px 会被 iOS 强制放大，这里守 16px */
+  font-size: 16px;
+  font-family: inherit;
+  color: var(--ink);
+  background: var(--step-0);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.ac-input::placeholder {
+  color: var(--ink-2);
+  opacity: 0.8;
+}
+
+.ac-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.ac-tip {
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+/* ---- 用户列表 ---- */
+.ac-list {
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--step-2);
+}
+
+.ac-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 11px;
+  font-family: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.ac-row:last-child {
+  border-bottom: 0;
+}
+
+.ac-row:hover {
+  background: var(--step-0);
+}
+
+.ac-row.on {
+  background: var(--step-0);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* 头像 */
+.ac-avatar {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.ac-avatar-lg {
+  width: 42px;
+  height: 42px;
+}
+
+.ac-row-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ac-row-main {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+/* 字段标签：「账号名」「昵称」「uid：」 */
+.ac-key {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.ac-row-main b {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.ac-nick {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.ac-uid {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px;
+  font-size: 11px;
+  font-family: ui-monospace, Consolas, monospace;
+  color: var(--ink-2);
+  word-break: break-all;
+}
+
+.ac-empty {
+  margin: 0;
+  padding: 12px 11px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+/* ---- 选项 ---- */
+.ac-field {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.ac-field:last-child {
+  margin-bottom: 0;
+}
+
+.ac-lbl {
+  flex: 0 0 58px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.ac-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ac-chip {
+  padding: 6px 13px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--ink);
+  background: var(--step-0);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ac-chip:hover {
+  border-color: var(--accent);
+}
+
+.ac-chip.on {
+  color: #fff8e6;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* ---- 确认 ---- */
+.ac-confirm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: var(--step-0);
+}
+
+.ac-target {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ac-target-nm {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ac-target-nick {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.ac-target-uid {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 3px;
+  font-size: 11px;
+  font-family: ui-monospace, Consolas, monospace;
+  color: var(--ink-2);
+  word-break: break-all;
+}
+
+.ac-go {
+  flex: 0 0 auto;
+  padding: 9px 20px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--step-2);
+  background: var(--ink);
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.ac-go:hover:not(:disabled) {
+  color: #fff8e6;
+  background: var(--accent);
+}
+
+.ac-go:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ac-ok {
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  font-size: 12px;
+  color: var(--ink);
+  background: rgba(111, 162, 135, 0.2);
+  border-left: 3px solid #6fa287;
+  border-radius: 8px;
+}
+
+.ac-err {
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  font-size: 12px;
+  color: var(--ink);
+  background: rgba(196, 92, 62, 0.16);
+  border-left: 3px solid #c45c3e;
+  border-radius: 8px;
+}

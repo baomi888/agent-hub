@@ -67,7 +67,10 @@ from api.today import router as today_router
 from api.usage import router as usage_router
 from api.user_feedback import router as user_feedback_router
 from api.wechat_login import router as wechat_login_router
+from api.me_assets import router as me_assets_router
+from api.admin_cards import router as admin_cards_router
 from core import account, apilog, config, llm_gate, maintenance, quota, reminder_core, verify_tag
+from core import event_assets
 from core import router as route_engine
 from kb import pipelines
 from kb.rag_core import SUPPORTED_EXT as KB_SUPPORTED_EXT
@@ -143,6 +146,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await asyncio.to_thread(reminder_core.ensure)
     except Exception as e:  # noqa: BLE001
         print(f"[启动警告] 提醒中心建表/迁移失败（首次访问时会自动重试）：{e}")
+    # S1 激励计划权益表（vip_grant / reset_card / user_badge / user_wear）。
+    # 和上面同一条规矩：**只告警不阻断**。这四张表是附加权益，
+    # 建不出来也不能让全站起不来 —— quota._vip_ok 里也有一层 try/except 兜着。
+    try:
+        await asyncio.to_thread(event_assets.ensure_tables)
+    except Exception as e:  # noqa: BLE001
+        print(f"[启动警告] S1 权益表迁移失败（首次访问时会自动重试）：{e}")
     missing = config.validate()
     if missing:
         print(f"[启动警告] 配置缺失：{'；'.join(missing)}")
@@ -311,6 +321,11 @@ app.include_router(capture_router, prefix="/api/capture", tags=["AI 整理"])
 # 实时语音转写（WebSocket）。单独挂是因为它不能带 `get_current_user` 那个
 # HTTP 依赖（参数类型是 Request，在 WS 路由里注不进去），鉴权在函数体里做。
 app.include_router(capture_ws_router, prefix="/api/capture", tags=["AI 整理"])
+# S1 激励计划权益（2026-12-04）：卡包读写 —— VIP 卡启用 / 重置卡使用 / 身份牌佩戴。
+# 发放走 tools/event_award.py（CSV），这里只管「拿到手之后怎么用」。
+app.include_router(me_assets_router, prefix="/api/me", tags=["S1 权益"])
+# S1 发卡后台（仅管理员，非管理员一律 404）
+app.include_router(admin_cards_router, prefix="/api/admin/cards", tags=["S1 发卡后台"])
 
 
 # ---------- 修复：前后端尾部斜杠不一致导致的重定向黑洞 ----------

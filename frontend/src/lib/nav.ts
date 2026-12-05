@@ -167,6 +167,22 @@ export const NAV: NavItem[] = [
   },
   // 设置：移动端落「更多」。手机上改设置是低频但必要（头像、昵称、主题）。
   { href: "/settings", icon: "settings", label: "设置", hint: "头像、主题、密码" },
+  // S1 激励计划（2026-12-04）：「我的」= 身份牌 + 权益 + 排名。
+  // 和「设置」严格分工 —— 设置是改配置，这里是看自己有什么。
+  // ★ 只进 more，不占底部 tab：底部 4 格放高频动作，
+  //   看卡片不如发一条消息高频；但必须能被找到，所以排在列表最前。
+  { href: "/me/assets", icon: "star", label: "我的", hint: "身份牌与权益" },
+
+  // S1 发卡后台：管理员专用入口。
+  // ★ adminOnly 只是"不给普通人入口"，后端 /api/admin/cards/* 仍会二次校验，
+  //   非管理员直接调接口一律 404 —— 前端拦住不是安全边界。
+  {
+    href: "/admin-cards",
+    icon: "dashboard",
+    label: "发卡后台",
+    hint: "给用户发卡",
+    adminOnly: true,
+  },
 ];
 
 /**

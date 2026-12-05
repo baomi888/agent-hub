@@ -1982,3 +1982,190 @@
 }
 
 /* @ 提醒提示：正文下方的辅助文字，登录用户可见 */
+
+/* ==========================================================
+   论坛「排行榜」tab 的榜单（照设计稿 rank.html 的 .r1/.r2/.r3）
+   前三名按名次分层：第一名最大、第二名次之、第三名再次，
+   4 名往后是细列表行。全部直接展示，不做跳转。
+
+   ★ 身份牌只显示用户**自己佩戴**的那块（后端 user_wear 表），
+     绝不按名次硬塞金穗/银穗/青穗 —— 那三块是 S1 比赛名次奖。
+     这里的金/银/青只是**卡片配色**（代表第几名），不是身份牌。
+   ========================================================== */
+.tb-rank-panel {
+  margin-top: 4px;
+  padding: 14px 14px 10px;
+  border: 1px solid var(--line, rgba(120, 100, 60, .14));
+  border-radius: var(--radius-md, 14px);
+  background: var(--step-2, #fdfaf2);
+  box-shadow: var(--shadow-1, 0 2px 6px -3px rgba(40, 26, 6, .18));
+}
+
+.tb-rank-cap {
+  margin: 0 0 12px;
+  padding-left: 2px;
+  font-size: 12px;
+  letter-spacing: .1em;
+  color: var(--ink-2, #6f6044);
+}
+
+/* ---- 前三名：卡片，按名次分三层尺寸 ---- */
+.tb-rk-top {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  border-radius: 14px;
+  box-shadow: 0 3px 10px -6px rgba(40, 26, 6, .28);
+}
+
+.tb-rk-top::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  z-index: 3;
+}
+
+.tb-rk-top.p1 { background: linear-gradient(120deg, #fdf3d8 0%, #f7ecd2 60%, #f5f0e1 100%); }
+.tb-rk-top.p2 { background: linear-gradient(120deg, #f1f3f7 0%, #eef0f5 60%, #f5f0e1 100%); }
+.tb-rk-top.p3 { background: linear-gradient(120deg, #eaf4ee 0%, #ecf4ef 60%, #f5f0e1 100%); }
+
+.tb-rk-top.p1::before { background: linear-gradient(#e8b94e, #8a5a12); }
+.tb-rk-top.p2::before { background: linear-gradient(#c2cad6, #6d7889); }
+.tb-rk-top.p3::before { background: linear-gradient(#7fb79a, #2f6b52); }
+
+.tb-rk-top > * { position: relative; z-index: 2; }
+
+/* 第一名：最厚最高，名字和名次都最大 */
+.tb-rk-top.p1 {
+  gap: 14px;
+  padding: 20px 16px;
+  margin-bottom: 10px;
+  border-radius: 16px;
+}
+
+/* 第二名：中等 */
+.tb-rk-top.p2 {
+  gap: 12px;
+  padding: 15px 14px;
+  margin-bottom: 8px;
+}
+
+/* 第三名：最小 */
+.tb-rk-top.p3 {
+  gap: 10px;
+  padding: 11px 12px;
+  margin-bottom: 12px;
+}
+
+/* 头像也分层 */
+.tb-rk-av {
+  flex: 0 0 auto;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  color: #f5f0e1;
+  background: linear-gradient(160deg, #b99a5f, #7a5f2c);
+}
+
+.tb-rk-top.p1 .tb-rk-av { width: 48px; height: 48px; font-size: 18px; flex-basis: 48px; }
+.tb-rk-top.p2 .tb-rk-av { width: 38px; height: 38px; font-size: 14px; flex-basis: 38px;
+  background: linear-gradient(160deg, #a9b3c2, #66707f); }
+.tb-rk-top.p3 .tb-rk-av { width: 32px; height: 32px; font-size: 12px; flex-basis: 32px;
+  background: linear-gradient(160deg, #6fa287, #35604c); }
+
+.tb-rk-who { flex: 1; min-width: 0; }
+
+.tb-rk-nm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--ink, #3d2f1a);
+}
+
+.tb-rk-top.p1 .tb-rk-nm { font-size: 17px; }
+.tb-rk-top.p2 .tb-rk-nm { font-size: 15px; }
+.tb-rk-top.p3 .tb-rk-nm { font-size: 14px; }
+
+.tb-rk-nm > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-rk-sub {
+  color: #8a7a58;
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-rk-top.p1 .tb-rk-sub { margin-top: 5px; font-size: 12px; }
+.tb-rk-top.p2 .tb-rk-sub { margin-top: 4px; font-size: 11px; }
+.tb-rk-top.p3 .tb-rk-sub { margin-top: 3px; font-size: 11px; }
+
+.tb-rk-sc { flex: 0 0 auto; text-align: right; }
+
+.tb-rk-num {
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-rk-top.p1 .tb-rk-num { font-size: 34px; color: #8a5a12; }
+.tb-rk-top.p2 .tb-rk-num { font-size: 25px; color: #66707f; }
+.tb-rk-top.p3 .tb-rk-num { font-size: 19px; color: #35604c; }
+
+.tb-rk-df {
+  color: #9a8a66;
+}
+
+.tb-rk-top.p1 .tb-rk-df { margin-top: 3px; font-size: 11px; }
+.tb-rk-top.p2 .tb-rk-df { margin-top: 2px; font-size: 11px; }
+.tb-rk-top.p3 .tb-rk-df { margin-top: 2px; font-size: 11px; }
+
+/* ---- 4 名往后：细列表 ---- */
+.tb-rk-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 2px;
+  border-bottom: 1px solid rgba(120, 100, 60, .08);
+}
+
+.tb-rk-row:last-child { border-bottom: 0; }
+
+.tb-rk-row .tb-rk-no {
+  flex: 0 0 22px;
+  text-align: center;
+  font-size: 12px;
+  color: #9a8a66;
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-rk-row .tb-rk-nm2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ink, #3d2f1a);
+}
+
+.tb-rk-row .tb-rk-val {
+  flex: 0 0 auto;
+  font-size: 12.5px;
+  color: var(--ink-2, #6f6044);
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-rank-empty {
+  margin: 0;
+  padding: 12px 2px;
+  font-size: 12px;
+  color: var(--ink-2, #6f6044);
+}

@@ -1401,6 +1401,9 @@ def _board_authors(posts: list[dict]) -> dict[str, dict]:
     """
     users = account.get_users([p["user_id"] for p in posts])
     admin_uids, admin_names = _admin_sets()
+    # S1 身份牌：一次批量查出这页所有作者佩戴的牌，避免 N+1。
+    # 查不到 / 表还没建时返回空 dict —— 牌是附加信息，绝不能因为它把留言列表弄挂。
+    badge_map = _worn_badges([p["user_id"] for p in posts])
     out: dict[str, dict] = {}
     for p in posts:
         u = users.get(p["user_id"]) or {}
@@ -1422,8 +1425,29 @@ def _board_authors(posts: list[dict]) -> dict[str, dict]:
             # ★ 2026-11-23：带上 uid 供「关注」按钮用。匿名帖（anon:xxx）也带上，
             #   前端据此判断"这个人能不能关注"（匿名没有稳定身份，不给关注入口）。
             "uid": p["user_id"],
+            # S1 身份牌：当前佩戴的那一块（gold/silver/green/zhi/admin），没戴则空串。
+            # 管理员即使没领牌也照常靠上方的 admin 布尔值显示「管理员」——
+            # 牌是装饰，权限判定绝不能依赖它。
+            "badge": badge_map.get(p["user_id"], ""),
         }
     return out
+
+
+def _worn_badges(uids: list[str]) -> dict[str, str]:
+    """批量查「谁此刻戴着哪块牌」。
+
+    ★ 这一层必须吞异常。它是给别人列表加装饰的，
+      表没建、库被锁、字段缺失都不能让留言列表 500。
+      quota._vip_ok 里是同一个道理。
+    """
+    want = [u for u in {x for x in uids if x} if not anon.is_anon(u)]
+    if not want:
+        return {}
+    try:
+        from core import event_assets
+        return event_assets.wearing_many(want)
+    except Exception:  # noqa: BLE001
+        return {}
 
 
 def _post_view(
@@ -1446,6 +1470,9 @@ def _post_view(
             "avatar": a.get("avatar") or "",
             "admin": bool(a.get("admin")),
             "uid": a.get("uid") or "",
+            # S1 身份牌：这里的 author 是**白名单**，不显式带出去前端就永远收不到。
+            # 之前只有主题作者那边带了，回复里的身份标因此一直是空的。
+            "badge": a.get("badge") or "",
         },
         "mine": post["user_id"] == uid,
         # 作者能删自己的，库主能删自己库里的，管理员都能删。
