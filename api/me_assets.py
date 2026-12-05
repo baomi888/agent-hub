@@ -64,16 +64,57 @@ def _serialize_vip(g: dict) -> dict:
     }
 
 
+_ORANGE_CODE = "orange"
+
+# 「橙子」定制牌的可见白名单。
+#
+# 规则：持有者 + **所有管理员** 能看到这一格，其他人完全看不到。
+#
+# 为什么不写死 uid 列表：本地库和线上库的 uid 完全不同（苞米呀本地是
+# d90449d5…、线上是 96308855…），写死的话换个环境就漏判。这里改成
+# 「管理员身份」由 core.quota._is_admin 统一判定（它读 config.ADMIN_UIDS /
+# ADMIN_USERNAMES），身份来源只有一个，不会两边打架。
+_ORANGE_OWNERS = {
+    "8291b29be0bc4aff8c0b97583cb157ff",  # Ccshsl —— 这面牌的持有者
+}
+
+
+def _may_see_orange(uid: str) -> bool:
+    """这个人能不能在卡包里看到「橙子」这一格。
+
+    持有者本人 + 三个管理员 = True；其余一律 False。
+    """
+    if uid in _ORANGE_OWNERS:
+        return True
+    try:
+        from core.quota import _is_admin
+        return bool(_is_admin(uid))
+    except Exception:
+        # 判定不了就当没权限 —— 专属牌宁可少给，不能多给。
+        return False
+
+
 @router.get("/assets")
 def get_assets(uid: str = Depends(get_current_user)) -> dict:
     """卡包总览。**包含未启用的卡** —— 这正是"留着用"的前提。"""
     event_assets.ensure_tables()
     vip_rows = event_assets.list_vip(uid)
+
+    badges = event_assets.list_badges(uid)
+    # ★ 2026-12-05 主人要求：「橙子」是专属定制牌，除了持有者本人，
+    #   只有三个管理员能在自己的卡包里看到这个格子（用于核验），
+    #   其他用户的身份牌区**根本不出现橙子**，保证专属感。
+    #
+    #   必须在**后端**过滤，不能只靠前端 list 过滤 —— 那样任何人
+    #   打开 devtools 看 /api/me/assets 的响应就破了。
+    if not _may_see_orange(uid):
+        badges = [b for b in badges if (b.get("code") or "") != "orange"]
+
     return {
         "vip": [_serialize_vip(g) for g in vip_rows],
         "vip_until": event_assets.vip_until(uid),
         "reset_cards": event_assets.count_reset_cards(uid),
-        "badges": event_assets.list_badges(uid),
+        "badges": badges,
         "wearing": event_assets.wearing(uid),
     }
 

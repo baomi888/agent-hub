@@ -25,8 +25,11 @@ from core import quota as quota_mod
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
-# 可发的身份牌（和前端 BADGE_CARDS 保持一致）
-_VALID_BADGES = {"gold", "silver", "green", "zhi", "admin", "orange"}
+# 后台**可发**的身份牌。和前端 BADGE_CARDS 的展示列表不同：
+#   · orange「橙子」是定制牌，**故意不在这里** —— 主人要求后台不能给别人发橙子。
+#     要发只能走命令行 tools/event_award.py --badge orange（留痕、只有本机能跑）。
+#   · 后端是真正的闸门，前端把选项去掉只是不给人按，接口这里也必须拒。
+_VALID_BADGES = {"gold", "silver", "green", "zhi", "admin"}
 
 
 def _db() -> str:
@@ -60,7 +63,7 @@ class GrantIn(BaseModel):
 @router.get("/users")
 def list_users(
     q: str = Query("", description="按登录名或昵称搜索，空=列前 50 个"),
-    limit: int = Query(50, ge=1, le=200),
+    limit: int = Query(50, ge=1, le=1000),
     uid: str = Depends(get_current_user),
 ) -> dict:
     """搜人。返回 uid + 登录名 + 昵称 + 头像，供管理员核对后发卡。"""

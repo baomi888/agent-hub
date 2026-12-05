@@ -111,6 +111,44 @@
   }
 }
 
+/* ---------- 「更多卡片」折叠条 ----------
+   身份牌超过 6 张时出现。做成一条低调的横条而不是按钮：
+   它是次要操作，不该和「确认发放」「去学习」这类主按钮抢眼。 */
+.me-more-cards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 12px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-ctl, 8px);
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.me-more-cards:hover {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: var(--step-0);
+}
+
+.me-more-cards.open {
+  color: var(--accent-ink);
+  border-style: solid;
+  border-color: var(--accent);
+}
+
+.me-more-arrow {
+  font-size: 10px;
+  line-height: 1;
+}
+
 /* ---------- 当前佩戴栏 ---------- */
 .me-wear-bar {
   display: flex;

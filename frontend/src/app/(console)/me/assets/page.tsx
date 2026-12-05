@@ -45,6 +45,9 @@ function fmtDate(ts: number | null): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** 「我的」里常驻显示几张身份牌，超出收进「更多卡片」。主人定的：6 张。 */
+const BADGE_VISIBLE = 6;
+
 export default function MeAssetsPage() {
   const auth = useAuth();
   const authedId = auth.me?.user.id ?? null;
@@ -59,6 +62,8 @@ export default function MeAssetsPage() {
   const [resetFlipped, setResetFlipped] = useState(false);
   /** VIP 卡是否翻到了确认面 */
   const [vipFlipped, setVipFlipped] = useState(false);
+  /** 身份牌超过 6 张时，「更多卡片」展开状态 */
+  const [showAllBadges, setShowAllBadges] = useState(false);
 
   const load = useCallback(async () => {
     if (!authedId) return;
@@ -130,6 +135,25 @@ export default function MeAssetsPage() {
   const owned = new Set(data.badges.map((b) => b.code));
   const activeVip = data.vip.find((v) => v.status === "active");
   const idleVips = data.vip.filter((v) => v.status === "idle");
+
+  // 「更多卡片」折叠：超过 6 张时只显示前 6 张。
+  // 佩戴中的那张必须可见 —— 否则用户点开「我的」看不到自己在戴什么，
+  // 所以把它挪到第一位，保证一定落在前 6 张里。
+  const ownedCodeSet = new Set(data.badges.map((b) => b.code));
+  // 「橙子」是定制牌：后端只对持有者 + 三个管理员返回它。
+  // 前端再兜一层 —— 万一拿到旧缓存，也不要把这一格画出来。
+  const visibleBadgeCards = BADGE_CARDS.filter(
+    (b) => b.code !== "orange" || ownedCodeSet.has("orange"),
+  );
+  const orderedBadges = [
+    ...visibleBadgeCards.filter((b) => b.code === data.wearing),
+    ...visibleBadgeCards.filter((b) => b.code !== data.wearing),
+  ];
+  const shownBadges =
+    showAllBadges || orderedBadges.length <= BADGE_VISIBLE
+      ? orderedBadges
+      : orderedBadges.slice(0, BADGE_VISIBLE);
+
   // 会员卡上的名字和编号。编号取 uid 前 4 位（够区分，不暴露完整 id）
   const meName = auth.me?.user.username || "同学";
   const shortId = String(auth.me?.user.id || "").slice(0, 4).toUpperCase() || "0000";
@@ -175,7 +199,10 @@ export default function MeAssetsPage() {
         </div>
 
         <div className="me-card-grid">
-          {BADGE_CARDS.map((b) => (
+          {/* ★ 超过 6 张就折叠：前 6 张常驻，第 7 张起收进「更多卡片」。
+              主人定的规矩 —— 以后再加新牌，也不要让这一区无限变长。
+              佩戴中的那张若被折进去，会自动提到前面，不然「看不见自己在戴什么」。 */}
+          {shownBadges.map((b) => (
             <BadgeCard
               key={b.code}
               code={b.code}
@@ -187,6 +214,22 @@ export default function MeAssetsPage() {
             />
           ))}
         </div>
+
+        {BADGE_CARDS.length > BADGE_VISIBLE && (
+          <button
+            type="button"
+            className={"me-more-cards" + (showAllBadges ? " open" : "")}
+            onClick={() => setShowAllBadges((v) => !v)}
+            aria-expanded={showAllBadges}
+          >
+            <span>
+              {showAllBadges
+                ? "收起"
+                : `更多卡片 · 还有 ${BADGE_CARDS.length - BADGE_VISIBLE} 张`}
+            </span>
+            <span className="me-more-arrow">{showAllBadges ? "▲" : "▼"}</span>
+          </button>
+        )}
 
         <div className="me-wear-bar">
           <span className="me-wear-lbl">当前佩戴</span>
