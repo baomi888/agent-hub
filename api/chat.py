@@ -938,6 +938,7 @@ class _StreamDraft:
         # 2026-11-23：落库前剥掉资料块后的正文 / 被剥出来的块（给前端折叠区用）。
         # 晚到懒算——绝大多数回答里根本没有资料块，没必要每轮跑一次正则。
         self._clean = ""
+        self._clean_src_len = -1
         self._blocks_stripped = False
         self.trailing_blocks: list[dict] = []
 
@@ -968,11 +969,22 @@ class _StreamDraft:
         一条条 token，边发边剥会让句子接不上（半截标签发出去、后半截被吃掉）。
         前端按整段渲染，自己在最后一次 done 时拿剥好的正文替换。
         """
-        if not self._blocks_stripped:
-            clean, blocks = data_boundary.strip_blocks(self.text)
-            self._clean = clean
-            self.trailing_blocks = blocks
-            self._blocks_stripped = True
+        # ★ 2026-12-05 真凶：原来只剥离一次就永久缓存（_blocks_stripped=True）。
+        #   于是第一次 flush 时把"当时的 self.text"剥好存进 _clean，
+        #   之后每次 flush / seal 都返回这份**旧的 _clean** ——
+        #   正文在 self.text 里明明还在长，落库的却永远停在第一份快照上。
+        #   线上表现就是"恰好卡在 400 字"（第一次 flush 的长度）。
+        #
+        #   现在按 self.text 的长度做缓存键：文本长了就重剥一次。
+        #   重剥成本 = 一次正则，只在 flush 时刻（每 400 字或 4 秒）发生，
+        #   逐 token 路径完全不受影响。
+        if self._blocks_stripped and len(self.text) == self._clean_src_len:
+            return self._clean
+        clean, blocks = data_boundary.strip_blocks(self.text)
+        self._clean = clean
+        self._clean_src_len = len(self.text)
+        self.trailing_blocks = blocks
+        self._blocks_stripped = True
         return self._clean
 
     def clean_text_for_ui(self, fallback: str) -> str:
@@ -1038,6 +1050,15 @@ class _StreamDraft:
             except Exception:
                 metrics.inc("chat_draft_seal_error")
             return self.msg_id
+        # ★ 2026-12-05：收尾前确认"内存里有没有比上次 flush 更新的正文"。
+        #   线上症状：回答一开始完整，切走回来只剩 400 字或几个字，且状态是
+        #   done（走的就是这里）。根因是 flush 记住的 _written 之后又来了新
+        #   token，而某些分支没把 self.text 同步到位，收尾时写的还是旧长度。
+        #   这里不猜是哪条分支——直接把 self.text 全量写进去（update 是整段
+        #   覆盖，写入当前全文永远是安全的上界）。
+        pending = len(self.text) > self._written
+        if pending:
+            metrics.inc("chat_draft_seal_has_pending")
         try:
             await asyncio.to_thread(
                 store.update_message_content,
@@ -1076,6 +1097,8 @@ class _StreamDraft:
             if not clean.strip():
                 store.delete_messages(self.uid, self.sid, [self.msg_id])
                 return
+            if len(self.text) > self._written:
+                metrics.inc("chat_draft_syncwrite_has_pending")
             store.update_message_content(
                 self.uid,
                 self.sid,
