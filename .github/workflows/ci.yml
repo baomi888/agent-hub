@@ -126,7 +126,8 @@ jobs:
         run: |
           python -m pytest tests/test_practice_schema.py tests/test_practice_store.py \
                  tests/test_practice_generator.py tests/test_practice_contracts.py \
-                 tests/test_chat_practice.py -q
+                 tests/test_chat_practice.py tests/test_practice_workshop.py -q
+          python -m unittest practice_workshop.acceptance -q
           python tools/verify_practice_model.py --schema-only
 
       # 数据看板对账：看板数字 vs 裸 SQL、路径归一化、采集范围、不重复计数。
