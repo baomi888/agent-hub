@@ -1145,6 +1145,22 @@ export default function Home() {
           onLoadEarlier={loadEarlier}
           onSediment={(dbId, text, role) => setSediment({ focus: dbId, text, role })}
           onKbSaved={refreshKbs}
+          /* ★ 2026-12-06 第三次修的总暴露：这条链少最后一环。
+             ChatArea 定义了 onProposalSettle、也转发给了 Bubble，Bubble 也
+             传给了卡片 —— 但页面从来没传过，Bubble 拿到的永远是 undefined。
+             于是用户点「不用了」只是把卡片本地缩成一行小字，组件一重建
+             就又弹回来。用户的原话是「我明确点了不用了，还是和刚刚一样」。
+
+             写回消息对象之后，重新挂载读到 settled 就不渲染了。 */
+          onProposalSettle={(mid, status) =>
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === mid && m.proposal
+                  ? { ...m, proposal: { ...m.proposal, settled: status } }
+                  : m,
+              ),
+            )
+          }
           onApproveTool={approveTool}
           geoEnabled={geoEnabled}
           geoCity={geoCity}

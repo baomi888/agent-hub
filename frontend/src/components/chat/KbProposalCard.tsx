@@ -141,7 +141,7 @@ export default function KbProposalCard({
         intent: "confirm",
       });
     }
-  }, [busy, name, onConfirmed, proposal.kb_hint, proposal.proposal_id]);
+  }, [busy, name, onConfirmed, onSettle, proposal.kb_hint, proposal.proposal_id]);
 
   const dismiss = useCallback(async () => {
     if (busy) return;
