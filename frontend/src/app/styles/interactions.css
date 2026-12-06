@@ -78,6 +78,16 @@
   animation: planSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: var(--shadow-1);
 }
+/* ★ 2026-12-06 P4：手机端把内边距收窄。
+   20px 左右内边距在 390 宽屏上吃掉了 40px，正文和左列周号一起被挤，
+   长句只能碎成三行 —— 用户反馈「详细计划不能完整显示」就是这个原因。
+   手机上收到 14px，把宽度还给正文；桌面端维持 20px 不动。 */
+@media (max-width: 640px) {
+  .plan-card {
+    padding: 14px 14px 12px;
+  }
+}
+
 .plan-card:hover {
   border-color: var(--accent);
 }

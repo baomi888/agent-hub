@@ -62,11 +62,23 @@ export default function KbProposalCard({
   proposal,
   onConfirmed,
   onDismissed,
+  onSettle,
 }: {
   proposal: KbProposal;
   /** 建库成功：父级用它刷新资料库列表 / 绑定状态 */
   onConfirmed?: (r: KbProposalConfirmResult) => void;
   onDismissed?: () => void;
+  /**
+   * ★ 2026-12-06 D3：这条建议已经定案（建库 / 忽略 / 已过期）。
+   *
+   * 为什么要有这个回调：这个组件的终态只存在**组件内部**（phase）。
+   * 组件一重新挂载（切会话、切到别的页面再回来），phase 就回到初始值，
+   * 于是那张卡片又完整地弹回来了 —— 用户看到的就是"我点了不用了，
+   * 回来它还在问"。线上反馈的原话是「同一轮反复出现」。
+   *
+   * 所以终态必须**写回消息对象**，让父级记住"这一条已经有结论了"。
+   */
+  onSettle?: (proposalId: string, status: "confirmed" | "dismissed" | "expired") => void;
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: "pending" });
   // 库名可改：这是要长期留在知识库列表里的名字，落成用户不认识的默认名，
@@ -101,6 +113,7 @@ export default function KbProposalCard({
         bind: true,
       });
       setPhase({ kind: "confirmed", result });
+    onSettle?.(proposal.proposal_id, "confirmed");
       onConfirmed?.(result);
     } catch (e) {
       const status = (e as ApiStatusError).status;
@@ -108,6 +121,7 @@ export default function KbProposalCard({
       // 410 过期 / 409 已处理：都不是"再试一次"能解决的，转成确定态
       if (status === 410) {
         setPhase({ kind: "expired" });
+        onSettle?.(proposal.proposal_id, "expired");
         return;
       }
       if (status === 409) {
@@ -136,6 +150,7 @@ export default function KbProposalCard({
       await api.dismissKbProposal(proposal.proposal_id);
       setPhase({ kind: "dismissed" });
       onDismissed?.();
+      onSettle?.(proposal.proposal_id, "dismissed");
     } catch (e) {
       const status = (e as ApiStatusError).status;
       if (status === 410) {
@@ -147,6 +162,8 @@ export default function KbProposalCard({
       if (status === 409 || status === 404) {
         setPhase({ kind: "dismissed" });
         onDismissed?.();
+        // 409 = 已经被处理过；404 = 不存在。两种都算"这条结束了"
+        onSettle?.(proposal.proposal_id, "dismissed");
         return;
       }
       setPhase({
@@ -156,7 +173,7 @@ export default function KbProposalCard({
         intent: "dismiss",
       });
     }
-  }, [busy, onDismissed, proposal.proposal_id]);
+  }, [busy, onDismissed, onSettle, proposal.proposal_id]);
 
   // 「收起」只在本地下结论，不调接口：用在"这条建议早就有结论了"的场景
   // （409 已处理 / 404 建议不存在）—— 后端那边是终态，再 dismiss 一次毫无意义。

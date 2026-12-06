@@ -38,6 +38,7 @@ const Bubble = memo(function Bubble({
   onDeleteTurn,
   onSediment,
   onKbSaved,
+  onProposalSettle,
   onApproveTool,
   practice,
 }: {
@@ -75,6 +76,12 @@ const Bubble = memo(function Bubble({
   onSediment?: (msgDbId: number, text: string, role: "user" | "assistant") => void;
   /** 建库建议卡确认成功后刷新资料库列表（否则侧栏还停在"还没有资料库"） */
   onKbSaved?: () => void;
+  /**
+   * ★ 2026-12-06 D3：某条建库建议已定案，交给上层写回消息对象。
+   * 不传的话卡片只是本地下沉 —— 组件重新挂载时它还会回来
+   * （用户看到的就是"点了不用了，回来还在问"）。
+   */
+  onProposalSettle?: (messageId: string, status: "confirmed" | "dismissed" | "expired") => void;
   /**
    * 高风险工具确认卡点了「允许执行」、且已拿到 token。
    * 父级负责带 token 重发本轮提问——这条链路不能放在卡片里，
@@ -503,8 +510,12 @@ const Bubble = memo(function Bubble({
             不进 .bubble-ai 里面 —— 它不是回答内容的一部分，是"这一轮聊完，
             要不要把它存下来"的一个独立决定，视觉上也要从正文里分出来。
             卡片自己管四种状态（待确认/已建/已忽略/已过期），这里只给数据。 */}
-        {!m.streaming && m.proposal && (
-          <KbProposalCard proposal={m.proposal} onConfirmed={onKbSaved} />
+        {!m.streaming && m.proposal && !m.proposal.settled && (
+          <KbProposalCard
+            proposal={m.proposal}
+            onConfirmed={onKbSaved}
+            onSettle={(pid, status) => onProposalSettle?.(m.id, status)}
+          />
         )}
 
         {/* 高风险工具确认卡（L4）：模型要执行会改外部状态的动作，等用户点头。

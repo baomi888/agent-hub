@@ -225,6 +225,12 @@ interface Props {
    */
   onKbSaved?: () => void;
   /**
+   * ★ 2026-12-06 D3：某条建库建议已定案（建库/忽略/过期），把状态写回消息对象。
+   * 不写回的话，终态只活在卡片组件的 useState 里 —— 组件重新挂载就回到初始值，
+   * 卡片原样弹回来，用户看到的就是"点了不用了，回来还在问"。
+   */
+  onProposalSettle?: (messageId: string, status: "confirmed" | "dismissed" | "expired") => void;
+  /**
    * 高风险工具确认卡点了「允许执行」并拿到 token（L4）。
    * 透传到 Bubble → ApprovalCard；重发这件事只有页面层能做（会话 / 播放器 /
    * 中止句柄都在那儿），所以这一层只负责往下递，不实现任何逻辑。
@@ -289,6 +295,7 @@ export default function ChatArea({
   onLoadEarlier,
   onSediment,
   onKbSaved,
+  onProposalSettle,
   onApproveTool,
   geoEnabled = false,
   geoCity = null,
@@ -1860,6 +1867,7 @@ export default function ChatArea({
                         onDeleteTurn={onDeleteTurn}
                         onSediment={onSediment}
                         onKbSaved={onKbSaved}
+                        onProposalSettle={onProposalSettle}
                         onApproveTool={onApproveTool}
                         practice={sessionId && onPracticeAttempt && onPracticeReview ? {
                           sessionId, kbs: practiceKbs ?? [], disabled: sending || playing,

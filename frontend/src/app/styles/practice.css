@@ -1020,17 +1020,26 @@
    拉不开层级：整段是灰的，中间一个金褐色词，扫读时眼睛会漏过去。
 
    现在给重点一个**底色块**：浅灰底 + 深赭红字。
+
+   ★ 2026-12-06 二次修：用户原话「可以不用这么大的区域啊，只要刚刚好把
+     要划重点的地方圈起来就行」。上一版 padding 给到 4px、还带 3px 圆角，
+     在中文方块字上看起来像一整块背景板，把行高也撑开了。
+     现在收紧成"刚好贴着字"：上下 1px、左右 2px、圆角 2px，
+     行高不吃影响（light-height 由父级控制，这里只包字）。
    · 底色用 color-mix 从 --ink 调 9%，深浅主题都成立，不写死色值；
    · 字色用 --red-ink（5.5:1），不碰 --red（3.4:1 不够，且那是"错误"语义）；
-   · 行内高亮必须允许折行，否则长句重点会把行撑出画框。 */
+   · box-decoration-break: clone 让跨行的重点每行都带自己的底色，
+     不然折行后只剩第一行有背景，看着像断开了。 */
 .pqs-key {
   font-weight: 700;
   color: var(--red-ink, #A03E28);
   background: color-mix(in srgb, var(--ink, #3d2f1a) 9%, transparent);
-  padding: 1px 4px;
-  border-radius: 3px;
+  /* 收紧：只圈住字本身，不做成整块背景板 */
+  padding: 0 2px;
+  border-radius: 2px;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+  /* 关键字里若夹着长英文，允许在必要处断开，避免把行撑出画框 */
   overflow-wrap: anywhere;
 }
 
