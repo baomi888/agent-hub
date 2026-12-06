@@ -227,6 +227,26 @@ def pending_proposal(owner: str, sid: str, source: str) -> dict | None:
     return _proposal_row(row) if row else None
 
 
+def recent_proposal(owner: str, sid: str, source: str) -> dict | None:
+    """这个会话该来源最近的一条建议，**不管最后是什么状态**（冷却判定用）。
+
+    ★ 2026-12-06：冷却原来查的是 pending_proposal（只认 status='pending'）。
+      于是用户一点「建库并存入」，那条建议就变成 confirmed，冷却记录查不到了，
+      下一轮立刻又能弹一条新的 —— 线上实测 10:00 确认、10:03 又弹、10:06 再弹。
+
+      冷却的语义是"刚问过就别再问"，跟"用户怎么答的"无关：
+      确认了、忽略了、自己过期了，都算"刚问过"。所以这里不过滤状态。
+    """
+    ensure()
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM kb_proposals WHERE owner_id = ? AND sid = ? AND source = ? "
+            "ORDER BY created_at DESC LIMIT 1",
+            (owner, sid, source),
+        ).fetchone()
+    return _proposal_row(row) if row else None
+
+
 def latest_pending(owner: str, sid: str) -> dict | None:
     """这个会话里**还没处理、也还没过期**的最新一条建议（刷新后恢复卡片用）。
 

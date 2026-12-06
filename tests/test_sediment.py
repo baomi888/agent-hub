@@ -232,7 +232,13 @@ class TestMaybePropose:
                 {"title": "六级阅读时间分配", "snippet": "先题后文", "link": "https://a.example/2"},
             ],
         )
-        assert got and got["source"] == "web_search"
+        # ★ 2026-12-06 K2：会话**已绑库**时，来源改成 web_search_to_bound ——
+        #   内容照样建议沉淀，但卡片说的是「存进当前资料库」而不是「建个新库」。
+        #   线上实测：用户在 10:00 建库后 10:03 / 10:06 又各弹一次，三次
+        #   都把 kb_id 写成同一个 —— 就是原来的文案让他以为自己得再建一个。
+        #   这里断言的是"已绑库时走 bound 分支"，不是把功能砍掉。
+        assert got and got["source"] == "web_search_to_bound"
+        assert got.get("kb_bound") is True, "已绑库的卡片要能告诉前端「存进这个库」"
         assert "2 条" in got["reason"]
 
     def test_disabled_switch(self, world, monkeypatch):
