@@ -227,6 +227,32 @@ def pending_proposal(owner: str, sid: str, source: str) -> dict | None:
     return _proposal_row(row) if row else None
 
 
+def proposal_for_message(owner: str, sid: str, answer_message_id: int) -> dict | None:
+    """这一轮回答**有没有被问过沉淀**（不管用户当时怎么答的）。
+
+    ★ 2026-12-06 线上实测：同一个 answer_message_id 上压着 5 条 pending
+      （会话 a44c58514b15 的 2425、19b1f5678ac7 的 2430 都是 5 条）。
+      根因是原来只按 (sid, source) 做 10 分钟冷却 —— 十分钟一过，
+      同一轮回答下面又能长出一条新的建议。恢复卡片取的是"最近一条 pending"，
+      于是用户点掉一条、还有别的顶上，看起来就是"点了还在问"。
+
+      用户要的语义很直接：**同一轮对话只问一次**。点了「建库并存入」
+      或者「不用了」，这一条就永远别再问。所以按 answer_message_id 查重，
+      且**不看状态**（confirmed / dismissed 都算"问过了"）。
+    """
+    if not answer_message_id:
+        return None
+    ensure()
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM kb_proposals WHERE owner_id = ? AND sid = ? "
+            "AND json_extract(payload_json, '$.answer_message_id') = ? "
+            "ORDER BY created_at DESC LIMIT 1",
+            (owner, sid, int(answer_message_id)),
+        ).fetchone()
+    return _proposal_row(row) if row else None
+
+
 def recent_proposal(owner: str, sid: str, source: str) -> dict | None:
     """这个会话该来源最近的一条建议，**不管最后是什么状态**（冷却判定用）。
 

@@ -121,6 +121,17 @@ def maybe_propose(
     if not source:
         return None
 
+    # ★ 2026-12-06 D1：**同一轮回答只问一次**。
+    #   线上实测：同一个 answer_message_id 上压着 5 条 pending
+    #   （会话 a44c58514b15 的 2425、19b1f5678ac7 的 2430 都是 5 条）。
+    #   根因是原来只有下面的 10 分钟冷却 —— 十分钟一过，同一轮回答下面
+    #   又能长出一条新建议；恢复卡片取"最近一条 pending"，于是用户点掉一条
+    #   还有别的顶上，看起来就是"点了还在问"。
+    #   用户要的语义很简单：这轮问过了，不管他选建库还是不用了，都别再问。
+    #   所以按 answer_message_id 查，且不看状态。
+    if answer_message_id and sediment_store.proposal_for_message(owner, sid, int(answer_message_id)):
+        return None
+
     # 冷却：同会话同来源 10 分钟内只发一次。没有它，用户每问一句都弹一次卡，
     # 弹到第三次就变成"这个产品老想让我建库"。
     prev = sediment_store.recent_proposal(owner, sid, source)
