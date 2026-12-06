@@ -219,7 +219,11 @@ export interface OfficialKbDetail {
  *   web_search        —— 本轮联网答完了，把收集到的外部信息存下来
  *   no_kb_retrieval   —— 勾了「检索」但会话没绑库，把这轮对话存成一个库
  */
-export type KbProposalSource = "web_search" | "no_kb_retrieval";
+export type KbProposalSource =
+  | "web_search"
+  | "no_kb_retrieval"
+  /* 会话已经绑了库，联网内容存进**那个**库，不是新建（2026-12-06 K2） */
+  | "web_search_to_bound";
 
 /**
  * 服务端通过 SSE `kb_proposal` 下发的一条「要不要建个库」建议。
@@ -237,6 +241,8 @@ export interface KbProposal {
   candidates: number;
   /** 后端建议的库名，用户可以在卡片里改掉 */
   kb_hint: string;
+  /** 会话是否已经绑了库：决定按钮说「存进这个库」还是「建库并存入」 */
+  kb_bound?: boolean;
   /** Unix 秒 */
   expires_at: number;
   /** 后端生成的一句话说明（≤40 字），前端不拼接、不加工 */

@@ -51,6 +51,11 @@ function expiresAtSec(v: number): number {
 const SOURCE_TITLE: Record<KbProposal["source"], string> = {
   no_kb_retrieval: "把这轮聊的存成资料库？",
   web_search: "把这轮联网找到的存成资料库？",
+  // ★ 2026-12-06：会话已经绑了库。内容照样值得存，但不说"存成资料库"
+  //   （那会被读成"再建一个"），而是"存进当前这个库"。
+  //   线上实测：用户在 10:00 建库后，10:03、10:06 又各弹一次，
+  //   三次都把 kb_id 写成同一个 —— 就是文案让他以为自己还得再建一个。
+  web_search_to_bound: "把这轮联网找到的存进当前资料库？",
 };
 
 export default function KbProposalCard({
@@ -307,7 +312,13 @@ export default function KbProposalCard({
               onClick={() => (failed?.intent === "dismiss" ? dismiss() : confirm())}
               disabled={disabled}
             >
-              {phase.kind === "confirming" ? "正在建库…" : failed ? "再试一次" : "建库并存入"}
+              {phase.kind === "confirming"
+                ? "正在存入…"
+                : failed
+                  ? "再试一次"
+                  : proposal.kb_bound
+                    ? "存进这个库"
+                    : "建库并存入"}
             </button>
             <button type="button" className="kbp-act-ghost" onClick={dismiss} disabled={disabled}>
               {phase.kind === "dismissing" ? "正在收起…" : "不用了"}

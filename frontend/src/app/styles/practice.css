@@ -1014,9 +1014,24 @@
  *   .pqs-key  —— **重点**，加深字重 + 深金
  *   .pqs-term —— 英文术语，等宽字体 + 极淡底，让术语在中文里一眼挑得出来 */
 
+/* ★ 2026-12-06 用户实测：「解析该划重点的地方还是不够清晰 —— 已经有金色的字，
+   但浅灰色的字很不清晰，要换一种显示方式，可以采用灰底加红色字」。
+   原来重点只是**加粗 + 金褐色**（--accent-ink），和周围的次级灰（--text-2）
+   拉不开层级：整段是灰的，中间一个金褐色词，扫读时眼睛会漏过去。
+
+   现在给重点一个**底色块**：浅灰底 + 深赭红字。
+   · 底色用 color-mix 从 --ink 调 9%，深浅主题都成立，不写死色值；
+   · 字色用 --red-ink（5.5:1），不碰 --red（3.4:1 不够，且那是"错误"语义）；
+   · 行内高亮必须允许折行，否则长句重点会把行撑出画框。 */
 .pqs-key {
   font-weight: 700;
-  color: var(--accent-ink, #875B10);
+  color: var(--red-ink, #A03E28);
+  background: color-mix(in srgb, var(--ink, #3d2f1a) 9%, transparent);
+  padding: 1px 4px;
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  overflow-wrap: anywhere;
 }
 
 .pqs-term {
