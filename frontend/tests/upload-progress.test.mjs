@@ -25,7 +25,7 @@ function loadApi(globals) {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText;
     vm.runInNewContext(`(function(require,module,exports){${code}\n})`, {
-      ...globals, Response, FormData, AbortController, Event, console,
+      ...globals, Response, FormData, AbortController, AbortSignal, DOMException, Event, console,
     })((id) => load(path.resolve(path.dirname(filename), id + '.ts')), module, module.exports);
     return module.exports;
   }
@@ -33,6 +33,26 @@ function loadApi(globals) {
 }
 
 const files = [new File(['a'], 'a.txt'), new File(['b'], 'b.txt')];
+test('stopping the wait aborts the status GET and keeps the accepted task', async () => {
+  const controller = new AbortController();
+  const started = Promise.withResolvers();
+  const api = loadApi({ setTimeout, clearTimeout, fetch: (_path, { signal }) => {
+    started.resolve();
+    return new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+  } });
+  const result = trackUploads({
+    async startUpload() { return { job_id: 'accepted' }; },
+    pollUploadJob: api.pollUploadJob,
+  }, 'kb', [files[0]], 500, 50, () => {}, controller.signal);
+  await started.promise;
+  controller.abort();
+  const { files: [file], pending } = await result;
+  assert.equal(file.jobId, 'accepted');
+  assert.equal(file.stage, 'unknown');
+  assert.equal(pending, 1);
+});
 test('each file has actual transfer progress and its own backend result', async () => {
   const events = [];
   const client = {

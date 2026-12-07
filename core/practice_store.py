@@ -436,3 +436,136 @@ class PracticeStore:
                         lines.append("学生已确认作答：" + answer["answer"])
                 result[row["message_id"]] = "\n".join(lines)
             return result
+
+    # ==================== 整组批阅（2026-12-04，方案 A1） ====================
+    # 用户要求：「全部练习做完 → 统一批改 → 出解析」。
+    # 与 claim_review（每题一次）不同，这里一组只 lock 一次，
+    # 产出存 practice_batch_reviews（一组一行），不碰已有的按题表。
+
+    def _batch(self, conn, artifact_id):
+        return conn.execute(
+            "SELECT * FROM practice_batch_reviews WHERE artifact_id=?", (artifact_id,)
+        ).fetchone()
+
+    def claim_batch_review(self, owner, sid, artifact_id):
+        """锁定整组批阅。返回 token 和待评的题目清单。
+
+        ★ 与单题 claim_review 的关键区别：**不再要求 exported_kb_id**。
+          单题评阅把答案导进资料库是为了给模型喂上下文；
+          整组批阅直接把「题目 + 标准答案 + 学生作答」一起塞进请求，
+          根本不读资料库 —— 所以不需要那个前置步骤。
+          （用户原话：不要再让用户特意选知识库。）
+        """
+        with self._connection(write=True) as conn:
+            artifact = self._artifact(conn, owner, sid, artifact_id)
+            draft = validate_draft(artifact["draft"])
+            # 收集每道题最新一次作答
+            answered = {}
+            for q in draft.questions:
+                row = conn.execute(
+                    "SELECT * FROM practice_attempts WHERE artifact_id=? AND question_id=? "
+                    "ORDER BY id DESC LIMIT 1",
+                    (artifact_id, q.question_id),
+                ).fetchone()
+                if row is not None:
+                    answered[q.question_id] = row
+            if not answered:
+                raise PracticeConflict("answer at least one question before submitting")
+            old = self._batch(conn, artifact_id)
+            now = time.time()
+            if old and (
+                old["state"] == "running"
+                or (old["state"] == "reserved" and now - old["reserved_at"] <= 90)
+            ):
+                raise PracticeConflict("batch review is already in progress")
+            # 已完成的直接回放，不重复烧模型
+            if old and old["state"] == "done" and old["overview"] and old["items"]:
+                return {
+                    "status": "done",
+                    "token": None,
+                    "overview": old["overview"],
+                    "items": json.loads(old["items"]),
+                    "answered": list(answered),
+                }
+            token = uuid.uuid4().hex
+            conn.execute(
+                "INSERT INTO practice_batch_reviews "
+                "(artifact_id,token,state,overview,items,message_id,reserved_at,updated_at) "
+                "VALUES (?,?,'reserved',NULL,NULL,NULL,?,?) "
+                "ON CONFLICT(artifact_id) DO UPDATE SET "
+                "token=excluded.token,state='reserved',overview=NULL,items=NULL,"
+                "reserved_at=excluded.reserved_at,updated_at=excluded.updated_at",
+                (artifact_id, token, now, now),
+            )
+            return {
+                "status": "claimed",
+                "token": token,
+                "overview": None,
+                "items": None,
+                "answered": list(answered),
+            }
+
+    def complete_batch_review(self, owner, sid, artifact_id, token, overview, items):
+        """整组批阅成功落库。items 是 [{question_id, verdict, feedback, reference_answer}]"""
+        with self._connection(write=True) as conn:
+            self._artifact(conn, owner, sid, artifact_id)
+            row = self._batch(conn, artifact_id)
+            if row is None or row["token"] != token:
+                raise PracticeConflict("stale batch review token")
+            conn.execute(
+                "UPDATE practice_batch_reviews SET state='done',overview=?,items=?,updated_at=? "
+                "WHERE artifact_id=?",
+                (overview, json.dumps(items, ensure_ascii=False), time.time(), artifact_id),
+            )
+            return {"overview": overview, "items": items}
+
+    def fail_batch_review(self, owner, sid, artifact_id, token):
+        """整组批阅失败：标记失败，不清空已有答案（用户可以再交一次）。"""
+        with self._connection(write=True) as conn:
+            self._artifact(conn, owner, sid, artifact_id)
+            row = self._batch(conn, artifact_id)
+            if row is None or row["token"] != token or row["state"] == "done":
+                return
+            conn.execute(
+                "UPDATE practice_batch_reviews SET state='failed',updated_at=? WHERE artifact_id=?",
+                (time.time(), artifact_id),
+            )
+
+    def batch_review_context(self, owner, sid, artifact_id):
+        """组装给模型的整组上下文：题目 + 标准答案/评分标准 + 学生作答。
+
+        只带评阅必需的信息：
+          · 题面、题型、选项
+          · 标准答案（选择题/填空题）或评分标准（简答题）
+          · 学生每题的最新一次作答
+        不带 rubric 以外的内部字段，也不带别的会话内容。
+        """
+        with self._connection(write=True) as conn:
+            artifact = self._artifact(conn, owner, sid, artifact_id)
+            draft = validate_draft(artifact["draft"])
+            questions = []
+            for q in draft.questions:
+                row = conn.execute(
+                    "SELECT answer FROM practice_attempts WHERE artifact_id=? AND question_id=? "
+                    "ORDER BY id DESC LIMIT 1",
+                    (artifact_id, q.question_id),
+                ).fetchone()
+                if row is None:
+                    continue  # 没答的题不交给模型评，免得它凭空判错
+                questions.append(
+                    {
+                        "question_id": q.question_id,
+                        "kind": q.kind,
+                        "prompt": q.prompt,
+                        "options": [{"id": o.id, "text": o.text} for o in q.options],
+                        "answers": list(q.answers),
+                        "rubric": q.rubric,
+                        "example_answer": q.example_answer,
+                        "student_answer": row["answer"],
+                    }
+                )
+            return {
+                "title": draft.title,
+                "introduction": draft.introduction,
+                "questions": questions,
+            }

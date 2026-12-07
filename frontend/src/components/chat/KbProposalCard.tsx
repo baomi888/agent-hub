@@ -51,17 +51,34 @@ function expiresAtSec(v: number): number {
 const SOURCE_TITLE: Record<KbProposal["source"], string> = {
   no_kb_retrieval: "把这轮聊的存成资料库？",
   web_search: "把这轮联网找到的存成资料库？",
+  // ★ 2026-12-06：会话已经绑了库。内容照样值得存，但不说"存成资料库"
+  //   （那会被读成"再建一个"），而是"存进当前这个库"。
+  //   线上实测：用户在 10:00 建库后，10:03、10:06 又各弹一次，
+  //   三次都把 kb_id 写成同一个 —— 就是文案让他以为自己还得再建一个。
+  web_search_to_bound: "把这轮联网找到的存进当前资料库？",
 };
 
 export default function KbProposalCard({
   proposal,
   onConfirmed,
   onDismissed,
+  onSettle,
 }: {
   proposal: KbProposal;
   /** 建库成功：父级用它刷新资料库列表 / 绑定状态 */
   onConfirmed?: (r: KbProposalConfirmResult) => void;
   onDismissed?: () => void;
+  /**
+   * ★ 2026-12-06 D3：这条建议已经定案（建库 / 忽略 / 已过期）。
+   *
+   * 为什么要有这个回调：这个组件的终态只存在**组件内部**（phase）。
+   * 组件一重新挂载（切会话、切到别的页面再回来），phase 就回到初始值，
+   * 于是那张卡片又完整地弹回来了 —— 用户看到的就是"我点了不用了，
+   * 回来它还在问"。线上反馈的原话是「同一轮反复出现」。
+   *
+   * 所以终态必须**写回消息对象**，让父级记住"这一条已经有结论了"。
+   */
+  onSettle?: (proposalId: string, status: "confirmed" | "dismissed" | "expired") => void;
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: "pending" });
   // 库名可改：这是要长期留在知识库列表里的名字，落成用户不认识的默认名，
@@ -96,6 +113,7 @@ export default function KbProposalCard({
         bind: true,
       });
       setPhase({ kind: "confirmed", result });
+    onSettle?.(proposal.proposal_id, "confirmed");
       onConfirmed?.(result);
     } catch (e) {
       const status = (e as ApiStatusError).status;
@@ -103,6 +121,7 @@ export default function KbProposalCard({
       // 410 过期 / 409 已处理：都不是"再试一次"能解决的，转成确定态
       if (status === 410) {
         setPhase({ kind: "expired" });
+        onSettle?.(proposal.proposal_id, "expired");
         return;
       }
       if (status === 409) {
@@ -122,7 +141,7 @@ export default function KbProposalCard({
         intent: "confirm",
       });
     }
-  }, [busy, name, onConfirmed, proposal.kb_hint, proposal.proposal_id]);
+  }, [busy, name, onConfirmed, onSettle, proposal.kb_hint, proposal.proposal_id]);
 
   const dismiss = useCallback(async () => {
     if (busy) return;
@@ -131,6 +150,7 @@ export default function KbProposalCard({
       await api.dismissKbProposal(proposal.proposal_id);
       setPhase({ kind: "dismissed" });
       onDismissed?.();
+      onSettle?.(proposal.proposal_id, "dismissed");
     } catch (e) {
       const status = (e as ApiStatusError).status;
       if (status === 410) {
@@ -142,6 +162,8 @@ export default function KbProposalCard({
       if (status === 409 || status === 404) {
         setPhase({ kind: "dismissed" });
         onDismissed?.();
+        // 409 = 已经被处理过；404 = 不存在。两种都算"这条结束了"
+        onSettle?.(proposal.proposal_id, "dismissed");
         return;
       }
       setPhase({
@@ -151,7 +173,7 @@ export default function KbProposalCard({
         intent: "dismiss",
       });
     }
-  }, [busy, onDismissed, proposal.proposal_id]);
+  }, [busy, onDismissed, onSettle, proposal.proposal_id]);
 
   // 「收起」只在本地下结论，不调接口：用在"这条建议早就有结论了"的场景
   // （409 已处理 / 404 建议不存在）—— 后端那边是终态，再 dismiss 一次毫无意义。
@@ -307,7 +329,13 @@ export default function KbProposalCard({
               onClick={() => (failed?.intent === "dismiss" ? dismiss() : confirm())}
               disabled={disabled}
             >
-              {phase.kind === "confirming" ? "正在建库…" : failed ? "再试一次" : "建库并存入"}
+              {phase.kind === "confirming"
+                ? "正在存入…"
+                : failed
+                  ? "再试一次"
+                  : proposal.kb_bound
+                    ? "存进这个库"
+                    : "建库并存入"}
             </button>
             <button type="button" className="kbp-act-ghost" onClick={dismiss} disabled={disabled}>
               {phase.kind === "dismissing" ? "正在收起…" : "不用了"}

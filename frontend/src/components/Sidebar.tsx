@@ -17,6 +17,8 @@ import NavIcon from "./NavIcon";
 import UserAvatar from "./settings/UserAvatar";
 import { railPrimary, railMore, NAV, isCurrentNav } from "@/lib/nav";
 import MyFeedbackLink from "./MyFeedbackLink";
+import UserBadge from "./UserBadge";
+import { api } from "@/lib/api";
 import type { Conversation } from "@/lib/types";
 import type { FontScale } from "@/lib/hooks/usePrefs";
 
@@ -186,6 +188,23 @@ export default function Sidebar({
   // 不能直接 absolute 挂在侧栏里 —— 桌面端 .side-left 为了"列表自己滚"设了
   // overflow:hidden，浮层会被裁掉；窄屏抽屉更是整块 fixed。
   const [moreOpen, setMoreOpen] = useState(false);
+  // 当前佩戴的身份牌（S1）。侧栏自己拉一次：只显示一块，量很小。
+  // 失败就留空 —— 侧栏是全局常驻，绝不能因为榜单接口挂了而变样。
+  const [wornBadge, setWornBadge] = useState<string>("");
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const d = await api.getAssets();
+        if (alive) setWornBadge(d.wearing || "");
+      } catch {
+        /* 静默：拿不到就不显示 */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [morePos, setMorePos] = useState({ top: 0, left: 0, max: 420 });
   /** 浮层的纵向锚点是「更多」按钮，横向锚点是整条侧栏（避免压住边框） */
   const moreBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -812,6 +831,9 @@ export default function Sidebar({
             >
               <UserAvatar avatar={avatar} name={displayName || username} className="h-6 w-6" />
             </Link>
+            {/* 身份牌紧贴头像右下角 —— 主人要的是「头像旁边能看出我戴了哪块牌」。
+                宽度有限，这里用 compact 版，完整牌面在「我的」。 */}
+            {wornBadge && <UserBadge code={wornBadge} compact />}
             <div className="min-w-0 flex-1">
               {/* 账号块可点开看板：额度不该只在超限时才被看见 */}
               {onOpenUsage ? (

@@ -1366,12 +1366,48 @@ button.kb-chip-unbound:hover {
 /* 缩放容器：transform 不改布局，所以真实占位由外层 .mm-canvas 的 height 撑住 */
 .mm-scaler { will-change: transform; }
 
-/* ---- 全屏 ----
-   两条路径共用同一套外观：
+/* 原生 Fullscreen 那条路：浏览器**强制元素铺满屏幕**，inset/width 都被忽略。
+   这时靠内边距制造"留白感"，工具栏同样不会贴边。 */
+.mm-wrap:fullscreen {
+  padding: calc(12px + env(safe-area-inset-top, 0px))
+    calc(12px + env(safe-area-inset-right, 0px))
+    calc(12px + env(safe-area-inset-bottom, 0px))
+    calc(12px + env(safe-area-inset-left, 0px));
+  box-sizing: border-box;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ---- 全屏（CSS 兜底那条路）----
    1) 原生 Fullscreen API 成功 → 元素本身变成全屏，:fullscreen 生效
-   2) API 被拒（iOS Safari 内联元素限制 / iframe 未授权）→ .mm-full 兜底成固定遮罩 */
-.mm-wrap:fullscreen,
-.mm-wrap.mm-full {
+   2) API 被拒（iOS Safari 内联元素限制 / iframe 未授权）→ .mm-full 兜底成固定遮罩
+
+   ★★ 2026-12-04 用户实测（iPad / 手机 / 安卓都反馈）：
+   「弹窗做得还是太大了，不能自动适配不同大小的屏幕 —— 其实是有退出按钮的，
+     但由于页面过大导致看不到」。
+   前两版都在补高度（inset:0 → 100dvh + safe-area），治标：**铺满整屏**这个形态
+   本身在带地址栏的平板上就容易把工具栏顶出去，用户永远在跟视口高度赛跑。
+   这一版换思路 —— **不铺满，留边距、居中浮层**：
+     · 四周留 12–24px 空隙，工具栏离屏幕边缘永远有余量，退不出去这事从结构上消失
+     · 尺寸分档：手机全宽留 8px；平板留 24px；桌面再收一点，避免一屏塞 2000px 的空白
+     · 高度用 dvh（跟随浏览器实际可视区），并留 safe-area 给刘海/圆角屏
+   这样「自动适配不同屏幕大小」才是按设备分档，不是一条 inset:0 打天下。 */
+/* ============ 全屏态：两条路径分开写 ============
+   路径 A（原生 Fullscreen API 成功）：浏览器**强制元素铺满屏幕**，
+     inset / width / max-height 在这里全部无效 —— 只用内边距制造留白，
+     工具栏照样不会贴到屏幕边缘。
+   路径 B（API 被拒 → .mm-full CSS 兜底）：我们自己排版型，
+     **不铺满、留边距、分设备档**，工具栏离边缘永远有余量。
+
+   ★★ 2026-12-04 用户实测（iPad / 手机 / 安卓都反馈）：
+     「弹窗做得还是太大了，不能适配不同大小的屏幕 —— 其实有退出按钮，
+       但页面过大导致看不到」。
+   前两版一直在补高度（inset:0 → 100dvh + safe-area），治标：
+   **铺满整屏**这个形态本身就是病根，用户永远在跟视口高度赛跑。
+   这一版按你的要求改成「缩小弹窗 + 按屏幕分档」。 */
+
+/* ---- 路径 A：原生全屏（铺满是浏览器定的，只加内边距）---- */
+.mm-wrap:fullscreen {
   position: fixed;
   inset: 0;
   z-index: 90;
@@ -1381,6 +1417,126 @@ button.kb-chip-unbound:hover {
   display: flex;
   flex-direction: column;
   background: #F7F2E7;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: calc(12px + env(safe-area-inset-top, 0px))
+    calc(12px + env(safe-area-inset-right, 0px))
+    calc(12px + env(safe-area-inset-bottom, 0px))
+    calc(12px + env(safe-area-inset-left, 0px));
+}
+@media (max-width: 640px) {
+  .mm-wrap:fullscreen {
+    padding: calc(8px + env(safe-area-inset-top, 0px))
+      calc(8px + env(safe-area-inset-right, 0px))
+      calc(8px + env(safe-area-inset-bottom, 0px))
+      calc(8px + env(safe-area-inset-left, 0px));
+  }
+}
+@media (min-width: 641px) {
+  .mm-wrap:fullscreen {
+    padding: calc(20px + env(safe-area-inset-top, 0px))
+      calc(24px + env(safe-area-inset-right, 0px))
+      calc(20px + env(safe-area-inset-bottom, 0px))
+      calc(24px + env(safe-area-inset-left, 0px));
+  }
+}
+
+/* ---- 路径 B：CSS 兜底浮层 ----
+   ★★ 2026-12-04 二次修。上一版按**宽度**分档，结果 iPad 横屏（1024×768）
+      落进「平板档」，宽度确实是平板，但**高度只有 768**，弹窗照样顶满，
+      用户反馈「还是太大、还是看不到」。
+      正确维度是**短边**：
+        · 短边 ≤ 480  → 手机（竖屏贴着拿，留 8px 够用）
+        · 短边 481–820 → 平板/手机横屏（iPad 横屏短边 768、手机横屏 390–430）
+        · 短边 > 820  → 桌面
+      手机横屏（短边约 390）其实比竖屏更矮，所以它的上边距要和手机一档，
+      不能用"宽度大=桌面"去蒙它。
+      检测手段：@media (orientation: landscape) + min-width 双向约束。 */
+
+/* 基线：通用留边（最小一档，CSS 老浏览器也能用） */
+.mm-wrap.mm-full {
+  position: fixed;
+  inset: calc(8px + env(safe-area-inset-top, 0px))
+    calc(8px + env(safe-area-inset-right, 0px))
+    calc(8px + env(safe-area-inset-bottom, 0px))
+    calc(8px + env(safe-area-inset-left, 0px));
+  z-index: 90;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--ink, #3d2f1a) 12%, transparent);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  background: #F7F2E7;
+  box-shadow: 0 18px 50px -18px rgba(61, 47, 26, 0.3);
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+}
+
+/* 平板档：iPad 竖(768×1024) 与横(1024×768) 都进来，短边都是 768。
+   横屏时高度紧张，上下边距收小、左右放宽，把有限的竖直空间还给图。 */
+@media (min-width: 641px) and (max-width: 1366px) {
+  .mm-wrap.mm-full {
+    inset: calc(14px + env(safe-area-inset-top, 0px))
+      calc(24px + env(safe-area-inset-right, 0px))
+      calc(14px + env(safe-area-inset-bottom, 0px))
+      calc(24px + env(safe-area-inset-left, 0px));
+    max-height: calc(100dvh - 28px);
+    border-radius: 16px;
+  }
+}
+/* iPad 横屏（宽度≥1024 且高度≤900）：竖直空间最紧，进一步压顶部留白，
+   保证工具栏 + 退出钮第一屏就完整可见 */
+@media (orientation: landscape) and (min-width: 1024px) and (max-height: 900px) {
+  .mm-wrap.mm-full {
+    inset: calc(10px + env(safe-area-inset-top, 0px))
+      calc(20px + env(safe-area-inset-right, 0px))
+      calc(10px + env(safe-area-inset-bottom, 0px))
+      calc(20px + env(safe-area-inset-left, 0px));
+    max-height: calc(100dvh - 20px);
+  }
+}
+/* 手机横屏（短边 ≤480、宽>高）：高度只有 390–430，顶/底各留 6px */
+@media (orientation: landscape) and (max-height: 480px) {
+  .mm-wrap.mm-full {
+    inset: calc(6px + env(safe-area-inset-top, 0px))
+      calc(12px + env(safe-area-inset-right, 0px))
+      calc(6px + env(safe-area-inset-bottom, 0px))
+      calc(12px + env(safe-area-inset-left, 0px));
+    max-height: calc(100dvh - 12px);
+    border-radius: 10px;
+  }
+}
+/* 手机竖屏（窄且高）：几乎铺满但仍留边 */
+@media (orientation: portrait) and (max-width: 640px) {
+  .mm-wrap.mm-full {
+    inset: calc(8px + env(safe-area-inset-top, 0px))
+      calc(8px + env(safe-area-inset-right, 0px))
+      calc(8px + env(safe-area-inset-bottom, 0px))
+      calc(8px + env(safe-area-inset-left, 0px));
+    border-radius: 12px;
+    max-height: calc(100dvh - 16px);
+  }
+}
+/* 桌面宽屏（高 > 820）：居中收窄成一张卡片，别拉成一条 */
+@media (min-width: 1367px) and (min-height: 821px) {
+  .mm-wrap.mm-full {
+    inset: calc(28px + env(safe-area-inset-top, 0px)) auto
+      calc(28px + env(safe-area-inset-bottom, 0px)) 50%;
+    transform: translateX(-50%);
+    width: min(1180px, calc(100vw - 96px));
+    max-height: calc(100dvh - 56px);
+    border-radius: 18px;
+  }
+}
+
+/* 工具栏永远贴顶、不参与滚动：图再大也点得到退出 */
+.mm-wrap:fullscreen > .mm-actions,
+.mm-wrap.mm-full > .mm-actions {
+  flex: 0 0 auto;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 .mm-wrap:fullscreen .mm-canvas,
 .mm-wrap.mm-full .mm-canvas {
@@ -1395,6 +1551,35 @@ button.kb-chip-unbound:hover {
 .mm-wrap:fullscreen .mm-scaler,
 .mm-wrap.mm-full .mm-scaler {
   transform: none !important;
+}
+
+/* 全屏下的悬浮退出钮：固定贴视口右上，不参与布局、不随滚动移动。
+   用户实测（平板）：「按钮其实在，只是被页面过大挤出去了」——
+   所以这枚按钮用 position:fixed + 足够高的 z-index，任何屏幕尺寸都点得到。 */
+.mm-exit-full {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  z-index: 95;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font-size: 17px;
+  line-height: 1;
+  color: var(--ink, #3d2f1a);
+  background: color-mix(in srgb, #F7F2E7 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink, #3d2f1a) 18%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 2px 10px -4px rgba(61, 47, 26, 0.4);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mm-exit-full:hover,
+.mm-exit-full:active {
+  border-color: var(--accent, #C8892A);
+  color: var(--accent-ink, #875B10);
 }
 
 /* 手机：默认状态也不留横向滚动条，一屏看全（缩放由 JS 算） */

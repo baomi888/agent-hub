@@ -336,6 +336,25 @@ def usage_today(uid: str, kind: str) -> int:
         return int(row["count"]) if row else 0
 
 
+def reset_all_today(uid: str) -> int:
+    """把该用户**当天所有类别**的用量清零，返回清掉的类别数。
+
+    S1 重置卡用这里（2026-12-05 补）：主人要的是「用了重置卡就补满
+    当日全部额度」，所以是**所有 kind 一起清**，不是只清 ask。
+
+    为什么单独抽出来而不是塞进 event_assets：
+    用量表在 quota 里，跨模块直接改表容易和 day_key 的时区口径漂移。
+    这里统一用 quota.day_key()，保证写和清是同一天的定义。
+    """
+    day = day_key()
+    with _conn() as conn:
+        cur = conn.execute(
+            "UPDATE usage SET count = 0 WHERE user_id = ? AND day = ?",
+            (uid, day),
+        )
+        return int(cur.rowcount or 0)
+
+
 def bump_usage(uid: str, kind: str, n: int = 1) -> int:
     """累加当日用量并返回累加后的值。原子 upsert，不做"读-改-写"。"""
     with _conn() as conn:
@@ -394,13 +413,38 @@ def _limit_of(kind: str) -> int:
     return int(getattr(config, _LIMITS.get(kind, ""), 0) or 0)
 
 
+def _vip_ok(uid: str) -> bool:
+    """该用户此刻是否有生效中的 VIP。
+
+    ★ 三层保险，任何一层的异常都必须吞掉返回 False：
+      1. 表还没建（迁移没跑）→ OperationalError
+      2. event_assets 本身 import 失败 → ImportError
+      3. 任何其它意外 → Exception
+
+    为什么这么保守：这个函数在**每次提问**的路径上。
+    它抛异常 = 所有用户提问 500。宁可不给 VIP 放行，
+    也绝不能因为一个附加权益把核心功能弄挂。
+    """
+    try:
+        from core import event_assets
+        return bool(event_assets.should_bypass_quota(uid))
+    except Exception:
+        return False
+
+
 def ensure(uid: str, kind: str) -> None:
-    """只检查不记账：已经触顶就抛 QuotaExceeded。管理员直接放行。
+    """只检查不记账：已经触顶就抛 QuotaExceeded。管理员/VIP 直接放行。
 
     建库这类操作在动手前算不出会切出多少片段，没法先扣；
     所以用 ensure 在入口卡一道，建完再用 bump_usage 记真实数量。
     """
     if _is_admin(uid):
+        return
+    # S1 激励：VIP 生效期内不限额。
+    # ★ 短路放在这里而不是 guard 里，是因为 consume 也走 _limit_of 判定，
+    #   两边各写一次会漂。ensure 是「该不该拦」的唯一判定点。
+    # ★ 有卡 ≠ 有权益：发了没启用时 _vip_ok 返回 False，照常拦。
+    if _vip_ok(uid):
         return
     limit = _limit_of(kind)
     if not limit:
@@ -461,6 +505,7 @@ def consume(uid: str, kind: str, n: int = 1) -> int:
     """扣一次配额，超限抛 QuotaExceeded（不实际扣），否则返回扣后的当日用量。
 
     管理员直接放行（返回 0，不记账）。
+    VIP 生效期内不做上限校验，但**仍然记账** —— 否则丢掉用量统计。
     "超限时不扣"很重要：否则重试的请求会继续把计数推高，
     用户等到第二天零点还是解不开。
     """
@@ -470,6 +515,9 @@ def consume(uid: str, kind: str, n: int = 1) -> int:
         return 0
     limit = _limit_of(kind)
     if not limit:
+        return bump_usage(uid, kind, n)
+    # S1 激励：VIP 期内不卡上限，但照常 bump_usage（材料 §3.1 明确要求保留记账）
+    if _vip_ok(uid):
         return bump_usage(uid, kind, n)
     used = usage_today(uid, kind)
     if used + n > limit:

@@ -21,6 +21,7 @@ import ArticleContent from "@/components/forum/ArticleContent";
 import { useParams, useRouter } from "next/navigation";
 
 import CornIcon from "@/components/CornIcon";
+import UserBadge from "@/components/UserBadge";
 import { SkeletonLines } from "@/components/Skeleton";
 import UserAvatar from "@/components/settings/UserAvatar";
 import { api, forumImgUrl } from "@/lib/api";
@@ -345,8 +346,14 @@ export default function ForumTopicPage() {
       />
       <div className="kb-post-main">
         <div className="kb-post-h">
-          {p.author.admin && <span className="kb-role">管理员</span>}
+          {/* 身份牌统一放在名字**后面** —— 之前这里放名字前面、用 kb-role，
+              和列表页的 tb-tag 完全两套，所以同一个人在列表和帖子里看着不像同一个人。 */}
           <b>{p.author.name}</b>
+          {p.author.badge ? (
+            <UserBadge code={p.author.badge} />
+          ) : (
+            p.author.admin && <span className="kb-role">管理员</span>
+          )}
           {/* 楼主那层只标「楼主」，不再叠一个「我」——
               两个金标并排是重复信息，而且一眼看不出哪个是身份、哪个是位置。
               自己发的**回复**才标「我」，用来在别人帖子里认出自己那条。 */}

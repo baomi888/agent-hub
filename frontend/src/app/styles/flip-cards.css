@@ -1,0 +1,208 @@
+/* ==========================================================
+   权益卡翻转（VIP 卡 / 重置卡票券）
+   2026-12-05 重做。
+
+   ★★ 踩过的两个坑，改这里前务必读：
+   ① 背面文字镜像：背面容器是 rotateY(180deg)，里面的文字层必须再转
+      180deg 抵消，否则看到的是镜像字。
+   ② 背面文字跑到卡外：正面/背面必须处在同一个网格单元里（grid-area:1/1）
+      叠着放，高度由正面撑开；用 absolute 铺满会让内容没有容器高度。
+   ========================================================== */
+
+/* ---------------- VIP 会员卡 ---------------- */
+.mc-flip {
+  perspective: 1400px;
+  margin-bottom: 10px;
+}
+
+.mc-flip-inner {
+  position: relative;
+  width: 100%;
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.56s cubic-bezier(0.34, 1.15, 0.5, 1);
+}
+
+.mc-flip-inner.flipped {
+  transform: rotateY(180deg);
+}
+
+.mc-flip-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.mc-flip-front {
+  z-index: 2;
+}
+
+.mc-flip-front .mc {
+  width: 100%;
+  display: block;
+}
+
+/* 背面：和正面同尺寸的深色确认卡 */
+.mc-flip-back {
+  transform: rotateY(180deg);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background-color: #241e12;
+  background-image: linear-gradient(148deg, #3d3220 0%, #241e12 46%, #0d0904 100%);
+  box-shadow:
+    0 18px 30px -16px rgba(20, 12, 2, 0.62),
+    inset 0 0 0 1px rgba(232, 188, 102, 0.24);
+}
+
+/* ★ 不要在背面容器里再转一次！
+ *   父级 .mc-flip-inner 转 180° 后，背面容器 .mc-flip-back 自己又转了 180°，
+ *   两者相加 360° = 0°，背面的内容本来就是正的。
+ *   我之前在这里多加了一层 rotateY(180deg)，等于凭空又翻了一次 → 看到镜像字。
+ *   这里保持 none。 */
+.mc-back-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  transform: none;
+  color: #f0e4c8;
+}
+
+.mc-back-t {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: #e8bc66;
+}
+
+.mc-back-s {
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgba(240, 228, 200, 0.66);
+}
+
+.mc-back-btn {
+  padding: 8px 18px;
+  font-size: 13px;
+  font-family: inherit;
+  color: #241b0f;
+  background: #e8bc66;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.mc-back-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mc-back-cancel {
+  font-size: 11px;
+  color: rgba(240, 228, 200, 0.66);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+/* ---------------- 重置卡票券 ---------------- */
+.tk-flip {
+  perspective: 1000px;
+  width: 140px;
+  height: 124px;
+  flex: 0 0 140px;
+}
+
+.tk-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.34, 1.15, 0.5, 1);
+}
+
+.tk-inner.flipped {
+  transform: rotateY(180deg);
+}
+
+.tk-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.tk-front .tk {
+  width: 100%;
+  height: 100%;
+}
+
+.tk-confirm {
+  transform: rotateY(180deg);
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  background-color: #b98429;
+  background-image: linear-gradient(158deg, #d8ac50 0%, #b98429 52%, #7e4f0c 100%);
+  box-shadow:
+    0 10px 20px -8px rgba(120, 74, 10, 0.62),
+    inset 0 1px 0 rgba(255, 246, 214, 0.55),
+    inset 0 0 0 1px rgba(255, 240, 200, 0.3);
+}
+
+/* ★ 同上：不要重复旋转，否则镜像 */
+.tk-confirm-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+  transform: none;
+  color: #241b0f;
+}
+
+.tk-confirm-t {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tk-confirm-s {
+  font-size: 11px;
+  line-height: 1.3;
+  color: rgba(42, 33, 19, 0.66);
+}
+
+.tk-confirm-btn {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-family: inherit;
+  color: #fdfaf2;
+  background: #2a2113;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.tk-confirm-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tk-cancel {
+  font-size: 11px;
+  color: rgba(42, 33, 19, 0.72);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+  font-family: inherit;
+}

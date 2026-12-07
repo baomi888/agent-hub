@@ -24,6 +24,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import CornIcon from "@/components/CornIcon";
+import UserBadge from "@/components/UserBadge";
+import UserAvatar from "@/components/settings/UserAvatar";
 import { SkeletonCards } from "@/components/Skeleton";
 import ConsoleTabBar from "@/components/console/ConsoleTabBar";
 import { avatarIconName, avatarImageUrl } from "@/components/settings/UserAvatar";
@@ -143,6 +145,12 @@ export default function ForumPage() {
 
   const [cats, setCats] = useState<ForumCat[]>([]);
   const [stat, setStat] = useState({ total: 0, replies: 0, today: 0 });
+  // 排行榜预览：只取前 3 名（完整榜单在 /me/rank 页签里也能看）
+  const [rankTop, setRankTop] = useState<
+    { uid: string; name: string; calls: number; badge?: string; avatar?: string }[]
+  >([]);
+  /** 当前是不是在看「排行榜」tab（原地切换，不跳页） */
+  const [showRank, setShowRank] = useState(false);
   const [topics, setTopics] = useState<ForumTopic[]>([]);
   /** 置顶的站务公告，最多 2 条。后端只在「全部话题 + 第一页」时给 */
   const [pinned, setPinned] = useState<ForumTopic[]>([]);
@@ -227,6 +235,23 @@ export default function ForumPage() {
     const t = window.setTimeout(() => setDq(q.trim()), 280);
     return () => window.clearTimeout(t);
   }, [q]);
+
+  // 右栏排行榜预览：只拉一次，取前 3 名。
+  // 失败就静默留空 —— 榜单挂了不能连累论坛列表。
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const d = await api.getDailyBoard();
+        if (alive) setRankTop(d.rows || []);
+      } catch {
+        /* 榜单是附加展示，静默失败 */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -578,7 +603,13 @@ export default function ForumPage() {
           <div className="tb-who">
             <div className="tb-who-n">
               {t.author.name}
-              {t.author.admin && <span className="tb-tag gold">管理员</span>}
+              {/* 身份牌：金穗/银穗/青穗/知穗/管理员，佩戴哪块显示哪块。
+                  还没领牌的管理员退回原来的金标 —— 权限标识不能因为没发牌就消失。 */}
+              {t.author.badge ? (
+                <UserBadge code={t.author.badge} compact />
+              ) : (
+                t.author.admin && <span className="tb-tag gold">管理员</span>
+              )}
               {isPin && <span className="tb-tag pin">置顶</span>}
             </div>
             <div className="tb-who-m">
@@ -793,6 +824,7 @@ export default function ForumPage() {
       )}
 
       <div className="tb-wrap">
+        {/* 排行榜面板渲染在 tab 下方（见 tb-sorts 后面），这里不再占位 */}
         {/* ---------- 左：板块 ---------- */}
         <aside className="tb-rail" aria-label="板块" ref={railRef}>
           <div className={"tb-rail-card" + (chipEnd ? " at-end" : "")}>
@@ -909,15 +941,76 @@ export default function ForumPage() {
                 type="button"
                 className={"tb-sort" + (sort === s.key ? " on" : "")}
                 aria-pressed={sort === s.key}
-                onClick={() => setSort(s.key)}
+                onClick={() => {
+                  setSort(s.key);
+                  setShowRank(false);
+                }}
               >
                 {s.label}
               </button>
             ))}
+            {/* 排行榜（2026-12-05 主人要求）：跟「待解决」并排当第四个 tab，
+                点了**原地**切到榜单，不跳页。 */}
+            <button
+              type="button"
+              className={"tb-sort" + (showRank ? " on" : "")}
+              aria-pressed={showRank}
+              onClick={() => setShowRank(true)}
+            >
+              排行榜
+            </button>
             {/* 统计跟着排序 tab 走，不推到大老远右边：放到最右时它和「最热」
                 之间隔着半个屏，窄屏上看着像飘在空里的孤字 */}
             <span className="tb-sort-stat">今日新增 {fmtNum(stat.today)} 条</span>
           </div>
+
+          {/* 排行榜面板：紧贴 tab 下方，点「排行榜」原地展开完整榜单。
+              ★ 身份牌只显示用户**自己佩戴**的那块（r.badge），
+                绝不按名次硬塞金穗/银穗/青穗 —— 那三块是 S1 比赛
+                名次奖（评审打分定），和日调用榜排名没关系。
+              前三名按 1>2>3 三层尺寸拉开，第一名最大。 */}
+          {showRank && (
+            <div className="tb-rank-panel">
+              <p className="tb-rank-cap">日调用榜 · 本周</p>
+              {rankTop.slice(0, 3).map((r, i) => (
+                <div className={"tb-rk-top p" + (i + 1)} key={r.uid}>
+                  {/* 头像走 UserAvatar：设过头像就显示头像，没设过才退回首字母 */}
+                  <UserAvatar
+                    avatar={r.avatar}
+                    name={r.name || "匿"}
+                    className="tb-rk-av"
+                  />
+                  <div className="tb-rk-who">
+                    <div className="tb-rk-nm">
+                      <span>{r.name || "匿名"}</span>
+                      {r.badge && <UserBadge code={r.badge} compact />}
+                    </div>
+                    <div className="tb-rk-sub">本周 {r.calls} 次学习</div>
+                  </div>
+                  <div className="tb-rk-sc">
+                    <div className="tb-rk-num">{i + 1}</div>
+                    <div className="tb-rk-df">名次</div>
+                  </div>
+                </div>
+              ))}
+              {rankTop.slice(3).map((r, i) => (
+                <div className="tb-rk-row" key={r.uid}>
+                  <span className="tb-rk-no">{i + 4}</span>
+                  <UserAvatar
+                    avatar={r.avatar}
+                    name={r.name || "匿"}
+                    className="tb-rk-av-sm"
+                  />
+                  <span className="tb-rk-nm2">{r.name || "匿名"}</span>
+                  {r.badge && <UserBadge code={r.badge} compact />}
+                  <span className="tb-rk-val">{r.calls} 次</span>
+                </div>
+              ))}
+              {rankTop.length === 0 && (
+                <p className="tb-rank-empty">本周还没有学习记录</p>
+              )}
+            </div>
+          )}
           {quickTags.length > 0 && (
             <div className="tb-quick-tags" aria-label="快速标签筛选">
               <span>标签</span>
@@ -935,9 +1028,9 @@ export default function ForumPage() {
             </div>
           )}
 
-          {loading && <SkeletonCards rows={3} label="正在加载话题" />}
+          {loading && !showRank && <SkeletonCards rows={3} label="正在加载话题" />}
 
-          {!loading && err && (
+          {!loading && err && !showRank && (
             <div className="tb-blank">
               <p className="tb-blank-t">{err}</p>
               <p className="tb-blank-p">网络或服务暂时不通，列表没有变。</p>
@@ -977,7 +1070,7 @@ export default function ForumPage() {
             </div>
           )}
 
-          {listPins.length + topics.length > 0 && (
+          {listPins.length + topics.length > 0 && !showRank && (
             <>
               {listPins.map((t) => renderPost(t, true))}
               {topics.map((t) => renderPost(t))}

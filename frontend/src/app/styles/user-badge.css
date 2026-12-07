@@ -1,0 +1,104 @@
+/* 身份牌徽章样式 · S1 激励计划
+ *
+ * 主人要求：论坛里要是个「很明显的」金色身份牌，不是淡淡的文字标签。
+ * 做法：实心渐变块 + 浅色字 + 盾形纹章小图标，五档各用自己那张卡的色系。
+ * 配色取自 docs/design/cards-rank-2026-12-01/s1.css 的 --s1-c1..c5，
+ * 这里是「深底浅字」，和卡面同色相、同气质。
+ *
+ * 类名统一 ub- 前缀，避免和现有 tb-tag / kb-role 撞车。
+ */
+
+.ub {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 7px;
+  margin-left: 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  vertical-align: 1px;
+  white-space: nowrap;
+  color: #fff8e6;
+  /* 默认档位（没配到具体 tier 时用金色兜底） */
+  background: linear-gradient(150deg, #a9701c, #7a510d);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 1px 2px rgba(40, 26, 6, 0.28);
+}
+
+/* 徽章里的小盾章 —— 对应卡面中央那个六边盾形 */
+.ub::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 8px;
+  height: 9px;
+  background: currentColor;
+  /* 和卡面 .seal 同一个盾形轮廓 */
+  clip-path: polygon(50% 0%, 100% 17%, 100% 63%, 50% 100%, 0% 63%, 0% 17%);
+  opacity: 0.92;
+}
+
+/* 列表页用的小一号 */
+.ub-sm {
+  height: 16px;
+  padding: 0 6px;
+  /* 项目硬规矩：任何文字不得小于 11px（tests/test_forum_ui.py 会扫） */
+  font-size: 11px;
+  border-radius: 3px;
+}
+
+.ub-sm::before {
+  width: 7px;
+  height: 8px;
+}
+
+/* ---- 五档配色：直接对齐卡面 ----
+ * ★ 之前这五色是我自己拍的，和卡面实际颜色对不上（主人一眼看出「不像金穗」）。
+ *   现在从卡面的色系取值 —— 和 s1-cards.css 的 --s1-c1..c5 同一套色相，
+ *   只把「深底浅字」翻成「浅底深字」：取卡面的中深调做文字色，
+ *   保证压在米白纸面上够深够清楚，同时色相和那张卡完全一致。
+ */
+/* 金穗：卡面 #DFC689 → #C69C51 → #9C7128，取卡面的深金段做底 */
+.ub-gold {
+  background: linear-gradient(150deg, #c69c51, #7a510d);
+}
+
+/* 银穗：卡面 #C9D3E2 → #78859B */
+.ub-silver {
+  background: linear-gradient(150deg, #8b98ad, #4f5a6d);
+}
+
+/* 青穗：卡面 #69A895 → #346554 */
+.ub-green {
+  background: linear-gradient(150deg, #4d8873, #23503f);
+}
+
+/* 知穗：卡面 #40404A，墨 */
+.ub-zhi {
+  background: linear-gradient(150deg, #55555f, #2b2b33);
+}
+
+/* 管理员：卡面 #4E4A6E，深蓝紫 */
+.ub-admin {
+  background: linear-gradient(150deg, #6a6592, #3f3b5c);
+}
+
+/* 橙子（专属定制牌）：暗红底 + 橙字，和卡面同一套配色 */
+.ub-orange {
+  background: linear-gradient(150deg, #8e2a24, #5a1512);
+  color: #ffb066;
+}
+
+/* 深色主题：底色本来就是深的，这里只把描边和阴影提亮一点，
+   保持和浅色下「同样醒目」的观感 */
+.dark .ub {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+}

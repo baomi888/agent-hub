@@ -13,17 +13,55 @@ const THEME_KEY = "theme";
 /** 检索条数默认值。须与后端 core/config.py::TOP_K_DEFAULT 一致，改一处要改两处 */
 export const DEFAULT_TOP_K = 3;
 
-/** 字号档位（2026-10-29 R3 改）：从「小/标准/大」改为「标准/大/特大」。
- *  取消「小」是因为它把正文压到 13px 以下，正好和「字太小」的反馈相反。
- *  档位现在缩放**根字号**（见 tokens.css），全站 rem 字号一次生效。 */
+/**
+ * 字号档位。
+ *
+ * 2026-12-03 改：原来是三档写死（标准 100% / 大 112.5% / 特大 125%），
+ * 用户要的是「像调音量那样连续可调，能拖也能按加减」。
+ * 所以真正生效的改成 html 上的 --fs-scale（百分比数字，90–130），
+ * 三档退化成它的三个预设点 —— 老值照旧能读，不会丢用户设置。
+ *   m → 100   l → 112   xl → 125   auto → 跟随系统（不设根字号）
+ */
 export type FontScale = "auto" | "m" | "l" | "xl";
 
+/** 用户可调范围（百分比）。下限 90 再小就压到 13px 以下，与"字太小"的反馈相反。 */
+export const FS_MIN = 90;
+export const FS_MAX = 130;
+export const FS_DEFAULT = 100;
+
+/** 三档对应的百分比。保留这个名字给老代码用。 */
 export const FONT_SCALE_OPTIONS: { value: FontScale; label: string }[] = [
   { value: "auto", label: "跟随系统" },
   { value: "m", label: "标准" },
   { value: "l", label: "大" },
   { value: "xl", label: "特大" },
 ];
+
+const PRESET_PERCENT: Record<Exclude<FontScale, "auto">, number> = { m: 100, l: 112, xl: 125 };
+
+/** 档位名 → 百分比（auto 返回 null，表示"别设根字号，交给系统"）。 */
+export function presetToPercent(f: FontScale): number | null {
+  return f === "auto" ? null : PRESET_PERCENT[f];
+}
+
+/** 百分比 → 最接近的档位名。用于兼容老代码与"跟随系统"按钮的选中态。 */
+export function percentToPreset(pct: number | null): FontScale {
+  if (pct == null) return "auto";
+  let best: FontScale = "m";
+  let gap = Infinity;
+  for (const [k, v] of Object.entries(PRESET_PERCENT)) {
+    const d = Math.abs(v - pct);
+    if (d < gap) { gap = d; best = k as FontScale; }
+  }
+  return best;
+}
+
+/** 把任意来源的百分比收敛到合法区间（整数）。 */
+export function normalizePercent(v: unknown): number {
+  const n = typeof v === "number" ? v : Number(v);
+  if (!Number.isFinite(n)) return FS_DEFAULT;
+  return Math.round(Math.min(FS_MAX, Math.max(FS_MIN, n)));
+}
 
 /** 把任何来源的档位值收敛到合法值。"s" 是旧档位名，等价于标准。 */
 export function normalizeFontScale(v: unknown): FontScale {
@@ -68,8 +106,34 @@ export function writeTheme(dark: boolean): void {
   }
 }
 
-/** 字号档位落在 html[data-fs] 上，CSS 由 --msg-fs 派生标题比例 */
-export function applyFontScale(f: FontScale): void {
-  document.documentElement.dataset.fs = f;
-  patchPrefs({ fontScale: f });
+/**
+ * 应用字号。
+ *
+ * 2026-12-03：真正的旋钮是 html 上的 --fs-scale（百分比）。tokens.css 里
+ * `html { font-size: calc(100% * var(--fs-scale) / 100) }`，所有 rem 字号
+ * 跟着整体缩放，一处生效、不动任何既有规则。
+ * data-fs 继续写（保留 s/m/l/xl 的语义），给还在读它的老样式兜底。
+ *
+ * 传 null = 跟随系统：只删变量，不设根字号，尊重浏览器/系统的默认字号。
+ */
+export function applyFontScale(f: FontScale | number | null): void {
+  const root = document.documentElement;
+  const pct = typeof f === "number" ? normalizePercent(f) : f === null ? null : presetToPercent(f);
+  if (pct == null) {
+    root.style.removeProperty("--fs-scale");
+    root.dataset.fs = "auto";
+  } else {
+    root.style.setProperty("--fs-scale", String(pct));
+    root.dataset.fs = percentToPreset(pct);
+  }
+  patchPrefs({ fontScale: pct == null ? "auto" : pct });
+}
+
+/** 读当前生效的百分比；auto 返回 null。给滑块的初始值用。 */
+export function readFontPercent(): number | null {
+  if (typeof document === "undefined") return null;
+  const raw = document.documentElement.style.getPropertyValue("--fs-scale").trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? normalizePercent(n) : FS_DEFAULT;
 }

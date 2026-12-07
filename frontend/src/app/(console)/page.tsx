@@ -33,7 +33,7 @@ import { useHybridTrace } from "@/lib/useHybridTrace";
 import { createTypewriter, type Typewriter } from "@/lib/typewriter";
 import { humanizeStatus } from "@/lib/chatStatus";
 import type { ChunkParams } from "@/lib/chunkProfiles";
-import type { PracticeAttempt, PracticePart } from "@/lib/types";
+import type { PracticeAttempt, PracticePart, KbProposalSource } from "@/lib/types";
 import { applyPracticeAttempt, mergePracticeMessageIdentity, mergePracticeParts } from "@/lib/practice";
 
 // ---- 断点订阅（matchMedia 作为外部数据源） ----
@@ -558,16 +558,19 @@ export default function Home() {
             // 板块 D7 / D11：后端在回答结束后问「要不要把这轮的东西存成一个库」。
             // 只挂到这一条回答上（不是全局弹窗）：建议针对的正是"这一轮"，
             // 而且用户决定之前它会一直留在原地，刷新页面不会重放（一次性交互）。
+            // ★ 2026-12-06 D4：这里原来写死了两个 source 值，把后端新加的
+            //   web_search_to_bound 静默丢掉了，kb_bound 也没带 —— 于是已经
+            //   绑了库的会话，卡片还是显示「建库并存入」，用户以为自己
+            //   在新建一个库（线上三次 confirmed 都写进同一个 kb_id 就是这么来的）。
             const proposal = {
               proposal_id: String(ev.data.proposal_id ?? ""),
               topic: String(ev.data.topic ?? ""),
-              source: String(ev.data.source ?? "no_kb_retrieval") as
-                | "no_kb_retrieval"
-                | "web_search",
+              source: String(ev.data.source ?? "no_kb_retrieval") as KbProposalSource,
               candidates: Number(ev.data.candidates ?? 0) || 0,
               kb_hint: String(ev.data.kb_hint ?? ""),
               expires_at: Number(ev.data.expires_at ?? 0) || 0,
               reason: String(ev.data.reason ?? ""),
+              kb_bound: Boolean(ev.data.kb_bound),
             };
             if (!proposal.proposal_id) break;
             setMessages((prev) =>
@@ -1103,7 +1106,12 @@ export default function Home() {
           onPracticeAttempt={(artifactId, attempt) => setMessages((prev) => prev.map((m) => m.parts ? {
             ...m, parts: applyPracticeAttempt(m.parts, artifactId, attempt),
           } : m))}
-          onPracticeReview={(artifactId, attemptId) => sendMessage("帮我检查答案", undefined, undefined, false, undefined, {
+          onPracticeReview={(artifactId, attemptId) => sendMessage("帮我检查答案", undefined,
+            // ★ 2026-12-04 后续：整组批阅（A1）上线后，做题过程中**不再自动评阅**，
+            //   所以这条 onPracticeReview 已经是兜底通道 —— 只有卡片上的
+            //   「再交一次」这类显式动作才会走到。气泡文案保持中性，
+            //   避免再出现"正在批改这道题…"这种让人以为每题都在批的说法。
+            "我来看看这道题", false, undefined, {
             practice_review: { artifact_id: artifactId, attempt_id: attemptId },
           })}
           /* 快速练习：直接发一句出题请求。有绑定资料库就让它先读库，没有就按对话上下文出。 */
@@ -1137,6 +1145,22 @@ export default function Home() {
           onLoadEarlier={loadEarlier}
           onSediment={(dbId, text, role) => setSediment({ focus: dbId, text, role })}
           onKbSaved={refreshKbs}
+          /* ★ 2026-12-06 第三次修的总暴露：这条链少最后一环。
+             ChatArea 定义了 onProposalSettle、也转发给了 Bubble，Bubble 也
+             传给了卡片 —— 但页面从来没传过，Bubble 拿到的永远是 undefined。
+             于是用户点「不用了」只是把卡片本地缩成一行小字，组件一重建
+             就又弹回来。用户的原话是「我明确点了不用了，还是和刚刚一样」。
+
+             写回消息对象之后，重新挂载读到 settled 就不渲染了。 */
+          onProposalSettle={(mid, status) =>
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === mid && m.proposal
+                  ? { ...m, proposal: { ...m.proposal, settled: status } }
+                  : m,
+              ),
+            )
+          }
           onApproveTool={approveTool}
           geoEnabled={geoEnabled}
           geoCity={geoCity}

@@ -78,6 +78,16 @@
   animation: planSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: var(--shadow-1);
 }
+/* ★ 2026-12-06 P4：手机端把内边距收窄。
+   20px 左右内边距在 390 宽屏上吃掉了 40px，正文和左列周号一起被挤，
+   长句只能碎成三行 —— 用户反馈「详细计划不能完整显示」就是这个原因。
+   手机上收到 14px，把宽度还给正文；桌面端维持 20px 不动。 */
+@media (max-width: 640px) {
+  .plan-card {
+    padding: 14px 14px 12px;
+  }
+}
+
 .plan-card:hover {
   border-color: var(--accent);
 }
@@ -109,22 +119,94 @@
   margin: 6px 0 12px;
   line-height: var(--lh-tight);
 }
+/* ★ 2026-12-06 用户反馈：「计划的文字表格排版还是不够美观」。
+   原来是把所有周条目塞进一个 flex-wrap 容器，横着排、竖着折，
+   20 多行同等权重压在 400px 里 —— 读的人找不到段落，也不知道一周做了几件事。
+   改成**纵向清单 + 左侧周号列**：每行一条，周号固定宽、右对齐，
+   内容左对齐并允许折行。结构上从"一坨"变成"一张表"。 */
 .plan-timeline {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 0;
-  padding: 6px 0 14px;
+  padding: 2px 0 12px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 10px;
 }
+.plan-tl-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--line) 60%, transparent);
+}
+.plan-tl-row:last-child {
+  border-bottom: none;
+}
+/* 左侧周号：固定宽度、右对齐，让"第1周 / 第10周 / 第20周"竖向对齐 */
+.plan-tl-tag {
+  flex: 0 0 auto;
+  min-width: 46px;
+  text-align: right;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--accent-ink);
+  letter-spacing: var(--ls-mid);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* 右侧内容：允许折行，不再被 nowrap 撑出画框 */
+.plan-tl-body {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 关键节点给视觉层级（2026-12-06）----------
+ * 用户原话是「排版还是不够美观」。光对齐还不够：20 多行同等权重，
+ * 读的人不知道哪些是**转折点**（政策确认、期末、笔试、面试）。
+ *
+ * 判据放在 plan.tsx 的 isPlanMilestone()，这里只负责长相：
+ *   · 关键行整体加深到正文色，字重 600；
+ *   · 周号从赭红换成金色实底小标签，一眼能扫出节奏；
+ *   · 左侧加一条金色竖线，把它和上下行连成"里程碑带"。
+ * 金色在这里只表示"重要节点"，和「正确」语义（练习卡）不冲突。
+ */
+.plan-tl-row.is-milestone {
+  padding: 9px 0 9px 10px;
+  border-left: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.plan-tl-row.is-milestone .plan-tl-tag {
+  background: var(--accent);
+  color: var(--on-accent);
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+.plan-tl-row.is-milestone .plan-tl-body {
+  color: var(--ink);
+  font-weight: 600;
+}
 .plan-tl-node {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-6);
   font-size: var(--fs-sm);
   color: var(--text-2);
-  white-space: nowrap;
+  /* ★ 2026-12-06 用户实测：「计划里部分文字超出了画框」。
+     原来这里是 white-space: nowrap —— 时间轴节点文案是模型写的整句
+     （「第1周 查本省教资笔试公告，确认大三上可报及本省认定条件」32 字），
+     nowrap 让它撑到 400px 宽，超出卡片部分直接被裁掉。
+     改成允许折行，并给节点一个上限宽度：长的自己换行，短的不受影响。 */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+/* 圆点跟着首行基线走，换行后不会被拉到中间 */
+.plan-tl-node > i {
+  margin-top: 0.62em;
 }
 .plan-tl-node i {
   width: 7px;

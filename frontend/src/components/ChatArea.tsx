@@ -225,6 +225,12 @@ interface Props {
    */
   onKbSaved?: () => void;
   /**
+   * ★ 2026-12-06 D3：某条建库建议已定案（建库/忽略/过期），把状态写回消息对象。
+   * 不写回的话，终态只活在卡片组件的 useState 里 —— 组件重新挂载就回到初始值，
+   * 卡片原样弹回来，用户看到的就是"点了不用了，回来还在问"。
+   */
+  onProposalSettle?: (messageId: string, status: "confirmed" | "dismissed" | "expired") => void;
+  /**
    * 高风险工具确认卡点了「允许执行」并拿到 token（L4）。
    * 透传到 Bubble → ApprovalCard；重发这件事只有页面层能做（会话 / 播放器 /
    * 中止句柄都在那儿），所以这一层只负责往下递，不实现任何逻辑。
@@ -289,6 +295,7 @@ export default function ChatArea({
   onLoadEarlier,
   onSediment,
   onKbSaved,
+  onProposalSettle,
   onApproveTool,
   geoEnabled = false,
   geoCity = null,
@@ -1860,10 +1867,23 @@ export default function ChatArea({
                         onDeleteTurn={onDeleteTurn}
                         onSediment={onSediment}
                         onKbSaved={onKbSaved}
+                        onProposalSettle={onProposalSettle}
                         onApproveTool={onApproveTool}
                         practice={sessionId && onPracticeAttempt && onPracticeReview ? {
                           sessionId, kbs: practiceKbs ?? [], disabled: sending || playing,
                           onAttempt: onPracticeAttempt, onReview: onPracticeReview,
+                          // ★ 2026-12-04 用户实测：「点『再来一组』没有反应」。
+                          //   根因是 PracticeCard 里 onAgain 是可选 props，
+                          //   而这里从来没传过 —— 按钮渲染出来了，onClick 却是 undefined。
+                          //   现在接上：按**上一组的题材**再出一组（用户要的是"同类变式"，
+                          //   不是随机新题）。用输入框同一条发送链路，落进对话历史，
+                          //   这样"再来一组"本身也变成一条可回看的消息。
+                          onAgain: () => {
+                            if (sending || playing) return;
+                            // 走和输入框同一条发送链路：既出题，也把"再来一组"
+                            // 本身留成一条可回看的消息（用户能顺着历史再练）
+                            onSend("再来一组同类的练习题");
+                          },
                         } : undefined}
                       />
                     </BubbleErrorBoundary>
@@ -2077,11 +2097,15 @@ export default function ChatArea({
                 理由：想说话的那一刻人正在输入框这儿（刚被答错、刚发现按钮不好用），
                 顶栏右上的小图标太不显眼，内测第一批人的意见最容易在这里丢掉。
                 内容和设置页共用 FeedbackCard，只是装在弹窗里。 */}
-            {/* ★ 2026-12-02 新增「快速练习」：点一下按当前对话上下文 / 绑定的资料库出题，
-                不用手打「考考我」。
-                手机档撤掉「工具集」让出这个位置（见 chat.css 的 ≤899 一档）——
-                工具集是外链跳走，快速练习是留在对话里的事，后者更该占这个位。 */}
-            {onGeneratePractice && (
+            {/* ★ 2026-12-04 按用户要求**去掉「快速练习」按钮**。
+                用户原话：「把一开始的快速出题的这个按钮给去掉，变成是用户触发这个
+                功能才会出题，而且是根据用户的描述来出题」。
+                也就是说出题不再是"点一下就按当前对话猜一组"，而是：
+                用户在输入框里说清楚要什么（哪一科、第几章、什么题型），后端
+                识别出意图后按他说的出。
+                识别逻辑在 service/practice.py 的 detect_practice_intent，
+                已经支持「给我出几道」「帮我出题」「考考我」等说法。 */}
+            {false && onGeneratePractice && (
               <button
                 type="button"
                 onClick={onGeneratePractice}

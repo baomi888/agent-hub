@@ -10,8 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from core import quota
 from core.auth import get_current_user
+from core.practice_schema import validate_batch_review
 from core.practice_store import PracticeConflict, PracticeNotFound
-from service.practice_dependencies import get_practice_store
+from service.practice_dependencies import _adapter, get_practice_store
 
 Identifier = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=200)]
 
@@ -110,4 +111,58 @@ async def export(sid: str, artifact_id: str, body: ExportRequest, uid: str = Dep
     try:
         return await asyncio.to_thread(_write_export, uid, sid, artifact_id, body)
     except Exception as error:
+        raise http_error(error) from error
+
+
+# ==================== 整组批阅（2026-12-04，方案 A1） ====================
+# 用户要求：「全部练习做完 → 统一批改 → 出解析」，
+# 且**不要再让用户特意选知识库再点 AI 评审**。
+#
+# 与单题的差异（关键）：
+#   · 单题 /review 依赖 exportPractice 先写进 KB，claim_review 校验
+#     exported_kb_id，否则抛 "save this answer to a knowledge base before review"
+#   · 整组批阅把「题目 + 标准答案 + 学生作答」直接放进请求，
+#     不读资料库，因此没有那道门槛
+#   · 一组只烧一次模型、只落一行结果
+
+
+class BatchReviewRequest(PracticeRequest):
+    artifact_id: Identifier
+
+
+@router.post("/{sid}/{artifact_id}/batch-review")
+async def batch_review(
+    sid: str, artifact_id: str, uid: str = Depends(get_current_user)
+):
+    """交卷：一次评完整组，返回总评 + 逐题讲解。"""
+    repository = get_practice_store()
+    try:
+        claim = await asyncio.to_thread(repository.claim_batch_review, uid, sid, artifact_id)
+        # 已经批过：直接回放，不重复烧模型
+        if claim["status"] == "done":
+            return {
+                "status": "done",
+                "overview": claim["overview"],
+                "items": claim["items"],
+            }
+        context = await asyncio.to_thread(repository.batch_review_context, uid, sid, artifact_id)
+        adapter = _adapter()
+        raw = await adapter.assess_batch(context)
+        review = validate_batch_review(raw, claim["answered"])
+        items = [item.model_dump(mode="json") for item in review.items]
+        await asyncio.to_thread(
+            repository.complete_batch_review, uid, sid, artifact_id, claim["token"], review.overview, items
+        )
+        return {"status": "done", "overview": review.overview, "items": items}
+    except Exception as error:
+        # 失败要把预留位释放掉，否则用户 90 秒内交不了第二次
+        try:
+            token = claim.get("token") if "claim" in dir() else None
+        except Exception:
+            token = None
+        if token:
+            try:
+                await asyncio.to_thread(repository.fail_batch_review, uid, sid, artifact_id, token)
+            except Exception:
+                pass
         raise http_error(error) from error

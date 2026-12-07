@@ -138,6 +138,8 @@ export interface BoardPost {
     admin: boolean;
     /** 作者 uid（2026-11-23，供「关注」按钮用；匿名帖带 anon: 前缀） */
     uid?: string;
+    /** S1 身份牌 code：gold/silver/green/zhi/admin；没戴为空串 */
+    badge?: string;
   };
   /** 是不是自己写的（前端据此高亮） */
   mine: boolean;
@@ -217,7 +219,11 @@ export interface OfficialKbDetail {
  *   web_search        —— 本轮联网答完了，把收集到的外部信息存下来
  *   no_kb_retrieval   —— 勾了「检索」但会话没绑库，把这轮对话存成一个库
  */
-export type KbProposalSource = "web_search" | "no_kb_retrieval";
+export type KbProposalSource =
+  | "web_search"
+  | "no_kb_retrieval"
+  /* 会话已经绑了库，联网内容存进**那个**库，不是新建（2026-12-06 K2） */
+  | "web_search_to_bound";
 
 /**
  * 服务端通过 SSE `kb_proposal` 下发的一条「要不要建个库」建议。
@@ -235,6 +241,17 @@ export interface KbProposal {
   candidates: number;
   /** 后端建议的库名，用户可以在卡片里改掉 */
   kb_hint: string;
+  /** 会话是否已经绑了库：决定按钮说「存进这个库」还是「建库并存入」 */
+  kb_bound?: boolean;
+  /**
+   * ★ 2026-12-06 D3：本地已经定案的状态（建库 / 忽略 / 过期）。
+   *
+   * 为什么记在消息上而不是只留在卡片组件的 useState 里：
+   * 组件一重新挂载（切会话、切页面再回来），内部 phase 就回到初始值，
+   * 卡片会完整地弹回来 —— 用户看到的就是"我点了不用了，回来它还在问"。
+   * 写回消息对象之后，重新挂载读到的是终态，不会再问第二遍。
+   */
+  settled?: "confirmed" | "dismissed" | "expired";
   /** Unix 秒 */
   expires_at: number;
   /** 后端生成的一句话说明（≤40 字），前端不拼接、不加工 */
@@ -2106,7 +2123,7 @@ export interface ForumTopic {
   appeal_at: number;
   /** 被举报次数。列表里不显示，管理台用它排序 */
   report_n: number;
-  author: { name: string; avatar: string; admin: boolean; uid?: string };
+  author: { name: string; avatar: string; admin: boolean; uid?: string; badge?: string };
   /** 来源知识库；不挂库的话题为 null */
   kb: { id: string; name: string; official: boolean } | null;
   /**

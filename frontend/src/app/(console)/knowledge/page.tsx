@@ -97,6 +97,7 @@ export default function KnowledgePage() {
   const [pubAccess, setPubAccess] = useState<AccessMode>("preview");
   const [dragging, setDragging] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<FileUploadProgress[]>([]);
+  const buildAbort = useRef<AbortController | null>(null);
   /** 每个库上次用的切法（kb_id → 参数）。后端不记这件事，存在本地，
       和首页资料库面板共用同一份 baomi.kbChunk.v1 —— 两个入口改的是同一件事，
       不能各存一套。 */
@@ -237,17 +238,30 @@ export default function KnowledgePage() {
       return;
     }
     setBusy("upload");
+    const controller = new AbortController();
+    buildAbort.current = controller;
+    setUploadProgress([]);
     try {
-      const result = await trackUploads(api, active.kb_id, arr, size, overlap, setUploadProgress);
+      const result = await trackUploads(api, active.kb_id, arr, size, overlap, setUploadProgress, controller.signal);
       await refresh(active.kb_id);
+      if (controller.signal.aborted) {
+        showToast("info", "已停止等待，可稍后在资料库查看处理结果");
+        return;
+      }
       if (result.failed || result.pending) {
         showToast("info", `${result.succeeded} 个文件已入库${result.failed ? `，${result.failed} 个失败` : ""}${result.pending ? `，${result.pending} 个状态待确认，请稍后查看` : ""}`);
         return;
       }
       showToast("success", `收进 ${fmtNum(result.chunks)} 段`);
     } catch (e) {
-      showToast("error", errMsg(e, "上传失败，请稍后重试"));
+      // 用户点了取消：不是错误，告诉他后台还在跑就够了
+      if (e instanceof DOMException && e.name === "AbortError") {
+        showToast("info", "已收起进度。资料还在后台收，稍后到列表里看结果");
+      } else {
+        showToast("error", errMsg(e, "上传失败，请稍后重试"));
+      }
     } finally {
+      buildAbort.current = null;
       setBusy(null);
       if (fileInput.current) fileInput.current.value = "";
     }
@@ -807,6 +821,13 @@ export default function KnowledgePage() {
                 </label>
 
                 <UploadProgressList files={uploadProgress.filter(file => file.kbId === active.kb_id)} />
+                {busy === "upload" && uploadProgress.length > 0 && uploadProgress[0].kbId === active.kb_id
+                  && uploadProgress.every(file => file.jobId || file.stage === "error" || file.stage === "unknown")
+                  && uploadProgress.some(file => file.jobId && !["done", "error", "unknown"].includes(file.stage)) && (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => buildAbort.current?.abort()}>
+                      停止等待
+                    </button>
+                  )}
                 {/* 网址入库：走的是同一个库的 import-url，不影响本地上传 */}
                 <div style={{ marginTop: 10 }}>
                   {urlOpen ? (

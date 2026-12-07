@@ -239,6 +239,10 @@ def _topic_view(
             "avatar": a.get("avatar") or "",
             "admin": bool(a.get("admin")),
             "uid": a.get("uid") or "",
+            # S1 身份牌：_board_authors 已经查出来了，这里必须显式带出去。
+            # 这个 dict 是白名单式的，漏一个字段前端就永远收不到 ——
+            # 「戴了牌但论坛看不到」就是这么来的。
+            "badge": a.get("badge") or "",
         },
         "kb": libs.get(row["kb_id"]),
     }
