@@ -10,8 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from core import quota
 from core.auth import get_current_user
-from core.practice_store import PracticeConflict, PracticeNotFound
 from core.practice_schema import validate_batch_review
+from core.practice_store import PracticeConflict, PracticeNotFound
 from service.practice_dependencies import _adapter, get_practice_store
 
 Identifier = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=200)]

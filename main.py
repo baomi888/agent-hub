@@ -21,6 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from api.admin import router as admin_router
+from api.admin_cards import router as admin_cards_router
 from api.agent import router as agent_router
 from api.alipay_login import router as alipay_login_router
 from api.auth import router as auth_router
@@ -42,6 +43,7 @@ from api.hybrid import router as hybrid_router
 from api.kb import router as kb_router
 from api.kb_proposals import router as kb_proposals_router
 from api.mail import router as mail_router
+from api.me_assets import router as me_assets_router
 from api.metrics import router as metrics_router
 from api.password_reset import router as password_reset_router
 from api.path import router as path_router
@@ -67,10 +69,7 @@ from api.today import router as today_router
 from api.usage import router as usage_router
 from api.user_feedback import router as user_feedback_router
 from api.wechat_login import router as wechat_login_router
-from api.me_assets import router as me_assets_router
-from api.admin_cards import router as admin_cards_router
-from core import account, apilog, config, llm_gate, maintenance, quota, reminder_core, verify_tag
-from core import event_assets
+from core import account, apilog, config, event_assets, llm_gate, maintenance, quota, reminder_core, verify_tag
 from core import router as route_engine
 from kb import pipelines
 from kb.rag_core import SUPPORTED_EXT as KB_SUPPORTED_EXT
