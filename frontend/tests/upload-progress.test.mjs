@@ -35,9 +35,10 @@ function loadApi(globals) {
 const files = [new File(['a'], 'a.txt'), new File(['b'], 'b.txt')];
 test('stopping the wait aborts the status GET and keeps the accepted task', async () => {
   const controller = new AbortController();
-  const started = Promise.withResolvers();
+  let markStarted;
+  const started = new Promise(resolve => { markStarted = resolve; });
   const api = loadApi({ setTimeout, clearTimeout, fetch: (_path, { signal }) => {
-    started.resolve();
+    markStarted();
     return new Promise((_resolve, reject) => {
       signal.addEventListener('abort', () => reject(signal.reason), { once: true });
     });
@@ -46,7 +47,7 @@ test('stopping the wait aborts the status GET and keeps the accepted task', asyn
     async startUpload() { return { job_id: 'accepted' }; },
     pollUploadJob: api.pollUploadJob,
   }, 'kb', [files[0]], 500, 50, () => {}, controller.signal);
-  await started.promise;
+  await started;
   controller.abort();
   const { files: [file], pending } = await result;
   assert.equal(file.jobId, 'accepted');
