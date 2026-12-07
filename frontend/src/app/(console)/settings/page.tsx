@@ -37,6 +37,10 @@ import {
   DEFAULT_TOP_K,
   FONT_SCALE_OPTIONS,
   applyFontScale,
+  FS_DEFAULT,
+  normalizePercent,
+  percentToPreset,
+  presetToPercent,
   normalizeFontScale,
   patchPrefs,
   readPrefs,
@@ -44,6 +48,7 @@ import {
   writeTheme,
   type FontScale,
 } from "@/lib/consolePrefs";
+import FontScaleSlider from "@/components/console/FontScaleSlider";
 import { DEMO_HEALTH, DEMO_JOBS, DEMO_TOOLS } from "@/lib/consoleDemo";
 import { errProbe, toProbe, type ProbeState } from "@/lib/probe";
 import { fmtNum } from "@/lib/time";
@@ -95,6 +100,8 @@ export default function SettingsPage() {
   // 本地偏好：挂载后读，避免 SSR/CSR 首帧不一致
   const [dark, setDark] = useState(false);
   const [fontScale, setFontScale] = useState<FontScale>("m");
+  /** 连续字号百分比；null = 跟随系统 */
+  const [fontPercent, setFontPercent] = useState<number | null>(FS_DEFAULT);
   const [topK, setTopK] = useState(String(DEFAULT_TOP_K));
   // 兴趣标签：画像快照 + 是否展开选择器
   const [profile, setProfile] = useState<ProfileSnapshot | null>(null);
@@ -114,7 +121,15 @@ export default function SettingsPage() {
       const saved = readPrefs();
       // 走 normalize：老用户存的是已取消的 "s" 档，这里直接判等会漏读，
       // 表现为「设置页显示标准、工作台却按别的档渲染」
-      if (saved.fontScale) setFontScale(normalizeFontScale(saved.fontScale));
+      if (saved.fontScale != null) {
+        setFontScale(normalizeFontScale(saved.fontScale));
+        // 老用户存的是 "m"/"l"/"xl"，新用户存的是百分比数字；两种都要认得
+        setFontPercent(
+          typeof saved.fontScale === "number"
+            ? normalizePercent(saved.fontScale)
+            : presetToPercent(normalizeFontScale(saved.fontScale)),
+        );
+      }
       const tk = saved.topK;
       if (typeof tk === "number") setTopK(String(tk));
     }, 0);
@@ -178,9 +193,23 @@ export default function SettingsPage() {
     setDark(next);
   }, []);
 
-  const onFontScale = useCallback((f: FontScale) => {
-    applyFontScale(f);
-    setFontScale(f);
+  /**
+   * 字号（2026-12-03 改连续可调）。
+   * preview 只写 CSS 变量、不落盘 —— 拖动过程中每次 input 都会调它；
+   * commit 才 patchPrefs。分开是为了拖一下不写几十次 localStorage。
+   */
+  const onFontPreview = useCallback((pct: number) => {
+    document.documentElement.style.setProperty("--fs-scale", String(pct));
+  }, []);
+  const onFontCommit = useCallback((pct: number) => {
+    applyFontScale(pct);
+    setFontScale(percentToPreset(pct));
+    setFontPercent(pct);
+  }, []);
+  const onFontAuto = useCallback(() => {
+    applyFontScale("auto");
+    setFontScale("auto");
+    setFontPercent(null);
   }, []);
 
   const onTopK = useCallback((v: string) => {
@@ -365,13 +394,13 @@ export default function SettingsPage() {
             <div className="card card-pad">
               <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: "var(--fs-lg)" }}>字号</span>
-                <Seg
-                  ariaLabel="字号"
-                  options={FONT_SCALE_OPTIONS}
-                  value={fontScale}
-                  onChange={onFontScale}
-                />
               </div>
+              <FontScaleSlider
+                value={fontPercent}
+                onPreview={onFontPreview}
+                onCommit={onFontCommit}
+                onAuto={onFontAuto}
+              />
               <div
                 className="row"
                 style={{ justifyContent: "space-between", alignItems: "center", marginTop: 14 }}

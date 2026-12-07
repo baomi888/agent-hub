@@ -25,6 +25,10 @@
    超 `MAX_SUMMARY_CHARS` 时做**二级压缩**：把最早的段折叠成一句概述。
 3. **增量分段**：压缩块内部按 `[COMPRESSED-n]` 分段，新压缩事件**只追加不改旧段**，
    这样前缀在压缩事件时只增长、不重写（评审指出"低频还不够，增量才真正稳前缀"）。
+4. **用户提问不整条丢**（2026-12-05 修"早期问题被压消失"）：
+   压缩段按消息拆行，user 行保留原文（超了截尾），assistant 行只留首/末句
+   （见 `compress_turns`）。旧实现把两者混成一段做句级抽取，最早的问题只要
+   不含 URL/文件名就整条消失，模型下一轮就答"你没问过"。
 
 并发：`compressed_upto` 的写入用乐观锁（见 `commit_summary`），
 失败就放弃本轮压缩、下次再试——不会出现"压缩块 + 原文重复进上下文"。
@@ -50,6 +54,14 @@ KEEP_TURNS = int(getattr(config, "COMPRESS_KEEP_TURNS", 6))
 KEEP_TURNS_EXPANDED = int(getattr(config, "COMPRESS_KEEP_TURNS_EXPANDED", 12))
 # 压缩块最大段数，超过就折叠最早的段
 MAX_SEGMENTS = int(getattr(config, "COMPRESS_MAX_SEGMENTS", 12))
+
+# 压缩段里每条消息的保留额度：用户提问整句保留、助手回答只留首/末句。
+# 起因：长会话被压后，最早的提问只剩一句"总结"，模型会答"你没问过"——
+# 用户看到的就是"很早的问题被压缩没了"。
+USER_KEEP_CHARS = int(getattr(config, "COMPRESS_USER_KEEP_CHARS", 200))
+ASSIST_KEEP_CHARS = int(getattr(config, "COMPRESS_ASSIST_KEEP_CHARS", 80))
+_MIN_USER_CHARS = 8
+_MIN_ASSIST_CHARS = 6
 
 SEG_PREFIX = "[COMPRESSED-"
 
@@ -637,18 +649,113 @@ def extractive_compress(text: str, max_chars: int | None = None) -> str:
     return out or text[:limit]
 
 
+def _squash(text: str) -> str:
+    """压掉换行与连续空白。
+
+    压缩段的每条消息各占一行；内容里再带换行，`SummaryBlock.parse` 会把它们
+    当成上一段的续行合并（内容不丢，但行边界没了）。压成单行，语义更稳。
+    """
+    return " ".join((text or "").split())
+
+
+def _clip(text: str, limit: int) -> str:
+    """截到 limit 字，**先保硬实体**（URL/ID/文件名），保不下才截尾。"""
+    text = _squash(text)
+    if len(text) <= limit:
+        return text
+    limit = max(2, int(limit))
+    tail = "…"
+    budget = limit - len(tail)  # 正文 + 实体共用
+    head = text[:budget].rstrip()
+    extra = ""
+    for ent in sorted(extract_entities(text)):
+        if ent in head:
+            continue
+        piece = f" {ent}"
+        if len(extra) + len(piece) > budget - 1:  # 正文至少留 1 字
+            break
+        extra += piece
+    if extra:
+        head = text[: max(1, budget - len(extra))].rstrip()
+    return f"{head}{extra}{tail}"[:limit]
+
+
+def _assistant_gist(text: str, limit: int) -> str:
+    """助手回答只留首句 / 含实体句 / 末句（复用 `extractive_compress` 的口径）。"""
+    return _clip(extractive_compress(text, limit), limit)
+
+
+def compress_turns(
+    messages: list[dict],
+    max_chars: int | None = None,
+    *,
+    user_chars: int | None = None,
+    assist_chars: int | None = None,
+) -> str:
+    """把一批旧轮次压成一段，**用户提问按条保留**，助手回答只留要点。
+
+    旧实现把 user/assistant 混成一大段丢给 `extractive_compress`，
+    结果只剩"首句 + 含实体句 + 末句"——批里早先的 user 提问只要不含
+    URL/文件名就整条消失，模型随后就答"你没问过"。
+    现在按消息拆行：user 行保留到 `user_chars` 字（超了截尾，不整条丢），
+    assistant 行只留首/末句到 `assist_chars` 字。总长仍受 `max_chars`
+    约束：先缩助手、再缩提问，缩到下限还超才截尾。
+
+    纯规则、零 LLM；`max_chars` 默认沿用原口径 `MAX_SUMMARY_CHARS // 2`。
+    """
+    limit = int(max_chars or (MAX_SUMMARY_CHARS // 2))
+    rows = [
+        (m.get("role"), (m.get("content") or "").strip())
+        for m in messages
+        if m.get("role") in ("user", "assistant") and (m.get("content") or "").strip()
+    ]
+    if not rows:
+        return ""
+    u = max(_MIN_USER_CHARS, USER_KEEP_CHARS if user_chars is None else user_chars)
+    a = max(_MIN_ASSIST_CHARS, ASSIST_KEEP_CHARS if assist_chars is None else assist_chars)
+
+    def render(u_lim: int, a_lim: int) -> str:
+        lines = []
+        for role, content in rows:
+            if role == "user":
+                lines.append(f"用户: {_clip(content, u_lim)}")
+            else:
+                lines.append(f"助手: {_assistant_gist(content, a_lim)}")
+        return "\n".join(lines)
+
+    out = render(u, a)
+    # 超预算：等比例收缩。助手先缩（提问是用户原话，优先级更高）。
+    guard = 0
+    while len(out) > limit and guard < 40:
+        guard += 1
+        if a > _MIN_ASSIST_CHARS:
+            a = max(_MIN_ASSIST_CHARS, int(a * 0.8))
+        elif u > _MIN_USER_CHARS:
+            u = max(_MIN_USER_CHARS, int(u * 0.8))
+        else:
+            break
+        out = render(u, a)
+    if len(out) > limit:
+        # 极端：连最小额度都放不下。保留最早的提问行（这正是"很早的问题"），
+        # 截尾并明确标注，避免压缩块无限膨胀。
+        out = out[: max(1, limit - 1)].rstrip() + "…"
+    return out
+
+
 def build_compressed_segment(
     old_messages: list[dict],
     compressor: Callable[[str], str] | None = None,
 ) -> tuple[str, str]:
     """把一批旧轮次压成**一段**（返回 (段文本, 原始文本)）。
 
-    compressor 可注入：默认走抽取式（零 LLM，冷启动安全）；
-    配置了 LLM 摘要时可注入 LLM 版本。这样压缩策略与执行时机解耦。
+    compressor 可注入：注入时整批原文交给它（LLM 摘要/测试专用），
+    压缩策略与执行时机解耦；不注入时走 `compress_turns`（零 LLM），
+    **用户提问逐条保留**、助手回答只留要点。
     """
     raw = "\n".join(f"{m.get('role')}: {m.get('content', '')}" for m in old_messages)
-    seg = (compressor or extractive_compress)(raw)
-    return seg, raw
+    if compressor is not None:
+        return compressor(raw), raw
+    return compress_turns(old_messages), raw
 
 
 # ==================== 组装上下文（压缩块 + 最近 K 轮）====================
@@ -811,6 +918,40 @@ def assemble_history(
     ]
     out.extend(_clean(plan.kept))
     return out
+
+
+def trim_with_prelude(history: list[dict], budget: int) -> list[dict]:
+    """按字符预算从最新往旧保留历史，但**压缩前置那条永远保留**。
+
+    起因（2026-12-05，跟"早期问题被压消失"同一条线索）：`api/chat.py` 的
+    输入预算裁剪（`CHAT_HISTORY_MAX_CHARS`，默认 24000 字）是从最新往旧累计、
+    超了就 break —— 而压缩前置恰好是 history 里最旧的一条。历史一长，
+    **最先被丢的正是"更早内容的摘要"**，用户体感还是"很早的问题没了"，
+    而且这次连压缩块都进不了 prompt。
+
+    所以这里把前置一条钉住（它本来就很短，最多 `MAX_SUMMARY_CHARS`），
+    其余消息照旧按预算裁剪。`budget <= 0` 视为不限。
+    """
+    if not history:
+        return []
+    if not budget or budget <= 0:
+        return list(history)
+    first = history[0]
+    has_prelude = (
+        first.get("role") == "user"
+        and str(first.get("content") or "").startswith(PRELUDE_HEAD)
+    )
+    head = [first] if has_prelude else []
+    rest = history[1:] if has_prelude else history
+    total = sum(len(m.get("content") or "") for m in head)
+    kept: list[dict] = []
+    for m in reversed(rest):
+        c = len(m.get("content") or "")
+        if kept and total + c > budget:
+            break
+        kept.append(m)
+        total += c
+    return head + list(reversed(kept))
 
 
 def maybe_compress(

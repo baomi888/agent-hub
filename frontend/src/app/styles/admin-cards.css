@@ -1,0 +1,638 @@
+/* ==========================================================
+   S1 发卡后台（/admin-cards，仅管理员）
+   构想：一份待签的发放单 —— 左「人」右「发什么 + 签」。
+   颜色一律走 tokens.css 变量，绝不写死 hex（写死会在深色下变成浅底浅字）。
+   ========================================================== */
+.ac-page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+  height: 100dvh;
+  overflow-y: auto;
+  color: var(--ink);
+  background: var(--step-1);
+}
+
+/* ---- 页头 ---- */
+.ac-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ac-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.ac-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+/* ---- 两栏 ---- */
+.ac-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.ac-right {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 窄屏叠成一列 */
+@media (max-width: 860px) {
+  .ac-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ac-page {
+    max-width: 720px;
+    padding: 16px 14px 40px;
+  }
+}
+
+/* ---- 区块 ---- */
+.ac-sec {
+  padding: 14px 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card, 12px);
+  background: var(--step-2);
+}
+
+.ac-sec-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+/* 步骤号：一个小圆，比「1 ·」这种文字编号更稳 */
+.ac-step {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--step-2);
+  background: var(--ink);
+  border-radius: 50%;
+}
+
+.ac-sec-t {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.ac-tip {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+/* ---- 输入 ---- */
+.ac-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 13px;
+  /* 移动端 <16px 会被 iOS 强制放大，这里守 16px */
+  font-size: 16px;
+  font-family: inherit;
+  color: var(--ink);
+  background: var(--step-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl, 8px);
+}
+
+.ac-input::placeholder {
+  color: var(--ink-2);
+  opacity: 0.75;
+}
+
+.ac-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* ---- 人员列表 ----
+   ★ 2026-12-05 主人反馈：这里原来是 inner-scroll（max-height + overflow-y:auto），
+   结果鼠标停在名单上滚轮只滚名单、整页纹丝不动，像是被卡住。
+   现在**不再自己滚**，名单有多长就撑多长，滚轮始终交给整页那唯一的滚动条。 */
+.ac-list {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl, 8px);
+  background: var(--step-2);
+  /* 不设 max-height / overflow —— 让整页滚 */
+  overflow: hidden;
+}
+
+.ac-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 11px;
+  font-family: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  /* 选中态靠左侧金条，不用加框——主角只有一个 */
+  box-shadow: inset 3px 0 0 transparent;
+  transition: background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ac-row:last-child {
+  border-bottom: 0;
+}
+
+.ac-row:hover {
+  background: var(--step-0);
+}
+
+.ac-row.on {
+  background: var(--step-0);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.ac-avatar {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.ac-avatar-lg {
+  width: 42px;
+  height: 42px;
+}
+
+.ac-row-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ac-row-main {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+/* 字段标签：「账号名」「昵称」「uid：」比正文小一号、淡一档 */
+.ac-key {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.ac-row-main b {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.ac-nick {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.ac-uid {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px;
+  font-size: 11px;
+  font-family: ui-monospace, Consolas, monospace;
+  color: var(--ink-2);
+  word-break: break-all;
+}
+
+.ac-empty {
+  margin: 0;
+  padding: 14px 12px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+/* ---- 选项行 ---- */
+.ac-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.ac-field:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ac-lbl {
+  flex: 0 0 64px;
+  padding-top: 7px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.ac-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ac-chip {
+  padding: 7px 14px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--ink);
+  background: var(--step-1);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.ac-chip:hover {
+  border-color: var(--accent);
+}
+
+.ac-chip.on {
+  color: #fff8e6;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* ---- 刻度（VIP 天数 / 重置卡） ---- */
+.ac-step-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ac-stepper {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl, 8px);
+  background: var(--step-1);
+  overflow: hidden;
+}
+
+.ac-step-btn {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+  font-family: inherit;
+  line-height: 1;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.ac-step-btn:hover:not(:disabled) {
+  background: var(--step-0);
+  color: var(--accent-ink);
+}
+
+.ac-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.ac-step-val {
+  min-width: 72px;
+  padding: 0 4px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--ink);
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+
+.ac-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ac-preset {
+  min-width: 34px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ac-preset:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.ac-preset.on {
+  color: var(--accent-ink);
+  background: var(--step-0);
+  border-color: var(--accent);
+}
+
+/* ---- 确认发放：整页唯一的主角 ---- */
+.ac-confirm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--r-ctl, 8px);
+  background: var(--step-0);
+}
+
+.ac-target {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ac-target-nm {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 标签和值在同一行：标签不换行、值可以在冒号后断行。
+   uid 有 32 位，窄屏必然要折 —— 让它折在值里，不要折在「uid：」中间。 */
+.ac-target-nm .ac-key,
+.ac-target-nick .ac-key,
+.ac-target-uid .ac-key {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.ac-target-nick {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.ac-target-uid {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 3px;
+  font-size: 11px;
+  font-family: ui-monospace, Consolas, monospace;
+  color: var(--ink-2);
+  word-break: break-all;
+}
+
+.ac-go {
+  flex: 0 0 auto;
+  padding: 10px 22px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--step-2);
+  background: var(--ink);
+  border: 0;
+  border-radius: var(--r-ctl, 8px);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.ac-go:hover:not(:disabled) {
+  color: #fff8e6;
+  background: var(--accent);
+}
+
+.ac-go:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ---- 结果 ---- */
+.ac-ok {
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  font-size: 12px;
+  color: var(--ink);
+  background: rgba(111, 162, 135, 0.18);
+  border-left: 3px solid #6fa287;
+  border-radius: 0 var(--r-ctl, 8px) var(--r-ctl, 8px) 0;
+}
+
+.ac-err {
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  font-size: 12px;
+  color: var(--ink);
+  background: rgba(196, 92, 62, 0.16);
+  border-left: 3px solid #c45c3e;
+  border-radius: 0 var(--r-ctl, 8px) var(--r-ctl, 8px) 0;
+}
+
+/* ---------- 二次确认核对单 ---------- */
+.ac-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(40, 30, 14, 0.42);
+}
+
+.ac-sheet {
+  width: min(420px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 18px;
+  color: var(--ink);
+  background: var(--step-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card, 12px);
+  box-shadow: 0 12px 40px rgba(60, 44, 18, 0.28);
+}
+
+.ac-sheet-h {
+  margin-bottom: 14px;
+}
+
+.ac-sheet-t {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.ac-sheet-who {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: var(--r-ctl, 8px);
+  background: var(--step-0);
+}
+
+/* 逐条后果：竖线引导，读起来像清单而不是表格 */
+.ac-sheet-list {
+  margin: 14px 0 0;
+  padding: 0 0 0 12px;
+  list-style: none;
+  border-left: 2px solid var(--line-strong);
+}
+
+.ac-sheet-list li {
+  position: relative;
+  padding: 6px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.ac-sheet-list li::before {
+  content: "";
+  position: absolute;
+  left: -17px;
+  top: 13px;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+.ac-sheet-list b {
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+
+.ac-sheet-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.ac-sheet-warn {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: #a04a2a;
+}
+
+.dark .ac-sheet-warn {
+  color: #e0a080;
+}
+
+.ac-sheet-act {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 16px;
+}
+
+.ac-cancel {
+  padding: 10px 18px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctl, 8px);
+  cursor: pointer;
+}
+
+.ac-cancel:hover:not(:disabled) {
+  border-color: var(--ink-2);
+}
+
+.ac-cancel:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* ---------- 查看全部用户 ---------- */
+.ac-sheet-wide {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 弹窗内的名单：这里**可以**自己滚 —— 弹窗本身是独立的浮层，
+   滚它不会和整页抢滚动条，跟页内那个嵌套滚动完全不是一回事。 */
+.ac-list-tall {
+  margin-top: 0;
+  max-height: min(52dvh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 「查看全部 N 人」入口：低调一条，不进主视觉 */
+.ac-more-users {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-ctl, 8px);
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.ac-more-users:hover {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: var(--step-0);
+}

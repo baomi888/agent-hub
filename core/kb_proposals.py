@@ -53,18 +53,22 @@ def card_of(prop: dict) -> dict:
     source = prop.get("source") or ""
     conv_n = int(payload.get("conv_candidates") or 0)
     web_n = len(payload.get("web_sources") or [])
-    if source == "web_search":
+    if source in ("web_search", "web_search_to_bound"):
         candidates = conv_n + web_n
         reason = f"本轮联网收集了 {web_n} 条外部信息"
+        kb_bound = bool(payload.get("kb_bound"))
     else:
         candidates = conv_n
         reason = "这个会话还没绑资料库，检索查不到东西"
+        kb_bound = False
     return {
         "proposal_id": prop.get("proposal_id", ""),
         "topic": topic,
         "source": source,
         "candidates": candidates,
         "kb_hint": f"对话沉淀·{topic}",
+        # 已绑库 -> 前端按钮说「存进这个库」，不再说「建库并存入」
+        "kb_bound": kb_bound,
         "expires_at": int(prop.get("expires_at") or 0),
         "reason": reason[:40],
         # 前端靠它对上"该挂在哪条回答下面"：刷新后消息是重新拉的，
@@ -105,13 +109,32 @@ def maybe_propose(
         # 比"顺便把这轮存下来"更该被处理。
         source = "no_kb_retrieval"
     elif use_web and sources:
-        source = "web_search"
+        # ★ 2026-12-06 K2（正确版）：
+        #   会话**已经绑了库**时，联网内容依然值得沉淀 —— 但要说清楚是
+        #   「存进这个库」，而不是「建一个新库」。原来的文案一律写
+        #   「把这轮联网找到的存成资料库？」，已经绑库的用户会以为
+        #   自己得再建一个，于是又点一次确认、又多出一个同名库
+        #   （线上 10:00 / 10:03 / 10:06 那三次 confirmed 都把 kb_id
+        #   写成了同一个 b89ec83c1ee6，就是用户以为在建新库）。
+        #   单独一个 source 值，是为了让冷却也按"存现有库"单独计时。
+        source = "web_search_to_bound" if kb_bound else "web_search"
     if not source:
+        return None
+
+    # ★ 2026-12-06 D1：**同一轮回答只问一次**。
+    #   线上实测：同一个 answer_message_id 上压着 5 条 pending
+    #   （会话 a44c58514b15 的 2425、19b1f5678ac7 的 2430 都是 5 条）。
+    #   根因是原来只有下面的 10 分钟冷却 —— 十分钟一过，同一轮回答下面
+    #   又能长出一条新建议；恢复卡片取"最近一条 pending"，于是用户点掉一条
+    #   还有别的顶上，看起来就是"点了还在问"。
+    #   用户要的语义很简单：这轮问过了，不管他选建库还是不用了，都别再问。
+    #   所以按 answer_message_id 查，且不看状态。
+    if answer_message_id and sediment_store.proposal_for_message(owner, sid, int(answer_message_id)):
         return None
 
     # 冷却：同会话同来源 10 分钟内只发一次。没有它，用户每问一句都弹一次卡，
     # 弹到第三次就变成"这个产品老想让我建库"。
-    prev = sediment_store.pending_proposal(owner, sid, source)
+    prev = sediment_store.recent_proposal(owner, sid, source)
     if prev:
         age_min = (time.time() - int(prev.get("created_at") or 0)) / 60
         if age_min < config.PROPOSAL_COOLDOWN_MIN:
@@ -139,6 +162,8 @@ def maybe_propose(
             "sid": sid,
             "use_kb": bool(use_kb),
             "use_web": bool(use_web),
+            # 卡片要靠它决定说"建库"还是"存进这个库"
+            "kb_bound": bool(kb_bound),
         },
     )
 

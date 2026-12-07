@@ -16,7 +16,7 @@ export interface FileUploadProgress {
 export type UploadProgressListener = (files: FileUploadProgress[]) => void;
 interface UploadClient {
   startUpload: (kbId: string, files: File[], size: number, overlap: number, progress: (percent: number | null) => void) => Promise<{ job_id: string }>;
-  pollUploadJob: (jobId: string, update: (job: UploadJob) => void) => Promise<{ chunks: number; error: string | null }>;
+  pollUploadJob: (jobId: string, update: (job: UploadJob) => void, signal?: AbortSignal) => Promise<{ chunks: number; error: string | null }>;
 }
 
 // Match kb.pipelines.safe_source_name before it chooses the persistent source path.
@@ -48,7 +48,7 @@ export function uploadStageText(file: FileUploadProgress): string {
 /** Submit separately for measurable file transfers; keep other file results on partial failure. */
 export async function trackUploads(
   client: UploadClient, kbId: string, files: File[], size: number, overlap: number,
-  onChange: UploadProgressListener,
+  onChange: UploadProgressListener, signal?: AbortSignal,
 ) {
   let rows: FileUploadProgress[] = files.map((file, index) => ({
     id: String(index), name: file.name, kbId, stage: "waiting_upload", percent: 0,
@@ -93,7 +93,7 @@ export async function trackUploads(
       const monitor = client.pollUploadJob(submitted.job_id, (job) => {
         update(index, { stage: job.stage ?? (job.status === "done" ? "done" : job.status === "error" ? "error" : "indexing"),
           attempts: job.attempts, topicsStatus: job.topics_status, chunks: job.chunks });
-      }).then((result) => {
+      }, signal).then((result) => {
         update(index, result.error ? { stage: "error", error: result.error } : { stage: "done", chunks: result.chunks });
       }).catch((error: unknown) => {
         update(index, { stage: "unknown", error: error instanceof Error ? error.message : "连接中断" });

@@ -499,30 +499,29 @@ export default function MindMapView({
   const shownH = Math.round(drawH * scale);
 
   // ---- 全屏 ----
-  // 优先用原生 Fullscreen API；被浏览器拒绝（iOS Safari 对内联元素限制、
-  // 或 iframe 未授权）时退回"固定定位遮罩层"，保证按钮永远有反应。
+  // ★★ 2026-12-04 用户实测（iPad / 手机 / 安卓）：点全屏后弹窗太大，
+  //   退出按钮被顶出屏幕外看不到，要求「缩小弹窗 + 按屏幕大小适配」。
+  //
+  //   原来优先走原生 Fullscreen API —— 但**原生全屏会把元素强制铺满整屏**，
+  //   CSS 里的 inset / width / max-height 全部被浏览器忽略，
+  //   所以"留边距浮层 + 分设备档"在原生全屏下根本生效不了。
+  //   想真正控制弹窗大小，就不能交给原生全屏。
+  //
+  //   现在一律走 CSS 浮层（.mm-full）：四周留边、按手机/平板/桌面分档，
+  //   高度用 100dvh 跟随真实可视区。原生全屏本来是"铺满才好看"，
+  //   但导图要的是"看得清 + 好退出"，留边反而更合适。
   const toggleFull = useCallback(async () => {
-    const el = wrapRef.current;
-    if (!el) return;
     if (!isFull) {
-      try {
-        if (el.requestFullscreen) {
-          await el.requestFullscreen();
-          setIsFull(true);
-          return;
-        }
-      } catch {
-        /* 落到遮罩层方案 */
-      }
-      setIsFull(true); // 降级：CSS 层全屏
-    } else {
-      try {
-        if (document.fullscreenElement) await document.exitFullscreen();
-      } catch {
-        /* 忽略 */
-      }
-      setIsFull(false);
+      setIsFull(true);
+      return;
     }
+    // 退出：清掉可能残留的原生全屏（老会话里点过原生全屏的）
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+    } catch {
+      /* 忽略 */
+    }
+    setIsFull(false);
   }, [isFull]);
 
   // 用户按 Esc / 浏览器自己退出全屏时，把状态同步回来
@@ -595,6 +594,21 @@ export default function MindMapView({
 
   return (
     <div className={`mm-wrap${isFull ? " mm-full" : ""}`} ref={wrapRef}>
+      {/* ★ 2026-12-04 退出全屏的兜底钮（仅全屏态显示，CSS 控制）。
+          用户实测（平板）：点全屏后找不到退出按钮 —— 工具栏被撑出屏幕了。
+          只修容器高度不够稳：原生 Fullscreen、iOS 地址栏、分屏都可能
+          再把它挤走。这一枚固定贴视口右上，不参与任何布局与滚动。 */}
+      {isFull && (
+        <button
+          type="button"
+          className="mm-exit-full"
+          onClick={toggleFull}
+          aria-label="退出全屏"
+          title="退出全屏"
+        >
+          ✕
+        </button>
+      )}
       <div className="mm-bar">
         <span className="mm-title">{tree.text}</span>
         <div className="mm-actions">

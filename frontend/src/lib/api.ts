@@ -201,13 +201,14 @@ async function request<T>(
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       ...init,
-      signal: controller.signal,
+      signal: init?.signal ? AbortSignal.any([init.signal, controller.signal]) : controller.signal,
     });
     if (!res.ok) {
       throw await httpError(res);
     }
     return res.json() as Promise<T>;
   } catch (e) {
+    if (init?.signal?.aborted) throw e;
     // 超时（AbortController 触发）转成可懂的提示，而不是一堆原生 abort 噪音
     if ((e as Error)?.name === "AbortError") {
       throw new Error("请求超时，请稍后重试或检查网络");
@@ -336,6 +337,63 @@ export async function previewEnhance(
 export const forumImgUrl = (hash: string): string => `/api/forum/img/${hash}`;
 
 export const api = {
+  // ---------- S1 激励计划权益（2026-12-04）----------
+  /** 卡包总览：VIP（**含未启用的**）、重置卡、身份牌、当前佩戴。
+   *
+   *  未启用的卡也返回，这是「先发后用」的前提：用户要能在卡包里看到
+   *  「我有张 30 天 VIP 还没激活」，页面上才谈得上自己决定什么时候启用。 */
+  getAssets: () =>
+    request<{
+      vip: {
+        id: number;
+        days: number;
+        source: string;
+        status: "idle" | "active" | "expired";
+        starts_at: number | null;
+        ends_at: number | null;
+        days_left: number;
+        created_at: number;
+      }[];
+      vip_until: number;
+      reset_cards: number;
+      badges: { code: string; event_code: string; granted_at: number }[];
+      wearing: string | null;
+    }>("/api/me/assets"),
+  /** 启用一张 VIP 卡：从此刻起算 N 天。已有一张生效中会被拒（不叠加）。 */
+  activateVip: (gid: number) =>
+    request<{ id: number; status: string; ends_at: number; days_left: number }>(
+      `/api/me/vip/${gid}/activate`, { method: "POST" }),
+  /** 用一张重置卡，返回剩余数量。没卡时 400。 */
+  useResetCard: () =>
+    request<{ reset_cards: number }>("/api/me/reset-card/use", { method: "POST" }),
+  /** 佩戴身份牌；code 传 null 表示取下。 */
+  wearBadge: (code: string | null) =>
+    request<{ wearing: string | null }>("/api/me/wear", {
+      method: "POST", body: JSON.stringify({ code }),
+    }),
+  /** 日调用榜（近 7 天）。只返回前 10 名，且只给 昵称 + 名次 + 次数。 */
+  getDailyBoard: () =>
+    request<{
+      rows: { uid: string; name: string; calls: number; rank: number; badge?: string; avatar?: string }[];
+      days: number;
+    }>("/api/me/daily-board"),
+
+  // ---- S1 发卡后台（仅管理员；非管理员后端返回 404）----
+  adminFindUsers: (q: string, limit = 50) =>
+    request<{
+      users: { uid: string; username: string; nickname: string; avatar?: string }[];
+    }>(
+      `/api/admin/cards/users?q=${encodeURIComponent(q)}&limit=${limit}`),
+
+  adminGrantCards: (body: {
+    uid: string;
+    username?: string;
+    badge?: string;
+    vip_days?: number;
+    reset_cards?: number;
+  }) =>
+    request<{ ok: boolean; uid: string; username: string; granted: string[] }>(
+      "/api/admin/cards/grant", { method: "POST", body: JSON.stringify(body) }),
   submitPractice: (sid: string, artifactId: string, submission: PracticeSubmission) =>
     request<PracticeAttempt>(`/api/practice/${encodeURIComponent(sid)}/${encodeURIComponent(artifactId)}/attempts`, {
       method: "POST", body: JSON.stringify(submission),
@@ -345,6 +403,20 @@ export const api = {
   exportPractice: (sid: string, artifactId: string, attemptId: string, kbId: string) =>
     request<{ artifact_id: string; attempt_id: string; kb_id: string }>(`/api/practice/${encodeURIComponent(sid)}/${encodeURIComponent(artifactId)}/export`, {
       method: "POST", body: JSON.stringify({ attempt_id: attemptId, kb_id: kbId }),
+    }),
+  /** 整组批阅（2026-12-04，方案 A1）：交卷后一次评完整组。
+   *
+   *  与单题评阅的区别：
+   *    · 不需要导出到资料库（后端也不用 exported_kb_id）
+   *    · 一次请求 → 一份总评 + 逐题讲解
+   *    · 已批过的直接回放，不会重复烧模型 */
+  batchReviewPractice: (sid: string, artifactId: string) =>
+    request<{
+      status: "done";
+      overview: string;
+      items: { question_id: string; verdict: string; feedback: string; reference_answer?: string }[];
+    }>(`/api/practice/${encodeURIComponent(sid)}/${encodeURIComponent(artifactId)}/batch-review`, {
+      method: "POST",
     }),
   // ---------- 会话 ----------
   listSessions: () =>
@@ -709,14 +781,26 @@ export const api = {
    * 轮询异步上传任务到终态。worker 每分钟 tick，间隔 1.5s 足够跟得上又不刷屏。
    * 10 分钟总上限兜住"worker 挂了导致永远 processing"——到点抛可读错误。
    */
-  pollUploadJob: (jobId: string, onProgress?: (job: UploadJob) => void): Promise<{ chunks: number; error: string | null }> =>
+  pollUploadJob: (jobId: string, onProgress?: (job: UploadJob) => void, signal?: AbortSignal): Promise<{ chunks: number; error: string | null }> =>
     new Promise((resolve, reject) => {
       const started = Date.now();
       const INTERVAL = 1500;
       const MAX_WAIT = 10 * 60 * 1000;
+      if (signal?.aborted) {
+        reject(new DOMException("已取消", "AbortError"));
+        return;
+      }
       const tick = async () => {
+        if (signal?.aborted) {
+          reject(new DOMException("已取消", "AbortError"));
+          return;
+        }
         try {
-          const job = await request<UploadJob>(`/api/kb/upload-jobs/${encodeURIComponent(jobId)}`);
+          const job = await request<UploadJob>(`/api/kb/upload-jobs/${encodeURIComponent(jobId)}`, { signal });
+          if (signal?.aborted) {
+            reject(new DOMException("已取消", "AbortError"));
+            return;
+          }
           onProgress?.(job);
           if (job.status === "done") {
             resolve({ chunks: job.chunks, error: null });

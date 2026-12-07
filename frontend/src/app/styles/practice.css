@@ -556,6 +556,9 @@
   z-index: 3;
   background: var(--paper, #faf6ee);
   padding-bottom: 10px;
+  /* 给右侧固定圆钮让位：不让「取消」被它压住。
+     56px = 圆钮 40 + 右边距 12 + 一点呼吸。 */
+  padding-right: calc(56px + max(env(safe-area-inset-right, 0px), 0px));
 }
 
 /* 全屏兜底的浮动关闭钮：固定在视口右上，让开刘海与状态栏。
@@ -567,8 +570,11 @@
   display: grid;
   place-items: center;
   position: fixed;
-  top: calc(10px + env(safe-area-inset-top, 0px));
-  right: calc(12px + env(safe-area-inset-right, 0px));
+  /* 兜底 max(…, 32px)：安卓与部分 WebView 的 env(safe-area-inset-top) 返回 0，
+     光靠 env 会让圆钮贴到状态栏底下（实测量到 top=10，低于 47pt 的刘海）。
+     取 env 与 32px 的较大者：有刘海时是 47+10，没刘海时也留足 50px，稳稳高过 47pt。 */
+  top: calc(10px + max(env(safe-area-inset-top, 0px), 40px));
+  right: calc(12px + max(env(safe-area-inset-right, 0px), 0px));
   z-index: 70;
   width: 40px;
   height: 40px;
@@ -583,6 +589,13 @@
 .pqs-sheet-close:hover {
   border-color: var(--accent);
   color: var(--accent-ink);
+}
+/* ★ 全屏时藏掉顶栏那枚：圆钮已经固定右上，两枚同时显示会叠在一起
+   （实测截图里两个图标压成一个看不清的符号）。全屏只留固定圆钮，
+   小窗只留顶栏那枚 —— 任何时候都恰好有一个"退出全屏"。 */
+.pqs-sheet[data-fullscreen="1"] .pqs-sheet-expand {
+  visibility: hidden;
+  pointer-events: none;
 }
 .pqs-sheet-close svg {
   width: 16px;
@@ -840,4 +853,221 @@
   line-height: 1.95;
   color: var(--ink);
   margin: 0;
+}
+
+/* ==================== 评阅正文排版（2026-12-04） ====================
+ * 用户反馈「交给 AI 评审后回答的排版是乱的」。
+ * 根因是评阅内容是带换行的分条讲解，却被塞进单个 <p> —— 换行被折叠成空格，
+ * 四段讲解挤成一大坨。这里给拆开后的段落/条目补上间距与缩进。 */
+.pqs-review-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+.pqs-review-p {
+  margin: 0;
+  line-height: 1.75;
+}
+.pqs-review-item {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  line-height: 1.75;
+  /* 条目整体轻微缩进，和普通段落区分开，读起来像"分点讲" */
+  padding-left: 2px;
+}
+.pqs-review-dot {
+  flex: 0 0 auto;
+  width: 5px;
+  height: 5px;
+  margin-top: 0.72em;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent, #C8892A) 70%, transparent);
+}
+/* 手机：行距略收，避免评阅一屏放不下 */
+@media (max-width: 640px) {
+  .pqs-review-body { gap: 7px; }
+  .pqs-review-p,
+  .pqs-review-item { line-height: 1.7; }
+}
+
+/* ==================== 整组批阅面板（2026-12-04） ====================
+ * 用户要求：全部做完 → 点「交卷」→ 统一批改 → 出解析。
+ * 这里是交卷前后的面板：待交卷 / 批改中 / 批改结果。 */
+.pqs-batch {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--ink, #3d2f1a) 14%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--paper, #faf6ee) 60%, transparent);
+}
+.pqs-batch--pending {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pqs-batch-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.pqs-batch-title {
+  font-weight: 600;
+  font-size: 15px;
+}
+.pqs-batch-count {
+  font-size: 13px;
+  opacity: 0.65;
+}
+.pqs-batch-overview {
+  line-height: 1.8;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--ink, #3d2f1a) 16%, transparent);
+}
+.pqs-batch-items {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+.pqs-batch-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pqs-batch-item-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.pqs-batch-no {
+  flex: 0 0 auto;
+  min-width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink, #3d2f1a) 8%, transparent);
+}
+.pqs-batch-q {
+  flex: 1;
+  font-weight: 500;
+  line-height: 1.6;
+}
+.pqs-batch-mk {
+  flex: 0 0 auto;
+  font-weight: 700;
+}
+.pqs-batch-mk[data-v="correct"] { color: #3f7d43; }
+.pqs-batch-mk[data-v="incorrect"] { color: #a63a2e; }
+.pqs-batch-mk[data-v="partial"],
+.pqs-batch-mk[data-v="uncertain"] { color: var(--accent-ink, #875B10); }
+.pqs-batch-fb {
+  padding-left: 28px;
+  line-height: 1.75;
+  /* ★ 2026-12-05 用户实测「文本超出了限定区域」。
+     根因：这里没有任何折行保护。批改文案里常出现长英文串
+     （technological / sustainability / conservation），
+     英文按词断行，超长单词无处可断，就把容器撑破、溢出卡片。
+     和 .pqs-code（第 58-60 行）用同一套规则：能折就折，
+     真折不开（极长 token）也不撑破，交给换行兜底。 */
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.pqs-batch-ref {
+  margin-left: 28px;
+  font-size: 13.5px;
+  opacity: 0.8;
+  line-height: 1.7;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.pqs-batch-hint {
+  font-size: 12.5px;
+  opacity: 0.6;
+  align-self: center;
+}
+.pqs-btn--primary {
+  background: var(--ink, #3d2f1a);
+  color: var(--paper, #faf6ee);
+  border-color: transparent;
+}
+.pqs-btn--primary:disabled {
+  opacity: 0.45;
+}
+@media (max-width: 640px) {
+  .pqs-batch { padding: 12px; }
+  .pqs-batch-fb,
+  .pqs-batch-ref { padding-left: 0; margin-left: 0; }
+}
+
+/* ==================== 批改文案的行内排版（2026-12-05） ====================
+ * 用户要求：「批改后的文字和字母排版优化，参考我们之前是怎么排版和标重点的」。
+ *
+ * 两类标记，沿用项目已有的配色语言（--accent-ink 深金做重点，
+ * 等宽 + 淡底做术语，与 .pqs-code 同源）：
+ *   .pqs-key  —— **重点**，加深字重 + 深金
+ *   .pqs-term —— 英文术语，等宽字体 + 极淡底，让术语在中文里一眼挑得出来 */
+
+/* ★ 2026-12-06 用户实测：「解析该划重点的地方还是不够清晰 —— 已经有金色的字，
+   但浅灰色的字很不清晰，要换一种显示方式，可以采用灰底加红色字」。
+   原来重点只是**加粗 + 金褐色**（--accent-ink），和周围的次级灰（--text-2）
+   拉不开层级：整段是灰的，中间一个金褐色词，扫读时眼睛会漏过去。
+
+   现在给重点一个**底色块**：浅灰底 + 深赭红字。
+
+   ★ 2026-12-06 二次修：用户原话「可以不用这么大的区域啊，只要刚刚好把
+     要划重点的地方圈起来就行」。上一版 padding 给到 4px、还带 3px 圆角，
+     在中文方块字上看起来像一整块背景板，把行高也撑开了。
+     现在收紧成"刚好贴着字"：上下 1px、左右 2px、圆角 2px，
+     行高不吃影响（light-height 由父级控制，这里只包字）。
+   · 底色用 color-mix 从 --ink 调 9%，深浅主题都成立，不写死色值；
+   · 字色用 --red-ink（5.5:1），不碰 --red（3.4:1 不够，且那是"错误"语义）；
+   · box-decoration-break: clone 让跨行的重点每行都带自己的底色，
+     不然折行后只剩第一行有背景，看着像断开了。 */
+.pqs-key {
+  font-weight: 700;
+  color: var(--red-ink, #A03E28);
+  background: color-mix(in srgb, var(--ink, #3d2f1a) 9%, transparent);
+  /* 收紧：只圈住字本身，不做成整块背景板 */
+  padding: 0 2px;
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  /* 关键字里若夹着长英文，允许在必要处断开，避免把行撑出画框 */
+  overflow-wrap: anywhere;
+}
+
+.pqs-term {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.94em;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink, #3d2f1a) 6%, transparent);
+  /* 术语本身也要能断：sustainability 这种词在窄屏必须允许折行 */
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 批改区整体：任何内容都不许撑破卡片 */
+.pqs-batch,
+.pqs-batch-items,
+.pqs-batch-item,
+.pqs-review-body,
+.pqs-review-p,
+.pqs-review-item {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 手机：批改文案行距略收、术语字号再小一点，避免一屏放不下 */
+@media (max-width: 640px) {
+  .pqs-term { font-size: 0.92em; padding: 0 2px; }
 }

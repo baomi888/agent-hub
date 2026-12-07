@@ -1,0 +1,312 @@
+/* 「我的」· 卡包（S1 激励计划权益）
+ *
+ * 设计基调（项目约定）：米白纸感底 + 深棕墨字，玉米金只做点缀。
+ * 不做深色卡面 —— 深色卡片在这个产品的整体观感里显得突兀。
+ *
+ * 字号一律 ≥11px（tests/test_forum_ui.py 会扫全仓 CSS），圆角只用
+ * --radius-* 三档（tests/test_radius_scale.py 会扫）。
+ */
+
+.me-page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+  /* 新页面自带滚动，控制台布局不接管 */
+  min-height: 100dvh;
+}
+
+.me-loading {
+  padding: 48px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-2, #7a6a52);
+}
+
+.me-title {
+  margin: 0 0 20px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink, #3d2f1a);
+}
+
+.me-toast {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--step-1, #f5f0e1);
+  border: 1px solid var(--line, #e4d9c0);
+  font-size: 12.5px;
+  color: var(--ink, #3d2f1a);
+}
+
+.me-sec {
+  margin-bottom: 28px;
+}
+
+.me-sec-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.me-sec-h h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink, #3d2f1a);
+}
+
+.me-sec-n {
+  font-size: 12px;
+  color: var(--ink-2, #7a6a52);
+}
+
+/* ---------- 身份牌 ---------- */
+.me-badge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+}
+
+.me-badge {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 8px 12px;
+  border-radius: var(--radius-md, 12px);
+  border: 1px solid var(--line, #e4d9c0);
+  background: var(--step-2, #fdfaf2);
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 0.16s, transform 0.16s;
+}
+
+.me-badge:not(:disabled):hover {
+  border-color: var(--accent, #c8892a);
+  transform: translateY(-1px);
+}
+
+.me-badge:disabled {
+  cursor: default;
+}
+
+.me-badge.is-locked {
+  opacity: 0.5;
+  filter: grayscale(0.9);
+}
+
+.me-badge.is-wearing {
+  border-color: var(--accent, #c8892a);
+  box-shadow: 0 0 0 1px var(--accent, #c8892a) inset;
+}
+
+/* 印章圆：只放一个字，和论坛里的小徽章呼应 */
+.me-badge-seal {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fdfaf2;
+}
+
+.seal-gold {
+  background: #b8862e;
+}
+.seal-silver {
+  background: #6d7a8e;
+}
+.seal-green {
+  background: #3f7360;
+}
+.seal-zhi {
+  background: #57668a;
+}
+.seal-admin {
+  background: #4e4a6e;
+}
+
+.me-badge-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #3d2f1a);
+}
+
+.me-badge-desc {
+  font-size: 11px;
+  color: var(--ink-2, #7a6a52);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.me-badge-on {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--accent, #c8892a);
+  color: #fff;
+  font-size: 11px;
+}
+
+.me-badge-lock {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(61, 47, 26, 0.55);
+  color: #fdfaf2;
+  font-size: 11px;
+}
+
+.me-hint {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--ink-2, #7a6a52);
+}
+
+/* ---------- VIP ---------- */
+.me-vip {
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-md, 12px);
+  border: 1px solid var(--line, #e4d9c0);
+  background: var(--step-2, #fdfaf2);
+}
+
+.me-vip.is-active {
+  border-color: var(--accent, #c8892a);
+  background: var(--step-1, #f5f0e1);
+}
+
+.me-vip-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.me-vip-days {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink, #3d2f1a);
+}
+
+.me-vip-tag {
+  padding: 2px 7px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--accent, #c8892a);
+  color: #fff;
+  font-size: 11px;
+}
+
+.me-vip-tag.idle {
+  background: transparent;
+  border: 1px solid var(--line, #e4d9c0);
+  color: var(--ink-2, #7a6a52);
+}
+
+.me-vip-meta {
+  font-size: 12px;
+  color: var(--ink-2, #7a6a52);
+  margin-bottom: 8px;
+}
+
+.me-vip-list {
+  font-size: 12px;
+  color: var(--ink, #3d2f1a);
+}
+
+.me-vip-warn {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: var(--ink-2, #7a6a52);
+}
+
+/* ---------- 按钮 ---------- */
+.me-btn {
+  padding: 8px 16px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--ink, #3d2f1a);
+  background: transparent;
+  color: var(--ink, #3d2f1a);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s;
+}
+
+.me-btn:hover:not(:disabled) {
+  background: var(--accent, #c8892a);
+  border-color: var(--accent, #c8892a);
+  color: #fff;
+}
+
+.me-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.me-btn.primary {
+  background: var(--ink, #3d2f1a);
+  color: #fdfaf2;
+  border-color: var(--ink, #3d2f1a);
+}
+
+.me-btn.primary:hover:not(:disabled) {
+  background: var(--accent, #c8892a);
+  border-color: var(--accent, #c8892a);
+}
+
+/* ---------- 重置卡 ---------- */
+.me-reset {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md, 12px);
+  border: 1px solid var(--line, #e4d9c0);
+  background: var(--step-2, #fdfaf2);
+}
+
+.me-reset-n {
+  flex: 0 0 auto;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--accent-ink, #875b10);
+}
+
+.me-reset-info {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.me-reset-info b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #3d2f1a);
+}
+
+.me-reset-info span {
+  font-size: 11.5px;
+  color: var(--ink-2, #7a6a52);
+}
+
+.me-empty {
+  padding: 24px 16px;
+  border-radius: var(--radius-md, 12px);
+  border: 1px dashed var(--line, #e4d9c0);
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--ink-2, #7a6a52);
+}

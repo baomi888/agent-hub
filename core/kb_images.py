@@ -13,9 +13,9 @@ from typing import Any
 
 from core import config, doc_extract
 
-MAX_IMAGES = 4
-_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"}
-_MAX_DESCRIPTION_CHARS = 800
+MAX_IMAGES = 3
+_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
+_MAX_DESCRIPTION_CHARS = 500
 
 
 def _safe_component(value: Any) -> bool:
@@ -34,11 +34,12 @@ def _image_sources(docs_scores: Iterable) -> Iterator[str]:
     for item in docs_scores:
         try:
             doc = item[0]
-            source = (doc.metadata or {}).get("source")
+            metadata = doc.metadata or {}
+            source = metadata.get("source")
             if not _safe_component(source) or source in seen:
                 continue
             is_card = str(getattr(doc, "page_content", "") or "").lstrip().startswith("【图片】")
-            if Path(source).suffix.lower() not in _IMAGE_EXTENSIONS and not is_card:
+            if Path(source).suffix.lower() not in _IMAGE_EXTENSIONS and not (is_card or metadata.get("image")):
                 continue
             seen.add(source)
             yield source
@@ -51,13 +52,18 @@ def count_kb_image_hits(docs_scores: Iterable) -> int:
     return sum(1 for _ in _image_sources(docs_scores))
 
 
-def _image_paths(uid: str, kb_id: str, docs_scores: Iterable) -> list[tuple[str, Path]]:
+def _image_paths(uid: str, kb_id: str, docs_scores: Iterable, limit: int) -> list[tuple[str, Path]]:
     from kb import pipelines
 
     try:
-        if not uid or not _safe_component(kb_id):
+        if not uid or limit <= 0 or not _safe_component(kb_id):
             return []
-        if pipelines.owner_of(kb_id) != uid and not pipelines.is_public(kb_id):
+        owner = pipelines.owner_of(kb_id)
+        if owner is None and kb_id.startswith("kb_") and _safe_component(kb_id[3:]):
+            # Authorize the same logical ID used to read from disk.
+            kb_id = kb_id[3:]
+            owner = pipelines.owner_of(kb_id)
+        if not owner or (owner != uid and not pipelines.is_public(kb_id)):
             return []
 
         # Verify the KB directory itself as well as each file: a symlink/junction
@@ -76,28 +82,30 @@ def _image_paths(uid: str, kb_id: str, docs_scores: Iterable) -> list[tuple[str,
             except (OSError, RuntimeError, ValueError):
                 continue
             paths.append((source, resolved))
-            if len(paths) >= MAX_IMAGES:
+            if len(paths) >= min(limit, MAX_IMAGES):
                 break
         return paths
     except Exception:  # noqa: BLE001 -- optional image enrichment must fail closed
         return []
 
 
-def images_for_docs(uid: str, kb_id: str, docs_scores: Iterable) -> list[str]:
-    """Return at most four decoded image data URLs for an authorized KB reader."""
+def images_for_docs(uid: str, kb_id: str, docs_scores: Iterable, limit: int = MAX_IMAGES) -> list[str]:
+    """Return bounded, distinct image data URLs for an authorized KB reader."""
     images = []
-    for _, path in _image_paths(uid, kb_id, docs_scores):
+    for _, path in _image_paths(uid, kb_id, docs_scores, limit):
         try:
             image = doc_extract.image_to_data_url(str(path))
-            if image:
+            if image and image not in images:
                 images.append(image)
         except Exception:  # noqa: BLE001 -- one damaged image cannot break chat
             continue
     return images
 
 
-def describe_kb_images(uid: str, kb_id: str, docs_scores: Iterable) -> list[tuple[str, str]]:
-    """Describe at most four originals using the existing serialized vision path.
+def describe_kb_images(
+    uid: str, kb_id: str, docs_scores: Iterable, limit: int = MAX_IMAGES
+) -> list[tuple[str, str]]:
+    """Describe a bounded set of originals using the existing serialized vision path.
 
     Each pair is ``(logical source filename, description)``; unavailable or failed
     images are omitted. Callers run this synchronous work in a worker thread.
@@ -105,7 +113,7 @@ def describe_kb_images(uid: str, kb_id: str, docs_scores: Iterable) -> list[tupl
     from kb import image_text
 
     descriptions = []
-    for source, path in _image_paths(uid, kb_id, docs_scores):
+    for source, path in _image_paths(uid, kb_id, docs_scores, limit):
         try:
             body = image_text.describe_image(str(path))
             if body and body.strip():

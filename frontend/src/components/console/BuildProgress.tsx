@@ -22,6 +22,8 @@ interface Props {
   stage: string;
   /** 已等待秒数 */
   elapsed: number;
+  /** 不再等这次建库了。后端任务仍在跑，只是前端收起进度卡。 */
+  onCancel?: () => void;
 }
 
 function fmtElapsed(sec: number): string {
@@ -30,7 +32,7 @@ function fmtElapsed(sec: number): string {
   return `${Math.floor(s / 60)} 分 ${s % 60} 秒`;
 }
 
-export default function BuildProgress({ percent, stage, elapsed }: Props) {
+export default function BuildProgress({ percent, stage, elapsed, onCancel }: Props) {
   const pct = Math.min(100, Math.max(0, Math.round(percent)));
   return (
     <div className="kb-build" role="status" aria-live="polite">
@@ -38,6 +40,16 @@ export default function BuildProgress({ percent, stage, elapsed }: Props) {
         <span className="kb-build-dot" aria-hidden="true" />
         <span className="kb-build-title">正在收进资料库</span>
         <span className="kb-build-pct">{pct}%</span>
+        {onCancel && (
+          <button
+            type="button"
+            className="kb-build-cancel"
+            onClick={onCancel}
+            title="不再等待，后台仍会继续处理"
+          >
+            取消
+          </button>
+        )}
       </div>
 
       <div

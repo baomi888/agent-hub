@@ -69,6 +69,11 @@ export interface PracticeCardProps {
   disabled?: boolean;
   onAttempt: (artifactId: string, attempt: PracticeAttempt) => void;
   onReview: (artifactId: string, attemptId: string) => Promise<void>;
+  /** 「再来一组」：按上一组题材再出一组同类练习。
+   *  ★ 2026-12-04：这个 props 从设计起就有（PracticeCard → Summary → 按钮），
+   *  但**三跳里两跳是空的**：PracticeCardProps 没声明、ChatArea 没传、
+   *  Summary 没往下传。所以按钮一直是死的。现在三处一次补齐。 */
+  onAgain?: () => void;
 }
 
 const KIND_LABEL: Record<PracticeQuestion["kind"], string> = {
@@ -198,6 +203,18 @@ function Question({
             () => crypto.randomUUID()
           );
           accept(await api.submitPractice(sessionId, part.artifact_id, submission.current));
+          // ★★ 2026-12-04 修正：**每题保存后不评阅**（用户明确要求「全部做完再统一批改」）。
+          //
+          //    上一版在这里直接调 onReview，结果每选一个选项就往会话里发一条
+          //    「正在批改这道题…」，而且必然报错——
+          //    后端 core/practice_store.py claim_review 里有硬校验：
+          //        if not attempt["exported_kb_id"]:
+          //            raise PracticeConflict("save this answer to a knowledge base before review")
+          //    评阅前必须已经 export 进资料库。我之前看到 stream_practice 不收
+          //    kb_id 就断定"不需要资料库"，是误判 —— 它校验的是数据库里的
+          //    exported_kb_id 字段，不是入参。
+          //
+          //    现在这里只存答案，评阅统一由「交卷」按钮触发（见 Summary）。
         } else if (latest && kind === "refresh") {
           accept(await api.getPracticeAttempt(sessionId, part.artifact_id, latest.attempt_id));
         } else if (latest && currentKb && saved && !pending && !disabled) {
@@ -334,11 +351,19 @@ function Question({
                 <div className="pqs-reading-bar" />
                 <div className="pqs-reading-body">
                   <p className="pqs-reading-verdict">{VERDICT_LABEL[latest.review.verdict]}</p>
-                  <p className="pqs-reading-fb">{latest.review.feedback}</p>
-                  <div className="pqs-reading-ref">
-                    <b>参考表达</b>
-                    <p>{latest.review.reference_answer}</p>
-                  </div>
+                  {/* ★ 2026-12-04 用户实测：「交给 AI 评审后回答排版是乱的」。
+                      原因：这里原来是一个 <p>，把整段评阅塞进去。
+                      而评阅内容现在是分条讲的（① 为什么 / ② 错在哪 / ③ 依据 / ④ 下一步），
+                      里面带 \n 换行 —— 但 <p> 在 HTML 里**会把换行折叠成空格**，
+                      所以四段讲解全挤成一大坨，看着像排版坏了。
+                      改成按行拆开渲染：空行分段、编号行单独成条。 */}
+                  <ReviewBody text={latest.review.feedback} />
+                  {latest.review.reference_answer ? (
+                    <div className="pqs-reading-ref">
+                      <b>参考表达</b>
+                      <ReviewBody text={latest.review.reference_answer} />
+                    </div>
+                  ) : null}
                 </div>
               </div>
             ) : latest.review_status === "failed" ? (
@@ -350,7 +375,10 @@ function Question({
                 </div>
               </div>
             ) : (
-              <p className="pqs-hint">已保存，选一个资料库交给 AI 评阅</p>
+              // ★ 2026-12-04：交卷即自动评阅后，这句「已保存，选一个资料库交给 AI 评阅」
+              //   已经过时 —— 不再需要选库、也不再需要手动点。
+              //   这里只是评阅还没回来的过渡态，改说"正在批改"，别让用户再去找按钮。
+              <p className="pqs-hint">已保存，正在批改…</p>
             )
           ) : localJudge === true ? (
             <div className="pqs-mark pqs-mark--ok">
@@ -385,43 +413,17 @@ function Question({
               ))}
             </details>
           )}
-          {question.kind === "short_answer" && kbs.length > 0 && (
-            <select
-              className="pqs-kb"
-              value={currentKb}
-              onChange={(e) => setKbId(e.target.value)}
-              aria-label="选择资料库"
-            >
-              <option value="">选一个资料库</option>
-              {kbs.map((kb) => (
-                <option key={kb.kb_id} value={kb.kb_id}>
-                  {kb.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {question.kind === "short_answer" && latest && (
-            <button
-              type="button"
-              className="pqs-btn"
-              disabled={!!busy || !!disabled || pending || latest.review_status === "done"}
-              onClick={() => void act("export")}
-            >
-              {busy === "export" ? "正在交给 AI…" : "交给 AI 看"}
-            </button>
-          )}
+          {/* ★ 2026-12-04 用户要求：「题目做完了最后加上去就有完整的解析，
+              不要再让用户特意选知识库然后让 AI 评审」。
+              原来这里有「选一个资料库」下拉 + 「交给 AI 看」按钮，
+              现在答案一交就自动评阅（见 act("save") 分支），这两件都删了。
+              只保留简答题评阅失败时的「再试一次」——那是兜底，不是常规流程。 */}
           {question.kind === "short_answer" && latest?.review_status === "failed" && (
-            <button type="button" className="pqs-btn" disabled={!!busy} onClick={() => void act("refresh")}>
+            <button type="button" className="pqs-btn" disabled={!!busy || !!disabled} onClick={() => void act("save")}>
               再试一次
             </button>
           )}
         </div>
-      )}
-
-      {kbs.length === 0 && question.kind === "short_answer" && answered && (
-        <p className="pqs-hint">
-          还没有资料库，<Link href="/knowledge">先去建一个</Link>，再交给 AI 评阅。
-        </p>
       )}
 
       {error && (
@@ -579,9 +581,36 @@ export default function PracticeCard(props: PracticeCardProps) {
    *  本地回执才是"刚做的这一下"。 */
   const [receipts, setReceipts] = useState<Record<string, PracticeAttempt>>({});
 
+  // ★ 2026-12-04 整组批阅（方案 A1）的本地状态。
+  //   用户要求：全部做完 → 点「交卷」→ 统一批改 → 出解析。
+  //   所以这里只在按下交卷时才发请求，做题过程中一次模型都不碰。
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchError, setBatchError] = useState("");
+  const [batch, setBatch] = useState<{
+    overview: string;
+    items: { question_id: string; verdict: string; feedback: string; reference_answer?: string }[];
+  } | null>(null);
+
   const handleAttempt = (artifactId: string, attempt: PracticeAttempt) => {
     setReceipts((old) => ({ ...old, [attempt.question_id]: attempt }));
     props.onAttempt(artifactId, attempt);
+  };
+
+  /** 交卷：一次评完整组。 */
+  const submitBatch = async () => {
+    if (batchBusy) return;
+    setBatchBusy(true);
+    setBatchError("");
+    try {
+      const result = await api.batchReviewPractice(props.sessionId, props.part.artifact_id);
+      setBatch({ overview: result.overview, items: result.items });
+    } catch (cause) {
+      setBatchError(
+        cause instanceof Error ? cause.message : "批改没成功，你的答案还在，可以直接再交一次",
+      );
+    } finally {
+      setBatchBusy(false);
+    }
   };
 
   return (
@@ -596,7 +625,268 @@ export default function PracticeCard(props: PracticeCardProps) {
           total={props.part.questions.length}
         />
       ))}
-      <Summary part={props.part} receipts={receipts} />
+      {/* 整组批阅面板：总评 + 逐题讲解 */}
+      <BatchPanel
+        part={props.part}
+        receipts={receipts}
+        busy={batchBusy}
+        error={batchError}
+        result={batch}
+        onSubmit={() => void submitBatch()}
+      />
+      {/* ★ 2026-12-04 二次修：「再来一组」点了还是没反应。
+          上一轮只补了外层 practice 对象的 onAgain，但中间这一层 <Summary>
+          没把它传下去 —— 三跳（props → Summary → button）只通了两跳。
+          现在补齐，这是真正的断点。 */}
+      <Summary part={props.part} receipts={receipts} onAgain={props.onAgain} />
     </section>
   );
+}
+/**
+ * 评阅正文渲染器。
+ *
+ * ★ 2026-12-04 用户实测：「交给 AI 评审后，回答的排版是乱的」。
+ *   原来评阅内容整个塞进一个 <p>：HTML 会把 \n 折叠成空格，
+ *   于是「①为什么 ②错在哪 ③判断依据 ④下一步」四段讲解挤成一大坨，
+ *   读起来像排版坏了 —— 其实是换行被吃了，不是文案问题。
+ *
+ * 这里按行拆开：
+ *   · 空行      → 分段（视觉留白，让四段讲解分得开）
+ *   · 以 ①②③④ / 1. 2. / - · 开头的行 → 单独成条，左对齐缩进
+ *   · 其余行    → 普通段落
+ * 不引入 markdown 渲染器：评阅文案是受控输出，用最小规则就够，
+ * 也避免用户答案里的符号被当成 markdown 语法。
+ */
+function ReviewBody({ text }: { text: string }) {
+  const lines = String(text || "")
+    .replace(/\r\n/g, "\n")
+    .split("\n");
+  // 把连续非空行合并成一段；遇到空行或"条目行"就断开
+  const blocks: { kind: "p" | "item"; text: string }[] = [];
+  const ITEM_RE = /^\s*(?:[①②③④⑤⑥⑦⑧⑨⑩]|[-·•]\s|\d+[.、)]\s*)/;
+  // ★★ 2026-12-05 兜底：模型偶尔仍返回**一整段没有换行**的长文
+  //    （用户实测：解析挤成一坨，不像书本）。后端提示词已强制它分行，
+  //    但模型不一定每次都照做 —— 前端再兜一层：某段长到 120 字以上
+  //    且内部有句号/分号，就按句末标点切开，至少读起来是分段的。
+  //    这是源文本没结构时的最后一道防线，不替代后端约束。
+  const splitLong = (line: string): string[] => {
+    if (line.length <= 120) return [line];
+    const parts = line
+      .split(/(?<=[。；])/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length <= 1) return [line];
+    // 太短的碎片并回前一段，避免"是的。"这种单独成段
+    const out: string[] = [];
+    for (const p of parts) {
+      if (out.length && (p.length < 12 || out[out.length - 1].length < 12)) {
+        out[out.length - 1] += p;
+      } else {
+        out.push(p);
+      }
+    }
+    return out;
+  };
+
+  let buf: string[] = [];
+  const flush = () => {
+    if (buf.length) {
+      const merged = buf.join(" ").trim();
+      for (const piece of splitLong(merged)) {
+        blocks.push({ kind: "p", text: piece });
+      }
+      buf = [];
+    }
+  };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) {
+      flush();
+      continue;
+    }
+    if (ITEM_RE.test(line)) {
+      flush();
+      blocks.push({ kind: "item", text: line.replace(ITEM_RE, "").trim() });
+      continue;
+    }
+    buf.push(line);
+  }
+  flush();
+  if (!blocks.length) return null;
+  return (
+    <div className="pqs-review-body">
+      {blocks.map((b, i) =>
+        b.kind === "item" ? (
+          <div className="pqs-review-item" key={i}>
+            <span className="pqs-review-dot" aria-hidden="true" />
+            <span>
+              <RichText text={b.text} />
+            </span>
+          </div>
+        ) : (
+          <p className="pqs-review-p" key={i}>
+            <RichText text={b.text} />
+          </p>
+        ),
+      )}
+    </div>
+  );
+}
+
+/**
+ * 整组批阅面板（2026-12-04，方案 A1）。
+ *
+ * 用户要求：「全部练习做完 → 系统统一批改 → 出解析」，
+ * 并且**不要再让用户特意选知识库再点 AI 评审**。
+ *
+ * 所以这里只有一颗「交卷」按钮：
+ *   · 一道都没答 → 按钮禁用（后端也会拦，省一次模型调用）
+ *   · 没交过     → 显示「交卷」，点了才发请求
+ *   · 批改中     → 转圈 + 「正在批改整组…」
+ *   · 批改成功   → 一段总评 + 逐题讲解
+ *   · 批改失败   → 红字提示 + 可以再点一次（答案不会丢）
+ */
+function BatchPanel({
+  part,
+  receipts,
+  busy,
+  error,
+  result,
+  onSubmit,
+}: {
+  part: PracticePart;
+  receipts: Record<string, PracticeAttempt>;
+  busy: boolean;
+  error: string;
+  result: { overview: string; items: { question_id: string; verdict: string; feedback: string; reference_answer?: string }[] } | null;
+  onSubmit: () => void;
+}) {
+  const answeredCount = part.questions.filter(
+    (q) => (receipts[q.question_id] ?? q.attempts.at(-1)) != null,
+  ).length;
+  const allAnswered = answeredCount === part.questions.length;
+
+  // 已经批过：只展示结果，不再显示交卷按钮
+  if (result) {
+    return (
+      <div className="pqs-batch" data-practice-batch>
+        <div className="pqs-batch-head">
+          <span className="pqs-batch-title">整组批改</span>
+          <span className="pqs-batch-count">
+            {part.questions.length} 道题
+          </span>
+        </div>
+        <div className="pqs-batch-overview">
+          <ReviewBody text={result.overview} />
+        </div>
+        <div className="pqs-batch-items">
+          {result.items.map((item) => {
+            const q = part.questions.find((x) => x.question_id === item.question_id);
+            const idx = part.questions.findIndex((x) => x.question_id === item.question_id);
+            return (
+              <div className="pqs-batch-item" key={item.question_id}>
+                <div className="pqs-batch-item-head">
+                  <span className="pqs-batch-no">{idx + 1}</span>
+                  <span className="pqs-batch-q">{q?.prompt.replace(/___/g, "____") ?? item.question_id}</span>
+                  <span className="pqs-batch-mk" data-v={item.verdict}>
+                    {item.verdict === "correct" ? "✓" : item.verdict === "incorrect" ? "×" : "…"}
+                  </span>
+                </div>
+                <div className="pqs-batch-fb">
+                  <ReviewBody text={item.feedback} />
+                </div>
+                {item.reference_answer ? (
+                  <div className="pqs-batch-ref">
+                    <b>参考答案</b> {item.reference_answer}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pqs-batch pqs-batch--pending" data-practice-batch>
+      <div className="pqs-batch-head">
+        <span className="pqs-batch-title">
+          {busy ? "正在批改整组…" : allAnswered ? "全部答完了，可以交卷" : `已答 ${answeredCount}/${part.questions.length}`}
+        </span>
+      </div>
+      {error ? (
+        <p className="pqs-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="pqs-actions">
+        <button
+          type="button"
+          className="pqs-btn pqs-btn--primary"
+          disabled={busy || answeredCount === 0}
+          onClick={onSubmit}
+        >
+          {busy ? "正在批改…" : result === null && error ? "再交一次" : "交卷，看解析"}
+        </button>
+        {!allAnswered && answeredCount > 0 && !busy ? (
+          <span className="pqs-batch-hint">还有 {part.questions.length - answeredCount} 道没答，也可以先交</span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 行内排版：把批改文案里的 `**重点**` 和英文术语渲染成不同样式。
+ *
+ * ★ 2026-12-05 用户要求：「批改后的文字和字母排版可以优化一下，
+ *   具体优化参考我们之前是怎么排版和标重点的」。
+ *
+ * 问题是：模型输出带 markdown 的 `**封装**`，之前被当纯文本原样显示，
+ * 用户看到的是一堆星号；英文术语（technological / sustainability）
+ * 也跟中文正文同一字体同一颜色，混在句子里很难扫读。
+ *
+ * 这里做两件事：
+ *   ① `**xxx**` → 加粗重点（--accent-ink 深金，和项目其他重点标注一致）
+ *   ② 英文单词/短语 → 等宽字体 + 淡底，和 .pqs-code 的处理同源，
+ *      让术语在中文里"一眼能挑出来"
+ * 只做这两种最小替换，不引 markdown 渲染器 —— 评阅文案是受控输出，
+ * 规则越少越不容易把用户答案里的符号误当语法。
+ */
+function RichText({ text }: { text: string }) {
+  // 先按 **…** 切段，段内再挑英文
+  const parts: React.ReactNode[] = [];
+  const boldRe = /\*\*([^*]+)\*\*/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let key = 0;
+  const pushPlain = (s: string) => {
+    if (!s) return;
+    // 英文单词 / 连字符短语 / 括号内英文，整体当一个术语块
+    const enRe = /[A-Za-z][A-Za-z0-9'’\-]*(?:\s+[A-Za-z][A-Za-z0-9'’\-]*)*/g;
+    let p = 0;
+    let e: RegExpExecArray | null;
+    while ((e = enRe.exec(s)) !== null) {
+      if (e.index > p) parts.push(<span key={key++}>{s.slice(p, e.index)}</span>);
+      parts.push(
+        <code className="pqs-term" key={key++}>
+          {e[0]}
+        </code>,
+      );
+      p = e.index + e[0].length;
+    }
+    if (p < s.length) parts.push(<span key={key++}>{s.slice(p)}</span>);
+  };
+  while ((m = boldRe.exec(text)) !== null) {
+    if (m.index > last) pushPlain(text.slice(last, m.index));
+    parts.push(
+      <strong className="pqs-key" key={key++}>
+        {m[1]}
+      </strong>,
+    );
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) pushPlain(text.slice(last));
+  return <>{parts}</>;
 }

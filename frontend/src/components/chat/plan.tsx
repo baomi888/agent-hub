@@ -1,7 +1,6 @@
 // 计划卡片：识别「计划类」请求 → 构造格式化提示词 → 解析回答为结构化计划渲染
 // 从 ChatArea.tsx 拆出（2026-09 重构）。isPlanRequest/PLAN_TOPICS 是前端关键词硬编码，
 // 长期方案是后端给结构化 plan 字段（见 docs/前端重构说明.md P2）
-import { Fragment } from "react";
 import { useCopy } from "@/lib/useCopy";
 
 export const PLAN_KEYWORDS = [
@@ -167,6 +166,47 @@ export function parsePlan(content: string): PlanData | null {
   return { title, timeline, phases };
 }
 
+/**
+ * 把一条时间轴文案拆成「周号 / 内容」两段，供左标签右内容布局用。
+ *
+ * 为什么要在前端拆、而不是让模型给结构化字段：
+ *   模型写的是人话（「第1周 查本省教资笔试公告」），再要求它输出 JSON
+ *   会让出题变脆；这里用一条宽松的正则把**开头的时间标记**认出来就行，
+ *   认不出就整段当内容、标签留空 —— 布局退化成单列，不会崩。
+ *
+ * ★ 2026-12-06：原来整段塞进 nowrap 的 flex 项里，32 字的句子直接撑出画框。
+ *   拆开之后，左列周号可以竖向对齐，右列自己折行，两者互不牵连。
+ */
+const TL_TAG_RE =
+  /^((?:第?[一二三四五六七八九十0-9]{1,3}周|DAY\s*\d{1,2}|第[一二三四五六七八九十0-9]{1,3}[天晚课时段部分]|[0-9]{1,2}月[0-9]{1,2}日?|[0-9]{4}[-年][0-9]{1,2}[-月]?[0-9]{0,2}|[0-9]{1,2}[-/~至—][0-9]{1,2}|筹备期|预热期|执行期|收尾))\s*[:：、,]?\s*(.*)$/i;
+
+/**
+ * 判定这一行是不是「关键节点」，用来给计划加视觉层级（2026-12-06）。
+ *
+ * 为什么需要：用户原话是「排版还是不够美观」。把周号对齐之后，
+ * 20 多行仍然同等权重 —— 读的人扫不出节奏，也分不清哪几周是
+ * 真正的转折（政策确认、期末、笔试、面试），哪几周是常规推进。
+ *
+ * 判据只认**结果是"动作"的那些词**：考试/笔试/面试/报名/期末/寒假，
+ * 以及开头结尾的阶段词。刻意不认「复习」「通读」——那占了绝大多数行，
+ * 全标出来等于没标。
+ */
+const MILESTONE_RE =
+  /(笔试|面试|报名|考试|期末|寒假|暑假|开学|政策|大纲|认定|审核|毕业|真题卷|模考)/;
+
+function isPlanMilestone(body: string): boolean {
+  return MILESTONE_RE.test(String(body || ""));
+}
+
+function splitTimelineRow(text: string): { tag: string; body: string } {
+  const m = TL_TAG_RE.exec(String(text || "").trim());
+  if (!m) return { tag: "", body: text };
+  const body = (m[2] || "").trim();
+  // 只有周号、没有正文（比如「筹备期」单独一行）时，标签占满整行更好读
+  if (!body) return { tag: "", body: text };
+  return { tag: m[1], body };
+}
+
 function PlanCard({
   data,
   content,
@@ -191,15 +231,20 @@ function PlanCard({
       <div className="plan-title">{data.title}</div>
       {data.timeline.length > 0 && (
         <div className="plan-timeline">
-          {data.timeline.map((t, i) => (
-            <Fragment key={i}>
-              {i > 0 && <span className="plan-tl-line" />}
-              <span className="plan-tl-node">
-                <i />
-                {t}
-              </span>
-            </Fragment>
-          ))}
+          {data.timeline.map((t, i) => {
+            const split = splitTimelineRow(t);
+            return (
+              <div
+                className={
+                  isPlanMilestone(split.body) ? "plan-tl-row is-milestone" : "plan-tl-row"
+                }
+                key={i}
+              >
+                <span className="plan-tl-tag">{split.tag}</span>
+                <span className="plan-tl-body">{split.body}</span>
+              </div>
+            );
+          })}
         </div>
       )}
       {data.phases.length > 0 && (

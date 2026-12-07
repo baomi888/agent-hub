@@ -25,9 +25,9 @@ def storage(tmp_path, monkeypatch):
     monkeypatch.setattr(pipelines, "is_public", lambda _: False)
     pipelines.ensure_source_dir("library")
 
-    def save(name):
+    def save(name, color="green"):
         path = Path(pipelines.source_path("library", name))
-        Image.new("RGB", (16, 12), "green").save(path, format="PNG")
+        Image.new("RGB", (16, 12), color).save(path, format="PNG")
         return path
 
     return save
@@ -73,18 +73,33 @@ def test_duplicate_chunks_and_many_sources_have_bounded_image_and_vision_work(st
     docs = []
     for i in range(10):
         name = f"{i}.png"
-        storage(name)
+        storage(name, (i * 25, 30, 40))
         docs.extend([hit(name), hit(name)])
     vision = Mock(return_value="图片中真实的题干与选项")
     monkeypatch.setattr(image_text, "describe_image", vision)
-    assert len(kb_images.images_for_docs("owner", "library", docs)) == 4
+    assert len(kb_images.images_for_docs("owner", "library", docs)) == kb_images.MAX_IMAGES == 3
     descriptions = kb_images.describe_kb_images("owner", "library", docs)
-    assert len(descriptions) == 4
-    assert vision.call_count == 4
+    assert len(descriptions) == kb_images.MAX_IMAGES
+    assert vision.call_count == kb_images.MAX_IMAGES
     rendered = kb_images.describe_text(descriptions)
     assert "0.png" in rendered
     assert "图片中真实的题干与选项" in rendered
     assert "9.png" not in rendered
+
+
+def test_legacy_collection_name_uses_permissions_for_the_actual_library(storage, monkeypatch):
+    storage("notes.png")
+    monkeypatch.setattr(pipelines, "owner_of", lambda kb_id: "owner" if kb_id == "library" else None)
+    docs = [hit("notes.png")]
+    assert len(kb_images.images_for_docs("owner", "kb_library", docs)) == 1
+    assert kb_images.images_for_docs("other", "kb_library", docs) == []
+
+
+def test_identical_decoded_images_are_returned_once(storage):
+    storage("a.png")
+    storage("b.png")
+    docs = [hit("a.png"), hit("b.png")]
+    assert len(kb_images.images_for_docs("owner", "library", docs)) == 1
 
 
 @pytest.mark.parametrize("source", ["../out.png", "..\\out.png", "/out.png", "C:\\out.png", "file:out.png"])

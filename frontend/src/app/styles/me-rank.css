@@ -1,0 +1,781 @@
+/* 「我的」· 身份牌卡面与排行榜（S1 激励计划）
+ *
+ * 卡面本身完全来自 styles/s1-cards.css（设计稿原样搬入）。
+ * 这里只补三样设计稿里没有、但落地到产品页面必需的东西：
+ *   1) 卡片当按钮用时的重置（button 自带边框/背景要清掉）
+ *   2) 未获得角标
+ *   3) 「我的排名」那块 + 排行榜前三领奖台
+ *
+ * 字号一律 ≥11px，圆角只用 --radius-* 三档（项目测试会扫）。
+ */
+
+/* ---------- 卡面当按钮 ---------- */
+.s1-card-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+/* ★ 设计稿的 .s1card 是固定高 + overflow:hidden，靠 .c-foot 的负 margin 贴底。
+   挪到产品页面后卡宽从 290 缩到 148，内容比算出来的高度高，
+   底部 No.1/永久身份牌 就被 overflow 切掉了。
+   这里让高度跟着内容走，只保留最小高度守住比例 —— 卡片是按钮，
+   不能让内容溢出到看不见。 */
+/* ★ 设计稿的 .s1card 是固定高 + overflow:hidden，靠 .c-foot 的负 margin 贴底。
+   挪到产品页面后卡宽从 290 缩到 148，里面字号没等比缩，
+   内容比算出来的高度高，底部 No.1/永久身份牌 会被 overflow 切掉。
+   这里改成按比例算高（1:1.4 保持设计稿的卡片比例），最小高度兜住内容。 */
+.s1-card-btn.s1card {
+  /* 用 aspect-ratio 保持卡面比例；1:1.45 比设计稿的 1:1.4 略高一点 ——
+     小卡面里字号没等比缩，1:1.4 会把底部 No.X/永久身份牌 裁掉半行。 */
+  height: auto;
+  aspect-ratio: 1 / 1.45;
+  min-height: 0;
+  overflow: hidden;
+  /* ★ 兜底底色。设计稿的 .s1card 靠多层 background-image 出纹理 + 渐变，
+     那条规则在 Next/Turbopack 下整条被丢弃（实测 computed backgroundImage = none），
+     卡片变透明，浅色字直接压在浅色纸面上 → 字看不见。
+     这里用 background-color 补纯色底，即使纹理层失效也不影响可读性。 */
+  background-color: var(--s1-c4, #553908);
+}
+
+/* 每档各自的兜底底色，取设计稿渐变的中间调 */
+.s1-card-btn.s1card--gold {
+  background-color: #7a5716;
+}
+.s1-card-btn.s1card--silver {
+  background-color: #5f6b7d;
+}
+.s1-card-btn.s1card--jade {
+  background-color: #23664e;
+}
+.s1-card-btn.s1card--ink {
+  background-color: #16161b;
+}
+.s1-card-btn.s1card--admin {
+  background-color: #221f3a;
+}
+
+/* 卡片四角是圆的，内容层要自己裁一下，否则底纹会从圆角外露出来 */
+.s1-card-btn.s1card > .c-mark,
+.s1-card-btn.s1card > .safeline {
+  border-radius: 20px;
+}
+
+.s1-card-btn:not(:disabled):hover {
+  transform: translateY(-3px);
+}
+
+.s1-card-btn:not(:disabled):active {
+  transform: translateY(-1px) scale(0.985);
+}
+
+.s1-card-btn:disabled {
+  cursor: not-allowed;
+}
+
+.s1-lock-tag {
+  position: absolute;
+  z-index: 9;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 3px 10px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(61, 47, 26, 0.72);
+  color: #fdfaf2;
+  font-size:11px;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+/* ---------- 身份牌网格 ---------- */
+.me-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px 12px;
+  align-items: start;
+  justify-items: center;
+}
+
+/* 小屏上五张牌排两列会太挤，缩到 120px 一列更稳 */
+@media (max-width: 420px) {
+  .me-card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 12px 8px;
+  }
+}
+
+/* ---------- 「更多卡片」折叠条 ----------
+   身份牌超过 6 张时出现。做成一条低调的横条而不是按钮：
+   它是次要操作，不该和「确认发放」「去学习」这类主按钮抢眼。 */
+.me-more-cards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 12px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-ctl, 8px);
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.me-more-cards:hover {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: var(--step-0);
+}
+
+.me-more-cards.open {
+  color: var(--accent-ink);
+  border-style: solid;
+  border-color: var(--accent);
+}
+
+.me-more-arrow {
+  font-size: 10px;
+  line-height: 1;
+}
+
+/* ---------- 当前佩戴栏 ---------- */
+.me-wear-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md, 12px);
+  border: 1px solid var(--line, #e4d9c0);
+  background: var(--step-2, #fdfaf2);
+}
+
+.me-wear-lbl {
+  font-size:12px;
+  color: var(--ink-2, #7a6a52);
+}
+
+.me-wear-name {
+  flex: 1 1 auto;
+  font-size:13px;
+  font-weight: 600;
+  color: var(--ink, #3d2f1a);
+}
+
+/* ---------- 我的排名 ---------- */
+.me-rank {
+  padding: 16px 18px;
+  border-radius: var(--radius-md, 12px);
+  border: 1px solid var(--line, #e4d9c0);
+  background: var(--step-2, #fdfaf2);
+}
+
+.me-rank-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.me-rank-no {
+  flex: 0 0 auto;
+  font-size:30px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--accent-ink, #875b10);
+  font-variant-numeric: tabular-nums;
+}
+
+.me-rank-no.is-empty {
+  color: var(--ink-2, #7a6a52);
+}
+
+.me-rank-txt {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.me-rank-t1 {
+  font-size:13px;
+  font-weight: 600;
+  color: var(--ink, #3d2f1a);
+}
+
+.me-rank-t2 {
+  margin-top: 2px;
+  font-size:12px;
+  color: var(--ink-2, #7a6a52);
+}
+
+.me-rank-foot {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line, #e4d9c0);
+  font-size:12px;
+  color: var(--ink-2, #7a6a52);
+}
+
+/* ---------- 排行榜：前三领奖台 ---------- */
+.me-podium {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  align-items: end;
+  gap: 8px;
+  margin: 4px 0 18px;
+}
+
+.pod {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 6px 10px;
+  border-radius: var(--radius-md, 12px) var(--radius-md, 12px) 0 0;
+  border: 1px solid var(--line, #e4d9c0);
+  border-bottom: 0;
+  background: var(--step-2, #fdfaf2);
+}
+
+/* 第一名最高、金一点；第二名次之；第三名最矮 */
+.pod.p1 {
+  padding-bottom: 26px;
+  border-color: var(--accent, #c8892a);
+  background: var(--step-1, #f5f0e1);
+}
+
+.pod.p2 {
+  padding-bottom: 16px;
+}
+
+.pod.p3 {
+  padding-bottom: 6px;
+}
+
+.pod-crown {
+  font-size:14px;
+  line-height: 1;
+}
+
+.pod-ava {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--step-0, #ede4c8);
+  font-size:14px;
+  font-weight: 600;
+  color: var(--ink, #3d2f1a);
+}
+
+.pod.p1 .pod-ava {
+  width: 40px;
+  height: 40px;
+  box-shadow: 0 0 0 2px var(--accent, #c8892a);
+}
+
+.pod-name {
+  font-size:12px;
+  font-weight: 600;
+  color: var(--ink, #3d2f1a);
+  text-align: center;
+  line-height: 1.3;
+  word-break: break-all;
+}
+
+.pod-meta {
+  font-size:11px;
+  color: var(--ink-2, #7a6a52);
+}
+
+/* ---------- 排行榜：4-10 行 ---------- */
+.me-board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: var(--radius-md, 12px);
+  overflow: hidden;
+  border: 1px solid var(--line, #e4d9c0);
+}
+
+.me-board-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  background: var(--step-2, #fdfaf2);
+}
+
+.me-board-row.is-me {
+  background: var(--step-1, #f5f0e1);
+}
+
+.me-board-no {
+  flex: 0 0 24px;
+  font-size:13px;
+  font-weight: 600;
+  color: var(--ink-2, #7a6a52);
+  font-variant-numeric: tabular-nums;
+}
+
+.me-board-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size:13px;
+  color: var(--ink, #3d2f1a);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.me-board-val {
+  flex: 0 0 auto;
+  font-size:12px;
+  color: var(--ink-2, #7a6a52);
+  font-variant-numeric: tabular-nums;
+}
+/* ---------- 论坛右栏：排行榜预览卡片 ---------- */
+/* 主人的要求：论坛能看到"有这个东西"，但不用完整显示，点进去才看全榜。 */
+.tb-rank-card {
+  margin-bottom: 12px;
+}
+
+.tb-rank-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tb-rank-more {
+  flex: 0 0 auto;
+  font-size:11px;
+  color: var(--accent-ink, #875b10);
+  text-decoration: none;
+}
+
+.tb-rank-more:hover {
+  text-decoration: underline;
+}
+
+.tb-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.tb-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  font-size:12px;
+}
+
+.tb-rank-no {
+  flex: 0 0 16px;
+  color: var(--ink-2, #7a6a52);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* 第一名给个皇冠，一眼看出谁是第一 */
+.tb-rank-no.top {
+  color: var(--accent, #c8892a);
+  font-size:13px;
+}
+
+.tb-rank-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink, #3d2f1a);
+}
+
+.tb-rank-val {
+  flex: 0 0 auto;
+  color: var(--ink-2, #7a6a52);
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-rank-empty {
+  margin: 0;
+  padding: 6px 0;
+  font-size:11.5px;
+  color: var(--ink-2, #7a6a52);
+}
+
+/* ---------- 身份牌点击动画 ---------- */
+/* 主人的要求：点身份牌要有对应动画。
+   做法：卡片绕 Y 轴翻一下 + 一点上浮和金光扫过，
+   200ms 内完成，不打断操作。prefers-reduced-motion 下全部关掉。 */
+@keyframes s1-card-flip {
+  0%   { transform: rotateY(0deg)   translateY(0);    }
+  45%  { transform: rotateY(78deg)  translateY(-6px); }
+  100% { transform: rotateY(0deg)   translateY(0);    }
+}
+
+@keyframes s1-card-glow {
+  0%   { box-shadow: 0 0 0 0 rgba(200, 137, 42, 0); }
+  40%  { box-shadow: 0 0 0 6px rgba(200, 137, 42, 0.35); }
+  100% { box-shadow: 0 0 0 0 rgba(200, 137, 42, 0); }
+}
+
+.s1-card-btn.is-flipping {
+  animation: s1-card-flip 0.42s cubic-bezier(0.34, 1.4, 0.5, 1) both;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+}
+
+.s1-card-btn.is-flipping::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: s1-card-glow 0.42s ease-out both;
+}
+
+/* 佩戴中的牌给一圈描边，一眼看出戴的是哪块 */
+.s1-card-btn.is-worn {
+  outline: 2px solid var(--accent, #c8892a);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s1-card-btn.is-flipping,
+  .s1-card-btn.is-flipping::after {
+    animation: none;
+  }
+}
+
+/* ==========================================================
+   VIP 会员主卡 + 权益清单
+   照抄设计稿 wallet.html 的 .mc / .li 结构。
+   之前我自己拍了个「30 天 生效中」的方框，不是设计稿的东西，
+   这里换成真正的会员卡面。
+   ========================================================== */
+
+.mc {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  padding: 14px 16px;
+  min-height: 148px;
+  display: flex;
+  flex-direction: column;
+  color: #f0e4c8;
+  /* ★ 设计稿这里也是多层 background-image；同 .s1card 的教训，
+     构建可能丢弃整条规则，所以先给一层纯色底兜住。 */
+  background-color: #241e12;
+  background-image: linear-gradient(148deg, #3d3220 0%, #241e12 46%, #0d0904 100%);
+  box-shadow:
+    0 18px 30px -16px rgba(20, 12, 2, 0.62),
+    0 4px 10px rgba(20, 12, 2, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 1px rgba(232, 188, 102, 0.24);
+}
+
+/* 右上角金色刻线圆环 —— 设计稿的装饰，纯 CSS */
+.mc::before {
+  content: "";
+  position: absolute;
+  right: -58px;
+  top: -70px;
+  width: 152px;
+  height: 152px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(232, 188, 102, 0.26) 0deg 0.5deg,
+    rgba(232, 188, 102, 0) 0.5deg 3.2deg
+  );
+  -webkit-mask: radial-gradient(circle, rgba(0, 0, 0, 0) 0 66px, #000 66px 73px);
+  mask: radial-gradient(circle, rgba(0, 0, 0, 0) 0 66px, #000 66px 73px);
+  pointer-events: none;
+}
+
+.mc::after {
+  content: "";
+  position: absolute;
+  right: -22px;
+  top: -34px;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  border: 1px solid rgba(232, 188, 102, 0.16);
+  pointer-events: none;
+}
+
+.mc-t {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  position: relative;
+  z-index: 2;
+}
+
+.mc-vip {
+  font-size:11px;
+  letter-spacing: 0.18em;
+  color: #e8bc66;
+}
+
+.mc-badge {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size:11px;
+  color: #e8bc66;
+  background: rgba(232, 188, 102, 0.12);
+  border: 1px solid rgba(232, 188, 102, 0.34);
+  padding: 4px 8px;
+  border-radius: 5px;
+  flex: 0 0 auto;
+}
+
+.mc-nm {
+  margin-top: auto;
+  margin-bottom: 5px;
+  font-size:17px;
+  font-weight: 500;
+  position: relative;
+  z-index: 2;
+}
+
+.mc-no {
+  font-size:11px;
+  color: rgba(240, 228, 200, 0.5);
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  position: relative;
+  z-index: 2;
+}
+
+/* 红色「余 N 天」印章 */
+.mc-seal {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  width: 52px;
+  height: 52px;
+  border: 2px solid rgba(198, 58, 38, 0.8);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  transform: rotate(-5deg);
+  color: #de6845;
+  z-index: 2;
+  font-size:11px;
+  line-height: 1.15;
+  text-align: center;
+  letter-spacing: 0.04em;
+  background: rgba(198, 58, 38, 0.07);
+  box-shadow:
+    inset 0 0 0 1px rgba(198, 58, 38, 0.34),
+    inset 0 0 14px rgba(198, 58, 38, 0.14);
+}
+
+.mc-seal b {
+  display: block;
+  font-size:15px;
+  font-family: Georgia, serif;
+}
+
+/* ---------- 权益清单 ---------- */
+.me-sec-t {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 22px 0 10px;
+  font-size:12px;
+  color: var(--ink-2, #6f6044);
+  letter-spacing: 0.1em;
+}
+
+.me-sec-t::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(120, 100, 60, 0.16);
+}
+
+.me-li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  background: var(--step-2, #fdfaf2);
+  border-radius: 13px;
+  border: 1px solid rgba(120, 100, 60, 0.1);
+  margin-bottom: 8px;
+}
+
+.me-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: #fdfaf2;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18),
+    0 4px 8px -4px rgba(30, 20, 6, 0.45);
+}
+
+.me-ic-gold { background: linear-gradient(150deg, #d6a44a, #a9701c); }
+.me-ic-jade { background: linear-gradient(150deg, #5e8c79, #37604f); }
+.me-ic-ink  { background: linear-gradient(150deg, #4a3e28, #2a2113); }
+
+.me-li .me-lt { flex: 1 1 auto; min-width: 0; }
+.me-l1 { font-size:13.5px; color: var(--ink, #3d2f1a); font-weight: 500; }
+.me-l2 { font-size:11px; color: #8a7a58; margin-top: 3px; }
+.me-li .me-rt { text-align: right; flex: 0 0 auto; }
+.me-val {
+  font-size:15px;
+  color: var(--accent-ink, #7a510d);
+  font-family: Georgia, serif;
+  font-variant-numeric: tabular-nums;
+}
+.me-val small { font-size:11px; color: #8a7a58; font-family: inherit; margin-left: 2px; }
+
+/* 权益行里的小按钮（去使用 / 启用），照设计稿的 .btn */
+.me-li-btn {
+  margin-top: 5px;
+  padding: 5px 10px;
+  font-size:11px;
+  color: var(--ink, #3d2f1a);
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(120, 100, 60, 0.3);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.me-li-btn:hover:not(:disabled) {
+  background: var(--ink, #3d2f1a);
+  color: var(--step-1, #f5f0e1);
+  border-color: var(--ink, #3d2f1a);
+}
+
+.me-li-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ==========================================================
+   重置卡票册（照设计稿 wallet.html 的 .tickets / .tk）
+   深色票面 + 上下各一个打孔缺口，不是普通列表行。
+   ========================================================== */
+.tickets {
+  display: flex;
+  gap: 9px;
+}
+
+.tk {
+  position: relative;
+  flex: 1;
+  height: 124px;
+  border-radius: 10px;
+  overflow: hidden;
+  padding: 11px 10px;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  text-align: left;
+  color: #e8dcc0;
+  cursor: pointer;
+  border: 0;
+  /* 同 .s1card 的教训：先给纯色底，纹理层被构建丢弃也不至于透明 */
+  background-color: #1e160b;
+  background-image: linear-gradient(160deg, #3e3320, #1e160b);
+  box-shadow:
+    0 8px 16px -8px rgba(30, 20, 6, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: transform 0.16s ease;
+}
+
+.tk:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.tk:disabled {
+  cursor: not-allowed;
+}
+
+/* 票根打孔：用页面底色挖两个半圆 */
+.tk::before,
+.tk::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--step-1, #f5f0e1);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.tk::before { top: -6px; }
+.tk::after { bottom: -6px; }
+
+.tk-no {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: rgba(232, 220, 192, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-ic {
+  margin: auto;
+  display: grid;
+  place-items: center;
+  color: #e8bc66;
+  opacity: 0.9;
+}
+
+.tk-lb {
+  font-size: 11px;
+  text-align: center;
+  color: rgba(232, 220, 192, 0.62);
+  letter-spacing: 0.04em;
+}
+
+/* 「还有 N 张」那张给金色，和普通票区分开 */
+.tk-next {
+  background-color: #b98429;
+  background-image: linear-gradient(158deg, #d8ac50 0%, #b98429 52%, #7e4f0c 100%);
+  color: #241b0f;
+  cursor: default;
+  box-shadow:
+    0 10px 20px -8px rgba(120, 74, 10, 0.62),
+    inset 0 1px 0 rgba(255, 246, 214, 0.55),
+    inset 0 0 0 1px rgba(255, 240, 200, 0.3);
+}
+
+.tk-next .tk-no,
+.tk-next .tk-lb {
+  color: rgba(42, 33, 19, 0.62);
+}
+
+.tk-next .tk-ic {
+  color: #2a2113;
+  opacity: 1;
+}

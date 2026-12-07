@@ -52,6 +52,28 @@ def migrate_practice(conn: sqlite3.Connection) -> None:
                 DELETE FROM practice_reviews
                     WHERE artifact_id=OLD.artifact_id AND attempt_id=OLD.attempt_id;
             END""",
+        # ---------- 整组批阅（2026-12-04，方案 A1） ----------
+        # 用户要求：「全部练习做完 → 统一批改 → 出解析」。
+        #
+        # 为什么必须新表：practice_reviews 是**每题一行**（PRIMARY KEY 是
+        # (artifact_id, attempt_id)），装不下"整组一份"的结果。
+        # 这里一组一行（artifact_id 做主键），存总评 + 逐题讲解 JSON。
+        #
+        # 只增不改：老表结构一行没动，老数据零风险。已批改过的组不受影响。
+        """CREATE TABLE IF NOT EXISTS practice_batch_reviews (
+            artifact_id TEXT PRIMARY KEY,
+            token TEXT NOT NULL,
+            state TEXT NOT NULL,
+            overview TEXT,
+            items TEXT,
+            message_id INTEGER,
+            reserved_at REAL NOT NULL,
+            updated_at REAL NOT NULL)""",
+        # 删组时连带删批改结果，别留孤儿行
+        """CREATE TRIGGER IF NOT EXISTS practice_delete_artifact_batch
+            AFTER DELETE ON practice_artifacts BEGIN
+                DELETE FROM practice_batch_reviews WHERE artifact_id=OLD.artifact_id;
+            END""",
     ]
     for statement in statements:
         conn.execute(statement)

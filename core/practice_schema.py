@@ -109,3 +109,53 @@ def public_part(artifact: dict, attempts: list[dict]) -> dict:
             for q in draft.questions
         ],
     }
+
+
+# ==================== 整组批阅（2026-12-04，方案 A1） ====================
+# 用户要求：「全部练习做完后，系统统一批改，然后出解析」。
+#
+# 为什么不复用 PracticeAssessment：那个是**单题**形状
+# （verdict/feedback/reference_answer），一次只能装一道题。
+# 这里要一次装下整组，并且带一段"总评"——像老师批完整张卷子先说一句
+# "这次做得不错，第 3 题的思路要再理清楚"，再逐题讲。
+#
+# 注意：不改任何已有的表结构。整组批阅是"一次调用产出一份结果"，
+# 结果以一条消息的形式挂在会话里；每题卡片照旧从 practice_attempts
+# 读自己的对错（那是本地判分，本来就即时）。
+
+class PracticeBatchItem(ClosedModel):
+    """整组批阅里，单道题的一段讲解。"""
+    question_id: ShortText
+    # 与单题判分同义的四种结论，保持一致，前端不用两套映射
+    verdict: Literal["correct", "partial", "incorrect", "uncertain"]
+    # 为什么对/错、正确思路是什么、下一步怎么练
+    feedback: BodyText
+    reference_answer: OptionalText = ""
+
+
+class PracticeBatchReview(ClosedModel):
+    """整组批阅结果：一段总评 + 逐题讲解。"""
+    # 老师开场白：这组整体表现、共性问题（必须能独立读懂，不依赖上下文）
+    overview: BodyText
+    # 逐题讲解，顺序与题目顺序一致
+    items: list[PracticeBatchItem] = Field(min_length=1, max_length=12)
+
+
+def validate_batch_review(payload: dict, question_ids: list[str]) -> PracticeBatchReview:
+    """校验整组批阅结果，并保证题号集合与本次批改的题一致。
+
+    模型偶尔会漏题或多编题号。漏题让前端那块空着，
+    多编的题号前端根本渲染不出来 —— 两种都要在落库前拦掉，
+    而不是等用户看到一块空白。
+    """
+    review = PracticeBatchReview.model_validate(payload)
+    got = [item.question_id for item in review.items]
+    if len(set(got)) != len(got):
+        raise ValueError("batch review has duplicated question_id")
+    missing = [qid for qid in question_ids if qid not in set(got)]
+    if missing:
+        raise ValueError(f"batch review missing questions: {missing}")
+    extra = [qid for qid in got if qid not in set(question_ids)]
+    if extra:
+        raise ValueError(f"batch review has unknown questions: {extra}")
+    return review

@@ -227,20 +227,78 @@ def pending_proposal(owner: str, sid: str, source: str) -> dict | None:
     return _proposal_row(row) if row else None
 
 
-def latest_pending(owner: str, sid: str) -> dict | None:
-    """这个会话里**还没处理、也还没过期**的最新一条建议（刷新后恢复卡片用）。
+def proposal_for_message(owner: str, sid: str, answer_message_id: int) -> dict | None:
+    """这一轮回答**有没有被问过沉淀**（不管用户当时怎么答的）。
 
-    与 `pending_proposal` 的区别：那个按来源查（冷却判定要分来源算），
-    这个不分来源 —— 用户刷新页面时只关心"这个会话还有没有等我决定的事"。
-    过期的不返回：卡片上写着"可入库 N 条"，点了却回 410，比不显示更糟。
+    ★ 2026-12-06 线上实测：同一个 answer_message_id 上压着 5 条 pending
+      （会话 a44c58514b15 的 2425、19b1f5678ac7 的 2430 都是 5 条）。
+      根因是原来只按 (sid, source) 做 10 分钟冷却 —— 十分钟一过，
+      同一轮回答下面又能长出一条新的建议。恢复卡片取的是"最近一条 pending"，
+      于是用户点掉一条、还有别的顶上，看起来就是"点了还在问"。
+
+      用户要的语义很直接：**同一轮对话只问一次**。点了「建库并存入」
+      或者「不用了」，这一条就永远别再问。所以按 answer_message_id 查重，
+      且**不看状态**（confirmed / dismissed 都算"问过了"）。
     """
+    if not answer_message_id:
+        return None
     ensure()
     with _conn() as conn:
         row = conn.execute(
             "SELECT * FROM kb_proposals WHERE owner_id = ? AND sid = ? "
-            "AND status = 'pending' AND expires_at >= ? "
+            "AND json_extract(payload_json, '$.answer_message_id') = ? "
             "ORDER BY created_at DESC LIMIT 1",
-            (owner, sid, int(time.time())),
+            (owner, sid, int(answer_message_id)),
+        ).fetchone()
+    return _proposal_row(row) if row else None
+
+
+def recent_proposal(owner: str, sid: str, source: str) -> dict | None:
+    """这个会话该来源最近的一条建议，**不管最后是什么状态**（冷却判定用）。
+
+    ★ 2026-12-06：冷却原来查的是 pending_proposal（只认 status='pending'）。
+      于是用户一点「建库并存入」，那条建议就变成 confirmed，冷却记录查不到了，
+      下一轮立刻又能弹一条新的 —— 线上实测 10:00 确认、10:03 又弹、10:06 再弹。
+
+      冷却的语义是"刚问过就别再问"，跟"用户怎么答的"无关：
+      确认了、忽略了、自己过期了，都算"刚问过"。所以这里不过滤状态。
+    """
+    ensure()
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM kb_proposals WHERE owner_id = ? AND sid = ? AND source = ? "
+            "ORDER BY created_at DESC LIMIT 1",
+            (owner, sid, source),
+        ).fetchone()
+    return _proposal_row(row) if row else None
+
+
+def latest_pending(owner: str, sid: str, within_sec: int = 1800) -> dict | None:
+    """这个会话里**还没处理、也还没过期**的最新一条建议（刷新后恢复卡片用）。
+
+    与 `pending_proposal` 的区别：那个按来源查（冷却判定要分来源算），
+    这个不分来源 —— 用户刷新页面时只关心"这个会话还有没有等我决定的事"。
+
+    ★ 2026-12-06 三次修的总暴露：这里原来只判 `expires_at >= now`，
+      也就是"还没到 72 小时有效期"。于是**一条 48 小时前的 pending
+      每次打开会话都会被顶到眼前** —— 线上实测会话 1798b8fa74d3：
+      用户连续点了 2802、2798 两条「不用了」，可 12-04 那条 answer=2697
+      还挂着，`latest_pending` 照样把它取出来挂到对应消息上。
+      用户看到的就是「我明确点了不用了，还是和刚刚一样」——
+      他点掉的是新的，弹回来的是那条老的。
+
+      现在加 `within_sec` 窗口（默认 30 分钟）：只恢复"刚问过、用户还记得"
+      的那条。老 pending 不再回到眼前，但也不删数据（仍然是 pending，
+      下次同一轮再触发时会被 D1 的查重挡住，不会重复问）。
+    """
+    ensure()
+    cutoff = int(time.time()) - max(0, int(within_sec))
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM kb_proposals WHERE owner_id = ? AND sid = ? "
+            "AND status = 'pending' AND expires_at >= ? AND created_at >= ? "
+            "ORDER BY created_at DESC LIMIT 1",
+            (owner, sid, int(time.time()), cutoff),
         ).fetchone()
     return _proposal_row(row) if row else None
 
