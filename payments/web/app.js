@@ -3,15 +3,19 @@
 const api = "/api/pay/v1";
 const ui = Object.fromEntries([
   "identity", "login", "membership", "message", "catalog", "checkout-empty", "checkout-details",
-  "checkout-name", "checkout-amount", "checkout-state", "simulate", "orders-empty", "orders",
+  "checkout-name", "checkout-amount", "checkout-state", "simulate", "request-refund", "orders-empty", "orders",
+  "order-feedback", "feedback-form", "feedback-category", "feedback-message", "submit-feedback",
+  "refresh-feedback", "feedback-status", "feedback-list",
 ].map((id) => [id, document.getElementById(id)]));
 const statuses = { CREATED: "已创建", PENDING: "待支付", PAID: "已支付", CLOSED: "已关闭" };
+const refundStatuses = { REQUESTED: "退款申请已提交", PROCESSING: "退款处理中", SUCCEEDED: "已退款", FAILED: "退款失败" };
 const dateTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
 let hubOrigin;
 let credential;
 let sessionRequest;
 let selected;
 let pollTimer;
+let accountTimer;
 let paying = false;
 
 function setMessage(text = "") {
@@ -21,6 +25,10 @@ function setMessage(text = "") {
 
 function formatPrice(item) {
   return new Intl.NumberFormat("zh-CN", { style: "currency", currency: item.currency }).format(item.amountMinor / 100);
+}
+
+function orderStatus(order) {
+  return refundStatuses[order.refund?.status] || statuses[order.status];
 }
 
 async function getToken() {
@@ -38,6 +46,7 @@ async function getToken() {
         ui["orders-empty"].hidden = false;
         selected = null;
         clearTimeout(pollTimer);
+        clearTimeout(accountTimer);
         ui["checkout-details"].hidden = true;
         ui["checkout-empty"].hidden = false;
         throw new Error("请先登录知穗，再返回商城。");
@@ -57,7 +66,8 @@ async function call(path, { method = "GET", data, authenticated = true } = {}) {
   if (authenticated) headers.Authorization = `Bearer ${await getToken()}`;
   if (data) headers["Content-Type"] = "application/json";
   const response = await fetch(path, { method, headers, body: data ? JSON.stringify(data) : undefined });
-  if (response.status === 409) throw new Error("订单已失效，请重新下单。");
+  if (response.status === 409) throw new Error(path.endsWith("/refunds")
+    ? "该订单当前不可退款，请刷新后查看订单状态。" : "订单已失效，请重新下单。");
   if (response.status === 404) throw new Error("商品或订单不可用，请刷新后重试。");
   if (!response.ok) throw new Error("商城服务暂不可用，请稍后重试。");
   return response.json();
@@ -98,6 +108,12 @@ function showProducts(products) {
 
 function showOrder(order) {
   clearTimeout(pollTimer);
+  if (selected?.id !== order.id) {
+    ui["order-feedback"].open = false;
+    ui["feedback-form"].reset();
+    ui["feedback-list"].replaceChildren();
+    ui["feedback-status"].textContent = "";
+  }
   selected = order;
   ui["checkout-empty"].hidden = true;
   ui["checkout-details"].hidden = false;
@@ -105,10 +121,12 @@ function showOrder(order) {
   ui["checkout-amount"].textContent = formatPrice(order);
   ui["checkout-state"].textContent = order.paymentForm
     ? `${statuses[order.status]} · ${dateTime.format(order.expiresAt * 1000)} 截止`
-    : statuses[order.status];
+    : orderStatus(order);
   ui.simulate.hidden = order.status !== "PENDING" || !order.paymentForm;
-  if (order.status !== "PENDING" && order.status !== "CREATED") return;
-  pollOrder(order);
+  ui["request-refund"].hidden = !order.canRequestRefund;
+  if (["PENDING", "CREATED"].includes(order.status) || ["REQUESTED", "PROCESSING"].includes(order.refund?.status)) {
+    pollOrder(order);
+  }
 }
 
 function pollOrder(order) {
@@ -117,10 +135,10 @@ function pollOrder(order) {
       const next = await call(`${api}/orders/${order.id}`);
       if (selected !== order) return;
       showOrder(next);
-      if (!next.paymentForm) await refreshAccount();
+      if (next.status !== order.status || next.refund?.status !== order.refund?.status) await refreshAccount();
     } catch (error) {
       if (selected === order) {
-        ui["checkout-state"].textContent = `${statuses[order.status]} · 正在重试更新`;
+        ui["checkout-state"].textContent = `${orderStatus(order)} · 正在重试更新`;
         pollOrder(order);
       }
     }
@@ -128,7 +146,16 @@ function pollOrder(order) {
 }
 
 async function refreshAccount() {
-  const [orders, rights] = await Promise.all([call(`${api}/orders`), call(`${api}/entitlements`)]);
+  clearTimeout(accountTimer);
+  let orders;
+  let rights;
+  try {
+    [orders, rights] = await Promise.all([call(`${api}/orders`), call(`${api}/entitlements`)]);
+  } catch (error) {
+    if (credential) scheduleAccountRefresh();
+    throw error;
+  }
+  if (orders.some((order) => ["REQUESTED", "PROCESSING"].includes(order.refund?.status))) scheduleAccountRefresh();
   ui.membership.textContent = rights.vipUntil > Date.now() / 1000
     ? `模拟 VIP 有效期至 ${dateTime.format(rights.vipUntil * 1000)}` : "暂无有效的模拟 VIP";
   ui["orders-empty"].textContent = "暂无订单。";
@@ -140,10 +167,70 @@ async function refreshAccount() {
     const open = node("button", "查看");
     open.setAttribute("aria-label", `查看${order.productName}订单 ${order.id.slice(0, 8)}`);
     open.addEventListener("click", () => { setMessage(); showOrder(order); });
-    line.append(description, node("span", statuses[order.status], "status"), open);
+    line.append(description, node("span", orderStatus(order), "status"), open);
     return line;
   }));
 }
+
+function scheduleAccountRefresh() {
+  clearTimeout(accountTimer);
+  accountTimer = window.setTimeout(() => refreshAccount().catch(() => {}), 2000);
+}
+
+async function loadFeedback(orderId) {
+  try {
+    const items = await call(`${api}/orders/${orderId}/feedback`);
+    if (selected?.id !== orderId) return;
+    const labels = Object.fromEntries([...ui["feedback-category"].options].map((option) => [option.value, option.textContent]));
+    ui["feedback-list"].replaceChildren(...items.map((item) => {
+      const line = node("li");
+      line.append(node("strong", `${labels[item.category]} · ${item.status === "RESOLVED" ? "已处理" : "待处理"}`));
+      line.append(node("p", item.message));
+      if (item.resolution) line.append(node("p", `处理结果 · ${item.resolution}`));
+      return line;
+    }));
+    if (items.length === 0) ui["feedback-list"].append(node("li", "暂无反馈。"));
+  } catch (error) {
+    if (selected?.id === orderId) ui["feedback-status"].textContent = error.message;
+  }
+}
+
+ui["order-feedback"].addEventListener("toggle", () => {
+  if (selected && ui["order-feedback"].open) loadFeedback(selected.id);
+});
+
+ui["refresh-feedback"].addEventListener("click", () => {
+  if (selected) {
+    ui["feedback-status"].textContent = "";
+    loadFeedback(selected.id);
+  }
+});
+
+ui["feedback-form"].addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!selected) return;
+  const { id } = selected;
+  const message = ui["feedback-message"].value.trim();
+  const category = ui["feedback-category"].value;
+  if (!message) {
+    ui["feedback-status"].textContent = "请填写问题说明。";
+    return;
+  }
+  ui["submit-feedback"].disabled = true;
+  ui["feedback-status"].textContent = "";
+  try {
+    const ticket = await call(`${api}/orders/${id}/feedback`, { method: "POST", data: { category, message } });
+    if (selected?.id === id) {
+      ui["feedback-form"].reset();
+      ui["feedback-status"].textContent = ticket.message === message ? "反馈已受理。" : "同类反馈已存在，请查看处理记录。";
+      await loadFeedback(id);
+    }
+  } catch (error) {
+    if (selected?.id === id) ui["feedback-status"].textContent = error.message;
+  } finally {
+    ui["submit-feedback"].disabled = false;
+  }
+});
 
 ui.simulate.addEventListener("click", async () => {
   if (!selected?.paymentForm || paying) return;
@@ -163,6 +250,23 @@ ui.simulate.addEventListener("click", async () => {
     setMessage(error.message);
   } finally {
     paying = ui.simulate.disabled = false;
+  }
+});
+
+ui["request-refund"].addEventListener("click", async () => {
+  if (!selected?.canRequestRefund) return;
+  const { id } = selected;
+  const orderPath = `${api}/orders/${id}`;
+  ui["request-refund"].disabled = true;
+  setMessage();
+  try {
+    const refund = await call(`${orderPath}/refunds`, { method: "POST" });
+    if (selected?.id === id) showOrder({ ...selected, canRequestRefund: false, refund });
+    await refreshAccount();
+  } catch (error) {
+    setMessage(error.message);
+  } finally {
+    ui["request-refund"].disabled = false;
   }
 });
 

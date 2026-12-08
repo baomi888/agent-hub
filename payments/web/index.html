@@ -33,6 +33,28 @@
           <strong id="checkout-amount" class="amount"></strong>
           <p id="checkout-state" aria-live="polite"></p>
           <button id="simulate" type="button" hidden>确认模拟支付</button>
+          <button id="request-refund" type="button" hidden>申请全额模拟退款</button>
+          <details id="order-feedback">
+            <summary>反馈订单异常</summary>
+            <form id="feedback-form">
+              <label for="feedback-category">异常类型</label>
+              <select id="feedback-category" required>
+                <option value="PAYMENT_STATUS">付款或订单状态异常</option>
+                <option value="REFUND_STATUS">退款进度异常</option>
+                <option value="ENTITLEMENT">权益未到账</option>
+                <option value="OTHER">其他订单问题</option>
+              </select>
+              <label for="feedback-message">问题说明</label>
+              <textarea id="feedback-message" maxlength="500" required rows="3"></textarea>
+              <button id="submit-feedback" type="submit">提交反馈</button>
+            </form>
+            <p id="feedback-status" role="status"></p>
+            <div class="feedback-history">
+              <h3>处理记录</h3>
+              <button id="refresh-feedback" type="button">刷新</button>
+            </div>
+            <ul id="feedback-list"></ul>
+          </details>
         </div>
       </section>
     </div>

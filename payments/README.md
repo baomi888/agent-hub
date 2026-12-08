@@ -25,14 +25,31 @@
 
 状态转换及补查任务见 [渠道边界迁移](db/002_channel_boundary.sql)。
 
-## 退款设计（待实现）
+## 模拟退款
 
-当前商城只有模拟支付，暂无退款 API、退款单或真实资金往来。首期退款可先覆盖已支付订单的全额退款。部分退款还需明确 VIP 和资料包的可退条件与权益规则。
+Java 和 Go 两版均支持已支付模拟订单的全额退款。登录后可在「我的订单」查看自己的订单，进入详情申请退款并查看进度。购买记录保留原交易，已退款的购买附带 `refundedAt`。当前渠道只处理模拟资金。
 
-1. **原订单关联独立退款单。** 退款单记录原订单、商户退款单号、原渠道、退款金额与币种、原因及操作人。退款单流转为 `REQUESTED`（已申请）→ `PROCESSING`（处理中）→ `SUCCEEDED`（已退款）或 `FAILED`（明确失败）。结果异常或不明时持续查单或交由人工核对。原订单保留 `PAID` 收款事实，用户界面根据退款单显示退款进度和累计已退金额。
-2. **事务内防止超退。** 校验操作权限和退款条件，锁定原订单，按「实付金额 − 已成功退款 − 结果未定的退款」计算可退额度，并保存退款单。相同申请复用原退款单号，金额等关键参数须保持一致。数据库提交后，再由原支付渠道异步执行退款。
-3. **按渠道结果确认。** 超时先按原退款单号查单，需要重试时继续使用原单号。验签回调或查单确认成功后，更新退款单并写入一次 `refund.succeeded`。只有渠道明确失败且资金未退时，才释放这笔退款占用。微信支付的退款申请受理与最终成功分别确认。 [微信支付退款开发指引](https://pay.wechatpay.cn/doc/v3/merchant/4013071031)
-4. **按原订单处理权益。** 退款成功事件由权益模块按商品规则消费。VIP 需要先有每笔购买对应的权益明细，才能回收该笔可撤销的权益，并保留其他购买贡献的时长。当前仅有购买记录和累计有效期，无法直接按订单撤销。资料包访问资格也按该订单与商品规则处理。权益处理失败时重试该事件，退款资金状态依旧以渠道结果为准。
+1. **原订单关联独立退款单。** 退款单记录原订单、申请人、原渠道、实付金额与币种。退款单流转为 `REQUESTED`（已申请）→ `PROCESSING`（处理中）→ `SUCCEEDED`（已退款）或 `FAILED`（明确失败）。原订单保留 `PAID` 收款事实，页面按退款单显示进度。
+2. **事务内校验和防重。** 创建退款单时锁定原订单。订单必须属于当前用户且已支付，退款金额固定为原实付金额。并发提交或重复申请返回同一退款单。本阶段一笔订单最多创建一笔退款单。
+3. **异步提交并确认。** 定时任务按原渠道查询退款结果，查不到最终结果时以同一退款单号幂等提交。签名回调和主动补查共用确认逻辑，核对原渠道、退款单号、金额及币种。确认成功后写入一次 `refund.succeeded`。模拟渠道测试默认通过主动补查确认，模拟签名回调也可独立提交结果。
+4. **按原订单处理权益。** 退款成功事件会标记对应购买，并回收该订单尚未使用的 VIP 时段。其后的连续续费保留各自的剩余时长，有空档的后续购买保留原生效时间。会员权益与模拟退款状态在一个数据库事务提交。迁移会从历史购买重建每笔 VIP 时段，不一致的账户会进入 `pay.vip_ledger_review`，核对后才可办理该账户的 VIP 退款。
+
+真实渠道可通过独立的 `RefundChannel` / `refundChannel` 适配器接入，需要按渠道规范处理受理但未到账、退款异常和部分退款。 [微信支付退款开发指引](https://pay.wechatpay.cn/doc/v3/merchant/4013071031)
+
+## 订单异常反馈
+
+买家在订单详情选择付款状态、退款进度、权益或其他问题，填写 1–500 字说明并提交。历史反馈显示待处理、已处理和处理结果。同一订单同类问题已有待处理记录时，重复提交沿用这条记录。订单和反馈只对订单所属买家开放读取。
+
+运营通过内部数据库账号在 `pay.order_feedback` 查看待处理反馈。使用具备相应权限的账号执行 `pay.resolve_order_feedback(反馈单 UUID, 给买家的处理说明)` 后，买家刷新处理记录即可看到回复。关闭操作记录数据库账号和处理时间。反馈的处理过程独立于订单金额、支付状态和退款状态。
+
+在 `psql` 中列出待处理反馈，然后用指定的反馈单 ID 和用户可见说明关闭反馈。
+
+```sql
+SELECT id, order_id, category, message FROM pay.order_feedback
+WHERE status = 'OPEN' ORDER BY created_at, id LIMIT 100;
+
+SELECT pay.resolve_order_feedback(:'ticket_id'::uuid, :'resolution');
+```
 
 ## 接入新渠道
 
@@ -42,7 +59,7 @@ Java 的 `PaymentChannel` 和 Go 的 `paymentChannel` 把渠道差异限制在�
 
 ## 本地运行和域名配置
 
-1. 创建独立 PostgreSQL 16+ 数据库和应用账号，按顺序执行 `psql -v ON_ERROR_STOP=1 -f payments/db/001_store.sql -f payments/db/002_channel_boundary.sql`。从首版升级时，先停止首版支付进程，再单独执行 `002_channel_boundary.sql` 并启动新版。迁移会将旧订单标记为 `mock`，保留其支付状态、购买记录及权益。应用数据库账号需要访问 `pay` schema、函数和表。
+1. 创建独立 PostgreSQL 16+ 数据库和应用账号，按顺序执行 `psql -v ON_ERROR_STOP=1 -f payments/db/001_store.sql -f payments/db/002_channel_boundary.sql -f payments/db/003_refunds.sql -f payments/db/004_order_feedback.sql`。从已有版本升级时，先停止支付进程，只执行尚未应用的迁移，再启动新版。退款迁移保留历史支付状态、购买记录和累计权益。应用数据库账号需要访问 `pay` schema、函数和表。
 2. 为支付进程设置 `PAY_ENABLE_MOCK=true`，并分别设置至少 32 字节的 `PAY_IDENTITY_SECRET` 与 `PAY_CALLBACK_SECRET`。两者须不同。仅将 `PAY_IDENTITY_SECRET` 同步到 Agent Hub 后端，并设置 `PAY_PUBLIC_ORIGIN=https://pay.myzhisui.cn`。
 3. 配置数据库连接。运行服务后，通过 `GET /healthz` 检查连接与数据库迁移。
 4. 在主站发布商城凭证端点。`pay.myzhisui.cn` 当前指向 NATAPP，使用现有隧道时需要核对隧道连接、HTTPS 配置和本地转发目标。若使用直接面向公网的 Nginx，可按实际入口配置 DNS、TLS 和 [Nginx 示例](pay.myzhisui.cn.nginx.conf.example)。
@@ -89,6 +106,11 @@ go build -o payment-store .
 | `POST /orders/{id}/simulate` | 模拟自己订单的支付，支持 `?notify=false` 复现漏通知 |
 | `GET /entitlements` | 查看模拟 VIP 到期时间和购买记录 |
 | `POST /channels/mock/notify` | 模拟渠道通知，JSON 包含 `orderId`、`amountMinor`、`currency` |
+| `POST /orders/{id}/refunds` | 申请该订单全额退款。请求无正文，返回新建或已有退款单 |
+| `GET /refunds/{id}` | 查看自己的退款单，返回 `id`、`orderId`、`amountMinor`、`currency`、`status`、`requestedAt`、`completedAt` |
+| `POST /channels/mock/refund-notify` | 模拟退款通知，JSON 包含 `refundId`、`amountMinor`、`currency` |
+| `GET /orders/{id}/feedback` | 查看自己的订单最近 20 条异常反馈 |
+| `POST /orders/{id}/feedback` | 提交异常反馈，JSON 包含 `category` (`PAYMENT_STATUS`、`REFUND_STATUS`、`ENTITLEMENT`、`OTHER`) 和 `message` |
 
 模拟回调的 `X-Pay-Signature` 为 `HMAC-SHA256(原始请求体, PAY_CALLBACK_SECRET)` 的小写十六进制签名。成功处理和已确认的重复回调都返回 `204`。
 
@@ -98,4 +120,4 @@ go build -o payment-store .
 
 在测试库执行 `psql -v ON_ERROR_STOP=1 -f payments/db/test_channel_boundary.sql`，可验证非模拟渠道的收款确认、跨渠道拒绝、重复确认和需要渠道确认的超时关单。测试事务末尾回滚。
 
-真实支付渠道、退款和主站会员权益属于后续交付。当前数据库记录与商品价格仅用于模拟环境。
+真实支付渠道、部分退款和主站会员权益属于后续交付。当前数据库记录与商品价格用于模拟环境。

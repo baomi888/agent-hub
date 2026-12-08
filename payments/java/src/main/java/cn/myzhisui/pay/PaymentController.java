@@ -92,6 +92,18 @@ class PaymentController {
     static ResponseEntity<String> response(String value) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_JSON).body(value);
     }
+
+    static UUID parseId(String value) {
+        try {
+            UUID id = UUID.fromString(value);
+            if (id.toString().equalsIgnoreCase(value)) {
+                return id;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Map all invalid IDs to the same client error.
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+    }
 }
 
 @RestControllerAdvice
