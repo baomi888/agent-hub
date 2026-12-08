@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>知穗商城</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/">知穗<span>商城</span></a>
+    <div class="account"><span id="identity">正在检查登录</span><a id="login" hidden target="_blank" rel="noopener noreferrer">登录知穗 ↗</a></div>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <p class="mode">模拟支付 · 无实际扣款</p>
+      <h1 id="title">知穗虚拟商品</h1>
+      <p id="membership" class="membership" aria-live="polite"></p>
+    </section>
+    <p id="message" class="message" role="status" hidden></p>
+    <div class="shop">
+      <section aria-labelledby="catalog-title">
+        <h2 id="catalog-title">商品</h2>
+        <div id="catalog" class="catalog" aria-busy="true"></div>
+      </section>
+      <section class="checkout" aria-labelledby="checkout-title">
+        <h2 id="checkout-title">收银台</h2>
+        <div id="checkout-empty"><p>选择商品后，在这里确认订单与金额。</p></div>
+        <div id="checkout-details" hidden>
+          <p id="checkout-name"></p>
+          <strong id="checkout-amount" class="amount"></strong>
+          <p id="checkout-state" aria-live="polite"></p>
+          <button id="simulate" type="button" hidden>确认模拟支付</button>
+        </div>
+      </section>
+    </div>
+    <section class="history" aria-labelledby="history-title">
+      <h2 id="history-title">我的订单</h2>
+      <p id="orders-empty">登录后查看订单与付款状态。</p>
+      <ul id="orders"></ul>
+    </section>
+  </main>
+</body>
+</html>
