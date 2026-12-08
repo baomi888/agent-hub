@@ -1,0 +1,117 @@
+package cn.myzhisui.pay;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+class PaymentController {
+    private static final String API = "/api/pay/v1";
+    private static final int MAX_BODY = 8192;
+    private final OrderService orders;
+    private final SignedMessages signatures;
+    private final PaymentSettings settings;
+
+    PaymentController(OrderService orders, SignedMessages signatures, PaymentSettings settings) {
+        this.orders = orders;
+        this.signatures = signatures;
+        this.settings = settings;
+    }
+
+    @GetMapping("/healthz")
+    ResponseEntity<Map<String, String>> health() {
+        if (!orders.ready()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("status", "ok"));
+    }
+
+    @GetMapping(API + "/config")
+    ResponseEntity<Map<String, String>> config() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("hubOrigin", settings.hubOrigin()));
+    }
+
+    @GetMapping(API + "/products")
+    ResponseEntity<String> products() {
+        return response(orders.catalog());
+    }
+
+    @PostMapping(path = API + "/orders", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<String> checkout(HttpServletRequest request) throws IOException {
+        String uid = user(request);
+        JsonNode body;
+        try {
+            body = signatures.read(readBody(request), JsonNode.class);
+        } catch (IOException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        String product = body.path("productId").textValue();
+        if (body.size() != 1 || product == null || !product.matches("[a-z0-9-]{1,60}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        return response(orders.checkout(uid, product));
+    }
+
+    @GetMapping(API + "/orders")
+    ResponseEntity<String> list(HttpServletRequest request) {
+        return response(orders.list(user(request)));
+    }
+
+    @GetMapping(API + "/orders/{id}")
+    ResponseEntity<String> get(HttpServletRequest request, @PathVariable UUID id) {
+        return response(orders.find(user(request), id));
+    }
+
+    @GetMapping(API + "/entitlements")
+    ResponseEntity<String> entitlements(HttpServletRequest request) {
+        return response(orders.entitlements(user(request)));
+    }
+
+    @PostMapping(API + "/orders/{id}/simulate")
+    ResponseEntity<String> simulate(HttpServletRequest request, @PathVariable UUID id,
+        @RequestParam(defaultValue = "true") String notify) {
+        if (!"true".equals(notify) && !"false".equals(notify)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        return response(orders.simulate(user(request), id, "true".equals(notify)));
+    }
+
+    @PostMapping(path = API + "/channels/mock/notify", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<Void> notify(HttpServletRequest request) throws IOException {
+        orders.notify(signatures.verifyNotice(readBody(request), request.getHeader("X-Pay-Signature")));
+        return ResponseEntity.noContent().build();
+    }
+
+    @ExceptionHandler({ResponseStatusException.class, DataAccessException.class})
+    ResponseEntity<Map<String, String>> apiFailure(Exception error) {
+        var status = error instanceof ResponseStatusException failure ? failure.getStatusCode() : HttpStatus.SERVICE_UNAVAILABLE;
+        return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
+            .body(Map.of("error", HttpStatus.valueOf(status.value()).getReasonPhrase()));
+    }
+
+    private String user(HttpServletRequest request) {
+        return signatures.identify(request.getHeader(HttpHeaders.AUTHORIZATION));
+    }
+
+    private static byte[] readBody(HttpServletRequest request) throws IOException {
+        byte[] body = request.getInputStream().readNBytes(MAX_BODY + 1);
+        if (body.length > MAX_BODY) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
+        }
+        return body;
+    }
+
+    private static ResponseEntity<String> response(String value) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_JSON).body(value);
+    }
+}

@@ -1,0 +1,31 @@
+server {
+    listen 80;
+    server_name pay.myzhisui.cn;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+    location / {
+        return 308 https://pay.myzhisui.cn$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name pay.myzhisui.cn;
+    ssl_certificate /etc/letsencrypt/live/pay.myzhisui.cn/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/pay.myzhisui.cn/privkey.pem;
+
+    client_max_body_size 8k;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Content-Security-Policy "default-src 'self'; connect-src 'self' https://myzhisui.cn; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" always;
+
+    location / {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 15s;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
