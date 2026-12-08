@@ -7,11 +7,16 @@ import (
 	"net/http"
 )
 
-type store struct {
-	db           *sql.DB
-	ttlSeconds   int
-	checkSeconds int
+type store struct{ db *sql.DB }
+
+type orderSnapshot struct {
+	paymentOrder
+	channelID string
+	status    string
+	response  json.RawMessage
 }
+
+func (o orderSnapshot) open() bool { return o.status == "CREATED" || o.status == "PENDING" }
 
 func (s store) result(ctx context.Context, query string, args ...any) (json.RawMessage, error) {
 	var result sql.NullString
@@ -19,24 +24,45 @@ func (s store) result(ctx context.Context, query string, args ...any) (json.RawM
 	return json.RawMessage(result.String), err
 }
 
-func (s store) checkout(ctx context.Context, buyer, product string) (json.RawMessage, error) {
-	var order sql.NullString
-	err := s.db.QueryRowContext(ctx, "SELECT pay.reserve_order($1, $2, $3, $4)::text",
-		buyer, product, s.ttlSeconds, s.checkSeconds).Scan(&order)
+func (s store) reserve(ctx context.Context, buyer, product, channelID string, ttl, interval int) (orderSnapshot, error) {
+	var id sql.NullString
+	err := s.db.QueryRowContext(ctx, "SELECT pay.reserve_order($1, $2, $3, $4, $5)::text",
+		buyer, product, ttl, interval, channelID).Scan(&id)
 	if err != nil {
-		return nil, err
+		return orderSnapshot{}, err
 	}
-	if !order.Valid {
-		return nil, apiError(http.StatusNotFound)
+	if !id.Valid {
+		return orderSnapshot{}, apiError(http.StatusNotFound)
 	}
-	form, err := json.Marshal(map[string]string{
-		"method": "POST",
-		"action": "/api/pay/v1/orders/" + order.String + "/simulate",
-	})
-	if err != nil {
-		return nil, err
-	}
-	return s.result(ctx, "SELECT pay.prepare_order($1, $2::jsonb)::text", order.String, string(form))
+	return s.snapshot(ctx, id.String)
+}
+
+func (s store) snapshot(ctx context.Context, id string) (orderSnapshot, error) {
+	order := orderSnapshot{paymentOrder: paymentOrder{id: id}}
+	var response string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT product_name, amount_minor, currency, expires_at, expires_at <= pay.epoch_now(),
+		       payment_channel, status, pay.order_response(o)::text
+		FROM pay.orders o WHERE id = $1`, id).Scan(&order.productName, &order.amountMinor, &order.currency,
+		&order.expiresAt, &order.expired, &order.channelID, &order.status, &response)
+	order.response = json.RawMessage(response)
+	return order, err
+}
+
+func (s store) prepare(ctx context.Context, order string, form json.RawMessage) (json.RawMessage, error) {
+	return s.result(ctx, "SELECT pay.prepare_order($1, $2::jsonb)::text", order, string(form))
+}
+
+func (s store) catalog(ctx context.Context) (json.RawMessage, error) {
+	return s.result(ctx, "SELECT pay.catalog()::text")
+}
+
+func (s store) list(ctx context.Context, buyer string) (json.RawMessage, error) {
+	return s.result(ctx, "SELECT pay.list_orders($1)::text", buyer)
+}
+
+func (s store) entitlements(ctx context.Context, buyer string) (json.RawMessage, error) {
+	return s.result(ctx, "SELECT pay.entitlements($1)::text", buyer)
 }
 
 func (s store) find(ctx context.Context, buyer, order string) (json.RawMessage, error) {
@@ -47,32 +73,10 @@ func (s store) find(ctx context.Context, buyer, order string) (json.RawMessage, 
 	return result, err
 }
 
-func (s store) simulate(ctx context.Context, buyer, order string) error {
-	var status string
-	if err := s.db.QueryRowContext(ctx, "SELECT pay.simulate_payment($1, $2)", order, buyer).Scan(&status); err != nil {
-		return err
-	}
-	switch status {
-	case "MISSING":
-		return apiError(http.StatusNotFound)
-	case "RECORDED":
-		return nil
-	default:
-		return apiError(http.StatusConflict)
-	}
-}
-
-func (s store) mockNotice(ctx context.Context, order string) (paymentNotice, error) {
-	notice := paymentNotice{OrderID: order}
-	err := s.db.QueryRowContext(ctx, "SELECT amount_minor, currency FROM pay.mock_receipts WHERE order_id = $1",
-		order).Scan(&notice.AmountMinor, &notice.Currency)
-	return notice, err
-}
-
-func (s store) confirm(ctx context.Context, notice paymentNotice) error {
+func (s store) confirm(ctx context.Context, channelID string, receipt paymentReceipt) error {
 	var ok bool
-	err := s.db.QueryRowContext(ctx, "SELECT pay.confirm_payment($1, $2, $3)",
-		notice.OrderID, notice.AmountMinor, notice.Currency).Scan(&ok)
+	err := s.db.QueryRowContext(ctx, "SELECT pay.confirm_payment($1, $2, $3, $4, $5)",
+		receipt.orderID, channelID, receipt.amountMinor, receipt.currency, receipt.paidAt).Scan(&ok)
 	if err == nil && !ok {
 		return apiError(http.StatusConflict)
 	}
@@ -99,7 +103,20 @@ func (s store) dueOrders(ctx context.Context) ([]string, error) {
 	return due, rows.Err()
 }
 
-func (s store) reconcile(ctx context.Context, order string) error {
-	_, err := s.db.ExecContext(ctx, "SELECT pay.reconcile($1, $2)", order, s.checkSeconds)
+func (s store) advance(ctx context.Context, order, channelID string, closed bool, interval int) error {
+	_, err := s.db.ExecContext(ctx, "SELECT pay.advance_check($1, $2, $3, $4)", order, channelID, closed, interval)
 	return err
+}
+
+func (s store) claim(ctx context.Context, order string, leaseSeconds int) (bool, error) {
+	var claimed bool
+	err := s.db.QueryRowContext(ctx, "SELECT pay.claim_order_check($1, $2)", order, leaseSeconds).Scan(&claimed)
+	return claimed, err
+}
+
+func (s store) ready(ctx context.Context) (bool, error) {
+	var ready bool
+	err := s.db.QueryRowContext(ctx,
+		"SELECT to_regprocedure('pay.confirm_payment(uuid,text,integer,text,bigint)') IS NOT NULL").Scan(&ready)
+	return ready, err
 }

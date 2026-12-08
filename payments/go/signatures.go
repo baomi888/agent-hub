@@ -18,12 +18,6 @@ var orderID = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 var productID = regexp.MustCompile(`^[a-z0-9-]{1,60}$`)
 var signatureHex = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-type paymentNotice struct {
-	OrderID     string `json:"orderId"`
-	AmountMinor int32  `json:"amountMinor"`
-	Currency    string `json:"currency"`
-}
-
 func verify(key []byte, body []byte, signature string) bool {
 	if !signatureHex.MatchString(signature) {
 		return false
