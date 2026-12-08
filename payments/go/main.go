@@ -72,6 +72,7 @@ func main() {
 	db.SetMaxOpenConns(10)
 	db.SetMaxIdleConns(5)
 	channels := make(map[string]paymentChannel)
+	refundChannels := make(map[string]refundChannel)
 	var mock *mockChannel
 	if os.Getenv("PAY_ENABLE_MOCK") == "true" {
 		secret := os.Getenv("PAY_CALLBACK_SECRET")
@@ -80,15 +81,18 @@ func main() {
 		}
 		mock = &mockChannel{db, []byte(secret)}
 		channels[mockChannelID] = mock
+		refundChannels[mockChannelID] = mock
 	}
 	if channels[settings.defaultChannel] == nil {
 		log.Fatal("PAY_DEFAULT_CHANNEL is not enabled")
 	}
 	orders := orderService{store{db}, channels, settings.defaultChannel, settings.ttlSeconds, settings.checkSeconds}
-	service := server{orders, settings, mock}
+	refunds := refundService{store{db}, refundChannels, settings.checkSeconds}
+	service := server{orders, refunds, settings, mock}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	go orders.checkOrders(ctx)
+	go refunds.sweep(ctx)
 	instance := &http.Server{
 		Addr: address, Handler: service.routes(env("PAY_WEB_ROOT", "../web")),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,

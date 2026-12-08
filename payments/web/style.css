@@ -67,6 +67,18 @@ h2 { margin-bottom: 14px; font-size: 1.1rem; }
 .checkout button { margin-top: 14px; background: var(--accent); color: var(--ink); }
 .checkout button:hover:not(:disabled) { background: #e1efa9; }
 .checkout button:focus-visible { outline-color: #fff; }
+#order-feedback { margin-top: 16px; padding-top: 12px; border-top: 1px solid #ffffff55; }
+#order-feedback summary { cursor: pointer; }
+#feedback-form { display: grid; gap: 6px; margin-top: 12px; }
+#feedback-form label { margin-top: 4px; font-size: .86rem; }
+#feedback-form select, #feedback-form textarea { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+#feedback-form textarea { resize: vertical; }
+#feedback-status { margin-top: 8px; }
+.feedback-history { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.feedback-history h3 { font-size: .95rem; }
+#feedback-list { list-style: none; padding: 0; margin: 8px 0 0; }
+#feedback-list li { border-top: 1px solid #ffffff55; margin-top: 6px; padding-top: 6px; overflow-wrap: anywhere; }
+#feedback-list strong { font-size: .86rem; }
 .history { border-top: 1px solid var(--line); margin-top: 30px; padding-top: 20px; }
 .history p { color: var(--muted); }
 .history ul { padding: 0; margin: 0; list-style: none; }

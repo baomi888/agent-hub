@@ -16,6 +16,7 @@ const api = "/api/pay/v1"
 
 type server struct {
 	orders   orderService
+	refunds  refundService
 	settings settings
 	mock     *mockChannel
 }
@@ -42,6 +43,10 @@ func (s server) routes(webRoot string) http.Handler {
 		return err
 	}))
 	mux.HandleFunc("POST "+api+"/orders", s.requireUser(s.checkout))
+	mux.HandleFunc("POST "+api+"/orders/{id}/refunds", s.requireUser(s.requestRefund))
+	mux.HandleFunc("GET "+api+"/orders/{id}/feedback", s.requireUser(s.listFeedback))
+	mux.HandleFunc("POST "+api+"/orders/{id}/feedback", s.requireUser(s.submitFeedback))
+	mux.HandleFunc("GET "+api+"/refunds/{id}", s.requireUser(s.getRefund))
 	mux.HandleFunc("GET "+api+"/orders", s.requireUser(func(r *http.Request, buyer string) (json.RawMessage, error) {
 		return s.orders.list(r.Context(), buyer)
 	}))
@@ -58,6 +63,7 @@ func (s server) routes(webRoot string) http.Handler {
 	if s.mock != nil {
 		mux.HandleFunc("POST "+api+"/orders/{id}/simulate", s.requireUser(s.simulate))
 		mux.HandleFunc("POST "+api+"/channels/mock/notify", run(s.notify))
+		mux.HandleFunc("POST "+api+"/channels/mock/refund-notify", run(s.refundNotify))
 	}
 	for route, filename := range map[string]string{"/{$}": "index.html", "/app.js": "app.js", "/style.css": "style.css"} {
 		mux.HandleFunc("GET "+route, func(w http.ResponseWriter, r *http.Request) {

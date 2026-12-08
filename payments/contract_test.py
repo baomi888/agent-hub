@@ -38,7 +38,9 @@ def request(method, path, *, uid=None, data=None, signature=None, token=None):
         response = error
     with response:
         content = response.read()
-        return response.status, json.loads(content) if content else None
+        if not content or response.headers.get_content_type() != "application/json":
+            return response.status, None
+        return response.status, json.loads(content)
 
 
 def checkout(uid, product="vip-30d"):
@@ -107,6 +109,72 @@ class PaymentContract(unittest.TestCase):
         self.assertEqual(request("POST", expired["paymentForm"]["action"], uid=self.uid)[0], 409)
         _, replacement = checkout(self.uid, "practice-pack")
         self.assertNotEqual(expired["id"], replacement["id"])
+
+    def test_full_refund_is_owned_idempotent_and_preserves_renewal(self):
+        _, first = checkout(self.uid)
+        first_path = f"/api/pay/v1/orders/{first['id']}"
+        self.assertEqual(request("POST", first_path + "/refunds", uid=self.uid)[0], 409)
+        self.assertEqual(request("POST", first["paymentForm"]["action"], uid=self.uid)[0], 200)
+        _, second = checkout(self.uid)
+        self.assertEqual(request("POST", second["paymentForm"]["action"], uid=self.uid)[0], 200)
+        self.assertEqual(request("POST", first_path + "/refunds", uid="another-user")[0], 404)
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            attempts = list(pool.map(lambda _: request("POST", first_path + "/refunds", uid=self.uid), range(6)))
+        self.assertEqual({status for status, _ in attempts}, {200})
+        self.assertEqual(len({refund["id"] for _, refund in attempts}), 1)
+        refund = attempts[0][1]
+        self.assertEqual(refund["orderId"], first["id"])
+        self.assertEqual(refund["amountMinor"], first["amountMinor"])
+        refund_path = f"/api/pay/v1/refunds/{refund['id']}"
+        self.assertEqual(request("GET", refund_path, uid="another-user")[0], 404)
+        completed = self.await_refund(refund_path)
+
+        callback = "/api/pay/v1/channels/mock/refund-notify"
+        notice = {"refundId": refund["id"], "amountMinor": refund["amountMinor"], "currency": "CNY"}
+        payload = json.dumps(notice).encode()
+        signature = hmac.new(CALLBACK_SECRET.encode(), payload, hashlib.sha256).hexdigest()
+        bad_amount = json.dumps({**notice, "amountMinor": 1}).encode()
+        bad_signature = hmac.new(CALLBACK_SECRET.encode(), bad_amount, hashlib.sha256).hexdigest()
+        self.assertEqual(request("POST", callback, data=payload, signature="0" * 64)[0], 401)
+        self.assertEqual(request("POST", callback, data=bad_amount, signature=bad_signature)[0], 409)
+        self.assertEqual(request("POST", callback, data=payload, signature=signature)[0], 204)
+        _, order = request("GET", first_path, uid=self.uid)
+        self.assertEqual(order["status"], "PAID")
+        self.assertEqual(order["refund"]["status"], "SUCCEEDED")
+        _, rights = request("GET", "/api/pay/v1/entitlements", uid=self.uid)
+        self.assertEqual(rights["vipUntil"], completed["completedAt"] + 30 * 86400)
+        self.assertEqual({p["orderId"] for p in rights["purchases"] if p["refundedAt"]}, {first["id"]})
+
+    def await_refund(self, path):
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            status, refund = request("GET", path, uid=self.uid)
+            self.assertEqual(status, 200)
+            if refund["status"] == "SUCCEEDED":
+                return refund
+            self.assertIn(refund["status"], ("REQUESTED", "PROCESSING"))
+            time.sleep(0.25)
+        self.fail(f"Refund {path} did not reach SUCCEEDED")
+
+    def test_order_feedback_is_private_validated_and_tracks_open_tickets(self):
+        _, order = checkout(self.uid)
+        path = f"/api/pay/v1/orders/{order['id']}/feedback"
+        self.assertEqual(request("GET", path, uid=self.uid), (200, []))
+        feedback = {"category": "PAYMENT_STATUS", "message": "付款后仍显示待支付"}
+        message = json.dumps(feedback, ensure_ascii=False).encode()
+        self.assertEqual(request("GET", path, uid="another-user")[0], 404)
+        self.assertEqual(request("POST", path, uid="another-user", data=message)[0], 404)
+        for body in (b'{"category":"INVALID","message":"x"}', b'{"category":"OTHER","message":" "}'):
+            self.assertEqual(request("POST", path, uid=self.uid, data=body)[0], 400)
+        status, ticket = request("POST", path, uid=self.uid, data=message)
+        self.assertEqual(status, 200)
+        self.assertEqual(ticket["orderId"], order["id"])
+        self.assertEqual(ticket["status"], "OPEN")
+        self.assertEqual(ticket["message"], "付款后仍显示待支付")
+        status, duplicate = request("POST", path, uid=self.uid, data=message)
+        self.assertEqual((status, duplicate["id"]), (200, ticket["id"]))
+        self.assertEqual(request("GET", path, uid=self.uid), (200, [ticket]))
 
     def await_status(self, order_id, expected):
         path = "/api/pay/v1/orders/" + order_id

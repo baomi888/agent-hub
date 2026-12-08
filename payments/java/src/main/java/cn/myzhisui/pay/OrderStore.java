@@ -56,8 +56,11 @@ record OrderStore(JdbcTemplate db) {
     }
 
     boolean ready() {
-        return Boolean.TRUE.equals(db.queryForObject(
-            "SELECT to_regprocedure('pay.confirm_payment(uuid,text,integer,text,bigint)') IS NOT NULL", Boolean.class));
+        return Boolean.TRUE.equals(db.queryForObject("""
+            SELECT to_regprocedure('pay.claim_order_check(uuid,integer)') IS NOT NULL
+            AND to_regprocedure('pay.claim_refund(uuid,integer)') IS NOT NULL
+            AND to_regprocedure('pay.submit_order_feedback(uuid,text,text,text)') IS NOT NULL
+            """, Boolean.class));
     }
 
     String catalog() {

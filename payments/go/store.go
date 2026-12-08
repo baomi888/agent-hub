@@ -116,7 +116,9 @@ func (s store) claim(ctx context.Context, order string, leaseSeconds int) (bool,
 
 func (s store) ready(ctx context.Context) (bool, error) {
 	var ready bool
-	err := s.db.QueryRowContext(ctx,
-		"SELECT to_regprocedure('pay.confirm_payment(uuid,text,integer,text,bigint)') IS NOT NULL").Scan(&ready)
+	err := s.db.QueryRowContext(ctx, `
+		SELECT to_regprocedure('pay.claim_order_check(uuid,integer)') IS NOT NULL
+		AND to_regprocedure('pay.claim_refund(uuid,integer)') IS NOT NULL
+		AND to_regprocedure('pay.submit_order_feedback(uuid,text,text,text)') IS NOT NULL`).Scan(&ready)
 	return ready, err
 }
