@@ -18,7 +18,7 @@ import (
 
 type settings struct {
 	identitySecret []byte
-	callbackSecret []byte
+	defaultChannel string
 	hubOrigin      string
 	ttlSeconds     int
 	checkSeconds   int
@@ -35,11 +35,10 @@ func loadSettings() (settings, error) {
 	ttl, ttlErr := strconv.Atoi(env("PAY_ORDER_TTL_SECONDS", "900"))
 	interval, intervalErr := strconv.Atoi(env("PAY_CHECK_SECONDS", "10"))
 	identity := os.Getenv("PAY_IDENTITY_SECRET")
-	callback := os.Getenv("PAY_CALLBACK_SECRET")
 	origin := env("PAY_HUB_ORIGIN", "https://myzhisui.cn")
-	if os.Getenv("PAY_ENABLE_MOCK") != "true" || len(identity) < 32 || len(callback) < 32 || identity == callback ||
+	if len(identity) < 32 ||
 		ttlErr != nil || intervalErr != nil || ttl < 2 || ttl > 86400 || interval < 1 || interval > 300 {
-		return settings{}, errors.New("enable mock mode and configure two distinct payment secrets and valid durations")
+		return settings{}, errors.New("configure a payment identity secret and valid durations")
 	}
 	uri, err := url.Parse(origin)
 	if err != nil || uri.Hostname() == "" || uri.User != nil || uri.Path != "" || uri.RawQuery != "" ||
@@ -50,7 +49,7 @@ func loadSettings() (settings, error) {
 	if uri.Scheme != "https" && !(local && uri.Scheme == "http") {
 		return settings{}, errors.New("PAY_HUB_ORIGIN must use HTTPS outside loopback")
 	}
-	return settings{[]byte(identity), []byte(callback), origin, ttl, interval}, nil
+	return settings{[]byte(identity), env("PAY_DEFAULT_CHANNEL", mockChannelID), origin, ttl, interval}, nil
 }
 
 func main() {
@@ -72,10 +71,24 @@ func main() {
 	defer db.Close()
 	db.SetMaxOpenConns(10)
 	db.SetMaxIdleConns(5)
-	service := server{store{db, settings.ttlSeconds, settings.checkSeconds}, settings}
+	channels := make(map[string]paymentChannel)
+	var mock *mockChannel
+	if os.Getenv("PAY_ENABLE_MOCK") == "true" {
+		secret := os.Getenv("PAY_CALLBACK_SECRET")
+		if len(secret) < 32 || secret == string(settings.identitySecret) {
+			log.Fatal("configure a distinct mock callback secret")
+		}
+		mock = &mockChannel{db, []byte(secret)}
+		channels[mockChannelID] = mock
+	}
+	if channels[settings.defaultChannel] == nil {
+		log.Fatal("PAY_DEFAULT_CHANNEL is not enabled")
+	}
+	orders := orderService{store{db}, channels, settings.defaultChannel, settings.ttlSeconds, settings.checkSeconds}
+	service := server{orders, settings, mock}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	go service.checkOrders(ctx)
+	go orders.checkOrders(ctx)
 	instance := &http.Server{
 		Addr: address, Handler: service.routes(env("PAY_WEB_ROOT", "../web")),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,

@@ -77,33 +77,11 @@ class PaymentController {
         return response(orders.entitlements(user(request)));
     }
 
-    @PostMapping(API + "/orders/{id}/simulate")
-    ResponseEntity<String> simulate(HttpServletRequest request, @PathVariable UUID id,
-        @RequestParam(defaultValue = "true") String notify) {
-        if (!"true".equals(notify) && !"false".equals(notify)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        }
-        return response(orders.simulate(user(request), id, "true".equals(notify)));
-    }
-
-    @PostMapping(path = API + "/channels/mock/notify", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Void> notify(HttpServletRequest request) throws IOException {
-        orders.notify(signatures.verifyNotice(readBody(request), request.getHeader("X-Pay-Signature")));
-        return ResponseEntity.noContent().build();
-    }
-
-    @ExceptionHandler({ResponseStatusException.class, DataAccessException.class})
-    ResponseEntity<Map<String, String>> apiFailure(Exception error) {
-        var status = error instanceof ResponseStatusException failure ? failure.getStatusCode() : HttpStatus.SERVICE_UNAVAILABLE;
-        return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
-            .body(Map.of("error", HttpStatus.valueOf(status.value()).getReasonPhrase()));
-    }
-
     private String user(HttpServletRequest request) {
         return signatures.identify(request.getHeader(HttpHeaders.AUTHORIZATION));
     }
 
-    private static byte[] readBody(HttpServletRequest request) throws IOException {
+    static byte[] readBody(HttpServletRequest request) throws IOException {
         byte[] body = request.getInputStream().readNBytes(MAX_BODY + 1);
         if (body.length > MAX_BODY) {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
@@ -111,7 +89,17 @@ class PaymentController {
         return body;
     }
 
-    private static ResponseEntity<String> response(String value) {
+    static ResponseEntity<String> response(String value) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_JSON).body(value);
+    }
+}
+
+@RestControllerAdvice
+class PaymentHttpErrors {
+    @ExceptionHandler({ResponseStatusException.class, DataAccessException.class})
+    ResponseEntity<Map<String, String>> apiFailure(Exception error) {
+        var status = error instanceof ResponseStatusException failure ? failure.getStatusCode() : HttpStatus.SERVICE_UNAVAILABLE;
+        return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
+            .body(Map.of("error", HttpStatus.valueOf(status.value()).getReasonPhrase()));
     }
 }
