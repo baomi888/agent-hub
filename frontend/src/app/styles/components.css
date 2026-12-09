@@ -518,6 +518,50 @@ button.kb-chip-unbound:hover {
   width: min(560px, 100%);
   max-height: min(82vh, 760px);
 }
+.up-ask-card {
+  position: relative;
+  overflow: hidden;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--card-bg);
+}
+.up-ask-card.is-vip { padding-top: 28px; }
+.up-vip-ribbon {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  padding: 3px 9px 3px 17px;
+  background: var(--red-solid);
+  color: #fff8ed;
+  clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.up-membership {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px 12px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+.up-membership-title { display: flex; align-items: center; gap: 7px; font-size: var(--fs-sm); }
+.up-membership-title .ub { margin-left: 0; }
+.up-membership-status { color: var(--text-3); font-size: var(--fs-xs); }
+.up-shop-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding-inline: 8px;
+  color: var(--accent-ink);
+  font-size: var(--fs-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
 /* 横向进度条（今日额度） */
 .up-bar {

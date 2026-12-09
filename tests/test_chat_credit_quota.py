@@ -69,3 +69,17 @@ def test_vip_total_is_120_including_used_free_turns(free_trial, monkeypatch):
     assert quota.snapshot("member")["ask"]["limit"] == 120
     with pytest.raises(quota.QuotaExceeded):
         quota.consume_chat("member")
+
+
+@pytest.mark.parametrize("active, limit", [(False, 60), (True, 120)])
+def test_ask_snapshot_reports_authoritative_vip_status(free_trial, monkeypatch, active, limit):
+    monkeypatch.setattr(config, "DAILY_ASK_LIMIT", 60)
+    monkeypatch.setattr(chat_credits, "entitlements", lambda _uid: chat_credits.Entitlements(vip_active=active))
+    ask = quota.snapshot("member")["ask"]
+    assert ask["limit"] == limit
+    assert ask["vip_active"] is active
+
+
+def test_membership_snapshot_reports_unavailable_as_unknown(free_trial, monkeypatch):
+    monkeypatch.setattr(chat_credits, "entitlements", lambda _uid: None)
+    assert quota.snapshot("member")["ask"]["vip_active"] is None

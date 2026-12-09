@@ -551,12 +551,13 @@ def snapshot(uid: str) -> dict:
     unlimited = _is_admin(uid)
     for kind in _LIMITS:
         limit = _limit_of(kind)
-        benefits = None
+        benefits = chat_credits.entitlements(uid) if kind == "ask" else None
         if kind == "ask" and limit and not unlimited:
-            benefits = chat_credits.entitlements(uid)
             limit = _ask_limit(limit, benefits)
         used = usage_today(uid, kind) if limit else 0
         d = {"used": used, "limit": limit}
+        if kind == "ask":
+            d["vip_active"] = benefits.vip_active if benefits is not None else None
         if unlimited:
             d["unlimited"] = True
         elif kind == "ask" and limit:

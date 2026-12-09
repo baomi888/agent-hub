@@ -83,6 +83,7 @@ export interface ShellUi {
   sidebarOpen: boolean;
   openSidebar: () => void;
   closeSidebar: () => void;
+  openUsage: () => void;
   /** 抽屉容器：打开时接管焦点 */
   sidebarRef: RefObject<HTMLElement | null>;
   /** 当前是不是对话页（满屏工作台） */
@@ -95,6 +96,7 @@ const ShellCtx = createContext<ShellUi>({
   sidebarOpen: false,
   openSidebar: () => {},
   closeSidebar: () => {},
+  openUsage: () => {},
   sidebarRef: { current: null },
   isChat: false,
   narrow: false,
@@ -133,6 +135,7 @@ const Rail = memo(function Rail({
   displayName,
   avatar,
   isAdmin,
+  vipActive,
   onOpenUsage,
   onLogout,
   onCloseRail,
@@ -146,6 +149,7 @@ const Rail = memo(function Rail({
   displayName?: string;
   avatar?: string;
   isAdmin?: boolean;
+  vipActive?: boolean;
   onOpenUsage: () => void;
   onLogout: () => void;
   /** 窄屏抽屉里点完会话/新建后收起（宽屏下是空操作） */
@@ -183,6 +187,7 @@ const Rail = memo(function Rail({
       displayName={displayName}
       avatar={avatar}
       isAdmin={isAdmin}
+      vipActive={vipActive}
       onOpenUsage={onOpenUsage}
       onLogout={onLogout}
       overlay={overlay}
@@ -254,6 +259,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
   const closeSidebar = useCallback(() => setSidebarPref(false), []);
   const openSidebar = useCallback(() => setSidebarPref(true), []);
   const openUsage = useCallback(() => setUsageOpen(true), []);
+  const closeUsage = useCallback(() => setUsageOpen(false), []);
   const onLogout = useCallback(() => {
     void auth.logout();
   }, [auth]);
@@ -277,11 +283,12 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
       sidebarOpen,
       openSidebar,
       closeSidebar,
+      openUsage,
       sidebarRef,
       isChat,
       narrow,
     }),
-    [sidebarOpen, openSidebar, closeSidebar, isChat, narrow],
+    [sidebarOpen, openSidebar, closeSidebar, openUsage, isChat, narrow],
   );
 
   // 与 / 同一套门：身份没确认完不给内容，免得空列表闪一下又跳回登录页
@@ -308,6 +315,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
       displayName={auth.me.user.nickname || auth.me.user.username}
       avatar={auth.me.user.avatar}
       isAdmin={auth.me.is_admin}
+      vipActive={auth.me.quota.ask?.vip_active === true}
       onOpenUsage={openUsage}
       onLogout={onLogout}
       onCloseRail={closeSidebar}
@@ -384,7 +392,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
           <BindEmailHint />
         </div>
 
-        {usageOpen && <UsagePanel onClose={() => setUsageOpen(false)} />}
+        {usageOpen && <UsagePanel userId={auth.me.user.id} onClose={closeUsage} />}
       </ShellCtx.Provider>
     </UserCtx.Provider>
   );

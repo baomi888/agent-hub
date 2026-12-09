@@ -177,6 +177,7 @@ interface Props {
   onToggleKbPanel?: () => void;
   /** 窄屏下打开会话列表抽屉 */
   onOpenSidebar?: () => void;
+  onOpenUsage?: () => void;
   /** 外部把建议问题预填进输入框（如联网建库后），不自动发送 */
   prefill?: { text: string; ts: number };
   /** 删除某条消息及其所在的一轮对话（user + 后续 assistant） */
@@ -251,6 +252,7 @@ export default function ChatArea({
   kbPanelOpen,
   onToggleKbPanel,
   onOpenSidebar,
+  onOpenUsage,
   prefill,
   onDeleteTurn,
   onSediment,
@@ -1390,12 +1392,6 @@ export default function ChatArea({
           </button>
         ) : null}
         <div className="flex-1" />
-        {/* ★ 2026-11-18：「今天还能问 N 次」从对话区搬进设置页。
-            用户的原话是「不应出现在对话框内，建议移至系统设置中」，
-            而且它确实带来一处滑动干扰：额度是个会变的数字，胶囊宽度跟着变，
-            顶栏右侧那几个按钮每刷新一次就平移一次。
-            现在它住在 设置 → 今日额度（components/settings/QuotaCard.tsx），
-            要看就去看，不在聊天时飘在眼前。 */}
         {/* 顶栏「能力」快捷弹层与它的触发按钮已在 2026-10-31 批 B 删除：
             它提供的是「切模式 + 预填示例」，而模式条已下架、能力由两枚开关表达。
             留着它等于教用户点一个已经不存在的概念（还带着"算数"这种已删工具）。 */}
@@ -1421,6 +1417,11 @@ export default function ChatArea({
                 </>
               )}
             </svg>
+          </button>
+        )}
+        {onOpenUsage && (
+          <button type="button" className="chat-quota-btn" aria-haspopup="dialog" onClick={onOpenUsage}>
+            额度
           </button>
         )}
       </div>

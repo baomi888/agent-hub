@@ -10,6 +10,7 @@ import SedimentModal from "@/components/chat/SedimentModal";
 import { useChatStore } from "@/components/shell/ChatProvider";
 import { useShell } from "@/components/console/ConsoleLayout";
 import { api } from "@/lib/api";
+import { updateAccountQuota } from "@/lib/authStore";
 import { ChatQuotaExceededError, streamChat } from "@/lib/sse";
 import { uid } from "@/lib/id";
 import { useToast } from "@/lib/hooks/useToast";
@@ -165,6 +166,7 @@ export default function Home() {
       const revision = ++chatQuotaRevision.current;
       void api.me().then((me) => {
         if (revision === chatQuotaRevision.current && me.user.id === authedId) {
+          updateAccountQuota(me.user.id, me.quota);
           recordChatQuota(me.quota.ask?.chat_exhausted === true, me.quota.ask);
         }
       }).catch(() => {});
@@ -1073,6 +1075,7 @@ export default function Home() {
           onToggleKbPanel={() => setKbPanelOpen(!kbPanelOpen)}
           kbPanelOpen={kbPanelOpen}
           onOpenSidebar={shell.narrow ? shell.openSidebar : undefined}
+          onOpenUsage={shell.openUsage}
           prefill={prefill ?? undefined}
           onDeleteTurn={deleteTurn}
           onSediment={(dbId, text, role) => setSediment({ focus: dbId, text, role })}

@@ -6,6 +6,7 @@ const ui = Object.fromEntries([
   "checkout-name", "checkout-amount", "checkout-state", "simulate", "cancel-payment", "request-refund", "orders-empty", "orders",
   "order-feedback", "feedback-form", "feedback-category", "feedback-message", "submit-feedback",
   "refresh-feedback", "feedback-status", "feedback-list",
+  "return-to-hub", "paid-orders-link",
 ].map((id) => [id, document.getElementById(id)]));
 const statuses = { CREATED: "已创建", PENDING: "待支付", PAID: "已支付", CLOSED: "已关闭" };
 const refundStatuses = { REQUESTED: "退款申请已提交", PROCESSING: "退款处理中", SUCCEEDED: "已退款", FAILED: "退款失败" };
@@ -152,6 +153,7 @@ function showOrder(order) {
   ui["checkout-state"].textContent = order.paymentForm
     ? `${statuses[order.status]} · ${dateTime.format(order.expiresAt * 1000)} 截止`
     : orderStatus(order);
+  ui["paid-orders-link"].hidden = order.status !== "PAID";
   ui.simulate.hidden = order.status !== "PENDING" || !order.paymentForm;
   ui["cancel-payment"].hidden = !order.canCancelPayment;
   ui["request-refund"].hidden = !order.canRequestRefund;
@@ -344,6 +346,7 @@ async function initialize() {
     ]);
     hubOrigin = config.hubOrigin;
     ui.login.href = `${hubOrigin}/login`;
+    if (hubOrigin !== location.origin) ui["return-to-hub"].href = `${hubOrigin}/`;
     showProducts(products);
     await refreshAccount();
   } catch (error) {

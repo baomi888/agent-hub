@@ -10,7 +10,10 @@
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="/">知穗<span>商城</span></a>
+    <div class="store-brand-group">
+      <a class="brand" href="/">知穗<span>商城</span></a>
+      <a class="store-return" id="return-to-hub" href="https://myzhisui.cn/">← 返回知穗主站</a>
+    </div>
     <div class="account"><span id="identity">正在检查登录</span><a id="login" hidden target="_blank" rel="noopener noreferrer">登录知穗 ↗</a></div>
   </header>
   <main>
@@ -32,6 +35,7 @@
           <p id="checkout-name"></p>
           <strong id="checkout-amount" class="amount"></strong>
           <p id="checkout-state" aria-live="polite"></p>
+          <a class="paid-orders-link" id="paid-orders-link" href="#history-title" hidden>查看我的订单</a>
           <button id="simulate" type="button" hidden>确认模拟支付</button>
           <button id="cancel-payment" class="cancel-payment" type="button" hidden>取消支付</button>
           <button id="request-refund" type="button" hidden>申请全额模拟退款</button>

@@ -63,6 +63,11 @@ export function getAuthSnapshot(): AuthSnapshot {
   return snap;
 }
 
+export function updateAccountQuota(userId: string, quota: MeOut["quota"]): void {
+  const me = snap.me;
+  if (me?.user.id === userId) set({ me: { ...me, quota } });
+}
+
 export function getServerAuthSnapshot(): AuthSnapshot {
   return UNKNOWN;
 }

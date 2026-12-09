@@ -64,6 +64,11 @@ function presentCheckout(trigger) {
 placeCheckout();
 narrowLayout.addEventListener("change", placeCheckout);
 closeCheckout.addEventListener("click", () => checkoutDialog.close());
+document.getElementById("paid-orders-link").addEventListener("click", () => {
+  if (!checkoutDialog.open) return;
+  checkoutTrigger = null;
+  checkoutDialog.close();
+});
 checkoutDialog.addEventListener("close", () => {
   workspace.before(checkoutMessage);
   const focusTarget = checkoutTrigger?.isConnected && !checkoutTrigger.disabled
