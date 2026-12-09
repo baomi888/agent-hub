@@ -5,7 +5,9 @@ DO $$
 DECLARE
     order_id uuid;
     expired_order uuid;
+    cancel_order uuid;
     payment_time bigint;
+    original_check bigint;
     buyer text := gen_random_uuid()::text;
 BEGIN
     order_id := pay.reserve_order(buyer, 'vip-30d', 60, 5, 'example-channel');
@@ -35,13 +37,30 @@ BEGIN
     IF pay.claim_order_check(expired_order, 15) THEN
         RAISE EXCEPTION 'A failed check must not keep blocking the head of the queue';
     END IF;
-    PERFORM pay.advance_check(expired_order, 'example-channel', false, 5);
+    PERFORM pay.advance_check(expired_order, 'example-channel', false, 5, false);
     IF (SELECT status FROM pay.orders WHERE id = expired_order) <> 'CREATED' THEN
         RAISE EXCEPTION 'The local deadline alone must not close an unconfirmed channel order';
     END IF;
-    PERFORM pay.advance_check(expired_order, 'example-channel', true, 5);
+    PERFORM pay.advance_check(expired_order, 'example-channel', true, 5, false);
     IF (SELECT status FROM pay.orders WHERE id = expired_order) <> 'CLOSED' THEN
         RAISE EXCEPTION 'A channel-confirmed timeout must close the order';
+    END IF;
+
+    cancel_order := pay.reserve_order(buyer, 'practice-pack', 60, 5, 'example-channel');
+    PERFORM pay.request_order_cancellation(cancel_order, buyer);
+    PERFORM pay.prepare_order(cancel_order, '{"method":"POST","action":"/test"}'::jsonb);
+    SELECT next_check_at INTO original_check FROM pay.orders WHERE id = cancel_order;
+    PERFORM pay.advance_check(cancel_order, 'example-channel', false, 5, false);
+    IF (SELECT next_check_at FROM pay.orders WHERE id = cancel_order) IS DISTINCT FROM original_check THEN
+        RAISE EXCEPTION 'A check started before cancellation must preserve the expedited check';
+    END IF;
+    PERFORM pay.advance_check(cancel_order, 'example-channel', false, 5, true);
+    IF (SELECT status FROM pay.orders WHERE id = cancel_order) <> 'CREATED' THEN
+        RAISE EXCEPTION 'Cancellation without channel confirmation must stay open and block new payment forms';
+    END IF;
+    PERFORM pay.advance_check(cancel_order, 'example-channel', true, 5, true);
+    IF (SELECT close_reason FROM pay.orders WHERE id = cancel_order) IS DISTINCT FROM 'USER_CANCELLED' THEN
+        RAISE EXCEPTION 'Channel confirmation must close a cancelled order before expiration';
     END IF;
 END
 $$;

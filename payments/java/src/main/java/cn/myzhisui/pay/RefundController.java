@@ -4,10 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 record RefundController(RefundService refunds, SignedMessages signatures) {
@@ -15,9 +13,7 @@ record RefundController(RefundService refunds, SignedMessages signatures) {
     ResponseEntity<String> requestRefund(HttpServletRequest request, @PathVariable String id) throws IOException {
         String buyer = signatures.identify(request.getHeader(HttpHeaders.AUTHORIZATION));
         UUID order = PaymentController.parseId(id);
-        if (request.getInputStream().read() != -1) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        }
+        PaymentController.requireEmptyBody(request);
         return PaymentController.response(refunds.request(buyer, order));
     }
 

@@ -67,6 +67,8 @@ h2 { margin-bottom: 14px; font-size: 1.1rem; }
 .checkout button { margin-top: 14px; background: var(--accent); color: var(--ink); }
 .checkout button:hover:not(:disabled) { background: #e1efa9; }
 .checkout button:focus-visible { outline-color: #fff; }
+.checkout button.cancel-payment { color: #fff; background: transparent; border: 1px solid #ffffff88; }
+.checkout button.cancel-payment:hover:not(:disabled) { background: #ffffff1a; }
 #order-feedback { margin-top: 16px; padding-top: 12px; border-top: 1px solid #ffffff55; }
 #order-feedback summary { cursor: pointer; }
 #feedback-form { display: grid; gap: 6px; margin-top: 12px; }

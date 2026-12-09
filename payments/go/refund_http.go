@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 )
 
@@ -28,8 +27,7 @@ func (m mockChannel) refundResult(ctx context.Context, id string) (*refundResult
 
 func (s server) requestRefund(r *http.Request, buyer string) (json.RawMessage, error) {
 	id := r.PathValue("id")
-	var body [1]byte
-	if _, err := io.ReadFull(r.Body, body[:]); err != io.EOF || !orderID.MatchString(id) {
+	if !orderID.MatchString(id) || !hasEmptyBody(r) {
 		return nil, apiError(http.StatusBadRequest)
 	}
 	return s.refunds.request(r.Context(), buyer, id)

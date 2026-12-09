@@ -25,6 +25,12 @@
 
 状态转换及补查任务见 [渠道边界迁移](db/002_channel_boundary.sql)。
 
+## 取消支付
+
+买家可以在待处理订单的详情里点击「取消支付」。Java 和 Go 都先在原订单保存取消时间，收银台随即显示「取消处理中」并收起原支付表单。已有取消请求的订单再次下单时仍返回原订单，直到渠道确认关单。
+
+后台按原支付渠道查单。渠道确认已收款后，沿用正常支付确认流程，订单显示「已支付」。渠道确认不可再付款后，订单进入 `CLOSED`，有效期内提交的取消显示「已取消」，到期关闭显示「已关闭」。渠道暂时无法确认时继续补查。重复取消返回同一订单，已支付订单可在原详情走退款流程。 [取消支付架构图](../docs/架构图_2026-12-09_知穗商城取消支付.md) · [取消支付迁移](db/005_cancel_payment.sql)
+
 ## 模拟退款
 
 Java 和 Go 两版均支持已支付模拟订单的全额退款。登录后可在「我的订单」查看自己的订单，进入详情申请退款并查看进度。购买记录保留原交易，已退款的购买附带 `refundedAt`。当前渠道只处理模拟资金。
@@ -59,7 +65,7 @@ Java 的 `PaymentChannel` 和 Go 的 `paymentChannel` 把渠道差异限制在�
 
 ## 本地运行和域名配置
 
-1. 创建独立 PostgreSQL 16+ 数据库和应用账号，按顺序执行 `psql -v ON_ERROR_STOP=1 -f payments/db/001_store.sql -f payments/db/002_channel_boundary.sql -f payments/db/003_refunds.sql -f payments/db/004_order_feedback.sql`。从已有版本升级时，先停止支付进程，只执行尚未应用的迁移，再启动新版。退款迁移保留历史支付状态、购买记录和累计权益。应用数据库账号需要访问 `pay` schema、函数和表。
+1. 创建独立 PostgreSQL 16+ 数据库和应用账号，按 `001_store.sql` 至 `005_cancel_payment.sql` 的顺序逐个用 `psql -v ON_ERROR_STOP=1 -f <迁移文件>` 执行 `payments/db` 下的五个编号迁移。从已有版本升级时，先停止支付进程，只执行尚未应用的迁移，再启动新版。取消支付迁移为旧关单补记到期原因。应用数据库账号需要访问 `pay` schema、函数和表。
 2. 为支付进程设置 `PAY_ENABLE_MOCK=true`，并分别设置至少 32 字节的 `PAY_IDENTITY_SECRET` 与 `PAY_CALLBACK_SECRET`。两者须不同。仅将 `PAY_IDENTITY_SECRET` 同步到 Agent Hub 后端，并设置 `PAY_PUBLIC_ORIGIN=https://pay.myzhisui.cn`。
 3. 配置数据库连接。运行服务后，通过 `GET /healthz` 检查连接与数据库迁移。
 4. 在主站发布商城凭证端点。`pay.myzhisui.cn` 当前指向 NATAPP，使用现有隧道时需要核对隧道连接、HTTPS 配置和本地转发目标。若使用直接面向公网的 Nginx，可按实际入口配置 DNS、TLS 和 [Nginx 示例](pay.myzhisui.cn.nginx.conf.example)。
@@ -103,6 +109,7 @@ go build -o payment-store .
 | `GET /products` | 查看商品 |
 | `POST /orders` | 使用 `{"productId":"vip-30d"}` 下单或续用未支付订单 |
 | `GET /orders`、`GET /orders/{id}` | 查看自己的订单 |
+| `POST /orders/{id}/cancel` | 申请取消自己订单的支付。请求无正文，返回当前订单及 `cancelRequestedAt`、`closeReason`、`canCancelPayment` |
 | `POST /orders/{id}/simulate` | 模拟自己订单的支付，支持 `?notify=false` 复现漏通知 |
 | `GET /entitlements` | 查看模拟 VIP 到期时间和购买记录 |
 | `POST /channels/mock/notify` | 模拟渠道通知，JSON 包含 `orderId`、`amountMinor`、`currency` |
