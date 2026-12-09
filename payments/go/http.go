@@ -66,7 +66,15 @@ func (s server) routes(webRoot string) http.Handler {
 		mux.HandleFunc("POST "+api+"/channels/mock/notify", run(s.notify))
 		mux.HandleFunc("POST "+api+"/channels/mock/refund-notify", run(s.refundNotify))
 	}
-	for route, filename := range map[string]string{"/{$}": "index.html", "/app.js": "app.js", "/style.css": "style.css"} {
+	for route, filename := range map[string]string{
+		"/{$}":          "index.html",
+		"/app.js":       "app.js",
+		"/style.css":    "style.css",
+		"/v2/shop.html": "v2/shop.html",
+		"/v2/shop.css":  "v2/shop.css",
+		"/v2/shop.js":   "v2/shop.js",
+		"/v2/brand.png": "v2/brand.png",
+	} {
 		mux.HandleFunc("GET "+route, func(w http.ResponseWriter, r *http.Request) {
 			http.ServeFile(w, r, filepath.Join(webRoot, filename))
 		})

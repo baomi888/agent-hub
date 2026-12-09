@@ -108,7 +108,7 @@ function showProducts(products) {
       setMessage();
       button.disabled = true;
       try {
-        showOrder(await call(`${api}/orders`, { method: "POST", data: { productId: product.id } }));
+        openOrder(await call(`${api}/orders`, { method: "POST", data: { productId: product.id } }), button);
         await refreshAccount();
       } catch (error) {
         setMessage(error.message);
@@ -121,6 +121,11 @@ function showProducts(products) {
     ui.catalog.append(card);
   }
   if (products.length === 0) ui.catalog.append(node("p", "暂无在售商品。"));
+}
+
+function openOrder(order, trigger) {
+  showOrder(order);
+  ui["checkout-details"].dispatchEvent(new CustomEvent("pay:checkout-open", { detail: trigger }));
 }
 
 function showOrder(order) {
@@ -189,7 +194,7 @@ async function refreshAccount() {
     description.append(node("small", `${formatPrice(order)} · ${dateTime.format(order.createdAt * 1000)}`));
     const open = node("button", "查看");
     open.setAttribute("aria-label", `查看${order.productName}订单 ${order.id.slice(0, 8)}`);
-    open.addEventListener("click", () => { setMessage(); showOrder(order); });
+    open.addEventListener("click", () => { setMessage(); openOrder(order, open); });
     line.append(description, node("span", orderStatus(order), "status"), open);
     return line;
   }));

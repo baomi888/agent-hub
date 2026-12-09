@@ -51,6 +51,22 @@ class PaymentContract(unittest.TestCase):
     def setUp(self):
         self.uid = uuid4().hex
 
+    def test_both_storefront_versions_are_served(self):
+        for path, marker in [
+            ("/", '<title>知穗商城</title>'),
+            ("/v2/shop.html", '<title>知穗商城 · 新版</title>'),
+        ]:
+            with self.subTest(path=path), urlopen(BASE + path, timeout=5) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers.get_content_type(), "text/html")
+                html = response.read().decode("utf-8")
+                self.assertIn(marker, html)
+                self.assertIn('src="/app.js"', html)
+        for path in ("/v2/shop.css", "/v2/shop.js", "/v2/brand.png"):
+            with self.subTest(path=path), urlopen(BASE + path, timeout=5) as response:
+                self.assertEqual(response.status, 200)
+                self.assertTrue(response.read(1))
+
     def test_catalog_and_identity(self):
         self.assertEqual(request("GET", "/healthz")[0], 200)
         self.assertEqual(request("GET", "/api/pay/v1/products")[0], 200)
