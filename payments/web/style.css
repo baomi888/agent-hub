@@ -42,6 +42,9 @@ p { line-height: 1.6; margin: 0; }
   padding: 18px max(5vw, calc((100vw - 1100px) / 2));
 }
 .brand { font-weight: 800; font-size: 1.35rem; text-decoration: none; white-space: nowrap; }
+.store-brand-group { display: grid; gap: 4px; }
+.store-return { font-size: .82rem; color: var(--muted); }
+.paid-orders-link { display: inline-block; margin-top: 8px; font-size: .88rem; color: #fff; }
 .brand span { margin-left: .5em; font-size: .92rem; font-weight: 500; }
 .account { display: flex; align-items: center; gap: 12px; font-size: .85rem; }
 .account span { color: var(--muted); }

@@ -57,6 +57,7 @@ interface Props {
   /** 是否管理员：只有它决定「看板 / 工作流」这两项要不要出现在「更多」里。
    *  后端仍会二次校验，这里只是不给入口（与 nav.ts 的 adminOnly 同一语义）。 */
   isAdmin?: boolean;
+  vipActive?: boolean;
   /** 侧栏收起成 64px 图标轨（桌面端）。窄屏下是抽屉，恒为展开 */
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
@@ -133,6 +134,7 @@ export default function Sidebar({
   onLogout,
   onNavigate,
   isAdmin = false,
+  vipActive = false,
   collapsed = false,
   onToggleCollapsed,
 }: Props) {
@@ -821,9 +823,7 @@ export default function Sidebar({
             >
               <UserAvatar avatar={avatar} name={displayName || username} className="h-6 w-6" />
             </Link>
-            {/* 身份牌紧贴头像右下角 —— 主人要的是「头像旁边能看出我戴了哪块牌」。
-                宽度有限，这里用 compact 版，完整牌面在「我的」。 */}
-            {wornBadge && <UserBadge code={wornBadge} compact />}
+            <UserBadge code={wornBadge || (vipActive && !collapsed ? "vip" : null)} compact />
             <div className="min-w-0 flex-1">
               {/* 账号块可点开看板：额度不该只在超限时才被看见 */}
               {onOpenUsage ? (

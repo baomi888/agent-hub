@@ -15,10 +15,13 @@
 <body>
   <a class="skip-link" href="#main">跳到商城内容</a>
   <aside class="sidebar" aria-label="商城导航">
-    <a class="brand" href="/v2/shop.html">
-      <img src="/v2/brand.png" alt="" width="40" height="40">
-      <span>知穗商城</span>
-    </a>
+    <div class="store-brand-group">
+      <a class="brand" href="/v2/shop.html">
+        <img src="/v2/brand.png" alt="" width="40" height="40">
+        <span>知穗商城</span>
+      </a>
+      <a class="store-return" id="return-to-hub" href="https://myzhisui.cn/">← 返回知穗主站</a>
+    </div>
     <nav class="navigation">
       <a href="#products-view" data-view="products" aria-current="page">
         <span class="nav-icon" aria-hidden="true">▦</span>选购商品
@@ -87,6 +90,7 @@
             <p id="checkout-name" class="checkout-name"></p>
             <strong id="checkout-amount" class="amount"></strong>
             <p id="checkout-state" class="checkout-state" aria-live="polite"></p>
+            <a class="paid-orders-link" id="paid-orders-link" href="#orders-view" hidden>查看我的订单</a>
             <div class="checkout-actions">
               <button id="simulate" type="button" hidden>确认模拟支付</button>
               <button id="cancel-payment" class="secondary" type="button" hidden>取消支付</button>

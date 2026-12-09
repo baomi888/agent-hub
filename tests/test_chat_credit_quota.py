@@ -9,6 +9,7 @@ from core import chat_credits, config, quota, session
 def free_trial(monkeypatch, tmp_path):
     monkeypatch.setattr(session, "_db_path", lambda: str(tmp_path / "quota.sqlite3"))
     monkeypatch.setattr(quota, "_is_admin", lambda _uid: False)
+    monkeypatch.setattr(quota, "_vip_ok", lambda _uid: False)
     monkeypatch.setattr(config, "DAILY_ASK_LIMIT", 1)
     monkeypatch.setattr(quota, "day_key", lambda: "2026-12-09")
     quota._ensure_tables()
@@ -69,3 +70,30 @@ def test_vip_total_is_120_including_used_free_turns(free_trial, monkeypatch):
     assert quota.snapshot("member")["ask"]["limit"] == 120
     with pytest.raises(quota.QuotaExceeded):
         quota.consume_chat("member")
+
+
+@pytest.mark.parametrize("active, limit", [(False, 60), (True, 120)])
+def test_ask_snapshot_reports_authoritative_vip_status(free_trial, monkeypatch, active, limit):
+    monkeypatch.setattr(config, "DAILY_ASK_LIMIT", 60)
+    monkeypatch.setattr(chat_credits, "entitlements", lambda _uid: chat_credits.Entitlements(vip_active=active))
+    ask = quota.snapshot("member")["ask"]
+    assert ask["limit"] == limit
+    assert ask["vip_active"] is active
+
+
+def test_membership_snapshot_reports_unavailable_as_unknown(free_trial, monkeypatch):
+    monkeypatch.setattr(chat_credits, "entitlements", lambda _uid: None)
+    assert quota.snapshot("member")["ask"]["vip_active"] is None
+
+
+def test_event_vip_keeps_unlimited_chat_without_spending_a_reset_card(free_trial, monkeypatch):
+    monkeypatch.setattr(quota, "_vip_ok", lambda _uid: True)
+    monkeypatch.setattr(chat_credits, "entitlements", lambda _uid: chat_credits.Entitlements())
+    monkeypatch.setattr(chat_credits, "spend", lambda _uid: pytest.fail("event VIP should not spend card credits"))
+
+    quota.bump_usage("event-member", "ask", 120)
+    assert quota.consume_chat("event-member")
+    ask = quota.snapshot("event-member")["ask"]
+    assert ask["used"] == 121
+    assert ask["unlimited"] is True
+    assert ask["vip_active"] is False
