@@ -11,6 +11,7 @@ import MascotLogo from "./chat/MascotLogo";
 import CornIcon from "./CornIcon";
 import NavIcon from "./NavIcon";
 import { api } from "@/lib/api";
+import { PAY_STORE_URL } from "@/lib/nav";
 import type { IssuedApproval, ToolApprovalRequest } from "@/lib/types";
 import { HOME_GROUPS, TOOLS_URL } from "./chat/constants";
 import TodayStrip from "./chat/TodayStrip";
@@ -220,6 +221,9 @@ interface Props {
   /** ★ 2026-11-18：额度不再进对话区 —— 顶栏胶囊已拆，见设置页的「今日额度」。
   /** 当前用户 id：新手引导条的「已关闭」状态按人存，换人登录要重新看到 */
   userId?: string | null;
+  chatQuotaExhausted?: boolean;
+  chatQuotaResetAt?: number;
+  chatResetCardAvailable?: boolean;
   /**
    * 单次附件份数上限；undefined = 不限（管理员）。
    * 选文件时就在前端拦，避免用户挑完一堆才吃后端 400。
@@ -261,10 +265,18 @@ export default function ChatArea({
   onSaveCity,
   sessionId = null,
   userId = null,
+  chatQuotaExhausted = false,
+  chatQuotaResetAt,
+  chatResetCardAvailable = false,
   maxAttachments,
   resumeSession = null,
   onResumeSession,
 }: Props) {
+  const quotaResetLabel = chatQuotaResetAt
+    ? new Intl.DateTimeFormat("zh-CN", {
+        timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      }).format(chatQuotaResetAt * 1000)
+    : null;
   const [input, setInput] = useState("");
   const [showParams, setShowParams] = useState(false);
   // 「自己填」展开：想直接敲数字的少数人才会点
@@ -1570,6 +1582,18 @@ export default function ChatArea({
               {/* 尾部留白：高度 = 一屏 − 本条回答高度，只在流式且不足一屏时给。
                   没有它，回答不足一屏就没有滚动余量，只能贴在视口最下方 ——
                   用户看到的就是"回答一直在屏幕最下面长出来"。 */}
+              {chatQuotaExhausted && !sending && (
+                <aside aria-label="对话额度" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-sm">
+                  <span>
+                    对话额度已用完。{quotaResetLabel ? `每日额度将于 ${quotaResetLabel}（北京时间）恢复。` : "每日额度会自动恢复。"}
+                  </span>
+                  {chatResetCardAvailable && (
+                    <a href={PAY_STORE_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-ink underline underline-offset-4">
+                      购买对话重置卡
+                    </a>
+                  )}
+                </aside>
+              )}
               <div className="chat-tail" ref={tailRef} aria-hidden="true" />
             </div>
           )}

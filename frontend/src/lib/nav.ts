@@ -19,6 +19,7 @@
 
 export interface NavItem {
   href: string;
+  newTab?: boolean;
   /** NavIcon 的名字（单色线性），不是 CornIcon 的插画名 */
   icon: string;
   label: string;
@@ -46,6 +47,8 @@ export interface NavItem {
    */
   hint?: string;
 }
+
+export const PAY_STORE_URL = process.env.NEXT_PUBLIC_PAY_STORE_URL || "https://pay.myzhisui.cn/v2/shop.html";
 
 export const NAV: NavItem[] = [
   // 对话是最高频入口，手机 tab 第 1 格。
@@ -166,6 +169,7 @@ export const NAV: NavItem[] = [
     hint: "用户提的意见",
   },
   // 设置：移动端落「更多」。手机上改设置是低频但必要（头像、昵称、主题）。
+  { href: PAY_STORE_URL, icon: "store", label: "商城", hint: "对话重置卡", newTab: true },
   { href: "/settings", icon: "settings", label: "设置", hint: "头像、主题、密码" },
 ];
 

@@ -44,7 +44,7 @@ from __future__ import annotations
 import threading
 import time
 
-from core import config, metrics, timeutil
+from core import chat_credits, config, metrics, timeutil
 from core import session as _session
 from core.session import _get_conn
 
@@ -394,6 +394,10 @@ def _limit_of(kind: str) -> int:
     return int(getattr(config, _LIMITS.get(kind, ""), 0) or 0)
 
 
+def _ask_limit(base: int, benefits: chat_credits.Entitlements | None) -> int:
+    return config.DAILY_VIP_ASK_LIMIT if benefits and benefits.vip_active else base
+
+
 def ensure(uid: str, kind: str) -> None:
     """只检查不记账：已经触顶就抛 QuotaExceeded。管理员直接放行。
 
@@ -405,7 +409,10 @@ def ensure(uid: str, kind: str) -> None:
     limit = _limit_of(kind)
     if not limit:
         return
-    if usage_today(uid, kind) >= limit:
+    used = usage_today(uid, kind)
+    if kind == "ask" and used >= limit:
+        limit = _ask_limit(limit, chat_credits.entitlements(uid))
+    if used >= limit:
         metrics.inc("quota_rejected", {"kind": kind})
         raise QuotaExceeded(kind, limit)
 
@@ -432,11 +439,63 @@ def consume(uid: str, kind: str, n: int = 1) -> int:
     limit = _limit_of(kind)
     if not limit:
         return bump_usage(uid, kind, n)
+    if kind == "ask" and n > 0:
+        used, limit, _ = _consume_daily_ask(uid, limit, n)
+        if used is not None:
+            return used
+        metrics.inc("quota_rejected", {"kind": kind})
+        raise QuotaExceeded(kind, limit)
     used = usage_today(uid, kind)
     if used + n > limit:
         metrics.inc("quota_rejected", {"kind": kind})
         raise QuotaExceeded(kind, limit)
     return bump_usage(uid, kind, n)
+
+
+def _try_ask(uid: str, limit: int, n: int) -> int | None:
+    if n > limit:
+        return None
+    with _conn() as conn:
+        row = conn.execute(
+            "INSERT INTO usage (user_id, day, kind, count) VALUES (?, ?, 'ask', ?) "
+            "ON CONFLICT(user_id, day, kind) DO UPDATE SET count = count + excluded.count "
+            "WHERE count + excluded.count <= ? RETURNING count",
+            (uid, day_key(), n, limit),
+        ).fetchone()
+        return int(row["count"]) if row else None
+
+
+def _consume_daily_ask(
+    uid: str, base: int, n: int
+) -> tuple[int | None, int, chat_credits.Entitlements | None]:
+    used = _try_ask(uid, base, n)
+    if used is not None and used < base:
+        return used, base, None
+    benefits = chat_credits.entitlements(uid)
+    limit = _ask_limit(base, benefits)
+    if used is None and limit > base:
+        used = _try_ask(uid, limit, n)
+    return used, limit, benefits
+
+
+def consume_chat(uid: str) -> bool:
+    """Debit one conversation. Return whether any further conversation is available today."""
+    if _is_admin(uid):
+        return True
+    limit = _limit_of("ask")
+    if not limit:
+        bump_usage(uid, "ask")
+        return True
+    used, limit, benefits = _consume_daily_ask(uid, limit, 1)
+    if used is not None:
+        return used < limit or benefits is None or benefits.credits > 0
+    if benefits is None:
+        raise chat_credits.Unavailable("暂时无法核对对话权益，请稍后再试。")
+    remaining = chat_credits.spend(uid)
+    if remaining is None:
+        metrics.inc("quota_rejected", {"kind": "ask"})
+        raise QuotaExceeded("ask", limit)
+    return remaining > 0
 
 
 def consume_key(key: str, kind: str, limit: int, n: int = 1) -> int:
@@ -492,9 +551,17 @@ def snapshot(uid: str) -> dict:
     unlimited = _is_admin(uid)
     for kind in _LIMITS:
         limit = _limit_of(kind)
+        benefits = None
+        if kind == "ask" and limit and not unlimited:
+            benefits = chat_credits.entitlements(uid)
+            limit = _ask_limit(limit, benefits)
         used = usage_today(uid, kind) if limit else 0
         d = {"used": used, "limit": limit}
         if unlimited:
             d["unlimited"] = True
+        elif kind == "ask" and limit:
+            d["reset_at"] = timeutil.day_bounds(day_key())[1]
+            d["chat_exhausted"] = used >= limit and benefits is not None and benefits.credits == 0
+            d["chat_reset_card_available"] = bool(benefits and benefits.card_available)
         out[kind] = d
     return out

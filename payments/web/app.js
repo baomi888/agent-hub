@@ -100,7 +100,14 @@ function node(tag, text, css) {
 function showProducts(products) {
   for (const product of products) {
     const card = node("article", "", product.vipDays ? "product vip" : "product");
-    card.append(node("h3", product.name), node("p", product.vipDays ? `会员有效期 ${product.vipDays} 天` : "数字商品"));
+    const description = product.chatUses > 0 ? `${product.chatUses} 次对话 · 长期有效`
+      : product.vipDays ? `每日 120 次对话 · ${product.vipDays} 天有效` : "数字商品";
+    card.append(node("h3", product.name), node("p", description));
+    if (product.chatUses > 0 || product.vipDays) {
+      const support = node("a", "我的订单与售后", "product-support");
+      support.href = document.getElementById("orders-view") ? "#orders-view" : "#history-title";
+      card.append(support);
+    }
     const footer = node("div", "", "product-footer");
     const button = node("button", "购买");
     button.setAttribute("aria-label", `购买${product.name}`);
@@ -184,8 +191,10 @@ async function refreshAccount() {
   if (orders.some((order) => cancellationPending(order) || ["REQUESTED", "PROCESSING"].includes(order.refund?.status))) {
     scheduleAccountRefresh();
   }
-  ui.membership.textContent = rights.vipUntil > Date.now() / 1000
+  const membership = rights.vipUntil > Date.now() / 1000
     ? `模拟 VIP 有效期至 ${dateTime.format(rights.vipUntil * 1000)}` : "暂无有效的模拟 VIP";
+  ui.membership.textContent = rights.chatCreditRemaining > 0
+    ? `${membership} · 重置卡剩余 ${rights.chatCreditRemaining} 次` : membership;
   ui["orders-empty"].textContent = "暂无订单。";
   ui["orders-empty"].hidden = orders.length > 0;
   ui.orders.replaceChildren(...orders.map((order) => {

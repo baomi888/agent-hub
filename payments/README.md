@@ -65,7 +65,7 @@ Java 的 `PaymentChannel` 和 Go 的 `paymentChannel` 把渠道差异限制在�
 
 ## 本地运行和域名配置
 
-1. 创建独立 PostgreSQL 16+ 数据库和应用账号，按 `001_store.sql` 至 `005_cancel_payment.sql` 的顺序逐个用 `psql -v ON_ERROR_STOP=1 -f <迁移文件>` 执行 `payments/db` 下的五个编号迁移。从已有版本升级时，先停止支付进程，只执行尚未应用的迁移，再启动新版。取消支付迁移为旧关单补记到期原因。应用数据库账号需要访问 `pay` schema、函数和表。
+1. 创建独立 PostgreSQL 16+ 数据库和应用账号，按 `001_store.sql` 至 `006_chat_reset_card.sql` 的顺序逐个用 `psql -v ON_ERROR_STOP=1 -f <迁移文件>` 执行 `payments/db` 下的六个编号迁移。从已有版本升级时，先停止支付进程，只执行尚未应用的迁移，再启动新版。取消支付迁移为旧关单补记到期原因。应用数据库账号需要访问 `pay` schema、函数和表。
 2. 为支付进程设置 `PAY_ENABLE_MOCK=true`，并分别设置至少 32 字节的 `PAY_IDENTITY_SECRET` 与 `PAY_CALLBACK_SECRET`。两者须不同。仅将 `PAY_IDENTITY_SECRET` 同步到 Agent Hub 后端，并设置 `PAY_PUBLIC_ORIGIN=https://pay.myzhisui.cn`。
 3. 配置数据库连接。运行服务后，通过 `GET /healthz` 检查连接与数据库迁移。
 4. 在主站发布商城凭证端点。`pay.myzhisui.cn` 当前指向 NATAPP，使用现有隧道时需要核对隧道连接、HTTPS 配置和本地转发目标。若使用直接面向公网的 Nginx，可按实际入口配置 DNS、TLS 和 [Nginx 示例](pay.myzhisui.cn.nginx.conf.example)。
@@ -109,6 +109,20 @@ go build -o payment-store .
 Java 和 Go 都提供这两个页面。新版使用独立的 HTML、样式和导航脚本，两版共用 `web/app.js` 和 `/api/pay/v1`，因此同一个账号可在两个页面查看同一批订单和权益。
 
 新版的电脑端收银台在购买商品或打开订单时居中弹出。手机端在页面内显示收银台。
+
+## 对话重置卡
+
+每张重置卡售价 ¥1，支付确认后发放 100 次对话服务，剩余次数不会过期。普通用户每天 60 次，VIP 每天总共 120 次，已用的免费次数计入 VIP 的 120 次。当日额度用完后自动从重置卡扣次。未使用的整张卡可以按原订单申请全额退款，退款处理中暂停使用该卡。
+
+部署时为 Agent Hub 配置指向商城 PostgreSQL 的 `PAY_QUOTA_DSN`，使用专用数据库角色。迁移默认关闭该商品。验证 Agent Hub 可读取和扣除测试次数后，再启用商品。
+
+```sql
+GRANT USAGE ON SCHEMA pay TO agent_hub_quota;
+GRANT EXECUTE ON FUNCTION pay.chat_entitlements(text), pay.consume_chat_credit(text) TO agent_hub_quota;
+UPDATE pay.products SET active = true WHERE id = 'chat-reset-100';
+```
+
+本地演示可使用模拟支付库。上线实付前需配置真实渠道和独立的生产数据库，确保模拟付款的数据不发放生产对话额度。前端可用 `NEXT_PUBLIC_PAY_STORE_URL` 覆盖商城地址。
 
 ## API
 

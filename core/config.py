@@ -258,6 +258,7 @@ CAPTURE_PARSE_PER_MINUTE = int(os.getenv("CAPTURE_PARSE_PER_MINUTE", "8"))
 DAILY_EMBED_LIMIT = int(os.getenv("DAILY_EMBED_LIMIT", "1000"))
 # 每个用户每日问答次数上限；0 = 不限
 DAILY_ASK_LIMIT = int(os.getenv("DAILY_ASK_LIMIT", "60"))
+DAILY_VIP_ASK_LIMIT = 120
 # 每个用户每日「自动调用」次数上限（定时委托投递 + 每日总结生成，kind="auto"）；0 = 不限。
 # DAILY_ASK_LIMIT 挡的是用户主动提问，无人值守的定时任务完全在它之外——
 # 那条链路没人盯着，一旦写错（比如 is_due 判断反了）就是静默烧钱，所以单独卡一道。
