@@ -72,6 +72,14 @@ class PaymentController {
         return response(orders.find(user(request), id));
     }
 
+    @PostMapping(API + "/orders/{id}/cancel")
+    ResponseEntity<String> cancelPayment(HttpServletRequest request, @PathVariable String id) throws IOException {
+        String buyer = user(request);
+        UUID order = parseId(id);
+        requireEmptyBody(request);
+        return response(orders.cancel(buyer, order));
+    }
+
     @GetMapping(API + "/entitlements")
     ResponseEntity<String> entitlements(HttpServletRequest request) {
         return response(orders.entitlements(user(request)));
@@ -87,6 +95,12 @@ class PaymentController {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
         }
         return body;
+    }
+
+    static void requireEmptyBody(HttpServletRequest request) throws IOException {
+        if (request.getInputStream().read() != -1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
     }
 
     static ResponseEntity<String> response(String value) {

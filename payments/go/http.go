@@ -43,6 +43,7 @@ func (s server) routes(webRoot string) http.Handler {
 		return err
 	}))
 	mux.HandleFunc("POST "+api+"/orders", s.requireUser(s.checkout))
+	mux.HandleFunc("POST "+api+"/orders/{id}/cancel", s.requireUser(s.cancelPayment))
 	mux.HandleFunc("POST "+api+"/orders/{id}/refunds", s.requireUser(s.requestRefund))
 	mux.HandleFunc("GET "+api+"/orders/{id}/feedback", s.requireUser(s.listFeedback))
 	mux.HandleFunc("POST "+api+"/orders/{id}/feedback", s.requireUser(s.submitFeedback))
@@ -102,6 +103,14 @@ func (s server) checkout(r *http.Request, buyer string) (json.RawMessage, error)
 	return s.orders.checkout(r.Context(), buyer, input.ProductID)
 }
 
+func (s server) cancelPayment(r *http.Request, buyer string) (json.RawMessage, error) {
+	id := r.PathValue("id")
+	if !orderID.MatchString(id) || !hasEmptyBody(r) {
+		return nil, apiError(http.StatusBadRequest)
+	}
+	return s.orders.cancel(r.Context(), buyer, id)
+}
+
 func (s server) health(w http.ResponseWriter, r *http.Request) error {
 	ok, err := s.orders.ready(r.Context())
 	if err != nil {
@@ -145,4 +154,10 @@ func readBody(r *http.Request) ([]byte, error) {
 		return nil, apiError(http.StatusRequestEntityTooLarge)
 	}
 	return body, nil
+}
+
+func hasEmptyBody(r *http.Request) bool {
+	var body [1]byte
+	_, err := io.ReadFull(r.Body, body[:])
+	return err == io.EOF
 }

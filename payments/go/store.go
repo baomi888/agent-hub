@@ -42,9 +42,9 @@ func (s store) snapshot(ctx context.Context, id string) (orderSnapshot, error) {
 	var response string
 	err := s.db.QueryRowContext(ctx, `
 		SELECT product_name, amount_minor, currency, expires_at, expires_at <= pay.epoch_now(),
-		       payment_channel, status, pay.order_response(o)::text
+		       cancel_requested_at IS NOT NULL, payment_channel, status, pay.order_response(o)::text
 		FROM pay.orders o WHERE id = $1`, id).Scan(&order.productName, &order.amountMinor, &order.currency,
-		&order.expiresAt, &order.expired, &order.channelID, &order.status, &response)
+		&order.expiresAt, &order.expired, &order.cancelRequested, &order.channelID, &order.status, &response)
 	order.response = json.RawMessage(response)
 	return order, err
 }
@@ -67,6 +67,14 @@ func (s store) entitlements(ctx context.Context, buyer string) (json.RawMessage,
 
 func (s store) find(ctx context.Context, buyer, order string) (json.RawMessage, error) {
 	result, err := s.result(ctx, "SELECT pay.find_order($1, $2)::text", order, buyer)
+	if err == nil && len(result) == 0 {
+		return nil, apiError(http.StatusNotFound)
+	}
+	return result, err
+}
+
+func (s store) cancel(ctx context.Context, buyer, order string) (json.RawMessage, error) {
+	result, err := s.result(ctx, "SELECT pay.request_order_cancellation($1, $2)::text", order, buyer)
 	if err == nil && len(result) == 0 {
 		return nil, apiError(http.StatusNotFound)
 	}
@@ -103,8 +111,9 @@ func (s store) dueOrders(ctx context.Context) ([]string, error) {
 	return due, rows.Err()
 }
 
-func (s store) advance(ctx context.Context, order, channelID string, closed bool, interval int) error {
-	_, err := s.db.ExecContext(ctx, "SELECT pay.advance_check($1, $2, $3, $4)", order, channelID, closed, interval)
+func (s store) advance(ctx context.Context, order orderSnapshot, closed bool, interval int) error {
+	_, err := s.db.ExecContext(ctx, "SELECT pay.advance_check($1, $2, $3, $4, $5)",
+		order.id, order.channelID, closed, interval, order.cancelRequested)
 	return err
 }
 
@@ -119,6 +128,7 @@ func (s store) ready(ctx context.Context) (bool, error) {
 	err := s.db.QueryRowContext(ctx, `
 		SELECT to_regprocedure('pay.claim_order_check(uuid,integer)') IS NOT NULL
 		AND to_regprocedure('pay.claim_refund(uuid,integer)') IS NOT NULL
-		AND to_regprocedure('pay.submit_order_feedback(uuid,text,text,text)') IS NOT NULL`).Scan(&ready)
+		AND to_regprocedure('pay.submit_order_feedback(uuid,text,text,text)') IS NOT NULL
+		AND to_regprocedure('pay.request_order_cancellation(uuid,text)') IS NOT NULL`).Scan(&ready)
 	return ready, err
 }

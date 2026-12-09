@@ -35,17 +35,17 @@ class OrderService {
 
     String checkout(String buyer, String product) {
         var order = reserve(buyer, product);
-        if (order.open() && order.payment().expired()) {
+        if (order.open() && order.payment().expired() && !order.payment().cancelRequested()) {
             reconcile(order);
             order = store.snapshot(order.payment().id());
         }
         if ("CLOSED".equals(order.status())) {
             order = reserve(buyer, product);
         }
-        if (order.open() && order.payment().expired()) {
+        if (order.open() && order.payment().expired() && !order.payment().cancelRequested()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
-        if ("CREATED".equals(order.status())) {
+        if ("CREATED".equals(order.status()) && !order.payment().cancelRequested()) {
             return store.prepare(order.payment().id(), channel(order.channel()).prepare(order.payment()));
         }
         return order.response();
@@ -65,6 +65,14 @@ class OrderService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         return found;
+    }
+
+    String cancel(String buyer, UUID order) {
+        String result = store.cancel(buyer, order);
+        if (result == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return result;
     }
 
     String list(String buyer) {
@@ -105,7 +113,7 @@ class OrderService {
             }
             confirm(order.channel(), result.receipt());
         } else {
-            store.advance(order.payment().id(), order.channel(), result.closed(), settings.checkSeconds());
+            store.advance(order, result.closed(), settings.checkSeconds());
         }
     }
 

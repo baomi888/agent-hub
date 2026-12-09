@@ -9,12 +9,13 @@ import (
 )
 
 type paymentOrder struct {
-	id          string
-	productName string
-	amountMinor int32
-	currency    string
-	expiresAt   int64
-	expired     bool
+	id              string
+	productName     string
+	amountMinor     int32
+	currency        string
+	expiresAt       int64
+	expired         bool
+	cancelRequested bool
 }
 
 type paymentReceipt struct {
@@ -32,7 +33,7 @@ type channelStatus struct {
 type paymentChannel interface {
 	// Use the merchant order ID to make retried preparation safe.
 	prepare(context.Context, paymentOrder) (json.RawMessage, error)
-	// Once expired, confirm closure with the channel or return a previously accepted payment.
+	// On timeout or requested cancellation, confirm closure or return a previously accepted payment.
 	check(context.Context, paymentOrder) (channelStatus, error)
 }
 
@@ -49,7 +50,7 @@ func (s orderService) checkout(ctx context.Context, buyer, product string) (json
 	if err != nil {
 		return nil, err
 	}
-	if order.open() && order.expired {
+	if order.open() && order.expired && !order.cancelRequested {
 		if err := s.reconcile(ctx, order); err != nil {
 			return nil, err
 		}
@@ -64,10 +65,10 @@ func (s orderService) checkout(ctx context.Context, buyer, product string) (json
 			return nil, err
 		}
 	}
-	if order.open() && order.expired {
+	if order.open() && order.expired && !order.cancelRequested {
 		return nil, apiError(http.StatusConflict)
 	}
-	if order.status != "CREATED" {
+	if order.status != "CREATED" || order.cancelRequested {
 		return order.response, nil
 	}
 	channel := s.channels[order.channelID]
@@ -99,7 +100,7 @@ func (s orderService) reconcile(ctx context.Context, order orderSnapshot) error 
 		}
 		return s.confirm(ctx, order.channelID, *status.receipt)
 	}
-	return s.advance(ctx, order.id, order.channelID, status.closed, s.checkSeconds)
+	return s.advance(ctx, order, status.closed, s.checkSeconds)
 }
 
 func (s orderService) checkOrders(ctx context.Context) {

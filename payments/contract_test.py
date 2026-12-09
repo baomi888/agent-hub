@@ -106,9 +106,50 @@ class PaymentContract(unittest.TestCase):
         self.await_status(order["id"], "PAID")
         _, expired = checkout(self.uid, "practice-pack")
         self.await_status(expired["id"], "CLOSED")
+        _, closed = request("GET", f"/api/pay/v1/orders/{expired['id']}", uid=self.uid)
+        self.assertEqual(closed["closeReason"], "EXPIRED")
         self.assertEqual(request("POST", expired["paymentForm"]["action"], uid=self.uid)[0], 409)
         _, replacement = checkout(self.uid, "practice-pack")
         self.assertNotEqual(expired["id"], replacement["id"])
+
+    def test_cancel_is_owner_scoped_and_disables_the_old_payment_form(self):
+        _, order = checkout(self.uid)
+        path = f"/api/pay/v1/orders/{order['id']}"
+        cancel = path + "/cancel"
+        self.assertEqual(request("POST", cancel)[0], 401)
+        self.assertEqual(request("POST", cancel, uid="another-user")[0], 404)
+        self.assertEqual(request("POST", cancel, uid=self.uid, data=b"{}")[0], 400)
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            responses = list(pool.map(lambda _: request("POST", cancel, uid=self.uid), range(6)))
+        self.assertEqual({status for status, _ in responses}, {200})
+        self.assertEqual({result["id"] for _, result in responses}, {order["id"]})
+        self.assertEqual(len({result["cancelRequestedAt"] for _, result in responses}), 1)
+        self.assertTrue(all(result["cancelRequestedAt"] and result["paymentForm"] is None for _, result in responses))
+        self.assertEqual(request("POST", order["paymentForm"]["action"], uid=self.uid)[0], 409)
+
+        self.await_status(order["id"], "CLOSED")
+        _, cancelled = request("GET", path, uid=self.uid)
+        self.assertEqual(cancelled["closeReason"], "USER_CANCELLED")
+        self.assertEqual(request("POST", cancel, uid=self.uid), (200, cancelled))
+        _, rights = request("GET", "/api/pay/v1/entitlements", uid=self.uid)
+        self.assertEqual(rights["purchases"], [])
+        _, replacement = checkout(self.uid)
+        self.assertNotEqual(replacement["id"], order["id"])
+
+    def test_cancel_preserves_a_payment_recorded_before_notification(self):
+        _, order = checkout(self.uid)
+        action = order["paymentForm"]["action"]
+        self.assertEqual(request("POST", action + "?notify=false", uid=self.uid)[0], 200)
+        path = f"/api/pay/v1/orders/{order['id']}"
+        self.assertEqual(request("POST", path + "/cancel", uid=self.uid)[0], 200)
+        self.await_status(order["id"], "PAID")
+        _, paid = request("GET", path, uid=self.uid)
+        self.assertIsNone(paid["closeReason"])
+        self.assertIsNone(paid["refund"])
+        self.assertEqual(request("POST", path + "/cancel", uid=self.uid), (200, paid))
+        _, rights = request("GET", "/api/pay/v1/entitlements", uid=self.uid)
+        self.assertEqual([purchase["orderId"] for purchase in rights["purchases"]], [order["id"]])
 
     def test_full_refund_is_owned_idempotent_and_preserves_renewal(self):
         _, first = checkout(self.uid)
