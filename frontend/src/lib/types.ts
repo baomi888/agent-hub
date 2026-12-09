@@ -517,6 +517,9 @@ export interface IssuedApproval {
 // ---------- 登录 ----------
 export interface QuotaInfo {
   used: number;
+  chat_exhausted?: boolean;
+  chat_reset_card_available?: boolean;
+  reset_at?: number;
   /** 0 表示不限 */
   limit: number;
   /** 管理员标记：为 true 时该维度无配额约束 */

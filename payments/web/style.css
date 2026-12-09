@@ -59,6 +59,7 @@ h2 { margin-bottom: 14px; font-size: 1.1rem; }
 .product.vip { background: var(--mint); border-color: #aabe9e; }
 .product h3 { font-size: 1.05rem; }
 .product p { margin: 5px 0 12px; color: var(--muted); font-size: .86rem; }
+.product-support { font-size: .8rem; color: var(--muted); }
 .product-footer { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
 .amount { display: block; white-space: nowrap; font-size: 1.45rem; font-variant-numeric: tabular-nums; }
 .checkout { padding: 17px 20px 22px; border-radius: 9px; background: var(--green); color: #fff; align-self: start; min-height: 190px; }

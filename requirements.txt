@@ -20,6 +20,9 @@ langgraph==1.2.11
 langgraph-checkpoint>=2.0
 langgraph-prebuilt>=0.2
 
+# 支付数据库中的会话重置卡次数（仅配置 PAY_QUOTA_DSN 时连接）。
+psycopg[binary]>=3.2,<4
+
 # ---------- 向量库 ----------
 chromadb==0.5.23
 

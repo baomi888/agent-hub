@@ -8,6 +8,8 @@ export interface StreamEvent {
   data: Record<string, unknown>;
 }
 
+export class ChatQuotaExceededError extends Error {}
+
 function parseFrame(frame: string): StreamEvent | null {
   let event = "message";
   let dataStr = "";
@@ -99,17 +101,25 @@ export async function* streamChat(
 
   if (!res.ok || !res.body) {
     let detail = `HTTP ${res.status}`;
+    let askQuotaExceeded = false;
+    let retryAfter = Number(res.headers.get("Retry-After"));
     if (res.status === 401) {
       window.dispatchEvent(new Event("baomi:unauthorized"));
       throw new Error("未登录或登录已过期，请重新登录");
     }
     try {
       const j = await res.json();
+      askQuotaExceeded = res.status === 429 && j.kind === "ask" && typeof j.limit === "number";
+      if (typeof j.retry_after === "number") retryAfter = j.retry_after;
       // 同 api.ts：detail 可能是字符串，也可能是 FastAPI 422 的数组。
       // 直接 `new Error(j.detail)` 会把它变成 "[object Object]"。
       detail = detailToMessage(j.detail, detail);
     } catch {
       /* ignore */
+    }
+    if (askQuotaExceeded) throw new ChatQuotaExceededError(detail);
+    if (res.status === 429 && retryAfter > 0) {
+      detail += `（约 ${Math.ceil(retryAfter)} 秒后可重试）`;
     }
     throw new Error(detail);
   }
