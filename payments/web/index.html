@@ -35,6 +35,10 @@
           <p id="checkout-name"></p>
           <strong id="checkout-amount" class="amount"></strong>
           <p id="checkout-state" aria-live="polite"></p>
+          <div class="checkout-countdown" id="checkout-countdown" hidden>
+            <span>付款剩余</span>
+            <strong id="payment-countdown" role="timer" aria-label="付款剩余时间"></strong>
+          </div>
           <a class="paid-orders-link" id="paid-orders-link" href="#history-title" hidden>查看我的订单</a>
           <button id="simulate" type="button" hidden>确认模拟支付</button>
           <button id="cancel-payment" class="cancel-payment" type="button" hidden>取消支付</button>

@@ -235,6 +235,20 @@ button:disabled { opacity: .6; cursor: wait; }
 .checkout-name { margin-top: 13px; font-weight: 700; overflow-wrap: anywhere; }
 .checkout .amount { display: block; margin-top: 3px; font-size: 1.9rem; }
 .checkout-state { margin-top: 4px; color: var(--gold-ink); font-size: .87rem; overflow-wrap: anywhere; }
+.checkout-countdown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 6px 9px;
+  border: 1px solid var(--gold-line);
+  border-radius: 6px;
+  color: var(--gold-ink);
+  font-size: .85rem;
+}
+.checkout-countdown strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.checkout-countdown.is-urgent { color: #a03e28; }
 .checkout-actions { display: grid; gap: 7px; }
 .checkout-actions:not(:has(> button:not([hidden]))) { display: none; }
 .checkout-actions:has(> button:not([hidden])) { margin-top: 13px; }
@@ -284,6 +298,7 @@ button:disabled { opacity: .6; cursor: wait; }
     --shadow: 0 2px 3px rgb(0 0 0 / 15%), 0 12px 28px rgb(0 0 0 / 16%);
   }
   #checkout-dialog::backdrop { background: rgb(10 7 3 / 68%); }
+  .checkout-countdown.is-urgent { color: #ffad94; }
 }
 
 @media (max-width: 1120px) {
