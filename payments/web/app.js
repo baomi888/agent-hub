@@ -6,7 +6,7 @@ const ui = Object.fromEntries([
   "checkout-name", "checkout-amount", "checkout-state", "simulate", "cancel-payment", "request-refund", "orders-empty", "orders",
   "order-feedback", "feedback-form", "feedback-category", "feedback-message", "submit-feedback",
   "refresh-feedback", "feedback-status", "feedback-list",
-  "return-to-hub", "paid-orders-link",
+  "return-to-hub", "paid-orders-link", "checkout-countdown", "payment-countdown",
 ].map((id) => [id, document.getElementById(id)]));
 const statuses = { CREATED: "已创建", PENDING: "待支付", PAID: "已支付", CLOSED: "已关闭" };
 const refundStatuses = { REQUESTED: "退款申请已提交", PROCESSING: "退款处理中", SUCCEEDED: "已退款", FAILED: "退款失败" };
@@ -16,6 +16,9 @@ let credential;
 let sessionRequest;
 let selected;
 let pollTimer;
+let countdownTimer;
+let orderPollFailed = false;
+let serverClock;
 let accountTimer;
 let paying = false;
 let cancelling = false;
@@ -64,6 +67,7 @@ async function getToken() {
         selected = null;
         cancellationStates.clear();
         clearTimeout(pollTimer);
+        clearTimeout(countdownTimer);
         clearTimeout(accountTimer);
         ui["checkout-details"].hidden = true;
         ui["checkout-empty"].hidden = false;
@@ -84,6 +88,12 @@ async function call(path, { method = "GET", data, authenticated = true } = {}) {
   if (authenticated) headers.Authorization = `Bearer ${await getToken()}`;
   if (data) headers["Content-Type"] = "application/json";
   const response = await fetch(path, { method, headers, body: data ? JSON.stringify(data) : undefined });
+  const serverDate = Date.parse(response.headers.get("Date"));
+  if (Number.isFinite(serverDate)) {
+    const sample = performance.now();
+    const estimate = serverClock ? serverClock.time + sample - serverClock.sample : serverDate;
+    serverClock = { time: Math.max(serverDate, estimate), sample };
+  }
   if (response.status === 409) throw new Error(path.endsWith("/refunds")
     ? "该订单当前不可退款，请刷新后查看订单状态。" : "订单已失效，请重新下单。");
   if (response.status === 404) throw new Error("商品或订单不可用，请刷新后重试。");
@@ -136,9 +146,45 @@ function openOrder(order, trigger) {
   ui["checkout-details"].dispatchEvent(new CustomEvent("pay:checkout-open", { detail: trigger }));
 }
 
+function paymentTimeLeft(order) {
+  const now = serverClock ? serverClock.time + performance.now() - serverClock.sample : Date.now();
+  return Math.max(0, order.expiresAt * 1000 - now);
+}
+
+function formatCountdown(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const parts = hours > 0 ? [hours, minutes % 60, seconds % 60] : [minutes, seconds % 60];
+  return parts.map((part) => String(part).padStart(2, "0")).join(":");
+}
+
+function renderCheckoutPayment(order) {
+  clearTimeout(countdownTimer);
+  const hasForm = order.status === "PENDING" && Boolean(order.paymentForm);
+  const remaining = hasForm ? paymentTimeLeft(order) : 0;
+  const timedOut = hasForm && remaining === 0;
+  const seconds = Math.ceil(remaining / 1000);
+  ui["checkout-countdown"].hidden = !hasForm;
+  ui["checkout-countdown"].classList.toggle("is-urgent", hasForm && seconds <= 60);
+  if (hasForm) ui["payment-countdown"].textContent = formatCountdown(seconds);
+  ui.simulate.hidden = !hasForm || timedOut;
+  ui["cancel-payment"].hidden = !order.canCancelPayment || timedOut;
+
+  let status = orderStatus(order);
+  if (timedOut) status = "付款时间已到，正在确认结果";
+  else if (hasForm) status += ` · ${dateTime.format(order.expiresAt * 1000)} 截止`;
+  if (orderPollFailed) status += " · 正在重试更新";
+  if (ui["checkout-state"].textContent !== status) ui["checkout-state"].textContent = status;
+
+  if (remaining > 0) {
+    countdownTimer = window.setTimeout(() => renderCheckoutPayment(order), remaining % 1000 || 1000);
+  }
+}
+
 function showOrder(order) {
   order = currentCancellationState(order);
   clearTimeout(pollTimer);
+  orderPollFailed = false;
   if (selected?.id !== order.id) {
     ui["order-feedback"].open = false;
     ui["feedback-form"].reset();
@@ -150,12 +196,8 @@ function showOrder(order) {
   ui["checkout-details"].hidden = false;
   ui["checkout-name"].textContent = order.productName;
   ui["checkout-amount"].textContent = formatPrice(order);
-  ui["checkout-state"].textContent = order.paymentForm
-    ? `${statuses[order.status]} · ${dateTime.format(order.expiresAt * 1000)} 截止`
-    : orderStatus(order);
+  renderCheckoutPayment(order);
   ui["paid-orders-link"].hidden = order.status !== "PAID";
-  ui.simulate.hidden = order.status !== "PENDING" || !order.paymentForm;
-  ui["cancel-payment"].hidden = !order.canCancelPayment;
   ui["request-refund"].hidden = !order.canRequestRefund;
   if (["PENDING", "CREATED"].includes(order.status) || ["REQUESTED", "PROCESSING"].includes(order.refund?.status)) {
     pollOrder(order);
@@ -172,7 +214,8 @@ function pollOrder(order) {
         || next.refund?.status !== order.refund?.status) await refreshAccount();
     } catch (error) {
       if (selected === order) {
-        ui["checkout-state"].textContent = `${orderStatus(order)} · 正在重试更新`;
+        orderPollFailed = true;
+        renderCheckoutPayment(order);
         pollOrder(order);
       }
     }
@@ -273,6 +316,10 @@ ui["feedback-form"].addEventListener("submit", async (event) => {
 
 ui.simulate.addEventListener("click", async () => {
   if (!selected?.paymentForm || paying || cancelling) return;
+  if (paymentTimeLeft(selected) === 0) {
+    renderCheckoutPayment(selected);
+    return;
+  }
   const { id, paymentForm } = selected;
   const action = `${api}/orders/${id}/simulate`;
   if (paymentForm.method !== "POST" || paymentForm.action !== action) {
@@ -358,6 +405,7 @@ async function initialize() {
 }
 
 window.addEventListener("focus", () => {
+  if (selected) renderCheckoutPayment(selected);
   if (hubOrigin && !credential) refreshAccount().then(() => setMessage()).catch(() => {});
 });
 initialize();

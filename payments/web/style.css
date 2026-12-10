@@ -67,6 +67,19 @@ h2 { margin-bottom: 14px; font-size: 1.1rem; }
 .amount { display: block; white-space: nowrap; font-size: 1.45rem; font-variant-numeric: tabular-nums; }
 .checkout { padding: 17px 20px 22px; border-radius: 9px; background: var(--green); color: #fff; align-self: start; min-height: 190px; }
 .checkout p { color: #e5eee1; font-size: .92rem; }
+.checkout-countdown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 7px 9px;
+  border: 1px solid #ffffff55;
+  border-radius: 5px;
+  font-size: .86rem;
+}
+.checkout-countdown strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.checkout-countdown.is-urgent { color: #ffd2b7; }
 .checkout .amount { font-size: 2rem; padding: 6px 0; }
 .checkout button { margin-top: 14px; background: var(--accent); color: var(--ink); }
 .checkout button:hover:not(:disabled) { background: #e1efa9; }
