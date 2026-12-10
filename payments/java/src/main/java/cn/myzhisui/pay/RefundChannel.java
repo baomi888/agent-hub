@@ -3,7 +3,7 @@ package cn.myzhisui.pay;
 import java.util.UUID;
 
 interface RefundChannel {
-    record Request(UUID id, UUID orderId, String channel, int amountMinor, String currency) {}
+    record Request(UUID id, UUID orderId, String channel, int amountMinor, String currency, String transactionId) {}
     record Result(UUID id, int amountMinor, String currency, String status) {}
 
     String id();

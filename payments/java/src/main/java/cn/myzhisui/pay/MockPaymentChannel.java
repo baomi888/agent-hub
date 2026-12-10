@@ -7,16 +7,21 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
 @Component
 @ConditionalOnProperty(name = "PAY_ENABLE_MOCK", havingValue = "true")
 class MockPaymentChannel implements PaymentChannel {
+    private static final Logger LOG = LoggerFactory.getLogger(MockPaymentChannel.class);
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final SignedMessages signatures;
@@ -48,10 +53,17 @@ class MockPaymentChannel implements PaymentChannel {
     public Status check(Order order) {
         return db.queryForObject("SELECT * FROM pay.inspect_mock_order(?)", (row, index) -> {
             Long paidAt = row.getObject("paid_at", Long.class);
-            Receipt receipt = paidAt == null ? null : new Receipt(order.id(), row.getInt("amount_minor"),
+            Receipt receipt = paidAt == null ? null : new Receipt(order.id(), order.id().toString(), row.getInt("amount_minor"),
                 row.getString("currency"), paidAt);
             return new Status(row.getBoolean("closed"), receipt);
         }, order.id());
+    }
+
+    @Scheduled(fixedDelayString = "${PAY_CHECK_SECONDS:10}", timeUnit = TimeUnit.SECONDS)
+    void reconcileClosedPayments() {
+        for (UUID order : db.queryForList("SELECT * FROM pay.reconcile_mock_closed_payments()", UUID.class)) {
+            LOG.warn("Closed order payment discovered by ledger reconciliation, orderId={}", order);
+        }
     }
 
     void simulate(UUID order, String buyer) {
@@ -87,7 +99,7 @@ class MockPaymentChannel implements PaymentChannel {
             if (!rows.next()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT);
             }
-            return new Receipt(order, rows.getInt(1), rows.getString(2), rows.getLong(3));
+            return new Receipt(order, order.toString(), rows.getInt(1), rows.getString(2), rows.getLong(3));
         }, order);
     }
 

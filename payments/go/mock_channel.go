@@ -6,7 +6,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
+	"time"
 )
 
 const mockChannelID = "mock"
@@ -36,9 +38,43 @@ func (m mockChannel) check(ctx context.Context, order paymentOrder) (channelStat
 	err := m.db.QueryRowContext(ctx, "SELECT * FROM pay.inspect_mock_order($1)", order.id).
 		Scan(&result.closed, &amount, &currency, &paidAt)
 	if paidAt.Valid {
-		result.receipt = &paymentReceipt{order.id, int32(amount.Int64), currency.String, paidAt.Int64}
+		result.receipt = &paymentReceipt{order.id, order.id, int32(amount.Int64), currency.String, paidAt.Int64}
 	}
 	return result, err
+}
+
+func (m mockChannel) reconcileClosedPayments(ctx context.Context, interval int) {
+	timer := time.NewTicker(time.Duration(interval) * time.Second)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+			query, cancel := context.WithTimeout(ctx, 5*time.Second)
+			err := m.checkClosedPayments(query)
+			cancel()
+			if err != nil {
+				log.Printf("Closed order ledger reconciliation failed: %v", err)
+			}
+		}
+	}
+}
+
+func (m mockChannel) checkClosedPayments(ctx context.Context) error {
+	rows, err := m.db.QueryContext(ctx, "SELECT order_id::text FROM pay.reconcile_mock_closed_payments() AS order_id")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		log.Printf("Closed order payment discovered by ledger reconciliation, orderId=%s", id)
+	}
+	return rows.Err()
 }
 
 func (m mockChannel) simulate(ctx context.Context, buyer, order string) error {
@@ -57,7 +93,7 @@ func (m mockChannel) simulate(ctx context.Context, buyer, order string) error {
 }
 
 func (m mockChannel) receipt(ctx context.Context, order string) (paymentReceipt, error) {
-	receipt := paymentReceipt{orderID: order}
+	receipt := paymentReceipt{orderID: order, transactionID: order}
 	err := m.db.QueryRowContext(ctx, "SELECT amount_minor, currency, paid_at FROM pay.mock_receipts WHERE order_id = $1",
 		order).Scan(&receipt.amountMinor, &receipt.currency, &receipt.paidAt)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -109,7 +145,7 @@ func (s server) simulate(r *http.Request, buyer string) (json.RawMessage, error)
 		if err != nil {
 			return nil, err
 		}
-		if err := s.orders.confirm(ctx, mockChannelID, receipt); err != nil {
+		if err := s.orders.confirm(ctx, mockChannelID, receipt, "CALLBACK"); err != nil {
 			return nil, err
 		}
 	}
@@ -125,7 +161,7 @@ func (s server) notify(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := s.orders.confirm(r.Context(), mockChannelID, receipt); err != nil {
+	if err := s.orders.confirm(r.Context(), mockChannelID, receipt, "CALLBACK"); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

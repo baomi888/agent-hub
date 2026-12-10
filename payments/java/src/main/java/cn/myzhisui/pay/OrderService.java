@@ -83,8 +83,12 @@ class OrderService {
         return store.entitlements(buyer);
     }
 
-    void confirm(String channel, PaymentChannel.Receipt receipt) {
-        if (!store.confirm(channel, receipt)) {
+    void confirm(String channel, PaymentChannel.Receipt receipt, String source) {
+        String outcome = store.recordReceipt(channel, receipt, source);
+        if ("ANOMALY_RECORDED".equals(outcome)) {
+            LOG.warn("Closed order payment discovered, orderId={}, channel={}, source={}", receipt.orderId(), channel, source);
+        }
+        if ("REJECTED".equals(outcome)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
     }
@@ -111,7 +115,7 @@ class OrderService {
             if (!order.payment().id().equals(result.receipt().orderId())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Channel returned a different order");
             }
-            confirm(order.channel(), result.receipt());
+            confirm(order.channel(), result.receipt(), "QUERY");
         } else {
             store.advance(order, result.closed(), settings.checkSeconds());
         }

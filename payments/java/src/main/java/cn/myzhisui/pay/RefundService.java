@@ -77,9 +77,10 @@ class RefundService {
 
     private void check(UUID id) {
         RefundChannel.Request refund = db.query("""
-            SELECT id, order_id, channel, amount_minor, currency FROM pay.claim_refund(?, ?)
+            SELECT r.id, r.order_id, r.channel, r.amount_minor, r.currency, c.transaction_id
+            FROM pay.claim_refund(?, ?) r LEFT JOIN pay.closed_payment_cases c ON c.refund_id = r.id
             """, row -> row.next() ? new RefundChannel.Request(row.getObject(1, UUID.class),
-                row.getObject(2, UUID.class), row.getString(3), row.getInt(4), row.getString(5)) : null,
+                row.getObject(2, UUID.class), row.getString(3), row.getInt(4), row.getString(5), row.getString(6)) : null,
             id, Math.max(2 * checkSeconds, 15));
         if (refund == null) {
             return;

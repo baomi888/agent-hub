@@ -11,8 +11,8 @@ import (
 )
 
 type refundRequest struct {
-	id, orderID, channelID, currency string
-	amountMinor                      int32
+	id, orderID, channelID, currency, transactionID string
+	amountMinor                                     int32
 }
 
 type refundResult struct {
@@ -126,8 +126,11 @@ func (s refundService) check(ctx context.Context, id string) error {
 	check, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	var refund refundRequest
-	err := s.db.QueryRowContext(check, "SELECT id::text, order_id::text, channel, currency, amount_minor FROM pay.claim_refund($1, $2)",
-		id, max(2*s.checkSeconds, 15)).Scan(&refund.id, &refund.orderID, &refund.channelID, &refund.currency, &refund.amountMinor)
+	err := s.db.QueryRowContext(check, `
+		SELECT r.id::text, r.order_id::text, r.channel, r.currency, r.amount_minor, coalesce(c.transaction_id, '')
+		FROM pay.claim_refund($1, $2) r LEFT JOIN pay.closed_payment_cases c ON c.refund_id = r.id`,
+		id, max(2*s.checkSeconds, 15)).Scan(&refund.id, &refund.orderID, &refund.channelID,
+		&refund.currency, &refund.amountMinor, &refund.transactionID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
