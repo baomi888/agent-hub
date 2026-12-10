@@ -93,6 +93,9 @@ func main() {
 	defer stop()
 	go orders.checkOrders(ctx)
 	go refunds.sweep(ctx)
+	if mock != nil {
+		go mock.reconcileClosedPayments(ctx, settings.checkSeconds)
+	}
 	instance := &http.Server{
 		Addr: address, Handler: service.routes(env("PAY_WEB_ROOT", "../web")),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,

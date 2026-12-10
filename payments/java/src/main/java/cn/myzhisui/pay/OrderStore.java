@@ -34,9 +34,10 @@ record OrderStore(JdbcTemplate db) {
         return result("SELECT pay.prepare_order(?, ?::jsonb)::text", order, form);
     }
 
-    boolean confirm(String channel, PaymentChannel.Receipt receipt) {
-        return Boolean.TRUE.equals(db.queryForObject("SELECT pay.confirm_payment(?, ?, ?, ?, ?)", Boolean.class,
-            receipt.orderId(), channel, receipt.amountMinor(), receipt.currency(), receipt.paidAt()));
+    String recordReceipt(String channel, PaymentChannel.Receipt receipt, String source) {
+        return result("SELECT pay.record_payment_evidence(?, ?, ?, ?, ?, ?, ?, NULL)",
+            receipt.orderId(), channel, receipt.transactionId(), receipt.amountMinor(), receipt.currency(),
+            receipt.paidAt(), source);
     }
 
     void advance(Snapshot order, boolean closed, int interval) {
@@ -63,6 +64,7 @@ record OrderStore(JdbcTemplate db) {
             AND to_regprocedure('pay.claim_refund(uuid,integer)') IS NOT NULL
             AND to_regprocedure('pay.submit_order_feedback(uuid,text,text,text)') IS NOT NULL
             AND to_regprocedure('pay.request_order_cancellation(uuid,text)') IS NOT NULL
+            AND to_regprocedure('pay.record_payment_evidence(uuid,text,text,integer,text,bigint,text,text)') IS NOT NULL
             """, Boolean.class));
     }
 

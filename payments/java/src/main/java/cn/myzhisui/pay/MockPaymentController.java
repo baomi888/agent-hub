@@ -23,14 +23,15 @@ record MockPaymentController(MockPaymentChannel mock, OrderService orders, Signe
         String buyer = signatures.identify(request.getHeader(HttpHeaders.AUTHORIZATION));
         mock.simulate(id, buyer);
         if ("true".equals(notify)) {
-            orders.confirm(mock.id(), mock.simulatedCallback(id));
+            orders.confirm(mock.id(), mock.simulatedCallback(id), "CALLBACK");
         }
         return PaymentController.response(orders.find(buyer, id));
     }
 
     @PostMapping(path = "/api/pay/v1/channels/mock/notify", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<Void> notify(HttpServletRequest request) throws IOException {
-        orders.confirm(mock.id(), mock.verifyCallback(PaymentController.readBody(request), request.getHeader("X-Pay-Signature")));
+        var receipt = mock.verifyCallback(PaymentController.readBody(request), request.getHeader("X-Pay-Signature"));
+        orders.confirm(mock.id(), receipt, "CALLBACK");
         return ResponseEntity.noContent().build();
     }
 }

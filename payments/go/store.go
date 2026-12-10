@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"log"
 	"net/http"
 )
 
@@ -81,14 +82,20 @@ func (s store) cancel(ctx context.Context, buyer, order string) (json.RawMessage
 	return result, err
 }
 
-func (s store) confirm(ctx context.Context, channelID string, receipt paymentReceipt) error {
-	var ok bool
-	err := s.db.QueryRowContext(ctx, "SELECT pay.confirm_payment($1, $2, $3, $4, $5)",
-		receipt.orderID, channelID, receipt.amountMinor, receipt.currency, receipt.paidAt).Scan(&ok)
-	if err == nil && !ok {
+func (s store) confirm(ctx context.Context, channelID string, receipt paymentReceipt, source string) error {
+	var outcome string
+	err := s.db.QueryRowContext(ctx, "SELECT pay.record_payment_evidence($1, $2, $3, $4, $5, $6, $7, NULL)",
+		receipt.orderID, channelID, receipt.transactionID, receipt.amountMinor, receipt.currency, receipt.paidAt, source).Scan(&outcome)
+	if err != nil {
+		return err
+	}
+	if outcome == "REJECTED" {
 		return apiError(http.StatusConflict)
 	}
-	return err
+	if outcome == "ANOMALY_RECORDED" {
+		log.Printf("Closed order payment discovered, orderId=%s, channel=%s, source=%s", receipt.orderID, channelID, source)
+	}
+	return nil
 }
 
 func (s store) dueOrders(ctx context.Context) ([]string, error) {
@@ -129,6 +136,7 @@ func (s store) ready(ctx context.Context) (bool, error) {
 		SELECT to_regprocedure('pay.claim_order_check(uuid,integer)') IS NOT NULL
 		AND to_regprocedure('pay.claim_refund(uuid,integer)') IS NOT NULL
 		AND to_regprocedure('pay.submit_order_feedback(uuid,text,text,text)') IS NOT NULL
-		AND to_regprocedure('pay.request_order_cancellation(uuid,text)') IS NOT NULL`).Scan(&ready)
+		AND to_regprocedure('pay.request_order_cancellation(uuid,text)') IS NOT NULL
+		AND to_regprocedure('pay.record_payment_evidence(uuid,text,text,integer,text,bigint,text,text)') IS NOT NULL`).Scan(&ready)
 	return ready, err
 }

@@ -35,8 +35,10 @@ function formatPrice(item) {
 
 function orderStatus(order) {
   if (cancellationPending(order)) return "取消处理中";
+  if (order.paymentReview) return "付款结果核对中";
+  if (order.refund) return refundStatuses[order.refund.status] || statuses[order.status];
   if (order.status === "CLOSED" && order.closeReason === "USER_CANCELLED") return "已取消";
-  return refundStatuses[order.refund?.status] || statuses[order.status];
+  return statuses[order.status];
 }
 
 function cancellationPending(order) {
@@ -199,7 +201,8 @@ function showOrder(order) {
   renderCheckoutPayment(order);
   ui["paid-orders-link"].hidden = order.status !== "PAID";
   ui["request-refund"].hidden = !order.canRequestRefund;
-  if (["PENDING", "CREATED"].includes(order.status) || ["REQUESTED", "PROCESSING"].includes(order.refund?.status)) {
+  if (order.paymentReview || ["PENDING", "CREATED"].includes(order.status)
+      || ["REQUESTED", "PROCESSING"].includes(order.refund?.status)) {
     pollOrder(order);
   }
 }
@@ -211,7 +214,7 @@ function pollOrder(order) {
       if (selected !== order) return;
       showOrder(next);
       if (next.status !== order.status || next.cancelRequestedAt !== order.cancelRequestedAt
-        || next.refund?.status !== order.refund?.status) await refreshAccount();
+        || next.paymentReview !== order.paymentReview || next.refund?.status !== order.refund?.status) await refreshAccount();
     } catch (error) {
       if (selected === order) {
         orderPollFailed = true;
@@ -233,7 +236,8 @@ async function refreshAccount() {
     throw error;
   }
   orders = orders.map(currentCancellationState);
-  if (orders.some((order) => cancellationPending(order) || ["REQUESTED", "PROCESSING"].includes(order.refund?.status))) {
+  if (orders.some((order) => order.paymentReview || cancellationPending(order)
+      || ["REQUESTED", "PROCESSING"].includes(order.refund?.status))) {
     scheduleAccountRefresh();
   }
   const membership = rights.vipUntil > Date.now() / 1000

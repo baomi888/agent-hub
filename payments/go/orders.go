@@ -19,10 +19,11 @@ type paymentOrder struct {
 }
 
 type paymentReceipt struct {
-	orderID     string
-	amountMinor int32
-	currency    string
-	paidAt      int64
+	orderID       string
+	transactionID string
+	amountMinor   int32
+	currency      string
+	paidAt        int64
 }
 
 type channelStatus struct {
@@ -98,7 +99,7 @@ func (s orderService) reconcile(ctx context.Context, order orderSnapshot) error 
 		if status.receipt.orderID != order.id {
 			return apiError(http.StatusConflict)
 		}
-		return s.confirm(ctx, order.channelID, *status.receipt)
+		return s.confirm(ctx, order.channelID, *status.receipt, "QUERY")
 	}
 	return s.advance(ctx, order, status.closed, s.checkSeconds)
 }
