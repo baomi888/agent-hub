@@ -11,6 +11,7 @@ const ui = Object.fromEntries([
 const statuses = { CREATED: "已创建", PENDING: "待支付", PAID: "已支付", CLOSED: "已关闭" };
 const refundStatuses = { REQUESTED: "退款申请已提交", PROCESSING: "退款处理中", SUCCEEDED: "已退款", FAILED: "退款失败" };
 const dateTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
+const cancellationTimeoutMs = 10000;
 let hubOrigin;
 let credential;
 let sessionRequest;
@@ -21,8 +22,8 @@ let orderPollFailed = false;
 let serverClock;
 let accountTimer;
 let paying = false;
-let cancelling = false;
 const cancellationStates = new Map();
+const cancellationAttempts = new Map();
 
 function setMessage(text = "") {
   ui.message.textContent = text;
@@ -68,6 +69,7 @@ async function getToken() {
         ui["orders-empty"].hidden = false;
         selected = null;
         cancellationStates.clear();
+        cancellationAttempts.clear();
         clearTimeout(pollTimer);
         clearTimeout(countdownTimer);
         clearTimeout(accountTimer);
@@ -85,11 +87,12 @@ async function getToken() {
   return sessionRequest;
 }
 
-async function call(path, { method = "GET", data, authenticated = true } = {}) {
+async function call(path, { method = "GET", data, authenticated = true, timeoutMs } = {}) {
   const headers = {};
   if (authenticated) headers.Authorization = `Bearer ${await getToken()}`;
   if (data) headers["Content-Type"] = "application/json";
-  const response = await fetch(path, { method, headers, body: data ? JSON.stringify(data) : undefined });
+  const signal = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);
+  const response = await fetch(path, { method, headers, signal, body: data ? JSON.stringify(data) : undefined });
   const serverDate = Date.parse(response.headers.get("Date"));
   if (Number.isFinite(serverDate)) {
     const sample = performance.now();
@@ -162,7 +165,8 @@ function formatCountdown(seconds) {
 
 function renderCheckoutPayment(order) {
   clearTimeout(countdownTimer);
-  const hasForm = order.status === "PENDING" && Boolean(order.paymentForm);
+  const waitingForCancellation = cancellationAttempts.has(order.id) && order.canCancelPayment;
+  const hasForm = !waitingForCancellation && order.status === "PENDING" && Boolean(order.paymentForm);
   const remaining = hasForm ? paymentTimeLeft(order) : 0;
   const timedOut = hasForm && remaining === 0;
   const seconds = Math.ceil(remaining / 1000);
@@ -170,9 +174,10 @@ function renderCheckoutPayment(order) {
   ui["checkout-countdown"].classList.toggle("is-urgent", hasForm && seconds <= 60);
   if (hasForm) ui["payment-countdown"].textContent = formatCountdown(seconds);
   ui.simulate.hidden = !hasForm || timedOut;
-  ui["cancel-payment"].hidden = !order.canCancelPayment || timedOut;
+  ui["cancel-payment"].hidden = !order.canCancelPayment || waitingForCancellation || timedOut;
+  syncPaymentButtons();
 
-  let status = orderStatus(order);
+  let status = waitingForCancellation ? "取消处理中" : orderStatus(order);
   if (timedOut) status = "付款时间已到，正在确认结果";
   else if (hasForm) status += ` · ${dateTime.format(order.expiresAt * 1000)} 截止`;
   if (orderPollFailed) status += " · 正在重试更新";
@@ -201,19 +206,24 @@ function showOrder(order) {
   renderCheckoutPayment(order);
   ui["paid-orders-link"].hidden = order.status !== "PAID";
   ui["request-refund"].hidden = !order.canRequestRefund;
-  if (order.paymentReview || ["PENDING", "CREATED"].includes(order.status)
-      || ["REQUESTED", "PROCESSING"].includes(order.refund?.status)) {
+  if (cancellationAttempts.get(order.id) !== "submitting"
+      && (order.paymentReview || ["PENDING", "CREATED"].includes(order.status)
+        || ["REQUESTED", "PROCESSING"].includes(order.refund?.status))) {
     pollOrder(order);
   }
 }
 
 function pollOrder(order) {
   pollTimer = window.setTimeout(async () => {
+    const checkingCancellation = cancellationAttempts.get(order.id) === "checking";
     try {
-      const next = await call(`${api}/orders/${order.id}`);
+      const next = await call(`${api}/orders/${order.id}`, {
+        timeoutMs: checkingCancellation ? cancellationTimeoutMs : undefined,
+      });
       if (selected !== order) return;
-      showOrder(next);
-      if (next.status !== order.status || next.cancelRequestedAt !== order.cancelRequestedAt
+      if (checkingCancellation) showCancellationResult(next);
+      else showOrder(next);
+      if (checkingCancellation || next.status !== order.status || next.cancelRequestedAt !== order.cancelRequestedAt
         || next.paymentReview !== order.paymentReview || next.refund?.status !== order.refund?.status) await refreshAccount();
     } catch (error) {
       if (selected === order) {
@@ -319,7 +329,7 @@ ui["feedback-form"].addEventListener("submit", async (event) => {
 });
 
 ui.simulate.addEventListener("click", async () => {
-  if (!selected?.paymentForm || paying || cancelling) return;
+  if (!selected?.paymentForm || paying || cancellationAttempts.has(selected.id)) return;
   if (paymentTimeLeft(selected) === 0) {
     renderCheckoutPayment(selected);
     return;
@@ -346,30 +356,54 @@ ui.simulate.addEventListener("click", async () => {
 });
 
 function syncPaymentButtons() {
-  ui.simulate.disabled = paying || cancelling;
-  ui["cancel-payment"].disabled = paying || cancelling;
+  const busy = paying || cancellationAttempts.has(selected?.id);
+  ui.simulate.disabled = busy;
+  ui["cancel-payment"].disabled = busy;
+}
+
+function showCancellationResult(updated) {
+  const { id } = updated;
+  cancellationAttempts.delete(id);
+  if (updated.cancelRequestedAt != null || updated.status === "PAID" || updated.status === "CLOSED") {
+    if (!cancellationStates.has(id)) cancellationStates.set(id, updated);
+    updated = currentCancellationState(updated);
+  }
+  if (selected?.id !== id) return;
+  showOrder(updated);
+  if (selected.status === "PAID") setMessage("这笔订单已支付，可在订单详情查看退款选项。");
+  else if (selected.canCancelPayment) setMessage("商城暂未确认取消请求，可以再次尝试取消。");
+  else setMessage();
 }
 
 ui["cancel-payment"].addEventListener("click", async () => {
-  if (!selected?.canCancelPayment || paying || cancelling) return;
+  if (!selected?.canCancelPayment || paying || cancellationAttempts.has(selected.id)) return;
   const { id } = selected;
-  cancelling = true;
-  syncPaymentButtons();
+  const orderPath = `${api}/orders/${id}`;
+  cancellationAttempts.set(id, "submitting");
   setMessage();
+  showOrder({ ...selected });
+
+  let updated;
   try {
-    const updated = await call(`${api}/orders/${id}/cancel`, { method: "POST" });
-    if (!cancellationStates.has(id)) cancellationStates.set(id, updated);
-    if (selected?.id === id) {
-      showOrder(updated);
-      if (updated.status === "PAID") setMessage("这笔订单已支付，可在订单详情查看退款选项。");
+    updated = await call(`${orderPath}/cancel`, { method: "POST", timeoutMs: cancellationTimeoutMs });
+  } catch {
+    if (!cancellationAttempts.has(id)) return;
+    try {
+      updated = await call(orderPath, { timeoutMs: cancellationTimeoutMs });
+    } catch {
+      if (!cancellationAttempts.has(id)) return;
+      cancellationAttempts.set(id, "checking");
+      if (selected?.id === id) {
+        orderPollFailed = true;
+        renderCheckoutPayment(selected);
+        pollOrder(selected);
+      }
+      return;
     }
-    await refreshAccount();
-  } catch (error) {
-    if (selected?.id === id) setMessage(error.message);
-  } finally {
-    cancelling = false;
-    syncPaymentButtons();
   }
+  if (!cancellationAttempts.has(id)) return;
+  showCancellationResult(updated);
+  await refreshAccount().catch(() => {});
 });
 
 ui["request-refund"].addEventListener("click", async () => {
