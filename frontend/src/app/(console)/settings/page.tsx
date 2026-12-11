@@ -24,7 +24,7 @@
 //   ② 本地偏好 —— 字号、深色、检索条数（真实生效，只存浏览器）
 //   ③ 接口待上线 —— 工具表、调度进程（队友分支的端点，当前后端 404）
 // 第 ③ 档绝不假装可用：明说 + 挂演示数据标记。
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PageShell from "@/components/console/PageShell";
@@ -620,18 +620,13 @@ export default function SettingsPage() {
             )}
 
             {/* 退出登录：纯文字朱砂居中（企业软件的做法 —— 它不是一个"设置项"，
-                而是一个动作，不该和上面那些行长得一样）。账号 ID 跟在下面：
-                报障时对方要的就是这串，摊开摆着一眼可见。 */}
+                而是一个动作，不该和上面那些行长得一样）。
+                账号 ID 原先跟在这行下面，2026-12-11 移到身份卡里了 ——
+                那串 32 位十六进制贴在页尾会被读成页脚/构建号，而不是"我的身份"。 */}
             <div className="sv2-tail">
               <div className="sgrp-list">
                 <SettingRow label="退出登录" danger onClick={() => void logout()} />
               </div>
-              <p className="sv2-tail-note">
-                账号 ID{" "}
-                <span className="mono" style={{ userSelect: "all" }}>
-                  {auth.me?.user.id ?? "—"}
-                </span>
-              </p>
             </div>
           </div>
         </div>
@@ -677,10 +672,45 @@ function AccountCard() {
   const [savingNick, setSavingNick] = useState(false);
   /** 一次性反馈。不用 toast 是因为它要贴着被改的那一行出现 */
   const [note, setNote] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  /** 账号 ID 刚复制过（1.6s 后自己收回） */
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | null>(null);
 
   // 昵称为空 = 没设过 → 回落登录名。这个判断只在**这一处**做，
   // 后端返回的 nickname 空串就是"没设过"，两边语义必须一致
   const displayName = me?.user.nickname || me?.user.username || "";
+
+  // 复制完立刻切页时，1.6s 后那次 setCopied 会打在已卸载的组件上
+  useEffect(
+    () => () => {
+      if (copyTimer.current) window.clearTimeout(copyTimer.current);
+    },
+    [],
+  );
+
+  /**
+   * 复制账号 ID。走 Clipboard API —— 它只在安全上下文（https / localhost）可用；
+   * 拿不到就把这串选中，用户自己按一次复制。报障场景下"选中了"也算够用，
+   * 总比点了没反应强。
+   */
+  const copyId = useCallback(async () => {
+    const id = me?.user.id;
+    if (!id) return;
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopied(true);
+      if (copyTimer.current) window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      const el = document.querySelector(".acct-id");
+      if (!el) return;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }
+  }, [me?.user.id]);
 
   const pickAvatar = useCallback(
     async (value: string) => {
@@ -826,6 +856,30 @@ function AccountCard() {
           <span>
             登录名 <b className="acct-username">{me?.user.username ?? "—"}</b>
           </span>
+        </div>
+
+        {/* 账号 ID 从页尾搬到这里（2026-12-11）。原来它贴在「退出登录」下面，
+            视觉上就是一行页脚 —— 一串 32 位十六进制挂在页面最底，读起来像
+            构建号或日志残留，没人知道那是自己的身份。它和头像、昵称、登录名
+            是同一类东西（"我是谁"），就该待在同一张卡里。
+            另有一个实际好处：报障时用户截一张设置页顶部就能带上 ID，
+            不用先滑到最底下。 */}
+        <div className="acct-id-row">
+          <span className="acct-id-k">账号 ID</span>
+          <code className="acct-id" title={me?.user.id ?? ""}>
+            {me?.user.id ?? "—"}
+          </code>
+          {/* 32 位十六进制手抄必错，给一个一键复制。复制是"顺手"不是"主要动作"，
+              所以它是行内小按钮，不占一行 */}
+          <button
+            type="button"
+            className="acct-id-copy"
+            onClick={() => void copyId()}
+            disabled={!me?.user.id}
+            aria-label="复制账号 ID"
+          >
+            {copied ? "已复制" : "复制"}
+          </button>
         </div>
 
         {note && (

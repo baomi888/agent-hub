@@ -156,6 +156,9 @@
   font-size: var(--fs-row);
   letter-spacing: 0.01em;
   padding-right: 8px;
+  /* 手机上一行标签偶尔要折成两行（值那侧吃掉 54% 后只剩 109px），
+     普通折行会变成「每次参考几段 / 资料」这种 6+2，balance 让两行等长。 */
+  text-wrap: balance;
 }
 .sic-lb small {
   display: block;
@@ -167,6 +170,11 @@
   /* 桌面双列时一栏 526，一行能放 35 个汉字；副文案超过 44ch 就要眼睛
      来回扫，所以给它一条上限（规格表里的「副文案限 44ch」） */
   max-width: 44ch;
+  /* 中文副文案折行时经常把最后两三个字（甚至一个」）甩到第二行，
+     手机上尤其明显（「存进「对话沉淀」」→ 第二行只剩「淀」」）。
+     pretty 会让浏览器在断行时避开这种孤字；Safari 不认这条，
+     退回普通折行，不影响布局。 */
+  text-wrap: pretty;
 }
 .sic-vl {
   flex: none;
@@ -405,11 +413,80 @@
 .sv2-tail .sic-ch {
   display: none;
 }
-.sv2-tail-note {
-  margin-top: 10px;
-  text-align: center;
+/* ---------- 账号 ID（在身份卡里） ---------- */
+/* 和「登录名」同一层级的元信息，但更淡：它是排障时才用到的值，
+   日常读设置不该抢注意力。用等宽字体是为了让它一眼看出"这是标识符，
+   不是名字"，顺带 32 个字符宽度可预测，折行时不会断在奇怪的地方。
+
+   手机上排成两行：上面「账号 ID …… 复制」，下面整行留给那串值。
+   一行塞不下 —— 328 的卡宽减去内边距只剩 236，而「标签 + 32 位十六进制 +
+   按钮」实测要 250 出头，硬挤会让按钮掉到第三行（卡片高 164 里占 75）。
+   两行版本 39px，且这串定长值独占一行反而更好读、能整体选中。 */
+.acct-id-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "k btn"
+    "code code";
+  align-items: center;
+  gap: 1px 8px;
+  margin-top: 5px;
+}
+.acct-id-k {
+  grid-area: k;
   font-size: 11.5px;
   color: var(--text-3);
-  opacity: 0.9;
-  word-break: break-all;
+}
+.acct-id {
+  grid-area: code;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  /* 用 text-2 而不是 text-3：这串字要能被读出来、抄下来（报障时对方要的就是
+     它），11px 再叠一层淡灰就只剩"有个东西在那儿"了。 */
+  color: var(--text-2);
+  /* 定长串在极窄屏上仍可能差一两个字，允许在任意位置折 ——
+     不给 anywhere 的话它会溢出卡片，而不是换行 */
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.acct-id-copy {
+  grid-area: btn;
+  position: relative;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+/* 按钮本身只有 22px 高，手指点不准 —— 用伪元素把热区撑到 44，
+   但**只往上下一撑**：左右再扩就会盖住旁边的 ID 文本，点复制变成点不中 */
+.acct-id-copy::after {
+  content: "";
+  position: absolute;
+  inset: -11px 0;
+}
+.acct-id-copy:hover {
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.acct-id-copy:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* 平板起一行放得下（卡内可用 ≥ 550），收成「账号 ID + 值 + 复制」一条。
+   值用 max-content 而不是 1fr：1fr 会把复制按钮推到卡片最右边，中间空出
+   500 多像素，读起来按钮跟这串 ID 没关系了。 */
+@media (min-width: 640px) {
+  .acct-id-row {
+    grid-template-columns: auto max-content auto;
+    grid-template-areas: "k code btn";
+    justify-content: start;
+  }
 }
