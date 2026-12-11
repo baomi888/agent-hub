@@ -60,7 +60,7 @@ Java 和 Go 两版均支持已支付模拟订单的全额退款。登录后可�
 
 - 告警存入 `pay.outbox`，事件包括 `payment.closed_order_paid`、`payment.evidence_conflict`、`payment.closed_order_refund_failed`。数据库提交后也通过 `LISTEN zhisui_closed_order_paid` 通知事件 ID。监控进程重启后可查询 outbox 中遗漏的告警。应用日志记录它首次发现的异常收款。
 - 两个版本都定时比对模拟渠道的 `pay.mock_receipts` 和本地已关单订单。线上接入微信支付后，使用其交易账单补齐漏通知，按商户号、双方订单号、金额和币种核对。账单适配器验明商户与账单完整性后提交已确认的收款凭证，`BILL` 来源必须带账单日期与可追溯的文件引用。账单缺失、导入失败、无法匹配和金额冲突需要进入运营对账清单。微信回调、账单下载和实付退款适配器需要独立接入。 [微信支付回调和查单指引](https://pay.wechatpay.cn/doc/v3/merchant/4012075249) · [微信交易账单字段](https://pay.wechatpay.cn/doc/v3/merchant/4013071246) · [微信退款开发指引](https://pay.wechatpay.cn/doc/v3/merchant/4013071031)
-- 运营用具备权限的数据库账号查看队列和执行处置。生产使用独立的数据库迁移所有者与运行账号。应用账号授予凭证入库和模拟对账权限，并按应用查询授予异常表的读取权限。只给运营角色授予处置函数的执行权限。两个商城前端共享「付款结果核对中」和退款进度，买家只看自己的订单。
+- 运营用具备权限的数据库账号查看队列和执行处置。生产使用独立的数据库迁移所有者与运行账号。应用账号授予凭证入库（包括 `pay.record_payment_evidence` 和 `pay.payment_evidence_outcome`）和模拟对账权限，并按应用查询授予异常表的读取权限。只给运营角色授予处置函数的执行权限。两个商城前端共享「付款结果核对中」和退款进度，买家只看自己的订单。
 
 ```sql
 SELECT id, order_id, channel, amount_minor, currency, paid_at, first_seen_at, review_status
@@ -96,7 +96,7 @@ Java 的 `PaymentChannel` 和 Go 的 `paymentChannel` 把渠道差异限制在�
 
 ## 本地运行和域名配置
 
-1. 创建独立 PostgreSQL 16+ 数据库和应用账号，按 `001_store.sql` 至 `007_closed_payment_recovery.sql` 的顺序逐个用 `psql -v ON_ERROR_STOP=1 -f <迁移文件>` 执行 `payments/db` 下的七个编号迁移。从已有版本升级时，先停止支付进程，只执行尚未应用的迁移，再启动新版。取消支付迁移为旧关单补记到期原因。应用数据库账号需要访问 `pay` schema、函数和表。
+1. 创建独立 PostgreSQL 16+ 数据库和应用账号，按 `001_store.sql` 至 `008_payment_conflict_reasons.sql` 的顺序逐个用 `psql -v ON_ERROR_STOP=1 -f <迁移文件>` 执行 `payments/db` 下的八个编号迁移。从已有版本升级时，先停止支付进程，只执行尚未应用的迁移，再启动新版。取消支付迁移为旧关单补记到期原因。应用数据库账号需要访问 `pay` schema、函数和表。
 2. 为支付进程设置 `PAY_ENABLE_MOCK=true`，并分别设置至少 32 字节的 `PAY_IDENTITY_SECRET` 与 `PAY_CALLBACK_SECRET`。两者须不同。仅将 `PAY_IDENTITY_SECRET` 同步到 Agent Hub 后端，并设置 `PAY_PUBLIC_ORIGIN=https://pay.myzhisui.cn`。
 3. 配置数据库连接。运行服务后，通过 `GET /healthz` 检查连接与数据库迁移。
 4. 在主站发布商城凭证端点。`pay.myzhisui.cn` 当前指向 NATAPP，使用现有隧道时需要核对隧道连接、HTTPS 配置和本地转发目标。若使用直接面向公网的 Nginx，可按实际入口配置 DNS、TLS 和 [Nginx 示例](pay.myzhisui.cn.nginx.conf.example)。
@@ -178,6 +178,8 @@ UPDATE pay.products SET active = true WHERE id = 'chat-reset-100';
 | `POST /orders/{id}/feedback` | 提交异常反馈，JSON 包含 `category` (`PAYMENT_STATUS`、`REFUND_STATUS`、`ENTITLEMENT`、`OTHER`) 和 `message` |
 
 模拟回调的 `X-Pay-Signature` 为 `HMAC-SHA256(原始请求体, PAY_CALLBACK_SECRET)` 的小写十六进制签名。成功处理和已确认的重复回调都返回 `204`。符合异常处理条件的收款在凭证与告警入库后也返回 `204`。订单响应中的 `paymentReview` 表示已发现待核对的收款。
+
+模拟付款接口的 `409` 可带原因字段 `code`。两版页面据此显示取消进度、付款期限、收银台状态和收款凭证差异。请求超时或响应丢失时，页面提示先查看原订单状态。
 
 ## 验收
 

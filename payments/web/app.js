@@ -11,7 +11,20 @@ const ui = Object.fromEntries([
 const statuses = { CREATED: "已创建", PENDING: "待支付", PAID: "已支付", CLOSED: "已关闭" };
 const refundStatuses = { REQUESTED: "退款申请已提交", PROCESSING: "退款处理中", SUCCEEDED: "已退款", FAILED: "退款失败" };
 const dateTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
-const cancellationTimeoutMs = 10000;
+const orderActionTimeoutMs = 10000;
+const paymentUnconfirmed = "付款结果暂未确认。请先查看原订单状态，再决定是否继续付款。";
+const paymentConflicts = new Map([
+  ["CANCELLATION_PENDING", "这笔订单正在取消，暂时无法付款。请查看原订单的处理进度。"],
+  ["ORDER_CANCELLED", "这笔订单已取消。如需购买，请重新下单。"],
+  ["ORDER_EXPIRED", "付款期限已结束，订单已关闭。如需购买，请重新下单。"],
+  ["PAYMENT_WINDOW_ENDED", "付款期限已结束，订单结果正在确认。请查看原订单状态。"],
+  ["PAYMENT_NOT_READY", "收银台暂未准备好，请重新打开这笔订单。"],
+  ["ORDER_ALREADY_PAID", "这笔订单已支付，请查看原订单。"],
+  ["PAYMENT_AMOUNT_MISMATCH", "收款金额与订单金额不一致。请在原订单提交付款反馈。"],
+  ["PAYMENT_CURRENCY_MISMATCH", "收款币种与订单币种不一致。请在原订单提交付款反馈。"],
+  ["PAYMENT_TIME_OUTSIDE_WINDOW", "渠道记录的收款时间已超出付款期限。请在原订单提交付款反馈。"],
+  ["PAYMENT_EVIDENCE_CONFLICT", "收款凭证未能通过订单核对。请在原订单提交付款反馈。"],
+]);
 let hubOrigin;
 let credential;
 let sessionRequest;
@@ -98,6 +111,13 @@ async function call(path, { method = "GET", data, authenticated = true, timeoutM
     const sample = performance.now();
     const estimate = serverClock ? serverClock.time + sample - serverClock.sample : serverDate;
     serverClock = { time: Math.max(serverDate, estimate), sample };
+  }
+  if (path.endsWith("/simulate")) {
+    if (response.status === 409) {
+      const conflict = await response.json().catch(() => null);
+      throw new Error(paymentConflicts.get(conflict?.code) ?? paymentUnconfirmed);
+    }
+    if (response.status === 408 || response.status >= 500) throw new Error(paymentUnconfirmed);
   }
   if (response.status === 409) throw new Error(path.endsWith("/refunds")
     ? "该订单当前不可退款，请刷新后查看订单状态。" : "订单已失效，请重新下单。");
@@ -192,6 +212,10 @@ function showOrder(order) {
   order = currentCancellationState(order);
   clearTimeout(pollTimer);
   orderPollFailed = false;
+  if (selected?.id === order.id && (order.status === "PAID" || order.status === "CLOSED" || order.paymentReview)
+      && ui.message.textContent === paymentUnconfirmed) {
+    setMessage();
+  }
   if (selected?.id !== order.id) {
     ui["order-feedback"].open = false;
     ui["feedback-form"].reset();
@@ -218,7 +242,7 @@ function pollOrder(order) {
     const checkingCancellation = cancellationAttempts.get(order.id) === "checking";
     try {
       const next = await call(`${api}/orders/${order.id}`, {
-        timeoutMs: checkingCancellation ? cancellationTimeoutMs : undefined,
+        timeoutMs: checkingCancellation ? orderActionTimeoutMs : undefined,
       });
       if (selected !== order) return;
       if (checkingCancellation) showCancellationResult(next);
@@ -337,18 +361,22 @@ ui.simulate.addEventListener("click", async () => {
   const { id, paymentForm } = selected;
   const action = `${api}/orders/${id}/simulate`;
   if (paymentForm.method !== "POST" || paymentForm.action !== action) {
-    setMessage("支付表单不可用，请重新打开订单。");
+    setMessage(paymentConflicts.get("PAYMENT_NOT_READY"));
     return;
   }
   paying = true;
   syncPaymentButtons();
   setMessage();
   try {
-    const updated = await call(action, { method: "POST" });
+    const updated = await call(action, { method: "POST", timeoutMs: orderActionTimeoutMs });
     if (selected?.id === id) showOrder(updated);
-    await refreshAccount();
+    await refreshAccount().catch(() => {});
   } catch (error) {
-    setMessage(error.message);
+    if (selected?.id === id && selected.status !== "PAID") {
+      const uncertain = error instanceof TypeError || error instanceof SyntaxError
+        || error.name === "TimeoutError" || error.name === "AbortError";
+      setMessage(uncertain ? paymentUnconfirmed : error.message);
+    }
   } finally {
     paying = false;
     syncPaymentButtons();
@@ -385,11 +413,11 @@ ui["cancel-payment"].addEventListener("click", async () => {
 
   let updated;
   try {
-    updated = await call(`${orderPath}/cancel`, { method: "POST", timeoutMs: cancellationTimeoutMs });
+    updated = await call(`${orderPath}/cancel`, { method: "POST", timeoutMs: orderActionTimeoutMs });
   } catch {
     if (!cancellationAttempts.has(id)) return;
     try {
-      updated = await call(orderPath, { timeoutMs: cancellationTimeoutMs });
+      updated = await call(orderPath, { timeoutMs: orderActionTimeoutMs });
     } catch {
       if (!cancellationAttempts.has(id)) return;
       cancellationAttempts.set(id, "checking");

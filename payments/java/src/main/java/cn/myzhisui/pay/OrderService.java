@@ -85,11 +85,11 @@ class OrderService {
 
     void confirm(String channel, PaymentChannel.Receipt receipt, String source) {
         String outcome = store.recordReceipt(channel, receipt, source);
-        if ("ANOMALY_RECORDED".equals(outcome)) {
-            LOG.warn("Closed order payment discovered, orderId={}, channel={}, source={}", receipt.orderId(), channel, source);
-        }
-        if ("REJECTED".equals(outcome)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        switch (outcome) {
+            case "CONFIRMED", "ANOMALY_KNOWN" -> { }
+            case "ANOMALY_RECORDED" ->
+                LOG.warn("Closed order payment discovered, orderId={}, channel={}, source={}", receipt.orderId(), channel, source);
+            default -> throw new PaymentConflict(outcome);
         }
     }
 

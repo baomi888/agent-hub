@@ -124,7 +124,9 @@ class PaymentContract(unittest.TestCase):
         self.await_status(expired["id"], "CLOSED")
         _, closed = request("GET", f"/api/pay/v1/orders/{expired['id']}", uid=self.uid)
         self.assertEqual(closed["closeReason"], "EXPIRED")
-        self.assertEqual(request("POST", expired["paymentForm"]["action"], uid=self.uid)[0], 409)
+        status, conflict = request("POST", expired["paymentForm"]["action"], uid=self.uid)
+        self.assertEqual(status, 409)
+        self.assertEqual(conflict.get("code"), "ORDER_EXPIRED")
         _, replacement = checkout(self.uid, "practice-pack")
         self.assertNotEqual(expired["id"], replacement["id"])
 
@@ -142,7 +144,9 @@ class PaymentContract(unittest.TestCase):
         self.assertEqual({result["id"] for _, result in responses}, {order["id"]})
         self.assertEqual(len({result["cancelRequestedAt"] for _, result in responses}), 1)
         self.assertTrue(all(result["cancelRequestedAt"] and result["paymentForm"] is None for _, result in responses))
-        self.assertEqual(request("POST", order["paymentForm"]["action"], uid=self.uid)[0], 409)
+        status, conflict = request("POST", order["paymentForm"]["action"], uid=self.uid)
+        self.assertEqual(status, 409)
+        self.assertIn(conflict.get("code"), ("CANCELLATION_PENDING", "ORDER_CANCELLED"))
 
         self.await_status(order["id"], "CLOSED")
         _, cancelled = request("GET", path, uid=self.uid)

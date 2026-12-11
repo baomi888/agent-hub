@@ -35,7 +35,7 @@ record OrderStore(JdbcTemplate db) {
     }
 
     String recordReceipt(String channel, PaymentChannel.Receipt receipt, String source) {
-        return result("SELECT pay.record_payment_evidence(?, ?, ?, ?, ?, ?, ?, NULL)",
+        return result("SELECT pay.payment_evidence_outcome(?, ?, ?, ?, ?, ?, ?)",
             receipt.orderId(), channel, receipt.transactionId(), receipt.amountMinor(), receipt.currency(),
             receipt.paidAt(), source);
     }
@@ -64,7 +64,7 @@ record OrderStore(JdbcTemplate db) {
             AND to_regprocedure('pay.claim_refund(uuid,integer)') IS NOT NULL
             AND to_regprocedure('pay.submit_order_feedback(uuid,text,text,text)') IS NOT NULL
             AND to_regprocedure('pay.request_order_cancellation(uuid,text)') IS NOT NULL
-            AND to_regprocedure('pay.record_payment_evidence(uuid,text,text,integer,text,bigint,text,text)') IS NOT NULL
+            AND to_regprocedure('pay.payment_evidence_outcome(uuid,text,text,integer,text,bigint,text)') IS NOT NULL
             """, Boolean.class));
     }
 

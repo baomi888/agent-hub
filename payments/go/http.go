@@ -25,6 +25,10 @@ type apiError int
 
 func (e apiError) Error() string { return http.StatusText(int(e)) }
 
+type paymentConflict string
+
+func (e paymentConflict) Error() string { return string(e) }
+
 type handler func(http.ResponseWriter, *http.Request) error
 type userHandler func(*http.Request, string) (json.RawMessage, error)
 
@@ -137,6 +141,12 @@ func run(fn handler) http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
 		if err := fn(w, r.WithContext(ctx)); err != nil {
+			var conflict paymentConflict
+			if errors.As(err, &conflict) {
+				w.WriteHeader(http.StatusConflict)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": http.StatusText(http.StatusConflict), "code": string(conflict)})
+				return
+			}
 			var failure apiError
 			if !errors.As(err, &failure) {
 				log.Printf("Payment request failed for %s: %v", r.Pattern, err)

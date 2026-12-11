@@ -125,7 +125,19 @@ class PaymentHttpErrors {
     @ExceptionHandler({ResponseStatusException.class, DataAccessException.class})
     ResponseEntity<Map<String, String>> apiFailure(Exception error) {
         var status = error instanceof ResponseStatusException failure ? failure.getStatusCode() : HttpStatus.SERVICE_UNAVAILABLE;
-        return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
-            .body(Map.of("error", HttpStatus.valueOf(status.value()).getReasonPhrase()));
+        String reason = HttpStatus.valueOf(status.value()).getReasonPhrase();
+        Map<String, String> body = error instanceof PaymentConflict conflict
+            ? Map.of("error", reason, "code", conflict.code)
+            : Map.of("error", reason);
+        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(body);
+    }
+}
+
+final class PaymentConflict extends ResponseStatusException {
+    final String code;
+
+    PaymentConflict(String code) {
+        super(HttpStatus.CONFLICT, code);
+        this.code = code;
     }
 }

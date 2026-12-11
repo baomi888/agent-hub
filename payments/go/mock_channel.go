@@ -88,7 +88,7 @@ func (m mockChannel) simulate(ctx context.Context, buyer, order string) error {
 	case "RECORDED":
 		return nil
 	default:
-		return apiError(http.StatusConflict)
+		return paymentConflict(status)
 	}
 }
 
@@ -106,6 +106,9 @@ func (m mockChannel) simulatedCallback(ctx context.Context, order string) (payme
 	value, err := m.receipt(ctx, order)
 	if err != nil {
 		return value, err
+	}
+	if value.currency != "CNY" {
+		return value, paymentConflict("PAYMENT_CURRENCY_MISMATCH")
 	}
 	body, err := json.Marshal(mockNotice{order, value.amountMinor, value.currency})
 	if err != nil {
