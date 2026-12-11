@@ -11,21 +11,13 @@
    工具类页面是高频短停留场景，宁可牺牲一点信息密度。
    ============================================================ */
 
-/*
- * 滚动容器。
- * 全局 base.css（工作台外壳）把 html/body 设成 height:100% + overflow:hidden，
- * 板块路由没有外壳包裹，于是内容一超出视口就被裁掉，页面「钉死」不能滚。
- * 这里自己开一层：高度锁视口，纵向滚动，滚动条贴在视口右边而不是 880px 栏目边上。
- * overscroll-behavior: contain 防止滚到底后把滚动接力给外层（预览里会连带整页弹一下）。
+/* ★ 2026-12-11 回归修复：删掉 .campus-scroll 死规则。
+ * b0faa0b3（群抽签 0.9.0）从 school-tools 分支摘文件时把本文件回退成旧版，
+ * 把这条规则重新加了回来 —— 但 campus 工具早已搬进 (console) 外壳（CampusToolsHub
+ * 根节点是 .campus-shell，真正滚动层是外壳的 .console-scroll）。全项目已无元素
+ * 渲染 campus-scroll class，留着它（100dvh + 自己的 overflow）是双层滚动隐患。
+ * 守卫：test_tools_page_does_not_build_its_own_scroll。
  */
-.campus-scroll {
-  height: 100vh;
-  height: 100dvh;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
 
 .campus-shell {
   --campus-max: 880px;
@@ -787,7 +779,14 @@
 
 /* ---------- 表格（GPA 明细） ---------- */
 
+/* ★ 2026-12-11 回归修复：补回定位基准。
+ * b0faa0b3 把 position:relative 删了 —— 表头的 sr-only(1px, absolute) 失去
+ * 定位祖先后会相对初始包含块定位，静态位置落在文档末尾，把整页撑高 26px
+ * （html 是 fixed 视口，滚轮滚不动但焦点跳转能滚，底部 tab 会跟背景错位）。
+ * 守卫：test_gpa_table_anchors_its_sr_only_label。
+ */
 .campus-table {
+  position: relative;
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-md);
@@ -1124,7 +1123,12 @@
  * 弹窗开着时，背景那层滚动容器不再吃滚轮。
  * 现在只剩「本轮完成」提醒用得到 —— 最近记录 / 专注统计已改成页面内展开，不再锁滚动。
  */
-body.campus-modal-open .campus-scroll {
+/* ★ 2026-12-11 回归修复：目标必须是外壳的 .console-scroll。
+ * b0faa0b3 把这里回退成 .campus-scroll，而滚动层早就搬走了 —— 弹窗开着时
+ * 背后照样能滚（没有报错，只有手感不对）。scrollLock.ts 仍打 campus-modal-open，
+ * 真正滚动的是 .console-scroll。守卫：test_modal_scroll_lock_follows_the_scroll_container。
+ */
+body.campus-modal-open .console-scroll {
   overflow: hidden;
 }
 
