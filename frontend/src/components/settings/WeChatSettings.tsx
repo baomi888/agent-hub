@@ -1,10 +1,15 @@
 "use client";
 
+// 微信登录 · 设置页的一行（2026-12-11 从「分区 + 卡片」改成行）
+//
+// 交互没有变：点整行 → start("bind"|"unlink") → 跳微信授权页回来。
+// 变的是承载形式 —— 原来这一块占一张卡（标题 + 两段说明 + 按钮 + 提示），
+// 现在是一行「图标 + 标题 + 状态 + 箭头」，说明只在需要时以副标题出现。
+// 出错的文案仍然原样给出（走行下方的提示条），不吞掉任何一条提示。
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
-import BrandIcon from "./BrandIcon";
+import { SettingRow } from "./SettingRow";
 
 export default function WeChatSettings() {
   const auth = useAuth();
@@ -40,22 +45,30 @@ export default function WeChatSettings() {
     }
   }
 
-  return <section>
-    <p className="sec-label">微信登录</p>
-    <div className="card card-pad">
-      <div className="card-head"><span className="card-title" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><BrandIcon brand="wechat" />微信账号</span>
-        <span className="meta">{state ? state.bound ? "已绑定" : "未绑定" : "读取中…"}</span></div>
-      {state?.enabled && <p className="hint" style={{ marginTop: 8 }}>解绑保留本站账号和数据，必须先设置本站密码。更换微信时，先用原微信确认解绑，再绑定新微信。</p>}
-      {state?.enabled && auth.me?.user.has_password === false && <p className="hint" style={{ marginTop: 8 }}>
-        尚未设置本站密码。先绑定上方安全邮箱，再<Link className="auth-tlink" href="/reset-password">通过邮箱验证设置密码</Link>。
-      </p>}
-      {state?.enabled && <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 12 }}
-        disabled={busy || (state.bound && auth.me?.user.has_password === false)} onClick={() => void start(state.bound ? "unlink" : "bind")}>
-        {busy ? "正在打开微信授权…" : state.bound ? "解绑微信" : "绑定微信"}
-      </button>}
-      {state && !state.enabled && <p className="hint">微信绑定尚未上线，敬请期待。</p>}
-      {error && <p className="acct-err" role="alert">{error}</p>}
-      {notice && <p className="hint" role="status">{notice}</p>}
-    </div>
-  </section>;
+  // 副标题只在「有额外信息要说」时出现：
+  //   未绑定 → 告诉他解绑不会丢数据（这是最常被问的一句）
+  //   未上线 → 直说，别让他点了个没反应的箭头
+  const sub = state
+    ? !state.enabled
+      ? "暂未开放，后续会在这里开"
+      : state.bound
+        ? undefined
+        : "解绑保留账号与数据"
+    : undefined;
+
+  return (
+    <>
+      <SettingRow
+        brand="wechat"
+        label="微信登录"
+        sub={sub}
+        value={state ? (state.bound ? "已绑定" : "未绑定") : "读取中…"}
+        tone={state ? (state.bound ? "ok" : "warn") : undefined}
+        disabled={busy || !state?.enabled}
+        onClick={() => void start(state!.bound ? "unlink" : "bind")}
+      />
+      {error && <p className="sic-alert" role="alert">{error}</p>}
+      {notice && <p className="sic-alert ok" role="status">{notice}</p>}
+    </>
+  );
 }

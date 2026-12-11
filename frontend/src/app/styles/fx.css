@@ -75,7 +75,7 @@
 .hamburger {
   display: none;
 }
-@media (max-width: 899px) {
+@media (max-width: 639px) {
   .hamburger {
     display: inline-flex;
   }
@@ -130,7 +130,7 @@
 }
 
 /* 窄屏：左栏也变浮层抽屉，主区几乎占满 */
-@media (max-width: 899px) {
+@media (max-width: 639px) {
   main.workbench-main {
     /* 与 base.css 同一套：只让安全区，不再留卡片外边距（第九批起纸贴边） */
     margin: var(--app-safe-top) 0 0;
@@ -216,19 +216,10 @@
      而 1440 是 none。 */
 }
 
-/* ★ 2026-11-16：底栏的断点是 ≤900（console.css 的整块手机外壳，含 tab-sheet、
-   页面留白那一整套），而窄屏布局切换是 ≤899 —— 两者差 1px。正好 900 宽时
-   （桌面窗口拖到 900，或 900 宽的 webview）底栏出现、高度却没让：
-   实测 main 底边 900 / 底栏顶边 849，输入区被压住 51px。
-   这里只补高度，**不动布局切换**：把上面那个 899 块改成 900 会让侧栏在 900
-   变成抽屉，而 JS 的 viewport 判据（page.tsx getViewport）仍算 medium、
-   不渲染汉堡键 —— 抽屉永远打不开，比压住更糟。 */
-@media (min-width: 900px) and (max-width: 900px) {
-  main.workbench-main {
-    height: calc(100vh - var(--app-safe-top) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
-    height: calc(100dvh - var(--app-safe-top) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
-  }
-}
+/* ★ 2026-12-11：这里原来有一条 `(min-width:900px) and (max-width:900px)` 的补丁，
+   用来盖住「底栏断点 ≤900 / 布局切换 ≤899」那 1px 的缝（正好 900 宽时底栏出现、
+   高度却没让，输入区被压 51px）。断点统一到 639 之后两边同值，缝不存在了，
+   补丁随之删除 —— 留着反而会在 900 宽（现在是平板档）压掉 51px 高度。 */
 
 /* ============ 首屏骨架：别让空态先闪一下 ============ */
 .skel-block {

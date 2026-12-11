@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import DialogShell from "./DialogShell";
-import BrandIcon from "./BrandIcon";
+import { SettingRow } from "./SettingRow";
 
 type State = Awaited<ReturnType<typeof api.securityEmail.state>>;
 type Purpose = Parameters<typeof api.securityEmail.send>[0];
@@ -112,23 +112,47 @@ export default function SecurityEmailSettings() {
       .catch(error => { if (alive) setError(message(error)); });
     return () => { alive = false; };
   }, []);
-  return <section id="account-security">
-    <p className="sec-label">账号安全</p>
-    <div className="card card-pad">
-      <div className="card-head"><span className="card-title" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><BrandIcon brand="qqmail" />安全邮箱</span>
-        <span className="meta">{state?.bound ? state.masked_email : state ? "未绑定" : error ? "暂不可用" : "读取中…"}</span></div>
-      <p className="hint" style={{ marginTop: 8 }}>
-        {state?.bound ? "换绑需要验证旧邮箱和新邮箱，不能直接解绑唯一的安全邮箱。" : "绑定已验证的邮箱，为后续密码找回做好准备。"}
-      </p>
-      {error && <p className="acct-err" role="alert">{error}</p>}
-      {state && !state.ready && <p className="hint">邮件服务暂不可用，请稍后再试。</p>}
-      <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 12 }}
-        disabled={!state?.ready} onClick={() => { setNotice(""); setOpen(true); }}>
-        {state?.bound ? "换绑邮箱" : "绑定邮箱"}
-      </button>
-      {notice && <p className="hint" role="status">{notice}</p>}
-    </div>
-    {open && state && <EmailDialog state={state} onClose={() => setOpen(false)}
-      onSaved={value => { setState(value); setOpen(false); setNotice("安全邮箱已更新"); }} />}
-  </section>;
+  // 2026-12-11：从「分区 + 卡片」改成一行。
+  // 卡片里原本那段「换绑需要验证旧邮箱和新邮箱，不能直接解绑唯一的安全邮箱」
+  // 没有丢 —— 它是点开弹窗之后才需要读的规则，已经写在 EmailDialog 的 desc 里
+  // （「至少保留一个已验证的安全邮箱。换绑需要分别验证旧邮箱和新邮箱。」）。
+  // 放在行上只会让这一行变成三行高，和旁边几行对不齐。
+  return (
+    <>
+      <SettingRow
+        brand="qqmail"
+        label="安全邮箱"
+        sub={state && !state.bound ? "绑定后可找回密码" : undefined}
+        value={
+          state?.bound
+            ? state.masked_email
+            : state
+              ? "未绑定"
+              : error
+                ? "暂不可用"
+                : "读取中…"
+        }
+        tone={state?.bound ? "ok" : undefined}
+        disabled={!state?.ready}
+        onClick={() => {
+          setNotice("");
+          setOpen(true);
+        }}
+      />
+      {error && <p className="sic-alert" role="alert">{error}</p>}
+      {state && !state.ready && <p className="sic-alert">邮件服务暂不可用，请稍后再试。</p>}
+      {notice && <p className="sic-alert ok" role="status">{notice}</p>}
+      {open && state && (
+        <EmailDialog
+          state={state}
+          onClose={() => setOpen(false)}
+          onSaved={value => {
+            setState(value);
+            setOpen(false);
+            setNotice("安全邮箱已更新");
+          }}
+        />
+      )}
+    </>
+  );
 }

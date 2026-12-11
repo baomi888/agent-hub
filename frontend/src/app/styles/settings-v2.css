@@ -1,0 +1,415 @@
+/* 设置页 v2 · 分组行结构（2026-12-11）
+ *
+ * 作用域限定在 .settings-v2 内，**不动 tokens.css**。
+ * 底色方案（内部叫 B 档）：页面底仍是米黄 --step-1，卡片换成纯白。
+ * 为什么不把 --step-2 直接改成白：它是全站卡片色，改一处会波及
+ * 论坛、资料库、卡牌所有页面的层次关系。等设置页验证完再决定要不要推。
+ *
+ * 为什么卡片要提白：米黄底 + 米白卡时，卡片和背景只差 2 个明度点，
+ * 整页糊成一片；而 iOS 系统色图标（蓝/靛）压在暖黄上会发灰。
+ * 卡片提白之后，米黄退成「留白」，图标坐在白纸上色温才对。
+ *
+ * 三档密度写在下面的变量里（页面只消费变量，不再各写媒体查询）：
+ *   --row-h 54 → 桌面 50   （px 随观看距离**递减**，不是递增）
+ *   --fs-row / --fs-grp / --ic 三端恒定：手机 30cm、iPad 40cm、桌面 60cm，
+ *   越远的屏像素越"小"，所以桌面反而要把字收一点、行压一点，不是放大。
+ */
+
+.settings-v2 {
+  /* 浅色走纯白（B 档），深色回落到全站卡片色 —— 写死白在深色下会变成
+     一块刺眼的白板，而深色的 --step-2 已经算过与纸底的 ΔL*（见 tokens）。 */
+  --card-bg: #ffffff;
+  --row-h: 54px;
+  --fs-row: 15px;
+  --fs-grp: 13px;
+  --ic: 29px;
+  --pad-page: 0px;
+}
+
+.dark .settings-v2 {
+  --card-bg: var(--step-2);
+}
+
+/* ---------- 组 ---------- */
+.sgrp {
+  margin-top: 24px;
+  /* 从别处带 #account / #quota 跳过来时，组标题别贴在视口最上沿 */
+  scroll-margin-top: 12px;
+}
+.sgrp:first-child {
+  margin-top: 0;
+}
+/* 组标题：13px + 字距，颜色是 text-2 而不是强调金。
+   为什么不用全站惯用的金色 .sec-label：一页里出现 5 次金色小标题，
+   金色就从"强调"变成了"底色"，反而把「账号与安全」这种真正的分组压平了。
+   灰一点 + 拉开字距，是 iOS 设置那种"这是分类名"的语气。 */
+.sgrp-t {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  color: var(--text-2);
+}
+.sgrp-t em {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 11.5px;
+  letter-spacing: 0;
+  text-indent: 0;
+  color: var(--text-3);
+  opacity: 0.8;
+}
+.sgrp-list {
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  /* 裁掉首尾行的直角，否则第一行会把圆角顶出来 */
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(80, 60, 30, 0.06);
+}
+
+/* ---------- 行 ---------- */
+.sic-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: var(--row-h);
+  padding: 8px 14px;
+  /* button / a 的浏览器默认样式全部抹掉，靠 .act 区分可点 */
+  background: none;
+  border: 0;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+}
+.sic-row.act {
+  cursor: pointer;
+}
+.sic-row.act:hover {
+  background: var(--fill-3);
+}
+.sic-row.act:active {
+  background: var(--fill-2);
+}
+/* 分隔线从文字左边缘起：14(padding) + 29(图标) + 14(gap) = 57 */
+.sic-row + .sic-row::before {
+  content: "";
+  position: absolute;
+  left: 57px;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: var(--line);
+}
+.sic-row.dis {
+  opacity: 0.5;
+}
+
+/* ---------- 图标底座 ---------- */
+.sic {
+  flex: none;
+  width: var(--ic);
+  height: var(--ic);
+  border-radius: 7.5px;
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 52%, rgba(0, 0, 0, 0.07)),
+    var(--sic, #8a7b63);
+  color: #fff;
+  box-shadow:
+    0 1px 2px rgba(61, 47, 26, 0.18),
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+}
+.sic svg {
+  width: 19px;
+  height: 19px;
+  display: block;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.1));
+}
+/* 品牌标识自带底板（官方 App 图标就是品牌色方块），再叠渐变会糊掉 */
+.sic--brand {
+  background: none;
+  box-shadow: none;
+}
+.sic--brand svg {
+  width: var(--ic);
+  height: var(--ic);
+  filter: none;
+}
+
+/* ---------- 行内文字 ---------- */
+.sic-lb {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-row);
+  letter-spacing: 0.01em;
+  padding-right: 8px;
+}
+.sic-lb small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  letter-spacing: 0;
+  color: var(--text-3);
+  /* 桌面双列时一栏 526，一行能放 35 个汉字；副文案超过 44ch 就要眼睛
+     来回扫，所以给它一条上限（规格表里的「副文案限 44ch」） */
+  max-width: 44ch;
+}
+.sic-vl {
+  flex: none;
+  max-width: 54%;
+  font-size: 13.5px;
+  color: var(--text-3);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sic-vl.is-ok {
+  color: var(--success-ink, #2a6b45);
+}
+.sic-vl.is-warn {
+  color: var(--accent-ink);
+}
+.sic-ch {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+  opacity: 0.7;
+}
+.sic-ch svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.sic-row.danger .sic-lb {
+  color: var(--red-ink);
+}
+
+/* ---------- 行下方的临时提示 ---------- */
+/* 绑定成功 / 操作失败这类一次性反馈。放在组内而不是组外：
+   组外会被 .sic-row + .sic-row 的相邻选择器断开，下一行就少了一条分隔线。 */
+.sic-alert {
+  margin: 0;
+  padding: 8px 14px 9px 57px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--red-ink);
+  background: rgba(180, 71, 47, 0.045);
+  border-top: 1px solid var(--line);
+}
+.sic-alert.ok {
+  color: var(--success-ink, #2a6b45);
+  background: rgba(30, 122, 70, 0.045);
+}
+/* 提示条 / 展开面板把相邻关系打断了，这里补回分隔线 */
+.sic-alert + .sic-row::before,
+.sic-panel + .sic-row::before {
+  content: "";
+  position: absolute;
+  left: 57px;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: var(--line);
+}
+
+/* ---------- 行下方就地展开的面板 ---------- */
+/* 字号 / 兴趣方向 / 检索条数 / 开发者工具：点行就地展开，不跳页。
+   缩进对齐行标签（57px）—— 面板里的控件和上面的文字同一条竖线，
+   读起来是"这一行的细节"，而不是另一张卡。 */
+.sic-panel {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--fill-3);
+}
+.sic-panel .hint:first-child {
+  margin-top: 0;
+}
+
+/* ---------- 组内的脚注链接（例如「详细设置 ›」）---------- */
+.sic-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--text-3);
+  text-decoration: none;
+}
+.sic-foot-go {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent-ink);
+}
+.sic-foot:hover .sic-foot-go {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- 三端布局 ---------- */
+/* 2026-12-11 撤掉桌面左锚点。原因不是"不好看"，是它和全局侧栏撞了角色：
+   全站最左已经有一条竖导航，设置页再补一列目录，屏幕左边就成了两根并排的
+   竖条，第一眼读起来像两个导航在抢同一个位置。设置页只有 5 组，滑一屏半
+   就到头 —— 目录本来也是为一个"必须跳着读"的长页面准备的。
+   撤掉之后桌面与 iPad 走同一套双列，只是容器更宽。 */
+.sv2-body {
+  max-width: 640px;
+  margin: 0 auto;
+}
+/* 身份抬头在两栏之外，横跨整幅；它与下面第一组之间靠这条 margin 撑开
+   （组自己是 :first-child，margin-top 被清零了） */
+.sv2-acct {
+  margin-bottom: 24px;
+}
+.sgrp,
+.sv2-tail {
+  break-inside: avoid;
+}
+
+/* 双列从 720 起，不是从平板的 640 起。
+   实测 640 时一栏只有 225px：副文案（「每日委托默认用对应方向，省掉每次
+   自我介绍」）折成三行，行高从 54 涨到 66 —— 双列本该压缩高度，反而更长。
+   720 时一栏 265px，行高回到 54。所以这条线是**按栏宽**定的，不是按设备。
+   用多列而不是 grid —— 每组高度差很多（账号组 5 行、关于组 5 行、
+   额度 120px），grid 会留出大块空洞，多列由浏览器配平高度，读起来是两栏流。
+   break-inside 保住组不被劈开。 */
+@media (min-width: 720px) {
+  .sv2-body {
+    max-width: 1080px;
+  }
+  .sv2-main {
+    column-count: 2;
+    column-gap: 24px;
+  }
+}
+
+/* 桌面：行压到 50px（px 随观看距离递减），两栏之间再松一点。
+   容器 1080 是"两栏各 526"算出来的 —— 再宽一行的「标签 → 值」距离就
+   超过一臂，眼睛要在两端来回跳。 */
+@media (min-width: 1024px) {
+  .settings-v2 {
+    --row-h: 50px;
+  }
+  .sv2-main {
+    column-gap: 28px;
+  }
+}
+
+/* 超大屏：外壳已经放宽到 1420/1600（见 console.css 的 --shell-max），
+   内容栏跟着放到 1200，否则中间会重新出现两片大留白。 */
+@media (min-width: 1600px) {
+  .sv2-body {
+    max-width: 1200px;
+  }
+}
+
+/* ---------- 额度组 ---------- */
+/* 这一组不是"行"，是三个并排的数，所以给卡片自己一点内边距 */
+/* 额度条是「我的数据」组里的一段，不是独立的一组（原型就是这么排的）：
+   它夹在行中间，所以上下各要一条分隔线 —— 行的 ::before 只管行挨行的情况。 */
+.sv2-quota {
+  padding: 14px 16px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 12px;
+}
+/* 三列改成「按可用宽度自动折」：全局 .grid3 是视口断点驱动的（≤639 才变一列），
+   而 iPad 竖屏 834 那一档，设置页的内容列只有 324 —— 视口说"够宽"，容器里
+   三个数却挤成一列竖排字（"资料/库"竖着摞）。这里按容器宽算，180 起一列。 */
+/* 80 起一列：手机卡内宽 296（328 - 左右各 16），80×3 + 18×2 = 276 放得下三列；
+   iPad 双列里那一栏内宽 292 也放得下。三个数就该并排看 ——
+   竖着摞三行会把这条横带从 90px 拉成 230px。 */
+.sv2-quota .grid3 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 80px), 1fr));
+  gap: 16px 18px;
+}
+.sv2-q-l {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+.sv2-q-n {
+  margin-top: 3px;
+  /* 15 而不是 17：手机一列只有 86px，「还剩 12 次」在 17px 下要 80 出头，
+     再碰上「今天的用完了」就会折行 —— 三个数一个折行，整条横带就歪了。 */
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.sv2-quota .bar {
+  margin-top: 9px;
+}
+
+/* ---------- 身份抬头 ---------- */
+/* 抬头卡与下面第一组之间只留组的 margin-top（24），这里不再加一份 ——
+   两份叠加会变成 48px，读起来像断了一节。 */
+.sv2-chip {
+  flex: none;
+  font-size: 10.5px;
+  padding: 1px 6px;
+}
+
+/* ---------- 兴趣标签 ---------- */
+.sv2-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------- 开发者面板 ---------- */
+/* 里面是两张原来的卡，纵向排开；它们自带 card-pad，这里不再加边距 */
+.sv2-dev {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ---------- 页尾：退出登录 ---------- */
+.sv2-tail {
+  margin-top: 26px;
+}
+/* 纯文字朱砂居中（企业软件的做法）：退出登录不是一个"设置项"，
+   而是一个动作，让它长得和上面那些行一样反而是错的。 */
+.sv2-tail .sic-row {
+  justify-content: center;
+}
+.sv2-tail .sic-row .sic-lb {
+  flex: none;
+  text-align: center;
+  padding-right: 0;
+  font-size: 14.5px;
+}
+/* 不给箭头：这一行是"动作"不是"入口"，箭头会把它读成"点进去还有一层" */
+.sv2-tail .sic-ch {
+  display: none;
+}
+.sv2-tail-note {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-3);
+  opacity: 0.9;
+  word-break: break-all;
+}

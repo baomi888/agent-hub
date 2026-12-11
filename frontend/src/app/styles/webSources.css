@@ -311,7 +311,7 @@
 }
 
 /* 手机端放大一点：16px 的方块手指点不准 */
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   .ws-cite {
     min-width: 20px;
     height: 20px;

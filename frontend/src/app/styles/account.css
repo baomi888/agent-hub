@@ -732,7 +732,7 @@
        （引导条）已经包含安全区，展开态是 50px 不含。两种口径混着加，
        就会重演 2026-11-30 那次「安全区减两次」的空白 bug。
        这里统一按「--tabbar-h 已含安全区」算，缺的那点由 88px 的余量吸收。 */
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   .bindhint {
     right: var(--space-12);
     left: var(--space-12);

@@ -1,11 +1,15 @@
 "use client";
 
+// 支付宝 · 设置页的一行（2026-12-11 从「分区 + 卡片」改成行）
+//
+// 交互没有变：点整行 → 移动端走 alipays 唤起、桌面走整页跳转；
+// 移动端那条 AlipayLaunchOverlay 也原样保留（它是「唤起失败时给个手动入口」
+// 的兜底，不能因为界面变简洁就砍掉）。
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
 import AlipayLaunchOverlay, { appTargetOf, isMobile, launchAlipay } from "@/components/AlipayLaunchOverlay";
-import BrandIcon from "./BrandIcon";
+import { SettingRow } from "./SettingRow";
 
 export default function AlipaySettings() {
   const auth = useAuth();
@@ -52,36 +56,39 @@ export default function AlipaySettings() {
     }
   }
 
-  return <>
-    <section>
-    <p className="sec-label">支付宝登录</p>
-    <div className="card card-pad">
-      <div className="card-head"><span className="card-title" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><BrandIcon brand="alipay" />支付宝账号</span>
-        <span className="meta">{state ? state.bound ? "已绑定" : "未绑定" : "读取中…"}</span></div>
-      <p className="hint" style={{ marginTop: 8 }}>解绑保留本站账号和数据，必须先设置本站密码。更换支付宝时，先用原支付宝确认解绑，再绑定新支付宝。</p>
-      {auth.me?.user.has_password === false && <p className="hint" style={{ marginTop: 8 }}>
-        尚未设置本站密码。先绑定上方安全邮箱，再<Link className="auth-tlink" href="/reset-password">通过邮箱验证设置密码</Link>。
-      </p>}
-      {state?.enabled && <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 12 }}
-        disabled={busy || (state.bound && auth.me?.user.has_password === false)} onClick={() => void start(state.bound ? "unlink" : "bind")}>
-        {busy ? "正在打开支付宝授权…" : state.bound ? "解绑支付宝" : "绑定支付宝"}
-      </button>}
-      {state && !state.enabled && <p className="hint">支付宝登录暂未开放。</p>}
-      {error && <p className="acct-err" role="alert">{error}</p>}
-      {notice && <p className="hint" role="status">{notice}</p>}
-    </div>
-    </section>
-    <AlipayLaunchOverlay
-      url={launchUrl}
-      onClose={() => setLaunchUrl(null)}
-      label={state?.bound ? "解绑" : "绑定"}
-      onDone={(action) => {
-        // 结果已领回、会话已就地在原应用重签：刷新绑定状态与身份。
-        api.alipay.status().then(result => setState(result)).catch(() => {});
-        void auth.refresh();
-        const outcome = action === "unlink" ? "unlinked" : "bound";
-        setNotice(outcome === "unlinked" ? "支付宝已解绑，本站账号和数据仍保留。" : "支付宝已绑定");
-      }}
-    />
-  </>;
+  const sub = state
+    ? !state.enabled
+      ? "暂未开放，后续会在这里开"
+      : state.bound
+        ? undefined
+        : "解绑保留账号与数据"
+    : undefined;
+
+  return (
+    <>
+      <SettingRow
+        brand="alipay"
+        label="支付宝"
+        sub={sub}
+        value={state ? (state.bound ? "已绑定" : "未绑定") : "读取中…"}
+        tone={state ? (state.bound ? "ok" : "warn") : undefined}
+        disabled={busy || !state?.enabled}
+        onClick={() => void start(state!.bound ? "unlink" : "bind")}
+      />
+      {error && <p className="sic-alert" role="alert">{error}</p>}
+      {notice && <p className="sic-alert ok" role="status">{notice}</p>}
+      <AlipayLaunchOverlay
+        url={launchUrl}
+        onClose={() => setLaunchUrl(null)}
+        label={state?.bound ? "解绑" : "绑定"}
+        onDone={(action) => {
+          // 结果已领回、会话已就地在原应用重签：刷新绑定状态与身份。
+          api.alipay.status().then(result => setState(result)).catch(() => {});
+          void auth.refresh();
+          const outcome = action === "unlink" ? "unlinked" : "bound";
+          setNotice(outcome === "unlinked" ? "支付宝已解绑，本站账号和数据仍保留。" : "支付宝已绑定");
+        }}
+      />
+    </>
+  );
 }

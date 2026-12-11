@@ -544,7 +544,7 @@
 }
 
 /* ==================== 窄屏 ==================== */
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   .mfx,
   .mfx.is-two {
     max-width: 100%;

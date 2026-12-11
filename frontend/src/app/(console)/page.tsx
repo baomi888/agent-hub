@@ -33,20 +33,24 @@ import { useHybridTrace } from "@/lib/useHybridTrace";
 import { createTypewriter, type Typewriter } from "@/lib/typewriter";
 import { humanizeStatus } from "@/lib/chatStatus";
 import type { ChunkParams } from "@/lib/chunkProfiles";
+import { MQ } from "@/lib/breakpoints";
 import type { PracticeAttempt, PracticePart, KbProposalSource } from "@/lib/types";
 import { applyPracticeAttempt, mergePracticeMessageIdentity, mergePracticeParts } from "@/lib/practice";
 
 // ---- 断点订阅（matchMedia 作为外部数据源） ----
 type Viewport = "wide" | "medium" | "narrow";
 
+// 断点见 lib/breakpoints。narrow 是「设备身份」档（<640，手机）；
+// wide 是桌面里的**版式**细分（≥1280 才铺三栏），不是第四档设备 ——
+// 它只影响首页工作台的内容排布，不影响导航形态。
 function getViewport(): Viewport {
-  if (window.matchMedia("(max-width: 899px)").matches) return "narrow";
+  if (window.matchMedia(MQ.phone).matches) return "narrow";
   if (window.matchMedia("(min-width: 1280px)").matches) return "wide";
   return "medium";
 }
 
 function subscribeViewport(onChange: () => void) {
-  const narrow = window.matchMedia("(max-width: 899px)");
+  const narrow = window.matchMedia(MQ.phone);
   const wide = window.matchMedia("(min-width: 1280px)");
   narrow.addEventListener("change", onChange);
   wide.addEventListener("change", onChange);
@@ -71,7 +75,6 @@ export default function Home() {
     // 以及老偏好迁移的输入。2026-10-31 批 B 起界面上已没有改它的入口。
     mode, topK, setTopK, chunkSize, setChunkSize,
     chunkOverlap, setChunkOverlap, kbPanelPref, setKbPanelPref, savedRef,
-    fontScale,
     useKb, setUseKb, useWeb, setUseWeb,
   } = prefs;
   // 能力开关的当前值（2026-10-31 批 B 起常驻，不再是 ?caps=1 的预览）。
@@ -223,10 +226,10 @@ export default function Home() {
 
   const setKbPanelOpen = useCallback((v: boolean) => setKbPanelPref(v), [setKbPanelPref]);
 
-  // 字号档位：与 layout 内联脚本同源（html[data-fs]），变化时同步到文档根
-  useEffect(() => {
-    document.documentElement.dataset.fs = fontScale;
-  }, [fontScale]);
+  // 字号档位不再在这里同步：它是 html 上的行内 --fs-scale，由
+  // consolePrefs.applyFontScale() 在设置页写、layout.tsx 的内联脚本在首屏前读。
+  // 这里原来还有一条 `dataset.fs = fontScale`，而 fontScale 来自 usePrefs ——
+  // 那个 hook 把数字百分比一律判成 "m"，正好在切页时把用户的字号覆盖掉。
 
   // 四屏导航里点「知识库」会带 ?kb=1 落到本页。
   // 桌面视口资料库本来就常驻，窄屏则是抽屉 —— 不补这一下，窄屏用户点进来什么都看不到。

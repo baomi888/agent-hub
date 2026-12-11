@@ -29,7 +29,7 @@
      若将来又把纸改回浮动卡片，这里必须跟着 base.css / fx.css 的 margin 一起改。 */
   --app-edge-y: 0px;
 }
-@media (max-width: 899px) {
+@media (max-width: 639px) {
   :root {
     /* 与根同值：显式写出是为了让两档都看得见 —— 这一档才是卡片外边距
        曾经为 8px 的地方，将来若改回浮动卡片，漏改这里就是"只在手机上错" */
@@ -90,7 +90,7 @@
      内容自己撑得比这高时不该被压缩。 */
   min-height: 50px;
 }
-@media (min-width: 900px) {
+@media (min-width: 640px) {
   .chat-topbar {
     min-height: 62px;
   }
@@ -136,7 +136,7 @@
      它不在时这 28px 就是凭空白边 —— 所以槽位跟着 data-fab-side 走，
      那个属性由 TurnOutline 按 show && side 同步。
      899 是页签的存在区间（≥900 换成页边刻度）。 */
-@media (max-width: 899px) {
+@media (max-width: 639px) {
   .chat-msgpad {
     transition: padding-left 0.2s ease, padding-right 0.2s ease;
   }
@@ -494,7 +494,7 @@
    「快速练习」和对话强绑定（按对话上下文出题），正好补上工具集让出的位。
    工具集在手机上没有消失：左栏抽屉的「更多」和底部 tab 的「更多」里都还在。
    ★ 桌面（≥900）保留，那边空间够。 */
-@media (max-width: 899px) {
+@media (max-width: 639px) {
   .tools-link {
     display: none;
   }
@@ -1157,7 +1157,7 @@
   flex: 1 1 auto;
   min-width: 0;
 }
-@media (max-width: 899px) {
+@media (max-width: 639px) {
   /* 括号里不写死宽度，靠 flex 分配：右侧按钮是固定宽，剩下的全给标题 */
   .chat-title--fill .chat-title-text {
     font-size: var(--fs-md);

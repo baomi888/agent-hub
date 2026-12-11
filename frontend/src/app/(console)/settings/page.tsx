@@ -2,9 +2,22 @@
 
 // P7 · 设置
 //
-// 页面任务：把「我用掉多少、还剩多少、系统在替我跑什么、我的数据去哪了」一次讲清楚。
-// 视觉分工：**左列是可改的设置，右列是只读的系统状态** —— 用「可编辑 / 只读」
-// 分开，用户就不会去点不该点的地方。
+// 页面任务：把「我是谁、我这台怎么响、我还剩多少、我的数据在哪」一次讲清楚。
+//
+// ★ 2026-12-11 结构重做：从「16 个分区各挂一张卡」改成「5 组 18 行」。
+//   旧版手机整页 5351px，用户要滑四五屏才看得到底部的隐私入口；每块一张卡
+//   还让页面读起来像 16 份互不相干的东西。新版是 iOS 设置 / 微信「我-设置」
+//   那种结构：组标题 + 一张卡里的若干行，一行一个控件，需要时行下方就地展开。
+//   功能一个都没删，只是从「每块一张卡」变成「每组一张卡」。
+//
+// 三端（断点见 lib/breakpoints，全站唯一真相源；双列那条按栏宽定，见 CSS）：
+//   <720   单列 + 底部 Tabbar（外壳给的）
+//   ≥720   双列（CSS 多列，break-inside 保住卡片不被劈开），容器按档放宽
+//
+// ★ 2026-12-11 撤掉桌面左锚点：全局侧栏已经在最左边，再加一列目录就成了
+//   「两条并排的竖导航」，用户第一眼读成两个导航在抢同一个位置。
+//   撤掉之后桌面与 iPad 同一套双列，只是容器更宽 —— 少了 220px 目录位，
+//   内容反而更宽，也不再出现"居中一小条、两边空一片"。
 //
 // 数据来源分三档，页面上必须能分出来：
 //   ① 真实可用 —— 账号（/api/auth/me）、用量（/api/usage/summary）、资料库（/api/kb/）
@@ -26,6 +39,7 @@ import WeChatSettings from "@/components/settings/WeChatSettings";
 import AlipaySettings from "@/components/settings/AlipaySettings";
 import UsernameDialog from "@/components/settings/UsernameDialog";
 import UserAvatar from "@/components/settings/UserAvatar";
+import { SettingGroup, SettingRow, SYS } from "@/components/settings/SettingRow";
 import TagPicker from "@/components/profile/TagPicker";
 import { Callout, NotReady, Seg, SkeletonLines, Switch } from "@/components/console/ui";
 import PrivacyDialog from "@/components/legal/PrivacyDialog";
@@ -76,6 +90,9 @@ const TOP_K_OPTIONS = [
   { value: "8", label: "8 段 · 更全", hint: "问题很宽、需要综合多处资料时用" },
 ];
 
+/** 行下方就地展开的面板。同一时间只开一个 —— 两个都开着会把这一组撑成一屏半 */
+type Panel = "font" | "tags" | "topk" | "dev" | null;
+
 export default function SettingsPage() {
   const router = useRouter();
   const auth = useAuth();
@@ -89,10 +106,12 @@ export default function SettingsPage() {
   const [usage, setUsage] = useState<ProbeState<UsageSummary>>({ state: "loading" });
   const [kbs, setKbs] = useState<KbInfo[]>([]);
   const [kbsLoading, setKbsLoading] = useState(true);
-  /* 隐私政策弹窗：设置页里那个「查看」按钮打开它。
+  /* 隐私政策弹窗：设置页里那一行打开它。
      不放 <Link href="/privacy">：从控制台跳去一张静态页再回来，侧栏状态、
      滚动位置、正在填的表单全丢，读政策这么轻的一件事不该付这个代价。 */
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [pwdOpen, setPwdOpen] = useState(false);
+  const [nameOpen, setNameOpen] = useState(false);
   const [tools, setTools] = useState<ProbeState<AgentTool[]>>({ state: "loading" });
   const [health, setHealth] = useState<ProbeState<ScheduleHealth>>({ state: "loading" });
   const [jobs, setJobs] = useState<ProbeState<ScheduleJob[]>>({ state: "loading" });
@@ -112,6 +131,13 @@ export default function SettingsPage() {
   const [sedimentBusy, setSedimentBusy] = useState(false);
   const [sedimentNote, setSedimentNote] = useState<string | null>(null);
 
+  // 行下方展开的面板
+  const [panel, setPanel] = useState<Panel>(null);
+
+  const togglePanel = useCallback((next: Exclude<Panel, null>) => {
+    setPanel((cur) => (cur === next ? null : next));
+  }, []);
+
   useEffect(() => {
     // 本地偏好在挂载后读，避免 SSR/CSR 首帧不一致。
     // 延到下一个宏任务再 setState：直接在 effect 里同步 setState 会被判成级联渲染
@@ -119,16 +145,16 @@ export default function SettingsPage() {
     const t = window.setTimeout(() => {
       setDark(readTheme());
       const saved = readPrefs();
-      // 走 normalize：老用户存的是已取消的 "s" 档，这里直接判等会漏读，
-      // 表现为「设置页显示标准、工作台却按别的档渲染」
+      // 存的是两种格式：老用户的档位字符串（"m"/"l"/"xl"/"auto"，还有更早的 "s"）
+      // 和新用户的百分比数字。**先统一折成百分比，再由百分比反推档位名** ——
+      // 反过来做会把数字直接判成 "m"，112% 就显示成「标准 · 112%」。
       if (saved.fontScale != null) {
-        setFontScale(normalizeFontScale(saved.fontScale));
-        // 老用户存的是 "m"/"l"/"xl"，新用户存的是百分比数字；两种都要认得
-        setFontPercent(
+        const pct =
           typeof saved.fontScale === "number"
             ? normalizePercent(saved.fontScale)
-            : presetToPercent(normalizeFontScale(saved.fontScale)),
-        );
+            : presetToPercent(normalizeFontScale(saved.fontScale));
+        setFontPercent(pct);
+        setFontScale(percentToPreset(pct));
       }
       const tk = saved.topK;
       if (typeof tk === "number") setTopK(String(tk));
@@ -145,10 +171,10 @@ export default function SettingsPage() {
       .listKbs()
       .then((r) => setKbs(r.kbs))
       .catch(() => {
-        /* 资料库拉不到不影响其他卡片 */
+        /* 资料库拉不到不影响其他行 */
       })
       .finally(() => setKbsLoading(false));
-    // 兴趣标签：拉不到就整块不显示（画像只是辅助，不该在设置页报错刷存在感）
+    // 兴趣标签：拉不到就整行不显示值（画像只是辅助，不该在设置页报错刷存在感）
     api
       .myProfile()
       .then(setProfile)
@@ -172,7 +198,7 @@ export default function SettingsPage() {
     api.schedule.jobs().then((d) => setJobs(toProbe(d))).catch((e) => setJobs(errProbe(e)));
   }, [authedId, isAdmin]);
 
-  // 带 #tags 这类锚点跳过来时要滚到眼前。
+  // 带 #quota 这类锚点跳过来时要滚到眼前。
   //
   // ★ 不能指望浏览器自己滚：本站 html/body 是 overflow:hidden，真正滚动的是
   //   .console-scroll 这个内部容器，而浏览器的锚点默认只滚 document 滚动容器。
@@ -252,458 +278,397 @@ export default function SettingsPage() {
     router.refresh();
   }, [router]);
 
+  // ---- 行右侧要显示的值 ----
+  const fontLabel =
+    fontPercent == null
+      ? "跟随系统"
+      : `${FONT_SCALE_OPTIONS.find((o) => o.value === fontScale)?.label ?? "标准"} · ${fontPercent}%`;
+  const topKLabel = TOP_K_OPTIONS.find((o) => o.value === topK)?.label ?? `${topK} 段`;
+  const kbValue = kbsLoading
+    ? "读取中…"
+    : `${kbs.length} 个 · ${fmtNum(kbs.reduce((s, k) => s + (k.chunks || 0), 0))} 片段`;
+  const toolCount =
+    tools.state === "ready"
+      ? `${tools.data.length} 项`
+      : tools.state === "loading"
+        ? "读取中…"
+        : "—";
+  const hasPassword = auth.me?.user.has_password !== false;
+
   return (
     <PageShell title="设置">
-      {/* 右列只有管理员有。只剩一列时不能再走 .grid2 的两条轨道 ——
-          左列占 1.25fr、右边空着 1fr，整页像被撕掉一半。 */}
-      <div className={isAdmin ? "grid2" : "grid2 one-col"}>
-        {/* ============ 左列：可改的设置 ============ */}
-        <div className="stack-20">
-          <section>
-            <p className="sec-label">账号</p>
-            <AccountCard onLogout={logout} />
-            {/* 这条规则必须紧贴账号卡：它解释的是上面那张卡里的「登录名」，
-                原来排在下方的「再看一次上手说明」按钮之后，读起来像是在解释那个按钮。
-                句子的前半「密码、昵称、头像都能在这里改」是把卡里的字段念一遍，
-                2026-11-14 已删，只留布局看不见的那条规则。 */}
-            <p className="hint" style={{ marginTop: 10 }}>
-              {auth.me?.user.has_password === false ? "先绑定安全邮箱并设置密码，即可修改登录名。" : "改登录名要先验证一次密码。"}
-            </p>
-            {/* 首次进平台那张上手说明只弹一次。入口放账号下面而不是另起一块：
-                它属于"我这个账号的事"，和改密码 / 退出登录同一类。 */}
-            {/* ★ 2026-11-30：隐私入口这里是第二处，第一处在「资料与隐私」卡里。
-                为什么要有两处：那一段在设置页最底部（手机上大约在 2600px 处，
-                要滑三四屏），用户反馈"设置里根本看不到隐私政策"——入口找不到
-                等于没有。顶部这一处挨着账号信息，是"关于我这个账号"的第一屏。 */}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={openGuide}
-                title="重新打开首次进入时的四步说明"
-              >
-                <CornIcon name="bulb" />
-                再看一次上手说明
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setPrivacyOpen(true)}
-              >
-                隐私政策
-              </button>
-            </div>
-          </section>
+      <div className="settings-v2">
+        <div className="sv2-body">
+          {/* 身份抬头横跨两栏：它讲的是"这是谁的账号"，是整页的前提，
+              不该只出现在左栏顶端、让右栏一上来就是「我的数据」。 */}
+          <AccountCard />
 
-          <SecurityEmailSettings key={authedId ?? "none"} />
-          <WeChatSettings key={`wechat-${authedId ?? "none"}`} />
-          <AlipaySettings key={`alipay-${authedId ?? "none"}`} />
+          <div className="sv2-main">
+            <SettingGroup title="账号与安全" id="account">
+              <SecurityEmailSettings key={authedId ?? "none"} />
+              <WeChatSettings key={`wechat-${authedId ?? "none"}`} />
+              <AlipaySettings key={`alipay-${authedId ?? "none"}`} />
+              <SettingRow
+                glyph="user"
+                color={SYS.blue}
+                label="登录名"
+                sub={
+                  hasPassword
+                    ? "改登录名要先验证一次密码"
+                    : "先绑定安全邮箱并设置密码，才能改登录名"
+                }
+                value={auth.me?.user.username ?? "—"}
+                onClick={() => setNameOpen(true)}
+                disabled={!hasPassword}
+              />
+              <SettingRow
+                glyph="lock"
+                color={SYS.dark}
+                label={hasPassword ? "修改密码" : "设置密码"}
+                sub={hasPassword ? undefined : "设好密码才能用登录名登录"}
+                onClick={() => setPwdOpen(true)}
+              />
+            </SettingGroup>
 
-          {/* 兴趣方向：30 条定稿词表（core/tag_taxonomy.py）。
-              放在账号下面、外观上面 —— 它是"我是谁"的一部分，不是外观偏好。
-              标签名一律由后端下发，这里不硬编码任何一个词。 */}
-          <section id="tags">
-            <p className="sec-label">兴趣方向</p>
-            <div className="card card-pad">
-              <div className="card-head">
-                <span className="card-title">我的标签</span>
-                <span className="meta">
-                  {profile ? `${profile.picks.length} 个已选` : "读取中…"}
-                </span>
-              </div>
-
-              {!profile ? (
-                <div style={{ marginTop: 12 }}>
-                  <SkeletonLines widths={["70%", "48%"]} />
-                </div>
-              ) : tagEdit ? (
-                <div style={{ marginTop: 8 }}>
-                  <TagPicker
-                    initialPicks={profile.picks}
-                    onSaved={(snap) => {
-                      setProfile(snap);
-                      setTagEdit(false);
-                    }}
-                    onCancel={() => setTagEdit(false)}
+            <SettingGroup title="使用偏好" id="pref">
+              <SettingRow
+                glyph="type"
+                color={SYS.orange}
+                label="字号"
+                value={fontLabel}
+                onClick={() => togglePanel("font")}
+              />
+              {panel === "font" && (
+                <div className="sic-panel">
+                  <FontScaleSlider
+                    value={fontPercent}
+                    onPreview={onFontPreview}
+                    onCommit={onFontCommit}
+                    onAuto={onFontAuto}
                   />
                 </div>
-              ) : profile.picks.length === 0 ? (
-                <>
-                  <p className="hint" style={{ marginTop: 8 }}>
-                    还没选过。选 1~3 个方向后，每日委托会默认用对应方向 ——
-                    省掉每次重新自我介绍。
-                  </p>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    style={{ marginTop: 10 }}
-                    onClick={() => setTagEdit(true)}
-                  >
-                    <CornIcon name="target" />
-                    选方向
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
-                    {profile.picks.map((name) => {
-                      const meta = profile.tags.find((t) => t.tag === name);
-                      return (
-                        <span
-                          key={name}
-                          className="ctag gold"
-                          title={meta?.desc ?? undefined}
-                          style={{ fontSize: "var(--fs-sm)", padding: "3px 10px" }}
-                        >
-                          {name}
-                        </span>
-                      );
-                    })}
-                  </div>
-                  <div className="row" style={{ gap: 8, marginTop: 12 }}>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => setTagEdit(true)}
-                    >
-                      <CornIcon name="pencil" />
-                      修改方向
-                    </button>
-                  </div>
-                  {profile.categories.length > 0 && (
-                    /* 原来这里还写着「（权重 70）（权重 22）…。权重来自手选（每次 +3）
-                       与对话中自动识别的主题（每次 +1）」—— 那是把一个内部打分模型
-                       念给用户听：他既改不了它，也用不上它。留下的只有"重心是哪几个"，
-                       顺序本身已经表达了优先级（2026-11-16 说明文下沉）。 */
-                    <p className="hint" style={{ marginTop: 8 }}>
-                      当前重心：
-                      {profile.categories
-                        .slice(0, 3)
-                        .map((c) => c.category)
-                        .join("、")}
-                      。
-                    </p>
-                  )}
-                </>
               )}
-            </div>
-          </section>
 
-          <section>
-            <p className="sec-label">外观</p>
-            <div className="card card-pad">
-              <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "var(--fs-lg)" }}>字号</span>
-              </div>
-              <FontScaleSlider
-                value={fontPercent}
-                onPreview={onFontPreview}
-                onCommit={onFontCommit}
-                onAuto={onFontAuto}
+              <SettingRow
+                glyph="moon"
+                color={SYS.dark}
+                label="深色纸面"
+                control={<Switch checked={dark} onChange={onToggleDark} label="深色纸面" />}
               />
-              <div
-                className="row"
-                style={{ justifyContent: "space-between", alignItems: "center", marginTop: 14 }}
-              >
-                <span style={{ fontSize: "var(--fs-lg)" }}>深色纸面</span>
-                <Switch checked={dark} onChange={onToggleDark} label="深色纸面" />
+
+              {/* 兴趣方向：30 条定稿词表（core/tag_taxonomy.py）。
+                  标签名一律由后端下发，这里不硬编码任何一个词。 */}
+              <SettingRow
+                id="tags"
+                glyph="tag"
+                color={SYS.purple}
+                label="兴趣方向"
+                sub="每日委托默认用对应方向，省掉每次自我介绍"
+                value={profile ? `${profile.picks.length} 个已选` : "读取中…"}
+                onClick={() => {
+                  setTagEdit(false);
+                  togglePanel("tags");
+                }}
+              />
+              {panel === "tags" && (
+                <div className="sic-panel">
+                  {!profile ? (
+                    <SkeletonLines widths={["70%", "48%"]} />
+                  ) : tagEdit ? (
+                    <TagPicker
+                      initialPicks={profile.picks}
+                      onSaved={(snap) => {
+                        setProfile(snap);
+                        setTagEdit(false);
+                      }}
+                      onCancel={() => setTagEdit(false)}
+                    />
+                  ) : profile.picks.length === 0 ? (
+                    <>
+                      <p className="hint" style={{ marginTop: 0 }}>
+                        还没选过。选 1~3 个方向后，每日委托会默认用对应方向。
+                      </p>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        style={{ marginTop: 10 }}
+                        onClick={() => setTagEdit(true)}
+                      >
+                        <CornIcon name="target" />
+                        选方向
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="sv2-tags">
+                        {profile.picks.map((name) => {
+                          const meta = profile.tags.find((t) => t.tag === name);
+                          return (
+                            <span
+                              key={name}
+                              className="ctag gold"
+                              title={meta?.desc ?? undefined}
+                              style={{ fontSize: "var(--fs-sm)", padding: "3px 10px" }}
+                            >
+                              {name}
+                            </span>
+                          );
+                        })}
+                      </div>
+                      {profile.categories.length > 0 && (
+                        /* 原来这里还写着「（权重 70）（权重 22）…」—— 那是把一个内部
+                           打分模型念给用户听：他既改不了它，也用不上它。留下的只有
+                           "重心是哪几个"，顺序本身已经表达了优先级（11-16 说明文下沉）。 */
+                        <p className="hint" style={{ marginTop: 8 }}>
+                          当前重心：
+                          {profile.categories
+                            .slice(0, 3)
+                            .map((c) => c.category)
+                            .join("、")}
+                          。
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        style={{ marginTop: 10 }}
+                        onClick={() => setTagEdit(true)}
+                      >
+                        <CornIcon name="pencil" />
+                        修改方向
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* 提醒：**这台设备响不响**（2026-11-18 用户要求给开关，
+                  只留一行灰字指路他看不懂）。设备清单 / 邮件兜底 / 课程日历 /
+                  每日回顾 / 免打扰仍在「待办 → 设置」，走下面那条 foot 链接。 */}
+              <ReminderQuick />
+            </SettingGroup>
+
+            {/* 额度（2026-11-18）：从对话顶栏搬到这里。
+                用户的判断是「今天还能问你多少次」不该飘在聊天界面上，
+                而额度是「我这个账号还能用多少」的事 —— 它本来就属于设置。
+                对话区那个胶囊拆了，这里改说「还剩 N 次」，口径不变。
+                2026-12-11：不再单开一组，作为「我的数据」里的一条横带 ——
+                额度、资料库、检索、沉淀本来就是同一件事的四个面（我有什么、
+                用了多少、怎么用），拆成两组反而要多读一个标题。 */}
+            <SettingGroup title="我的数据" note="今天" id="data">
+              <SettingRow
+                glyph="library"
+                color={SYS.teal}
+                label="资料库"
+                value={kbValue}
+                href="/knowledge"
+              />
+              <div className="sv2-quota" id="quota">
+                {usage.state === "loading" && <SkeletonLines widths={["100%", "72%", "52%"]} />}
+                {usage.state === "error" && (
+                  <Callout icon="warn">用量读不到：{usage.message}。其他设置不受影响。</Callout>
+                )}
+                {usage.state === "ready" && <QuotaBars summary={usage.data} />}
+                {usage.state === "absent" && (
+                  <NotReady what="用量接口（/api/usage/summary）" />
+                )}
               </div>
-              {/* 原来这里还有两段说明：「整站文字一起变…调大不会把布局挤乱」和
-                  「校园工具页不跟随这个档位」。2026-11-17 删掉：
-                  前者是自证（调一下就知道），后者在用户真去点工具页那一档时会发现。
-                  设置页的每一行都该是一个控件，不是一段产品说明书。 */}
-            </div>
-          </section>
-
-          <section>
-            <p className="sec-label">装成 App</p>
-            <InstallAppRow />
-          </section>
-
-          {/* 提醒（2026-11-11 搬走 → 2026-11-18 放回一个开关）：
-              搬走时这里只留一行灰字指路，用户看不懂（「这个用户不知道是什么意思」）。
-              现在给一张小卡：本机开关 + 一行状态 + 整行可点的「详细设置」。
-              设备清单 / 邮件兜底 / 课程日历 / 每日回顾 / 免打扰仍只在
-              「待办 → 设置」—— 那是"响几次、响哪些"，一年改一次。 */}
-          <section id="reminder">
-            <p className="sec-label">提醒</p>
-            <ReminderQuick />
-          </section>
-
-          <section>
-            <p className="sec-label">检索</p>
-            <div className="card card-pad">
-              <div className="field">
-                <span className="f">每次回答参考几段资料</span>
-                <Seg
-                  ariaLabel="每次回答参考几段资料"
-                  options={TOP_K_OPTIONS}
-                  value={topK}
-                  onChange={onTopK}
-                  stretch
-                />
-              </div>
-              <div className="divide" />
-              <div style={{ fontSize: "var(--fs-md)" }}>资料怎么切</div>
               {/* 原来下面还有一段讲「按库各自记、教材和访谈该用不同切法」。
-                  它解释的是**为什么**这样设计，而用户这一屏只需要知道**在哪儿改**：
-                  按钮就在下面一行。2026-11-17 删。 */}
-              {/* 指向独立的 /knowledge：切片档位是按库记的，得在库详情里设定；
-                  以前这里跳 /?kb=1 只是把首页右栏抽屉拉开（现在那一页已经不是资料管理的主场了）。 */}
-              <Link className="btn btn-ghost btn-sm" href="/knowledge" style={{ marginTop: 10 }}>
-                <CornIcon name="book" />
-                去资料库设定
-              </Link>
-            </div>
-          </section>
-
-          <section>
-            <p className="sec-label">资料库沉淀</p>
-            <div className="card card-pad">
-              <div
-                className="row"
-                style={{ justifyContent: "space-between", alignItems: "center" }}
-              >
-                <div>
-                  <div style={{ fontSize: "var(--fs-lg)" }}>自动沉淀</div>
-                  {/* 一行副标题，不是一段说明：开关叫「自动沉淀」，
-                      不说清沉淀的是什么，它就不是一个能判断的开关。 */}
-                  <div className="meta">长对话压成知识句，存进「对话沉淀」</div>
+                  它解释的是**为什么**这样设计，而用户这一屏只需要知道**在哪儿改**。 */}
+              <SettingRow
+                glyph="search"
+                color={SYS.blue}
+                label="每次回答参考几段资料"
+                value={topKLabel}
+                onClick={() => togglePanel("topk")}
+              />
+              {panel === "topk" && (
+                <div className="sic-panel">
+                  <Seg
+                    ariaLabel="每次回答参考几段资料"
+                    options={TOP_K_OPTIONS}
+                    value={topK}
+                    onChange={onTopK}
+                    stretch
+                  />
+                  {/* 切片档位是按库记的，得在库详情里设定 */}
+                  <Link className="btn btn-ghost btn-sm" href="/knowledge" style={{ marginTop: 12 }}>
+                    <CornIcon name="book" />
+                    按库设定切片方式
+                  </Link>
                 </div>
-                <Switch
-                  checked={autoSediment ?? false}
-                  disabled={autoSediment === null || sedimentBusy}
-                  onChange={onToggleSediment}
-                  label="自动沉淀"
-                />
-              </div>
+              )}
+              <SettingRow
+                glyph="archive"
+                color={SYS.green}
+                label="自动沉淀"
+                sub="长对话压成知识句，存进「对话沉淀」"
+                control={
+                  <Switch
+                    checked={autoSediment ?? false}
+                    disabled={autoSediment === null || sedimentBusy}
+                    onChange={onToggleSediment}
+                    label="自动沉淀"
+                  />
+                }
+              />
               {autoSediment === null && (
-                <p className="hint">
-                  这一项现在读不到（后端版本较旧时会这样），先保持原状。
-                </p>
+                <p className="sic-alert">这一项现在读不到（后端版本较旧时会这样），先保持原状。</p>
               )}
-              {sedimentNote && (
-                <p className="hint" style={{ color: "var(--red-ink)" }}>
-                  {sedimentNote}
-                </p>
-              )}
-            </div>
-          </section>
+              {sedimentNote && <p className="sic-alert">{sedimentNote}</p>}
+            </SettingGroup>
 
-          <section>
-            <p className="sec-label">资料与隐私</p>
-            <div className="card card-pad">
-              <div className="card-head">
-                <span className="card-title">我的资料库</span>
-                <span className="meta">
-                  {kbsLoading ? "读取中…" : `${kbs.length} 个 · 共 ${fmtNum(kbs.reduce((s, k) => s + (k.chunks || 0), 0))} 片段`}
-                </span>
-              </div>
-              {kbsLoading ? (
-                <div style={{ marginTop: 12 }}>
-                  <SkeletonLines widths={["60%", "44%"]} />
-                </div>
-              ) : kbs.length === 0 ? (
-                <p className="hint">还没有资料库。上传后会显示每个库占多少片段。</p>
-              ) : (
-                <div style={{ marginTop: 10 }}>
-                  {kbs.map((k) => (
-                    <div className="run" key={k.kb_id} style={{ gridTemplateColumns: "1fr auto" }}>
-                      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {k.name}
-                      </span>
-                      <span className="meta">{fmtNum(k.chunks || 0)} 片段</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div className="divide" />
-              <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: "var(--fs-md)" }}>数据留存</div>
-                  <div className="meta">对话会发给模型服务做推理；资料库与索引留在本机。</div>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm btn-danger"
-                  disabled
-                  title="后端尚无清空端点"
-                >
-                  清空我的数据
-                </button>
-              </div>
-              {/* 置灰的按钮必须有一句解释，否则用户以为坏了 —— 但只需说结果，
-                  不用把「放了开关却不生效比不放更糟」这种设计理由写给用户看。 */}
-              <p className="hint">「清空我的数据」还没开放。</p>
+            <SettingGroup title="关于与支持" id="about">
+              <InstallAppRow />
+              {/* 反馈：设置页**只留入口**，不再内嵌提交框（2026-11-20 用户定）。
+                  提交在主页弹窗，看对话去 /my-feedback，这里只负责"让你找得到"。 */}
+              <SettingRow
+                glyph="msg"
+                color={SYS.blue}
+                label="我的反馈"
+                sub="提过的问题、我们的回复、处理到哪一步"
+                href="/my-feedback"
+              />
+              {/* 首次进平台那张上手说明只弹一次，这里给一条重看的出路 */}
+              <SettingRow
+                glyph="spark"
+                color={SYS.teal}
+                label="上手说明"
+                value="再看一次"
+                onClick={openGuide}
+              />
               {/* 隐私政策入口：注销目前只能走邮件人工处理（没有自助入口），
                   用户找不到政策页就找不到注销办法。入口必须在设置里，
                   只在落地页页脚是不够的 —— 登录之后没人再回头看落地页。 */}
-              <div className="divide" />
-              <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: "var(--fs-md)" }}>隐私政策</div>
-                  <div className="meta">收集哪些数据、交给谁、怎么申请注销，都写在这页。</div>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setPrivacyOpen(true)}
-                >
-                  查看
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {/* 额度（2026-11-18）：从对话顶栏搬到这里。
-              用户的判断是「今天还能问你多少次」不该飘在聊天界面上，
-              而额度是「我这个账号还能用多少」的事 —— 它本来就属于设置。
-              对话区那个胶囊拆了，这里改说「还剩 N 次」，口径不变。 */}
-          <section id="quota">
-            <p className="sec-label">额度</p>
-            <div className="card card-pad">
-              {usage.state === "loading" && <SkeletonLines widths={["100%", "72%", "52%"]} />}
-              {usage.state === "error" && (
-                <Callout icon="warn">用量读不到：{usage.message}。其他设置不受影响。</Callout>
-              )}
-              {usage.state === "ready" && <QuotaBars summary={usage.data} />}
-              {usage.state === "absent" && (
-                <NotReady what="用量接口（/api/usage/summary）" />
-              )}
-            </div>
-          </section>
-
-          {/* 反馈：设置页**只留入口**，不再内嵌提交框（2026-11-20 用户定）。
-              ★ 原来这里嵌着完整的 FeedbackCard —— 有分类按钮、有提交框、
-                有"我提过的"一长串。结果是同一个反馈功能长着三张脸：
-                主页弹窗一个样、设置页一个样、反馈中心又一个样，
-                用户根本不知道哪个才是"正式的"。
-              ★ 现在分工：提交在主页弹窗，看对话去 /my-feedback，
-                设置页只负责"让你找得到"。 */}
-          <section>
-            <p className="sec-label">反馈</p>
-            <div className="card card-pad">
-              <div className="fb-entry">
-                <div className="fb-entry-main">
-                  <b>我的反馈</b>
-                  <p className="meta">
-                    看看你提过的问题、我们的回复，以及处理到哪一步了。
-                  </p>
-                </div>
-                <Link href="/my-feedback" className="btn btn-primary btn-sm">
-                  打开
-                </Link>
-              </div>
-            </div>
-          </section>
-
-          {/* 设备与显示（2026-11-30）。
-              为什么要有一个"给普通用户看的排查入口"：主屏幕 PWA 里**没有地址栏**，
-              用户根本没法自己打开 /diag —— 而这个页恰恰只有 PWA 里打开才测得准
-              （要和 Safari 里的数对比）。所以必须给一条站内路径通到它。
-              放在最底下、标题写"排查"：它是工具不是功能，不该抢视线。 */}
-          <section>
-            <p className="sec-label">排查</p>
-            <div className="card card-pad">
-              <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: "var(--fs-md)" }}>设备与显示</div>
-                  <div className="meta">量一下浏览器底栏、安全区与窗口尺寸，用来排查显示问题。</div>
-                </div>
-                <Link href="/diag" className="btn btn-ghost btn-sm">
-                  打开
-                </Link>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        {/* ============ 右列：只读的系统状态（仅管理员） ============
-            「知穗能调用哪些工具」摊的是接口名与调用量，「调度进程」摊的是
-            job_key 和下次运行时间 —— 都是开发者看的调试面，普通用户既看不懂
-            也改不动，只能多出"我该不该管这个"的疑问。
-            与 /flow、/dashboard 同一性质，按 is_admin 收起。 */}
-        {isAdmin && (
-        <div className="stack-20">
-          <section>
-            <p className="sec-label">知穗能调用哪些工具</p>
-            {tools.state === "loading" && (
-              <div className="card card-pad">
-                <SkeletonLines widths={["90%", "90%", "70%"]} />
-              </div>
-            )}
-            {tools.state === "error" && (
-              <div className="card card-pad">
-                <Callout icon="warn">工具元数据读不到：{tools.message}</Callout>
-              </div>
-            )}
-            {tools.state === "absent" && (
-              <div className="stack-12">
-                <NotReady what="工具元数据接口（/api/agent/tools）" />
-                <ToolTable tools={DEMO_TOOLS} demo />
-              </div>
-            )}
-            {tools.state === "ready" && <ToolTable tools={tools.data} />}
-          </section>
-
-          <section>
-            <div className="sec-label" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              调度进程
-              {health.state === "ready" && <HealthTag status={health.data.status} />}
-              {health.state === "absent" && <span className="ctag warn">未知</span>}
-            </div>
-            {health.state === "loading" && (
-              <div className="card card-pad">
-                <SkeletonLines widths={["70%", "50%"]} />
-              </div>
-            )}
-            {health.state === "error" && (
-              <div className="card card-pad">
-                <Callout icon="warn">调度状态读不到：{health.message}</Callout>
-              </div>
-            )}
-            {health.state === "absent" && (
-              <div className="stack-12">
-                <NotReady what="调度接口（/api/schedule/health、/jobs）" />
-                <ScheduleCard health={DEMO_HEALTH} jobs={DEMO_JOBS} demo />
-              </div>
-            )}
-            {health.state === "ready" && (
-              <ScheduleCard
-                health={health.data}
-                jobs={jobs.state === "ready" ? jobs.data : []}
+              <SettingRow
+                glyph="shield"
+                color={SYS.indigo}
+                label="隐私政策"
+                sub="收集哪些数据、交给谁、怎么申请注销"
+                onClick={() => setPrivacyOpen(true)}
               />
+              {/* 设备与显示（2026-11-30）：主屏幕 PWA 里**没有地址栏**，
+                  用户没法自己打开 /diag —— 而这个页恰恰只有 PWA 里打开才测得准。 */}
+              <SettingRow
+                glyph="monitor"
+                color={SYS.gray}
+                label="设备与显示"
+                sub="量底栏、安全区与窗口尺寸，排查显示问题"
+                href="/diag"
+              />
+            </SettingGroup>
+
+            {/* 开发者：只给管理员。原来这是右列两张卡常驻，现在收进一行 ——
+                它是工具不是功能，不该和「账号」「偏好」抢同一屏的注意力。 */}
+            {isAdmin && (
+              <SettingGroup title="开发者" id="dev">
+                <SettingRow
+                  glyph="code"
+                  color={SYS.dark}
+                  label="开发者工具"
+                  sub="工具调用与调度进程"
+                  value={toolCount}
+                  onClick={() => togglePanel("dev")}
+                />
+                {panel === "dev" && (
+                  <div className="sic-panel">
+                    <div className="sv2-dev">
+                      {tools.state === "loading" && (
+                        <div className="card card-pad">
+                          <SkeletonLines widths={["90%", "90%", "70%"]} />
+                        </div>
+                      )}
+                      {tools.state === "error" && (
+                        <div className="card card-pad">
+                          <Callout icon="warn">工具元数据读不到：{tools.message}</Callout>
+                        </div>
+                      )}
+                      {tools.state === "absent" && (
+                        <div className="stack-12">
+                          <NotReady what="工具元数据接口（/api/agent/tools）" />
+                          <ToolTable tools={DEMO_TOOLS} demo />
+                        </div>
+                      )}
+                      {tools.state === "ready" && <ToolTable tools={tools.data} />}
+
+                      {health.state === "loading" && (
+                        <div className="card card-pad">
+                          <SkeletonLines widths={["70%", "50%"]} />
+                        </div>
+                      )}
+                      {health.state === "error" && (
+                        <div className="card card-pad">
+                          <Callout icon="warn">调度状态读不到：{health.message}</Callout>
+                        </div>
+                      )}
+                      {health.state === "absent" && (
+                        <div className="stack-12">
+                          <NotReady what="调度接口（/api/schedule/health、/jobs）" />
+                          <ScheduleCard health={DEMO_HEALTH} jobs={DEMO_JOBS} demo />
+                        </div>
+                      )}
+                      {health.state === "ready" && (
+                        <ScheduleCard
+                          health={health.data}
+                          jobs={jobs.state === "ready" ? jobs.data : []}
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
+              </SettingGroup>
             )}
-          </section>
+
+            {/* 退出登录：纯文字朱砂居中（企业软件的做法 —— 它不是一个"设置项"，
+                而是一个动作，不该和上面那些行长得一样）。账号 ID 跟在下面：
+                报障时对方要的就是这串，摊开摆着一眼可见。 */}
+            <div className="sv2-tail">
+              <div className="sgrp-list">
+                <SettingRow label="退出登录" danger onClick={() => void logout()} />
+              </div>
+              <p className="sv2-tail-note">
+                账号 ID{" "}
+                <span className="mono" style={{ userSelect: "all" }}>
+                  {auth.me?.user.id ?? "—"}
+                </span>
+              </p>
+            </div>
+          </div>
         </div>
-        )}
       </div>
 
-      {/* 隐私政策弹窗挂在 PageShell 内部：它用 createPortal 渲染到 body，
-          放在这里只是为了让它跟着本页生命周期一起卸载 */}
+      {/* 三个弹窗挂在 PageShell 内部：它们用 createPortal 渲染到 body，
+          放在这里只是为了跟着本页生命周期一起卸载 */}
       <PrivacyDialog open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+      <PasswordDialog open={pwdOpen} onClose={() => setPwdOpen(false)} />
+      <UsernameDialog
+        open={nameOpen}
+        onClose={() => setNameOpen(false)}
+        currentUsername={auth.me?.user.username ?? ""}
+        remaining={auth.me?.user.name_changes_left}
+        onSaved={auth.refresh}
+      />
     </PageShell>
   );
 }
 
-/* ---------------- 账号卡片 ---------------- */
+/* ---------------- 身份抬头 ---------------- */
 
 /**
- * 账号信息仍然拆成子组件，但理由已经从「读不到」变成了「职责分离」：
+ * 头像 + 昵称 + 登录名。四个弹窗（头像、改昵称）还在这张卡里，
+ * 改密码 / 改登录名 / 退出登录已经各自成行 —— 混在一张卡里会让它看起来
+ * 有四个并列动作，而用户真正会在这张卡上做的只有"改个名字/换个头像"。
+ *
  * `useConsoleAccount()` 读的是 ConsoleLayout 提供的 Context —— 页面作为
  * layout 的 children 渲染在 Provider **内部**，所以能读到值；这条约束对
  * 子组件成立，对页面组件本身不成立（见 ConsoleLayout 里的说明）。
- * 保留这层拆分是因为账号卡自己还有四个弹窗与编辑态，
- * 混进 SettingsPage 会让那个组件的 state 更难读。
  */
-function AccountCard({ onLogout }: { onLogout: () => Promise<void> }) {
+function AccountCard() {
   // 用 useConsoleAccount 而不是 useConsoleUser：改完资料要 refresh，
   // 只更新本组件自己的 state 的话，侧栏还显示旧名字（两个消费者各持一份 me）
   const { me, refresh } = useConsoleAccount();
 
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [pwdOpen, setPwdOpen] = useState(false);
-  const [nameOpen, setNameOpen] = useState(false);
   /** 正在保存的头像值（null = 没在保存）。传给选择器用于置灰对应项 */
   const [savingAvatar, setSavingAvatar] = useState<string | null>(null);
   /** 昵称行内编辑 */
@@ -791,7 +756,7 @@ function AccountCard({ onLogout }: { onLogout: () => Promise<void> }) {
   );
 
   return (
-    <div className="card card-pad acct-card">
+    <div className="card card-pad acct-card sv2-acct">
       {/* 头像本身就是"换头像"的按钮：单独再放一个「换头像」按钮会显得这张卡
           有四个动作，而实际上点脸就是最直觉的那个 */}
       <button
@@ -842,6 +807,7 @@ function AccountCard({ onLogout }: { onLogout: () => Promise<void> }) {
             <span className="card-title acct-name" title={displayName}>
               {displayName}
             </span>
+            {me?.is_admin && <span className="ctag gold sv2-chip">管理员</span>}
             <button
               type="button"
               className="acct-mini"
@@ -855,22 +821,11 @@ function AccountCard({ onLogout }: { onLogout: () => Promise<void> }) {
         )}
 
         {/* 登录名**常驻显示**，不折叠：这是"改完忘了自己叫什么"的唯一兜底。
-            账号 ID 见卡片底部（2026-11-18 用户要求改为直接显示）：
-            报障时要靠它认账号，所以不能删；与其藏进「关于」要点一下才看得到，
-            不如直接摊在卡片底部一行，一眼就能抄走。 */}
+            改登录名的入口在下面「账号与安全」那一组里（要验证密码，是一个正式动作）。 */}
         <div className="meta acct-sub">
           <span>
             登录名 <b className="acct-username">{me?.user.username ?? "—"}</b>
           </span>
-          <button
-            type="button"
-            className="acct-link"
-            onClick={() => setNameOpen(true)}
-            disabled={me?.user.has_password === false}
-            title="改登录名（要输密码，有次数上限）"
-          >
-            改
-          </button>
         </div>
 
         {note && (
@@ -878,28 +833,6 @@ function AccountCard({ onLogout }: { onLogout: () => Promise<void> }) {
             {note.text}
           </p>
         )}
-      </div>
-
-      <div className="acct-actions">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPwdOpen(true)}>
-          {me?.user.has_password === false ? "设置密码" : "修改密码"}
-        </button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void onLogout()}>
-          退出登录
-        </button>
-      </div>
-
-      {/* 账号 ID 直接常驻显示（2026-11-18 用户要求：不用点「关于」才能展开）。
-          报障时对方要的就是这串，摊开摆在卡片底部一眼可见。
-          完整 32 位 + `user-select: all`：点一下就能整段选中复制，
-          不截前 8 位、也不靠 title 悬停（手机上没有 hover）。 */}
-      <div className="acct-about">
-        <p className="meta">
-          账号 ID{" "}
-          <span className="mono" style={{ userSelect: "all" }}>
-            {me?.user.id ?? "—"}
-          </span>
-        </p>
       </div>
 
       <AvatarPicker
@@ -910,14 +843,6 @@ function AccountCard({ onLogout }: { onLogout: () => Promise<void> }) {
         onPick={pickAvatar}
         onUpload={uploadAvatar}
         saving={savingAvatar}
-      />
-      <PasswordDialog open={pwdOpen} onClose={() => setPwdOpen(false)} />
-      <UsernameDialog
-        open={nameOpen}
-        onClose={() => setNameOpen(false)}
-        currentUsername={me?.user.username ?? ""}
-        remaining={me?.user.name_changes_left}
-        onSaved={refresh}
       />
     </div>
   );
@@ -938,19 +863,16 @@ function QuotaBars({ summary }: { summary: UsageSummary }) {
           // limit=0 或不限：**不画空进度条** —— 一条永远不动的 0% 只会让人以为卡住了
           const unlimited = q.unlimited || q.limit === 0;
           const pct = unlimited ? 0 : Math.min(100, Math.round((q.used / q.limit) * 100));
+          const left = Math.max(0, q.limit - q.used);
           return (
             <div key={m.key}>
-              <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
-                <span style={{ fontSize: "var(--fs-md)" }}>{m.label}</span>
-                <span className="meta">
-                  {/* 说「还剩几次」而不是「已用 3 / 60」：后者要心算，
-                      而用户来这一页问的就是「我还能问几次」。 */}
-                  {unlimited
-                    ? "无限额"
-                    : Math.max(0, q.limit - q.used) > 0
-                      ? `还剩 ${Math.max(0, q.limit - q.used)} ${m.unit}`
-                      : "今天的用完了"}
-                </span>
+              {/* 竖排而不是"标签 … 值"横排：三列横排时，右对齐的值会和下一列的
+                  标签连成一句（"无限额 资料建库 无限额"），读起来像串行了。 */}
+              <div className="sv2-q-l">{m.label}</div>
+              {/* 说「还剩几次」而不是「已用 3 / 60」：后者要心算，
+                  而用户来这一页问的就是「我还能问几次」。 */}
+              <div className="sv2-q-n">
+                {unlimited ? "无限额" : left > 0 ? `还剩 ${left} ${m.unit}` : "今天的用完了"}
               </div>
               {!unlimited && (
                 <div className="bar">

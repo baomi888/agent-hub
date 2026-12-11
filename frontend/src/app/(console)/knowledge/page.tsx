@@ -18,6 +18,7 @@ import CornIcon from "@/components/CornIcon";
 import SedimentModal from "@/components/chat/SedimentModal";
 import PlazaPane from "@/components/library/PlazaPane";
 import { SkeletonLines, ToastHost } from "@/components/console/ui";
+import { MQ } from "@/lib/breakpoints";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useToast } from "@/lib/hooks/useToast";
@@ -192,7 +193,7 @@ export default function KnowledgePage() {
     setActiveId(id);
     setConfirmDelKb(null);
     setConfirmDelFile(null);
-    if (window.matchMedia("(max-width: 900px)").matches) setMobilePane("detail");
+    if (window.matchMedia(MQ.phone).matches) setMobilePane("detail");
   };
 
   const create = async () => {

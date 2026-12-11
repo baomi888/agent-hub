@@ -1,13 +1,9 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  isInstalled,
-  promptInstall,
-  subscribePwa,
-} from "@/lib/pwa";
+import { isInstalled, promptInstall, subscribePwa } from "@/lib/pwa";
+import { SettingRow, SYS } from "./SettingRow";
 
 /* 设置页里的固定入口。
  *
@@ -16,6 +12,11 @@ import {
  *
  * 三个状态都住在浏览器里，一律走 useSyncExternalStore 读 —— 既避免
  * 「服务端没有 window」的 hydration 打架，也避免在 effect 里 setState。
+ *
+ * 2026-12-11：从「卡片 + 右侧小按钮 + 底部教程链接」收成一行。
+ * 原来那张卡里其实有两个动作（安装 / 看教程），现在合成一个：
+ * 没装 → 点行开始装，装不了自动带去教程；装了 → 点行进教程。
+ * 「想重装先删旧图标」那类话仍然不写，一年用不到一次。
  */
 const getInstalled = (): boolean => isInstalled();
 const getCanPrompt = (): boolean => !!window.__baomiInstallPrompt;
@@ -27,8 +28,6 @@ const TUTORIAL = "/settings/install";
 export default function InstallAppRow() {
   const installed = useSyncExternalStore(subscribePwa, getInstalled, () => false);
   const canPrompt = useSyncExternalStore(subscribePwa, getCanPrompt, () => false);
-
-  // 分步教程在应用内子页（左导航还在），浏览器不支持一键安装时直接带过去
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -45,31 +44,20 @@ export default function InstallAppRow() {
   };
 
   return (
-    <div className="card card-pad">
-      <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-        <span style={{ fontSize: "var(--fs-lg)" }}>安装到桌面</span>
-        {installed ? (
-          <span className="meta">已安装</span>
-        ) : (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onAction} disabled={busy}>
-            {busy ? "安装中…" : canPrompt ? "立即安装" : "怎么装"}
-          </button>
-        )}
-      </div>
-
-      {/* 原来这里是一段 hint：没装时讲「全屏、没有地址栏、断网也不白屏」，
-          装了时讲「想重装先在桌面删掉旧图标」。2026-11-17 两段都删 ——
-          前者是安装教程那一页的开场白（链接就在下面），
-          后者是一年用不到一次的操作，为它常驻一行等于天天念。 */}
-
-      {/* 教程入口常显：已安装的人也会要（重装、教室友、换了新手机），
-          之前这里只剩「已安装」两个字，等于把这批人挡在外面 */}
-      <Link href={TUTORIAL} className="install-more">
-        <span>看分步教程：电脑 / 安卓 / 苹果</span>
-        <span className="arrow" aria-hidden="true">
-          ›
-        </span>
-      </Link>
-    </div>
+    <SettingRow
+      glyph="phone"
+      color={SYS.gray}
+      label="装成 App"
+      sub={installed ? "想重装先看分步教程" : "全屏、无地址栏、断网不白屏"}
+      value={busy ? "安装中…" : installed ? "已安装" : "未安装"}
+      tone={installed ? "ok" : "warn"}
+      onClick={() => {
+        if (installed) {
+          router.push(TUTORIAL);
+          return;
+        }
+        void onAction();
+      }}
+    />
   );
 }

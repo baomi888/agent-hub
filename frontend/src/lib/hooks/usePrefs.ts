@@ -10,7 +10,7 @@
 // 且用户不会有任何提示。**新增字段时，读端与写端必须同时改。**
 import { useEffect, useRef, useState } from "react";
 import type { ChatMode } from "@/lib/types";
-import { DEFAULT_TOP_K, normalizeFontScale, patchPrefs, readPrefs } from "@/lib/consolePrefs";
+import { DEFAULT_TOP_K, patchPrefs, readPrefs } from "@/lib/consolePrefs";
 // FontScale 从 consolePrefs 取，**不要在这个文件里再定义一份**：
 // 之前两处各写一个 "auto"|"s"|"m"|"l"，改档位时漏一处就是类型能过、UI 对不上的隐性 bug。
 import type { FontScale } from "@/lib/consolePrefs";
@@ -85,7 +85,19 @@ export interface Prefs {
   chunkSize?: number;
   chunkOverlap?: number;
   kbPanel?: boolean;
-  fontScale?: FontScale;
+  /**
+   * ★ 字号**不由 usePrefs 管**，这里只声明键存在，别读、别写。
+   *
+   * 2026-12-11 事故：这个键有两种格式 —— 老的三档字符串（"m"/"l"/"xl"/"auto"）
+   * 和 2026-12-03 起连续可调的百分比数字（90–130）。本 hook 读进来后一律
+   * 过 normalizeFontScale()，而那个函数把**任何数字**都判成 "m"（它只认字符串），
+   * 于是写回 effect 立刻把用户刚拖好的 112 覆盖成 "m"：
+   * 表现就是"设置页里调了，切到别的页面再回来就没了"。
+   *
+   * 真正的写者是 consolePrefs.applyFontScale()（写 html 行内 --fs-scale + 落盘），
+   * 首屏由 layout.tsx 的内联脚本先于绘制应用。两边都不经过这里，这个键就没人打架。
+   */
+  fontScale?: number | FontScale;
 }
 
 export function usePrefs() {
@@ -97,7 +109,6 @@ export function usePrefs() {
   const [chunkSize, setChunkSize] = useState(500);
   const [chunkOverlap, setChunkOverlap] = useState(50);
   const [kbPanelPref, setKbPanelPref] = useState<boolean | null>(null);
-  const [fontScale, setFontScale] = useState<FontScale>("m");
   // 偏好是否已经从本地读回来，读完之前不要往回写，否则默认值会覆盖用户设置
   const [prefsReady, setPrefsReady] = useState(false);
   // 挂载时读到的本地偏好：供初始化流程做 defaults 兜底判断（本地存过的项不用后端默认值）
@@ -123,9 +134,7 @@ export function usePrefs() {
     if (typeof saved.chunkSize === "number") setChunkSize(saved.chunkSize);
     if (typeof saved.chunkOverlap === "number") setChunkOverlap(saved.chunkOverlap);
     if (typeof saved.kbPanel === "boolean") setKbPanelPref(saved.kbPanel);
-    // 收敛而不是直接赋值：老用户本地存的是已取消的 "s" 档，
-    // 直接塞进 state 会让 data-fs="s" + 三个按钮都不高亮（看起来像坏了）
-    if (saved.fontScale) setFontScale(normalizeFontScale(saved.fontScale));
+    // ★ 字号不读：见 Prefs.fontScale 上的说明。读了必然在写回时把它压成 "m"。
     setPrefsReady(true);
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -133,6 +142,7 @@ export function usePrefs() {
   // 偏好变化后落盘（prefsReady 之前不写，避免默认值反向覆盖）
   // 走 patchPrefs 而**不是**整对象覆盖：设置页可能刚在这个键里写了检索参数，
   // 整份覆盖会把它们一起冲掉。kbPanelPref 为 null（用户没设置过）时不写该键。
+  // ★ 这里**不写 fontScale**：它归 consolePrefs.applyFontScale 管（见 Prefs.fontScale）。
   useEffect(() => {
     if (!prefsReady) return;
     patchPrefs({
@@ -143,9 +153,8 @@ export function usePrefs() {
       chunkSize,
       chunkOverlap,
       ...(kbPanelPref === null ? {} : { kbPanel: kbPanelPref }),
-      fontScale,
     });
-  }, [prefsReady, mode, useKb, useWeb, topK, chunkSize, chunkOverlap, kbPanelPref, fontScale]);
+  }, [prefsReady, mode, useKb, useWeb, topK, chunkSize, chunkOverlap, kbPanelPref]);
 
   return {
     mode,
@@ -162,8 +171,6 @@ export function usePrefs() {
     setChunkOverlap,
     kbPanelPref,
     setKbPanelPref,
-    fontScale,
-    setFontScale,
     prefsReady,
     savedRef,
   };

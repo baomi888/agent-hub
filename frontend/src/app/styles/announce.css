@@ -365,7 +365,7 @@
 }
 
 /* ---------- 手机 ---------- */
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   .ann-head {
     padding: 14px 18px 0;
   }

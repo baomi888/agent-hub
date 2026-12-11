@@ -448,7 +448,7 @@
    「下面那些文字全部删去，会简洁一点」。
    ★ 桌面端保留：键盘用户要靠它知道 ↑ 能翻历史。判据用 900px（和
      a11y.css 的移动端分档同一档），不是 560px —— 平板横屏也没有物理键盘。 */
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   .input-hint {
     display: none;
   }

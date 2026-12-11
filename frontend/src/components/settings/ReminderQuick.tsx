@@ -43,6 +43,7 @@ import {
 } from "@/lib/push";
 import type { PushDevice } from "@/lib/types";
 import { Switch } from "@/components/console/ui";
+import { SettingRow, SYS } from "./SettingRow";
 
 type View =
   | "loading"
@@ -142,38 +143,39 @@ export default function ReminderQuick() {
     }
   })();
 
+  // 2026-12-11：从「卡片」收成「一行 + 一条脚注链接」。
+  // 卡片标题「这台设备的提醒」被行标签「提醒」取代，副标题直接说状态
+  // （hint 本来就是这个作用，只是原来摊成了一段正文）。
   return (
-    <section className="card card-pad">
-      <div className="card-head">
-        <span className="card-title">这台设备的提醒</span>
-        <Switch
-          checked={view === "on"}
-          label="这台设备的提醒"
-          disabled={busy || !toggleable}
-          onChange={(next) => void toggle(next)}
-        />
-      </div>
-
-      <p className="hint" style={{ marginTop: 6 }}>
-        {hint}
-      </p>
-      {note ? (
-        <p className="hint" style={{ marginTop: 4 }}>
-          {note}
-        </p>
-      ) : null}
+    <>
+      <SettingRow
+        id="reminder"
+        glyph="bell"
+        color={SYS.red}
+        label="提醒"
+        sub={hint}
+        control={
+          <Switch
+            checked={view === "on"}
+            label="这台设备的提醒"
+            disabled={busy || !toggleable}
+            onChange={(next) => void toggle(next)}
+          />
+        }
+      />
+      {note ? <p className="sic-alert ok">{note}</p> : null}
 
       {/* 整行可点：左边报个数（"我有几台在收"），右边一步进详细设置。
           以前这一行是一句 12 字的灰字，用户读完了还不知道能不能点。 */}
-      <Link href="/reminders?tab=settings" className="rem-quick-foot">
+      <Link href="/reminders?tab=settings" className="sic-foot">
         <span className="meta">
           {otherCount > 0 ? `${otherCount} 台设备已开启提醒` : "还没有设备开启提醒"}
         </span>
-        <span className="rem-quick-more">
+        <span className="sic-foot-go">
           详细设置
           <span aria-hidden="true">›</span>
         </span>
       </Link>
-    </section>
+    </>
   );
 }

@@ -195,7 +195,7 @@
 }
 
 /* 900px 以上换成页边刻度。与页面主断点（<900 = 窄屏抽屉）对齐 */
-@media (min-width: 900px) {
+@media (min-width: 1024px) {
   .turn-rail {
     display: block;
   }

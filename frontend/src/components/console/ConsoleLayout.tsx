@@ -38,6 +38,7 @@ import ConsoleTabBar from "./ConsoleTabBar";
 import ViewportOcclusion from "./ViewportOcclusion";
 import GuideModal from "../guide/GuideModal";
 import AnnounceModal from "../announce/AnnounceModal";
+import { MQ } from "@/lib/breakpoints";
 import BindEmailHint from "../BindEmailHint";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRailStore } from "@/components/shell/ChatProvider";
@@ -87,8 +88,10 @@ export interface ShellUi {
   sidebarRef: RefObject<HTMLElement | null>;
   /** 当前是不是对话页（满屏工作台） */
   isChat: boolean;
-  /** 是否窄屏（≤899）：决定要不要用抽屉形态 */
+  /** 是否手机档（<640）：决定要不要用抽屉形态 */
   narrow: boolean;
+  /** 是否平板档（640–1023）：侧栏常驻图标栏、无底部 Tab */
+  tablet: boolean;
 }
 
 const ShellCtx = createContext<ShellUi>({
@@ -98,21 +101,42 @@ const ShellCtx = createContext<ShellUi>({
   sidebarRef: { current: null },
   isChat: false,
   narrow: false,
+  tablet: false,
 });
 
 export function useShell(): ShellUi {
   return useContext(ShellCtx);
 }
 
-/** 与 page.tsx 同一套断点：≤899 是窄屏（抽屉 + 底部 tab） */
-function useNarrow(): boolean {
-  const subscribe = useCallback((cb: () => void) => {
-    const mq = window.matchMedia("(max-width: 899px)");
-    mq.addEventListener("change", cb);
-    return () => mq.removeEventListener("change", cb);
-  }, []);
-  const get = useCallback(() => window.matchMedia("(max-width: 899px)").matches, []);
+/**
+ * 三档外壳。断点常量见 lib/breakpoints（全站唯一真相源）。
+ *
+ * 2026-12-11 统一断点：原来只有「窄屏 ≤899 / 宽屏 ≥900」两态，
+ * iPad 竖屏 834 掉进窄屏，于是平板上出现了手机底部 Tab —— 那是错的交互
+ * （手指停在屏幕中下部，Tab 在拇指够不着的位置）。
+ * 现在 640–1023 单独成一档：常驻 64px 图标栏，复用侧栏已有的收起态，
+ * 不新建组件。桌面（≥1024）与手机（<640）行为不变。
+ */
+function useMedia(query: string): boolean {
+  const subscribe = useCallback(
+    (cb: () => void) => {
+      const mq = window.matchMedia(query);
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    [query],
+  );
+  const get = useCallback(() => window.matchMedia(query).matches, [query]);
   return useSyncExternalStore(subscribe, get, () => false);
+}
+
+function useNarrow(): boolean {
+  return useMedia(MQ.phone);
+}
+
+/** 平板档：侧栏常驻但强制收起成图标栏，且没有底部 Tab */
+function useTablet(): boolean {
+  return useMedia(MQ.tablet);
 }
 
 /**
@@ -223,7 +247,12 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
   );
 
   const narrow = useNarrow();
+  const tablet = useTablet();
+  /* 平板档没有抽屉：侧栏常驻成图标栏，所以 sidebarPref 不参与 */
   const sidebarOpen = narrow && sidebarPref;
+  /* 平板档强制收起（复用已有的 is-rail-collapsed 形态），用户不能展开 ——
+     834 宽里塞 240px 侧栏，正文只剩 570，比单列还挤。 */
+  const railCollapsed = (collapsed || tablet) && !narrow;
 
   // 必须 useMemo：Provider 的 value 每次渲染新建对象的话，所有消费者都会
   // 跟着重渲染，而这个外壳的子组件是整棵页面树。
@@ -280,8 +309,9 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
       sidebarRef,
       isChat,
       narrow,
+      tablet,
     }),
-    [sidebarOpen, openSidebar, closeSidebar, isChat, narrow],
+    [sidebarOpen, openSidebar, closeSidebar, isChat, narrow, tablet],
   );
 
   // 与 / 同一套门：身份没确认完不给内容，免得空列表闪一下又跳回登录页
@@ -301,8 +331,8 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
     <Rail
       overlay={narrow}
       open={sidebarOpen}
-      collapsed={collapsed && !narrow}
-      onToggleCollapsed={narrow ? undefined : toggleRailCollapsed}
+      collapsed={railCollapsed}
+      onToggleCollapsed={narrow || tablet ? undefined : toggleRailCollapsed}
       containerRef={sidebarRef}
       username={auth.me.user.username}
       displayName={auth.me.user.nickname || auth.me.user.username}
@@ -332,9 +362,8 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
             className={
               "console-shell mx-auto" +
               (isChat ? " console-shell--chat" : "") +
-              (collapsed && !narrow ? " is-rail-collapsed" : "")
+              (railCollapsed ? " is-rail-collapsed" : "")
             }
-            style={{ maxWidth: isChat ? undefined : 1220 }}
           >
             {/* 全局唯一的左栏。窄屏下它自己变成抽屉（CSS 控制），
                 所以这里不再有"对话页渲染 / 其它页隐藏"的分支。 */}

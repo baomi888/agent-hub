@@ -30,7 +30,7 @@ summary:focus-visible,
    这里用 !important 是有意的：输入框字号分散在 Tailwind 的 text-msg /
    .input / .console-* 等处，逐处改既漏又容易回退；这一条是平台行为的硬约束，
    必须压过所有排版偏好。上限仍尊重父级：本来就是大字号的地方（>=1em）不缩小。 */
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   input:not([type="checkbox"]):not([type="radio"]),
   textarea,
   select,

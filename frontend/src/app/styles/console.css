@@ -61,6 +61,26 @@
   overflow: hidden;
 }
 
+/* 外壳宽度：按视口分三档，而不是写死一个数（2026-12-11）。
+   原来这个值硬编码在 ConsoleLayout 的 inline style 里（1220），1920 屏上
+   1220 居中 → 左右各空 350px，设置页两列被压得发窄，读起来像浮在中间的一条。
+   分档而不是一次拉到最宽：1440 及以下的屏幕 1220 已经合适，跟着放大反而
+   会让行变长、两列表格拉稀。只放宽真正有富余的大屏。
+   对话页不受此限（.console-shell--chat 置 none，见文件末尾）。 */
+.console-shell {
+  --shell-max: 1220px;
+  max-width: var(--shell-max);
+}
+@media (min-width: 1600px) {
+  .console-shell { --shell-max: 1420px; }
+}
+@media (min-width: 1920px) {
+  .console-shell { --shell-max: 1600px; }
+}
+@media (min-width: 2400px) {
+  .console-shell { --shell-max: 2000px; }
+}
+
 /* 宽屏侧栏一起放宽（与 layout.css 的 .side-left 272px 对齐）。
    只放宽网格列而不放宽 .side-left 会露出 32px 的空条；
    反过来则会压住内容区 —— 两处必须同值。 */
@@ -89,7 +109,8 @@
    会话列表也不再自己滚（655px 全摊开）。
    这里把桌面端钉成视口高：底部账号块留在底部，历史列表在自己的 655px 里滚。
    ≤899 不适用 —— 那时它本来就是 fixed 抽屉（上下 12px），高度另有规则。 */
-@media (min-width: 900px) {
+/* 断点：640 起（平板档的 64px 图标栏也要钉高度，不然它会被内容撑长） */
+@media (min-width: 640px) {
   .console-shell > .side-left {
     height: calc(100dvh - 48px - var(--app-safe-top));
     max-height: calc(100dvh - 48px - var(--app-safe-top));
@@ -1555,7 +1576,9 @@ textarea.input {
   margin-left: auto;
 }
 
-@media (max-width: 900px) {
+/* 断点：手机档 < 640。原来是 900，iPad 竖屏 834 掉进来才出现了平板上的底部 Tab。
+   640–1023 由外壳的 is-rail-collapsed 处理（见 ConsoleLayout 的 railCollapsed）。 */
+@media (max-width: 639px) {
   .console-shell {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2190,6 +2213,22 @@ textarea.input {
   align-items: stretch;
 }
 
+/* 断点：平板档（640–1023）。
+   泳道在 834 宽下会横溢 136px（第 2 章有 4 关，实测 766 vs 630），桌面有滚动条
+   当提示，平板没有 —— 截图里读起来就是「第 4 张被裁掉了」。这里加右缘渐隐 + 吸附，
+   让它读成「右边还有」。不改成一屏 4 张：630 / 4 ≈ 157，卡片里的
+   「真题推进 / 已完成真题 0/10 套」会折成三行。 */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .lv-lane {
+    scroll-snap-type: x proximity;
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 26px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 26px), transparent 100%);
+  }
+  .lv-item {
+    scroll-snap-align: start;
+  }
+}
+
 /* 章节头：第 N 章 / 章名 / 一句话说明 / 通关计数。
    桌面四项一行（说明吃掉中间剩余宽度）；窄屏说明整段落到第二行 ——
    挤在同一行时它会折成两行半，第二行只剩一个「题」（390 实测）。 */
@@ -2310,7 +2349,7 @@ textarea.input {
   border-left: 6px solid var(--line);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   /* 泳道竖排：overflow-x 必须显式改回 visible，否则上一行的 auto 会把
      越出容器的内容裁掉（竖排后不再需要自己滚，页面统一纵向滚） */
   .lv-lane {
@@ -3386,7 +3425,7 @@ textarea.input {
 .rem-new-short {
   display: none;
 }
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   /* 36 高：贴边只剩纵向余量，横向已经排满；热区由 touch.css 的伪元素补到 44 */
   .rem-new {
     height: 36px;
@@ -4262,7 +4301,7 @@ textarea.input {
   justify-content: space-between;
   gap: var(--space-8);
 }
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   .rem-srclist {
     gap: var(--space-2);
   }
@@ -4280,7 +4319,7 @@ textarea.input {
 }
 
 /* ---------- 手机 ---------- */
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   /* 卡片再让 4px：390 下一屏能多露半张，比压字号划算 */
   .rem-card {
     grid-template-columns: 46px minmax(0, 1fr) auto 26px;
@@ -4613,7 +4652,7 @@ textarea.input {
   color: var(--text-1);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   /* 390 下塞不下「移到」两个字：清单名本身（收件箱/作业/考试）已经说明了去向 */
   .rem-bulkmove > span {
     display: none;
@@ -5218,7 +5257,7 @@ textarea.input {
   color: var(--red-ink);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   /* iOS 聚焦 font-size < 16px 的输入框会把整页放大、且不还原（见 a11y.css）。
      那边有通配兜底，这里显式再来一份：抽屉自己不该指望别处的规则。 */
   .rem-cap-fix-input {
@@ -6106,7 +6145,7 @@ textarea.input {
 }
 
 /* ---------- 窄屏：抽屉改成底部铺 ---------- */
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   .rem-cap-drawer {
     top: auto;
     bottom: 0;
@@ -6343,7 +6382,7 @@ textarea.input {
   50% { opacity: 1; transform: translateY(-3px); }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   .rem-cap-live-head { padding: 20px 18px 0; }
   .rem-cap-live-body { padding: 18px 18px 6px; }
   .rem-cap-live-dock { margin: 0 12px max(12px, env(safe-area-inset-bottom)); }
@@ -6438,6 +6477,8 @@ textarea.input {
       min-height 归零 —— 父级已经给足高度，再叠一份 min-height 会把底栏顶出去。 */
 .console-shell--chat {
   display: flex;
+  /* 对话页不吃上面那套分档限宽：它整屏铺满，左右两栏各自管自己的宽度。 */
+  max-width: none;
   /* 外壳维持整屏高：顶部让位由左右两栏各自吃一次（见上面的说明），
      这里再扣一次就会让两栏的底边一起缩短，输入框沉下去。 */
   height: 100dvh;
@@ -8192,7 +8233,7 @@ img.fbim-face {
    `test_shell_merge::test_quota_card_collapses_on_phone` 用"末尾 10% 内"当判据，
    直接红了 —— 红得对，因为它下面确实还有更晚的 `.grid3, .grid4 { repeat(2, ...) }`。
    以后新增样式请插在这段之前，别插在它后面。 */
-@media (max-width: 900px) {
+@media (max-width: 639px) {
   .grid3 {
     grid-template-columns: minmax(0, 1fr);
   }
