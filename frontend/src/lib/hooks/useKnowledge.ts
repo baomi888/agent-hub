@@ -3,6 +3,7 @@
 // 知识库域：库列表、名称映射、上传建库 / 联网建库进度 / 删库删文件 / 重建 / 搜索预览
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
+import { trackUploads, type UploadProgressListener } from "@/lib/uploadProgress";
 import type { KbInfo, PublicKbInfo, SearchResult, FavoriteKbInfo } from "@/lib/types";
 import { describeParams, type ChunkParams } from "@/lib/chunkProfiles";
 import { forgetKbChunk, loadKbChunks, saveKbChunks, type KbChunkMap } from "@/lib/kbChunkPrefs";
@@ -130,19 +131,18 @@ export function useKnowledge(showToast: ShowToast, chunkSize: number, chunkOverl
 
   // 上传文档建库：先把中文名解析为安全 kb_id，再上传。
   // size/overlap 由面板按「处理方式」档位传入；没传则用全局兜底值。
-  // 成功时返回落到哪个库，交给编排层决定要不要顺手绑定（失败返回 null，错误已 toast）。
+  // 成功返回目标库，失败抛出异常并保留每个文件的独立结果。
   const uploadFiles = async (
     kbName: string,
     files: File[],
     size?: number,
-    overlap?: number
+    overlap?: number,
+    onProgress?: UploadProgressListener,
   ): Promise<string | null> => {
     const params: ChunkParams = {
       size: size ?? chunkSize,
       overlap: overlap ?? chunkOverlap,
     };
-    // 本次是否新建了库：上传失败要把它删掉，否则列表里会多一个名字相同、里面空空的库
-    let createdId: string | null = null;
     try {
       // 名字对上已有库则复用，避免手打差一点就新建同名库
       const norm = kbName.trim().toLowerCase();
@@ -152,25 +152,16 @@ export function useKnowledge(showToast: ShowToast, chunkSize: number, chunkOverl
         kb_id = existing.kb_id;
       } else {
         kb_id = (await api.createKb(kbName)).kb_id;
-        createdId = kb_id;
       }
-      // P2：提交即返回 job_id，建库在 worker 后台做；这里轮询到终态。
-      // 失败信息由 job.error 带回（worker 侧记录真实异常），不再是一句泛化文案。
-      const submitted = await api.startUpload(kb_id, files, params.size, params.overlap);
-      const result = await api.pollUploadJob(submitted.job_id);
-      if (result.error) {
-        throw new Error(result.error);
+      const result = await trackUploads(api, kb_id, files, params.size, params.overlap, onProgress ?? (() => {}));
+      if (result.succeeded) rememberChunk(kb_id, params);
+      if (result.failed || result.pending) {
+        throw new Error(`${result.succeeded} 个文件已入库${result.failed ? `，${result.failed} 个失败` : ""}${result.pending ? `，${result.pending} 个状态待确认，请稍后查看资料库` : ""}`);
       }
-      // 建库/追加成功才记档位：失败回滚的库不该留下记录
-      rememberChunk(kb_id, params);
       showToast("success", `已导入 ${result.chunks} 个片段到「${kbName}」`);
       return kb_id;
     } catch (e) {
-      // 回滚空壳库（复用已有库时不删，那里面可能有别的文件）
-      if (createdId) {
-        await api.deleteKb(createdId).catch(() => {});
-        createdId = null;
-      }
+      // 客户端超时不代表后台失败；保留已创建的库供任务继续入库。
       const msg = e instanceof Error ? e.message : "上传失败，请稍后重试";
       showToast("error", msg);
       // 必须 rethrow：调用方 KnowledgePanel.doUpload 靠异常判断成败，

@@ -18,6 +18,8 @@ import FilePreviewModal, { shortName } from "./FilePreviewModal";
 import CornIcon from "./CornIcon";
 import { fmtWhen } from "@/lib/time";
 import { validateUpload } from "@/lib/uploadLimits";
+import type { FileUploadProgress, UploadProgressListener } from "@/lib/uploadProgress";
+import UploadProgressList from "./library/UploadProgressList";
 
 /** 面板里「处理方式」的选择结果：三档之一，或用户改过数字后的自定义 */
 type ReadMode = ChunkProfileId | "custom";
@@ -149,7 +151,7 @@ interface Props {
   /** 收藏 / 取消收藏（星标点了要立刻亮，乐观更新在 hook 里做） */
   onToggleFavorite?: (kbId: string, on: boolean) => void;
   boundKb: string | null;
-  onUpload: (kbId: string, files: File[], size?: number, overlap?: number) => Promise<void>;
+  onUpload: (kbId: string, files: File[], size?: number, overlap?: number, onProgress?: UploadProgressListener) => Promise<void>;
   onSearch: (keyword: string) => Promise<SearchResult[]>;
   /** 联网建库：逐条抓并回调进度，完成后由页面层自动绑定 + 预填问题 */
   onWebImport: (
@@ -225,6 +227,7 @@ export default function KnowledgePanel({
   const [importProgress, setImportProgress] = useState<{ i: number; total: number; title: string } | null>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<FileUploadProgress[]>([]);
   const [netError, setNetError] = useState<string | null>(null);
   // 删除资料库会连带丢掉它的全部片段，先确认再删
   const [confirmDelId, setConfirmDelId] = useState<string | null>(null);
@@ -344,11 +347,16 @@ export default function KnowledgePanel({
 
   const doUpload = async (files?: File[]) => {
     const list = files ?? selectedFiles;
-    if (list.length === 0 || !uploadKb.trim()) return;
+    if (busy || list.length === 0 || !uploadKb.trim()) return;
     setBusy(true);
     setUploadError(null);
+    setJustBuilt(null);
+    let latest: FileUploadProgress[] = [];
     try {
-      await onUpload(uploadKb.trim(), list, activeParams.size, activeParams.overlap);
+      await onUpload(uploadKb.trim(), list, activeParams.size, activeParams.overlap, (rows) => {
+        latest = rows;
+        setUploadProgress(rows);
+      });
       setSelectedFiles([]);
       setJustBuilt(uploadKb.trim());
       if (fileRef.current) fileRef.current.value = "";
@@ -356,6 +364,7 @@ export default function KnowledgePanel({
       const msg = e instanceof Error ? e.message : "上传失败";
       setUploadError(msg);
     } finally {
+      if (latest.length) setSelectedFiles(list.filter((_, i) => latest[i]?.stage === "error"));
       setBusy(false);
     }
   };
@@ -502,11 +511,12 @@ export default function KnowledgePanel({
                 </span>
                 <span className="text-fs-xs text-faint">
                   {busy
-                    ? "正在解析文档、生成向量，这一步较慢，请勿重复点击或关闭页面"
+                    ? "下方可查看每个文件的处理进度"
                     : "支持 PDF / Word / Markdown / TXT / CSV / Excel / PPT / 图片，可多选"}
                 </span>
               </button>
 
+              <UploadProgressList files={uploadProgress} />
               {selectedFiles.length > 0 && (
                 // 文件多了让列表自己滚：下面的「上传到…」按钮必须始终可见
                 <div className="flex max-h-40 flex-col gap-1 overflow-y-auto overscroll-contain pr-1">

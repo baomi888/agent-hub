@@ -63,6 +63,7 @@ from core import (
     doc_extract,
     llm_gate,
     metrics,
+    mindmap_marker,
     prompt_security,
     quota,
     tag_taxonomy,
@@ -73,7 +74,6 @@ from core import (
 from core import context_compress as ctxcompress
 from core import kb_images as kb_images_mod
 from core import mindmap as mindmap_mod
-from core import mindmap_marker
 from core import router as route_engine
 from core import scenarios as scenarios_mod
 from core import session as store

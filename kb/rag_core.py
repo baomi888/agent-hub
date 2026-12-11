@@ -1142,7 +1142,8 @@ def _image_text(file_path: str) -> str:
     except Exception:  # noqa: BLE001 —— 转写模块本身出问题也不影响入库
         body = None
     if body:
-        return f"【图片】{os.path.basename(file_path)}（{max(1, (os.path.getsize(file_path) + 1023) // 1024)} KB）\n{body}"
+        size_kb = max(1, (os.path.getsize(file_path) + 1023) // 1024)
+        return f"【图片】{os.path.basename(file_path)}（{size_kb} KB）\n{body}"
 
     # ---- 以下为视觉转写不可用时的原有卡片逻辑 ----
     name = os.path.basename(file_path)
@@ -1287,11 +1288,11 @@ def split_documents(docs, chunk_size: int, chunk_overlap: int):
 # ==================== 主题标签（方案 C · A 块）====================
 
 
-def _extract_topics_one(text: str) -> list[str]:
+def _extract_topics_one(text: str, *, strict: bool = False) -> list[str]:
     """用 LLM 从一段文档文本里抽 3~6 个简短中文主题标签。
 
-    返回归一化后的标签列表（去空白、去重、限长、限数量）。**任何失败都返回空列表**——
-    主题标签是"锦上添花"，绝不能因为抽标签失败而阻断入库。
+    返回归一化后的标签列表（去空白、去重、限长、限数量）。默认失败返回空列表，
+    不阻断入库；strict=True 仅供独立补抽任务传播异常，由调度器决定重试。
 
     ⚠️ `get_llm()` 必须在 try 之内。它构造的是 `ChatOpenAI`，**没配 key 时会直接抛
     `openai.OpenAIError: Missing credentials`**，不是等到 invoke 才失败。
@@ -1329,6 +1330,8 @@ def _extract_topics_one(text: str) -> list[str]:
                 break
         return out
     except Exception:
+        if strict:
+            raise
         return []
 
 
@@ -1656,7 +1659,7 @@ class RagPipeline:
         _cache_invalidate(self.collection_name)
         return len(ids)
 
-    def preview_and_ids(self, source: str, limit_chars: int = 4000) -> tuple[list[str], str]:
+    def preview_and_ids(self, source: str, limit_chars: int = 4000, *, strict: bool = False) -> tuple[list[str], str]:
         """取该来源的全部 ids + 供抽取主题用的正文预览（拼够 limit_chars 就停）。
 
         给「上传返回后异步补抽主题」用：拿到 ids 才能把标签回写到正确的片段，
@@ -1672,6 +1675,8 @@ class RagPipeline:
                 where={"source": source}, include=["documents"]
             )
         except Exception:
+            if strict:
+                raise
             return [], ""
         ids = list(got.get("ids") or [])
         docs = got.get("documents") or []
@@ -1682,7 +1687,7 @@ class RagPipeline:
                 break
         return ids, head[:limit_chars]
 
-    def update_source_topics(self, ids: list[str], topic_str: str) -> int:
+    def update_source_topics(self, ids: list[str], topic_str: str, *, strict: bool = False) -> int:
         """把主题标签串写进指定片段的 metadata["topics"]，只改元数据不动向量/正文。
 
         异步补抽任务拿到 ids 后回写用；单独成方法便于测试与幂等（重复写同一串无害）。
@@ -1695,6 +1700,8 @@ class RagPipeline:
             self._vs._collection.update(ids=ids, metadatas=metas)
             return len(ids)
         except Exception:
+            if strict:
+                raise
             return 0
 
     def has_source(self, source: str) -> bool:
