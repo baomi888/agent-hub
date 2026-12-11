@@ -72,12 +72,15 @@ class MockPaymentChannel implements PaymentChannel {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         if (!"RECORDED".equals(status)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT);
+            throw new PaymentConflict(status);
         }
     }
 
     Receipt simulatedCallback(UUID order) throws IOException {
         Receipt record = receipt(order);
+        if (!"CNY".equals(record.currency())) {
+            throw new PaymentConflict("PAYMENT_CURRENCY_MISMATCH");
+        }
         byte[] body = json.writeValueAsBytes(new Notice(record.orderId(), record.amountMinor(), record.currency()));
         return verifyCallback(body, HexFormat.of().formatHex(SignedMessages.sign(secret, body)));
     }
