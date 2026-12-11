@@ -41,6 +41,12 @@ const Bubble = memo(function Bubble({
   onProposalSettle,
   onApproveTool,
   practice,
+  /**
+   * 这是不是当前会话最后一条助手回答。
+   * 长回答折叠只作用于**历史**：用户刚问完、正盯着看的答案不能自己缩回去。
+   * 页面层按 messages 下标传，刷新后最后一条同样不折（正文完整可读）。
+   */
+  isLast,
 }: {
   m: UiMessage;
   userQuestion?: string;
@@ -94,7 +100,16 @@ const Bubble = memo(function Bubble({
     /** 「再来一组」：按上一组题材再出一组同类练习（2026-12-04 补上，
      *  之前 PracticeCard 声明了这个 props 但调用方从没传，按钮点了没反应）。 */
     onAgain?: () => void };
+  isLast?: boolean;
 }) {
+  /**
+   * 长回答折叠：**只折历史消息里的普通正文**。
+   * 阈值 240 字是按实测定的 —— 手机首屏那两条「今日六级待办」各约 400 字，
+   * 会被折到 6 行；而"好的""我查到了"这种短答不该多出一个按钮。
+   * 状态放组件本地，不落 localStorage：展开与否是"这条我想读完"的当下决定，
+   * 下次进来重新收起才不会让老会话越攒越长。
+   */
+  const [bodyOpen, setBodyOpen] = useState(false);
   const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
   // 「踩」后展开的改进原因输入框：点踩即记一票，这里只收集可选的文字补充
   const [comment, setComment] = useState("");
@@ -305,6 +320,29 @@ const Bubble = memo(function Bubble({
     ? Array.from(new Set(m.toolCalls.map((t) => toolLabel(t.name))))
     : [];
 
+  /**
+   * 是否可折叠。几条硬约束，每条都对应一个实测过的坑：
+   *   · 不能在流式期折 —— 正文还在长，折了用户看不到字在增加，像卡死；
+   *   · 计划卡 / 导图 / 错误不是"可跳读的长文"，是这一轮的答案本体，藏起来等于没答；
+   *   · 最后一条不折 —— 那是用户刚问完正盯着看的；
+   *   · 练习卡那一轮正文只是引子，主体在卡片里。注意判据是「这一条有 parts」，
+   *     不能只看 practice prop —— 它是"这个会话支持练习"的配置，开了之后每条
+   *     消息都非空，用它判会把所有消息都排除掉（本地实测踩过）。
+   * 240 字：手机首屏那两条「今日六级待办」各约 400 字，折后 6 行 ≈ 110px，
+   * 首屏就能同时看到提问入口；短答不折，免得每条都多一个按钮。
+   */
+  const foldable =
+    !m.streaming &&
+    !m.error &&
+    !m.stopped &&
+    !m.proposal &&
+    !mapTree &&
+    !(practice && m.parts && m.parts.length > 0) &&
+    !isPlanRequest(userQuestion) &&
+    !isLast &&
+    shownFinal.length >= 240;
+  const bodyCollapsed = foldable && !bodyOpen;
+
   return (
     <div className="ai-msg flex gap-3">
       {/* 尺寸由 .ai-mark 的 --ai-mark 决定：桌面 44（能看清眨眼 / 腮红 /
@@ -476,9 +514,32 @@ const Bubble = memo(function Bubble({
             </div>
           ) : (
             <>
-              {/* AI 正文走 markdown 渲染：标题/列表/表格/代码块/链接都排出来 */}
-              {renderMarkdown(shownFinal, !!m.streaming, cites, knownUrls, refAnchor)}
-              {m.stopped && <span className="stopped-tag">已停止生成</span>}
+              {/* ★ 折叠包在正文这一层，不包整个 .bubble-ai：
+                  .bubble-ai[data-streaming] 的 :last-child::after 光标选择器靠
+                  直接子元素定位（见 kb.css），套一层就找不到、光标消失。
+                  流式期间 foldable 恒假，所以这层 wrapper 只在定稿的历史长文上出现。
+                  max-height 用 lh 而非 line-clamp：全站 p 被重置成 flow-root，clamp 失效。 */}
+              <div className={bodyCollapsed ? "md-fold is-collapsed" : "md-fold"}>
+                {/* AI 正文走 markdown 渲染：标题/列表/表格/代码块/链接都排出来 */}
+                {renderMarkdown(shownFinal, !!m.streaming, cites, knownUrls, refAnchor)}
+                {m.stopped && <span className="stopped-tag">已停止生成</span>}
+              </div>
+              {/* 展开按钮在 wrapper 外 —— 放里面会被 max-height 一起裁掉。
+                  文案带字数：用户判断"值不值得点开"要有个尺度，光写"展开全文"
+                  面对一条两百字和一条两千字的回答是一模一样的按钮。 */}
+              {foldable && (
+                <button
+                  type="button"
+                  className="md-fold-btn"
+                  aria-expanded={bodyOpen}
+                  onClick={() => setBodyOpen((v) => !v)}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={bodyOpen ? "m18 15-6-6-6 6" : "m6 9 6 6 6-6"} />
+                  </svg>
+                  {bodyOpen ? "收起" : `展开全文 · ${shownFinal.length} 字`}
+                </button>
+              )}
               {/* 流式光标不在这里渲染：它不是一段文字，是"这一句还没写完"的记号。
                   span 跟在 markdown 块后面会另起一行、单独挂个 ▍，很怪；
                   改由 .bubble-ai[data-streaming] 的 :last-child::after 挂在最后一个

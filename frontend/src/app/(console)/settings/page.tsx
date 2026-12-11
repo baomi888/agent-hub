@@ -364,7 +364,13 @@ export default function SettingsPage() {
                 color={SYS.purple}
                 label="兴趣方向"
                 sub="每日委托默认用对应方向，省掉每次自我介绍"
-                value={profile ? `${profile.picks.length} 个已选` : "读取中…"}
+                value={
+                  profile
+                    ? profile.picks.length
+                      ? `${profile.picks.length} 个已选`
+                      : "还没选"
+                    : "读取中…"
+                }
                 onClick={() => {
                   setTagEdit(false);
                   togglePanel("tags");
@@ -553,7 +559,7 @@ export default function SettingsPage() {
                 glyph="monitor"
                 color={SYS.gray}
                 label="设备与显示"
-                sub="量底栏、安全区与窗口尺寸，排查显示问题"
+                sub="检查界面显示是否正常"
                 href="/diag"
               />
             </SettingGroup>

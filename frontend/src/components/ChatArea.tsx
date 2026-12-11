@@ -1869,6 +1869,9 @@ export default function ChatArea({
                         onKbSaved={onKbSaved}
                         onProposalSettle={onProposalSettle}
                         onApproveTool={onApproveTool}
+                        // 折叠只作用于历史长文：最后一条消息正在被用户盯着看，
+                        // 哪怕它是长回答也不能自己缩起来（含流式中的那条）。
+                        isLast={idx === messages.length - 1}
                         practice={sessionId && onPracticeAttempt && onPracticeReview ? {
                           sessionId, kbs: practiceKbs ?? [], disabled: sending || playing,
                           onAttempt: onPracticeAttempt, onReview: onPracticeReview,

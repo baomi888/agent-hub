@@ -134,6 +134,54 @@
   line-height: var(--lh-loose);
   color: var(--text-1);
 }
+/* 长回答折叠：历史消息超过 240 字默认只露 6 行，首屏不再被两坨长文占满。
+   ★ 用 max-height:6lh 而不是 -webkit-line-clamp：全站 p 被重置成 block/flow-root，
+     clamp 依赖的 -webkit-box 不成立（approval.css 已踩过这个坑，实测 clamp 值在但不生效）。
+     lh = 当前 line-height，6lh 必然落在第 6 行底边，不切半行字。
+   ★ 渐隐蒙层压在最后 1.5 行：光靠硬切像被截断，给一条"下面还有"的视觉线索。
+     蒙层用 linear-gradient 而不是伪元素盖色 —— 后者在深浅两套底色下都要配一次色，
+     前者只改 alpha，深色下不会浮出一条白边。 */
+.md-fold.is-collapsed {
+  max-height: 6lh;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 4.5lh, transparent 6lh);
+  mask-image: linear-gradient(to bottom, #000 0, #000 4.5lh, transparent 6lh);
+}
+.md-fold-btn {
+  /* 视觉保持 26px 的轻量链接口径，热区用伪元素撑到 44（硬约束 39）。
+     只往上下撑：左右扩会盖住同一行后面的引用角标，点角标变成点展开。 */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--fs-xs);
+  color: var(--accent-ink);
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.md-fold-btn::after {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
+}
+.md-fold-btn:hover,
+.md-fold-btn:focus-visible {
+  opacity: 0.72;
+}
+.md-fold-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.md-fold-btn svg {
+  width: 12px;
+  height: 12px;
+}
 .bubble-ai:hover {
   /* 纯文本无卡片悬浮，保持安静 */
 }
