@@ -29,6 +29,8 @@ export type NavIconName =
   | "dashboard"
   | "feedback"
   | "store"
+  | "profile"
+  | "cards"
   | "more";
 
 type Props = {
@@ -234,6 +236,27 @@ function StoreNav() {
   );
 }
 
+/* 我的：人像（圆头 + 肩弧）。与打卡 star 分开 —— 两个入口不能同一图形。 */
+function ProfileNav() {
+  return (
+    <g {...S}>
+      <circle cx="12" cy="8" r="3.6" />
+      <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
+    </g>
+  );
+}
+
+/* 发卡后台：卡片（矩形 + 磁条 + 卡号）。与看板 dashboard 四宫格分开。 */
+function CardsNav() {
+  return (
+    <g {...S}>
+      <rect x="2.6" y="5" width="18.8" height="14" rx="2.4" />
+      <path d="M2.6 9.6h18.8" strokeWidth={1.6} />
+      <path d="M6 15.4h4" strokeWidth={1.6} />
+    </g>
+  );
+}
+
 const ICONS: Record<NavIconName, () => JSX.Element> = {
   chat: Chat,
   book: BookNav,
@@ -250,6 +273,8 @@ const ICONS: Record<NavIconName, () => JSX.Element> = {
   dashboard: DashboardNav,
   feedback: FeedbackNav,
   store: StoreNav,
+  profile: ProfileNav,
+  cards: CardsNav,
   more: MoreNav,
 };
 

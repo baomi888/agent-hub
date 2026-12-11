@@ -1,0 +1,78 @@
+/* 导航图标：iOS App 图标质感的彩色底座 + Phosphor Fill 实心图形（2026-12-11 定稿）
+ *
+ * 对照 iOS 主屏 App 图标（企业级质感），底座六层缺一不可：
+ *   · 超椭圆观感圆角（30%，比普通 24% 饱满）
+ *   · 三色对角渐变：light(左上) → base → dark(右下)，像有光照的立体块
+ *   · 顶部玻璃高光（宽亮带）+ 底部背光（暗角）
+ *   · 1px 半透明边缘光（描边）
+ *   · 柔和外投影，让底座浮起来
+ * 图形是 Phosphor Fill 实心图（用户从三套图标库对照中选定），
+ * viewBox 256，白色由 .navtile{color:#fff} 经 currentColor 提供。
+ *
+ * 尺寸分三档，量的是**底座本身**不是外层容器（硬约束 34）：
+ *   · 侧栏 rail-item：底座 26px / 图形 17px
+ *   · 更多面板 / 底栏：底座 24px / 图形 16px
+ *
+ * ★ 在 components.css / console.css 之后加载：覆盖旧选中态金色规则。
+ * ★ 深浅主题：渐变色写死（品牌要求），两主题都成立；选中描边取主题变量。
+ */
+
+/* ---------- 底座本体：iOS App 图标六层质感 ---------- */
+.navtile {
+  --nt-size: 24px;
+  flex: none;
+  width: var(--nt-size);
+  height: var(--nt-size);
+  border-radius: 30%; /* squircle 观感 */
+  display: grid;
+  place-items: center;
+  /* 顶部玻璃高光 + 三色对角渐变 + 底部背光，一次叠出立体感 */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.06) 34%, rgba(255, 255, 255, 0) 55%),
+    linear-gradient(145deg, var(--nt-l, #75a3f9) 0%, var(--nt, #3478f6) 52%, var(--nt-d, #285bbb) 100%);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.55),       /* 顶部边缘光 */
+    inset 0 -1px 0 rgba(0, 0, 0, 0.16),                /* 底部背光 */
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),       /* 内边缘光 */
+    0 2px 5px rgba(0, 0, 0, 0.2),                      /* 外投影 */
+    0 1px 1px rgba(0, 0, 0, 0.12);
+  transition: box-shadow 0.16s ease;
+}
+.navtile svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  overflow: visible;
+  /* 图形也带一点投影，浮在渐变底座上 */
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.22));
+}
+
+/* ---------- 侧栏主导航：26px 底座 ---------- */
+.rail-item .navtile {
+  --nt-size: 26px;
+}
+.rail-item .navtile svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* ---------- 选中态：外圈描边，不在彩色底座上叠色 ---------- */
+.rail-item[aria-current="page"] .navtile,
+.rail-item.is-open .navtile,
+.rail-more-item[aria-current="page"] .navtile,
+.tabbar-item[aria-current="page"] .navtile,
+.tabbar-item[data-active="1"] .navtile,
+.tab-sheet-item[aria-current="page"] .navtile {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--accent-ink),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.16),
+    0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+/* 收起态只有 64px 图标轨：底座居中 */
+.side-left.is-collapsed .rail-item .navtile {
+  --nt-size: 26px;
+}

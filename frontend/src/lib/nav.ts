@@ -171,14 +171,16 @@ export const NAV: NavItem[] = [
   // 和「设置」严格分工 —— 设置是改配置，这里是看自己有什么。
   // ★ 只进 more，不占底部 tab：底部 4 格放高频动作，
   //   看卡片不如发一条消息高频；但必须能被找到，所以排在列表最前。
-  { href: "/me/assets", icon: "star", label: "我的", hint: "身份牌与权益" },
+  // ★ 2026-12-11：图标从 star 改 profile —— star 已被「打卡」占用，两个入口同一图形分不清。
+  { href: "/me/assets", icon: "profile", label: "我的", hint: "身份牌与权益" },
 
   // S1 发卡后台：管理员专用入口。
   // ★ adminOnly 只是"不给普通人入口"，后端 /api/admin/cards/* 仍会二次校验，
   //   非管理员直接调接口一律 404 —— 前端拦住不是安全边界。
   {
     href: "/admin-cards",
-    icon: "dashboard",
+    // ★ 2026-12-11：图标从 dashboard 改 cards —— dashboard 已被「看板」占用。
+    icon: "cards",
     label: "发卡后台",
     hint: "给用户发卡",
     adminOnly: true,

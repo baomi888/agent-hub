@@ -13,7 +13,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import MascotLogo from "./chat/MascotLogo";
 import CornIcon from "./CornIcon";
-import NavIcon from "./NavIcon";
+import NavTile from "./NavTile";
 import UserAvatar from "./settings/UserAvatar";
 import { railPrimary, railMore, NAV, isCurrentNav } from "@/lib/nav";
 import MyFeedbackLink from "./MyFeedbackLink";
@@ -422,9 +422,7 @@ export default function Sidebar({
             // 窄屏抽屉里点模块入口，跳转后抽屉要让位（宽屏下是空操作）
             onClick={() => onNavigate?.()}
           >
-            <span className="side-ico">
-              <NavIcon name={it.icon} className="side-entry-ico" />
-            </span>
+            <NavTile name={it.icon} />
             <span className="rail-label">{it.label}</span>
           </Link>
         ))}
@@ -437,17 +435,9 @@ export default function Sidebar({
           aria-expanded={moreOpen}
           title="更多"
         >
-          <span className="side-ico">
-            {/* ★ 2026-11-23 用户反馈「更多左边没有图标」：这个 svg 少了
-                side-entry-ico 尺寸类，其余入口都有。没有它 svg 没有宽高约束，
-                三个 r=1.4 的点在 26px 底衬里根本看不出形状 —— 视觉上就是一块空底衬。
-                补上和其他入口同一套尺寸，三个点才真的看得见。 */}
-            <svg className="side-entry-ico" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
-              <circle cx="5" cy="12" r="2" />
-              <circle cx="12" cy="12" r="2" />
-              <circle cx="19" cy="12" r="2" />
-            </svg>
-          </span>
+          {/* 2026-12-11：三点图标并入 NavTile，和其余导航入口同一套彩色底座。
+              旧的手绘 svg 少了尺寸类会变成空底衬（11-23 的坑），统一后由组件管尺寸。 */}
+          <NavTile name="more" />
           <span className="rail-label">更多</span>
           <svg className="rail-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M9 6l6 6-6 6" />
@@ -483,9 +473,7 @@ export default function Sidebar({
                     onNavigate?.();
                   }}
                 >
-                  <span className="side-ico">
-                    <NavIcon name={it.icon} className="side-entry-ico" />
-                  </span>
+                  <NavTile name={it.icon} />
                   <span>{it.label}</span>
                 </Link>
               ))}
