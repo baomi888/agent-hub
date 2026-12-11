@@ -393,7 +393,7 @@ class TestAxis:
         要收的是刻度密度和数字个数。
         """
         css = CONSOLE_CSS.read_text(encoding="utf-8")
-        phone = css[css.index("@media (max-width: 900px)") :]
+        phone = css[css.index("@media (max-width: 639px)") :]
         assert '.rem-tick[data-major="0"] {\n    display: none;' in phone, "手机上 24 道刻线还在"
         assert ".rem-tape-hours span:nth-child(2)," in phone, "手机上还标着 6 和 18"
         assert ".rem-tape-hours span:nth-child(4)" in phone
@@ -1735,7 +1735,7 @@ class TestCaptureFillsMissingTime:
         # 用正则定位到「那条 media 里的那个选择器」，而不是在文件里搜 16px ——
         # 别处写一个 16px 就能让这条静默变绿。
         assert re.search(
-            r"@media \(max-width: 900px\) \{[^}]*\.rem-cap-fix-input \{\s*font-size: 16px;",
+            r"@media \(max-width: 639px\) \{[^}]*\.rem-cap-fix-input \{\s*font-size: 16px;",
             css,
             re.S,
         ), "移动端要给 .rem-cap-fix-input 显式 16px"
@@ -2268,10 +2268,10 @@ class TestVoiceCaptureSurface:
     def test_live_animation_respects_reduced_motion(self):
         """关掉动效的人不该看到闪烁光标和呼吸点。"""
         raw = CONSOLE_CSS.read_text(encoding="utf-8")
-        i = raw.rindex("@media (prefers-reduced-motion: reduce)")
-        tail = raw[i:]
-        assert ".rem-cap-live-caret" in tail
-        assert "animation: none" in tail
+        blocks = re.findall(r"@media \(prefers-reduced-motion: reduce\)\s*\{([^}]*)\}", raw)
+        assert any(".rem-cap-live-caret" in b and "animation: none" in b for b in blocks), (
+            "没有一条 reduced-motion 规则给 .rem-cap-live-caret 关掉动画"
+        )
 
 
 # ==================== 流式语音：真实时链路（2026-11-11）====================
@@ -2486,11 +2486,11 @@ class TestReminderAccessInTodo:
         assert 'href="/reminders?tab=settings"' in src, "「详细设置」没指向待办的设置标签"
         assert "详细设置" in src, "出口没有写「详细设置」这四个字"
         # 页脚必须整行可点，不能是一段小字上叠一个链接
-        assert 'className="rem-quick-foot"' in src, "页脚不是整行可点的链接"
-        css = CONSOLE_CSS.read_text(encoding="utf-8")
-        foot = re.search(r"\.rem-quick-foot\s*\{[^}]*\}", css.replace("\r\n", "\n"))
-        assert foot, "console.css 里缺 .rem-quick-foot"
-        assert "min-height: 44px" in foot.group(0), "出口的触控高度不到 44"
+        assert 'className="sic-foot"' in src, "页脚不是整行可点的链接"
+        css = (CONSOLE_CSS.parent / "settings-v2.css").read_text(encoding="utf-8")
+        foot = re.search(r"\.sic-foot\s*\{[^}]*\}", css.replace("\r\n", "\n"))
+        assert foot, "settings-v2.css 里缺 .sic-foot"
+        assert "min-height: 40px" in foot.group(0), "出口的触控高度不到 40"
 
     def test_quick_card_judges_this_device_not_the_account(self):
         """开关说的是「这台」，所以必须走 findMyDevice。

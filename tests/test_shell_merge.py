@@ -178,7 +178,7 @@ def test_chat_topbar_has_the_same_icon_grammar():
     """对话顶栏也要有图标，且和控制台页头一样"图标在左、标题在右"。"""
     chat = _code(CHAT)
     assert '<NavIcon name="chat" className="chat-title-ic" />' in chat, "对话顶栏没有图标"
-    assert 'className="chat-title min-w-0"' in chat, "标题没有包成 flex 容器，图标会另起一行"
+    assert re.search(r'className="chat-title[^"]*min-w-0"', chat), "标题没有包成 flex 容器，图标会另起一行"
     css = _read(CHAT_CSS)
     assert ".chat-title-ic {" in css and ".chat-title-text {" in css, "缺标题/图标的样式"
 
@@ -189,7 +189,7 @@ def test_chat_topbar_band_matches_the_page_header():
     block = css[css.index(".chat-topbar {"):]
     block = block[: block.index("}", block.index("min-height"))]
     assert re.search(r"min-height:\s*50px", block), "手机档顶栏高度没对齐页头（50）"
-    assert "@media (min-width: 900px)" in css, "桌面档没单独给 62"
+    assert "@media (min-width: 640px)" in css, "桌面档没单独给 62"
     assert re.search(r"min-height:\s*62px", css), "桌面档顶栏高度没对齐页头（62）"
 
 
@@ -229,7 +229,7 @@ def test_quota_card_collapses_on_phone():
     """
     css = _read(CONSOLE_CSS)
     tail = css[int(len(css) * 0.9) :]
-    assert re.search(r"@media \(max-width: 900px\) \{\s*\.grid3 \{\s*grid-template-columns: minmax\(0, 1fr\);", tail), (
+    assert re.search(r"@media \(max-width: 639px\) \{\s*\.grid3 \{\s*grid-template-columns: minmax\(0, 1fr\);", tail), (
         "窄屏的单列规则不在文件末尾，压不过后面的两列规则"
     )
 

@@ -226,7 +226,7 @@ def test_sidebar_is_hidden_on_phone():
     它不是"缩小"或"折起来"——390px 宽里没有竖排导航的立足空间。
     留着它（哪怕 display 成横向一行）就还是那 216px。
     """
-    block = _media_block(_read(CONSOLE_CSS), "@media (max-width: 900px)", "console-nav")
+    block = _media_block(_read(CONSOLE_CSS), "@media (max-width: 639px)", "console-nav")
     for rule in _css_rules(block, ".console-nav"):
         assert _last_display(rule) == "none", (
             f"手机上侧栏又回来了（display: {_last_display(rule)}）—— 首屏会立刻少掉 216px"
@@ -240,7 +240,7 @@ def test_tabbar_only_exists_on_phone():
     base_rule = _css_rule(css, ".tabbar,\n.tab-sheet,\n.tab-sheet-scrim")
     assert _last_display(base_rule) == "none"
     # 只有 ≤900 那一块把它打开
-    block = _media_block(css, "@media (max-width: 900px)", "tabbar")
+    block = _media_block(css, "@media (max-width: 639px)", "tabbar")
     assert _last_display(_css_rule(block, ".tabbar")) == "grid"
 
 
@@ -281,7 +281,7 @@ def test_every_offset_uses_that_token():
       `test_home_does_not_mount_the_tabbar`。别把这条当成漏改补回去。
     """
     css = _read(CONSOLE_CSS)
-    block = _media_block(css, "@media (max-width: 900px)", "tabbar")
+    block = _media_block(css, "@media (max-width: 639px)", "tabbar")
 
     scroll = _css_rules(block, ".console-scroll")
     assert any("var(--tabbar-h)" in r for r in scroll), (
@@ -310,7 +310,7 @@ def test_token_matches_the_tab_it_describes():
     assert m, "--tabbar-h 不是像素值"
     total = int(m.group(1))
 
-    block = _media_block(css, "@media (max-width: 900px)", "tabbar")
+    block = _media_block(css, "@media (max-width: 639px)", "tabbar")
     item = _css_rule(block, ".tabbar-item")
     mh = re.search(r"min-height:\s*(\d+)px", item)
     assert mh, "tab 项没有 min-height，触控下限就没了"
@@ -363,7 +363,7 @@ def test_grid_columns_match_primary_count():
         assert "mobileTab" not in blk, f"同时标了 mobileTab 和 desktopOnly，配置矛盾：{blk[:60]}"
 
     css = _read(CONSOLE_CSS)
-    block = _media_block(css, "@media (max-width: 900px)", "tabbar")
+    block = _media_block(css, "@media (max-width: 639px)", "tabbar")
     rule = _css_rule(block, ".tabbar")
     cols = re.search(r"grid-template-columns:\s*repeat\((\d+)", rule)
     assert cols, "tabbar 没有定义列数"
@@ -563,7 +563,7 @@ def test_chat_route_gets_the_dock_tabbar_from_the_shell():
         "对话页自己又挂了一条底栏 —— 外壳已经挂了一份，两份会在手机上叠成两层"
     )
 
-    block = _media_block(_read(FX_CSS), "@media (max-width: 899px)", "workbench-main")
+    block = _media_block(_read(FX_CSS), "@media (max-width: 639px)", "workbench-main")
     heights = _all_decls(_css_rule(block, "main.workbench-main"), "height")
     assert heights, "首页工作台没有设高度"
     for h in heights:
@@ -603,10 +603,10 @@ def test_forum_mounts_the_tabbar_and_gives_it_height():
     assert "<ConsoleTabBar" in forum, "论坛页没有挂底部 tab：它是一级入口，却没有底栏"
 
     css = _read(FORUM_CSS)
-    assert "@media (max-width: 900px)" in css, (
-        "论坛样式里没有 900 这一档：底栏在 ≤900 出现，让位断点必须与它对齐"
+    assert "@media (max-width: 639px)" in css, (
+        "论坛样式里没有 639 这一档：底栏在 ≤639 出现，让位断点必须与它对齐"
     )
-    block = _media_block(css, "@media (max-width: 900px)", "tb-root")
+    block = _media_block(css, "@media (max-width: 639px)", "tb-root")
     heights = _all_decls(_css_rule(block, ".tb-root"), "height")
     assert heights, "论坛的滚动容器 .tb-root 没有扣底部导航的高度"
     for h in heights:
@@ -659,7 +659,7 @@ def test_tabbar_z_index_sits_below_the_drawers():
     只改数字、底栏还在 main 外面，70 也照样被 1 压住。改动前实测到的正是后者。
     """
     console = _read(CONSOLE_CSS)
-    tab_block = _media_block(console, "@media (max-width: 900px)", ".tabbar")
+    tab_block = _media_block(console, "@media (max-width: 639px)", ".tabbar")
     tab_rule = _css_rule(tab_block, ".tabbar")
     assert "position: fixed" in tab_rule
     tab_z = _all_decls(tab_rule, "z-index")
@@ -669,7 +669,7 @@ def test_tabbar_z_index_sits_below_the_drawers():
     fx = _read(FX_CSS)
     back_z = _all_decls(_css_rule(fx, ".drawer-backdrop"), "z-index")[0]
     left_z = _all_decls(
-        _css_rule(_media_block(fx, "@media (max-width: 899px)", ".side-left"), ".side-left"),
+        _css_rule(_media_block(fx, "@media (max-width: 639px)", ".side-left"), ".side-left"),
         "z-index",
     )[0]
     right_z = _all_decls(
@@ -680,22 +680,6 @@ def test_tabbar_z_index_sits_below_the_drawers():
         assert int(tab_z[0]) < int(z), (
             f"底栏（{tab_z[0]}）没有低于{name}（{z}）：{name}会被底栏切开一条"
         )
-
-
-def test_home_lets_the_content_up_at_exactly_900():
-    """正好 900 宽时首页也要让出底栏的高度。
-
-    底栏的断点是 ≤900（console.css 的整块手机外壳，论坛测试也按 900 对齐），
-    而窄屏布局切换是 ≤899 —— 差这 1px。实测 900×900：main 底边 900、底栏顶边
-    849，输入区被压住 51px。这里只补高度：把 899 那档改成 900 会让侧栏在 900
-    变成抽屉，而 JS 的 viewport 仍算 medium、不渲染汉堡键，抽屉永远打不开。
-    """
-    fx = _read(FX_CSS)
-    block = _media_block(fx, "@media (min-width: 900px) and (max-width: 900px)", "workbench-main")
-    heights = _all_decls(_css_rule(block, "main.workbench-main"), "height")
-    assert heights, "900 这一档没有给首页设高度"
-    for h in heights:
-        assert "var(--tabbar-h)" in h, f"900 宽时首页高度没扣底栏（{h}）"
 
 
 def test_home_still_has_a_way_into_the_console():

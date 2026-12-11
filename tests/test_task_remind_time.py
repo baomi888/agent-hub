@@ -110,7 +110,7 @@ class TestTaskCardShowsTheClock:
         block = css[css.index(".rem-task {") :]
         block = block[: block.index("}")]
         assert "44px 44px minmax(0, 1fr) 26px" in block
-        phone = css[css.index("  .rem-task {", css.index("@media (max-width: 900px)")) :]
+        phone = css[css.index("  .rem-task {", css.index("@media (max-width: 639px)")) :]
         phone = phone[: phone.index("}")]
         assert "44px 40px minmax(0, 1fr) 26px" in phone
 

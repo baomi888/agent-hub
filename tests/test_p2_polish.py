@@ -239,9 +239,9 @@ def test_account_id_shown_directly_without_collapse():
     # 2026-11-18 用户要求：账号 ID 直接显示，不许再藏进「关于」折叠
     assert "<details" not in src, "账号 ID 又被塞回 <details> 折叠了"
     assert "<summary" not in src, "账号 ID 又出现「关于」折叠标题了"
-    assert "<div className=\"acct-about\">" in src, "账号 ID 没有常驻显示的容器"
+    assert 'className="acct-id-row"' in src and 'className="acct-id"' in src, "账号 ID 没有常驻显示的容器"
     # 完整值要能复制（点一下整段选中，而不是靠悬停 title）
-    assert "userSelect: \"all\"" in src, "完整 ID 不能一键选中复制"
+    assert "copyId" in src and "acct-id-copy" in src, "完整 ID 不能一键选中复制"
     # ID 不许被彻底删掉 —— 报障时要靠它对账号
     assert "me?.user.id" in src, "账号 ID 被删了，报障时对不上账号"
 
@@ -274,7 +274,7 @@ def test_about_block_spans_full_row_in_both_layouts():
     # 必须在某个窄屏媒体查询之后（console.css 里有多个 900 档，取规则前面最近的那个）
     media_before = [
         m.start()
-        for m in re.finditer(r"@media \(max-width: 900px\)", console_css)
+        for m in re.finditer(r"@media \(max-width: 639px\)", console_css)
         if m.start() < mobile.start()
     ]
     assert media_before, "这条规则跑到窄屏媒体查询外面了（桌面也会生效）"
