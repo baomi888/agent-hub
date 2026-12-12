@@ -1285,10 +1285,22 @@ button.kb-chip-unbound:hover {
 .side-left.is-collapsed .rail-foot {
   border-top-color: var(--line);
 }
+/* ★ 2026-12-12：折叠态账号区改竖排 —— 头像在上、身份牌在下。
+   原来沿用展开态的横排：头像 24 + gap 8 + 身份牌 ≈45（含 margin-left 5）
+   总宽约 82px，而 64px 轨减去左右 padding 只有 48px —— 居中后两头都被
+   overflow:hidden 裁掉：头像被挤出左边界（x=-13），身份牌右缘超轨 4px，
+   截图里只剩半枚金穗牌、头像整个看不见。竖排后两样各占一行，48px 够放。 */
 .side-left.is-collapsed .rail-foot .sb-acct {
+  flex-direction: column;
   justify-content: center;
+  gap: 4px;
   padding-left: 0;
   padding-right: 0;
+}
+/* 竖排时身份牌不再贴头像右侧，去掉那份横向 margin；牌本身 ub-sm 约 44.5px
+   正好落在 48px 可用宽内，不裁。 */
+.side-left.is-collapsed .rail-foot .sb-acct .ub {
+  margin-left: 0;
 }
 
 /* ★ 2026-12-02：已绑定资料库的图标形态（手机上顶栏改版）。
