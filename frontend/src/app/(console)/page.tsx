@@ -30,7 +30,7 @@ import type { Grounding, RefSource, ToolEvent, WebSource, IssuedApproval, ToolAp
 import { isPlanRequest } from "@/components/chat/plan";
 import { MAX_ATTACHMENTS } from "@/components/chat/constants";
 import { useHybridTrace } from "@/lib/useHybridTrace";
-import { createTypewriter, type Typewriter } from "@/lib/typewriter";
+import { createTypewriter } from "@/lib/typewriter";
 import { humanizeStatus } from "@/lib/chatStatus";
 import type { ChunkParams } from "@/lib/chunkProfiles";
 import { MQ } from "@/lib/breakpoints";
@@ -89,10 +89,14 @@ export default function Home() {
     [setUseKb, setUseWeb]
   );
   // ★ 2026-11-22：会话域来自外壳（ChatProvider），不再由本页创建。
-  //   这样切到别的页面时列表/消息/正在生成的流都不会被卸载。
+  // ★ 2026-12-12：Provider 上提到根布局，流控制句柄也一并上浮 —— sending /
+  //   abortRef / playerRef 借用的是 Provider 那份，离开对话页（去 forum/library）
+  //   时 SSE 继续往 Provider 的 messages 写 token，回来仍是同一份中断器/播放器，
+  //   「停止生成」照样按得动，生成中状态也不会丢。本页不再自己 new 一份。
   const sessions_ = useChatStore();
   const {
     sessions, setSessions, activeSid, setActiveSid, messages, setMessages,
+    sending, setSending, abortRef, playerRef,
     loading: sessionsLoading,
     refreshSessions, selectSession,
     deleteTurn, deleteTurns, reloadSessions,
@@ -159,7 +163,6 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authedId]);
 
-  const [sending, setSending] = useState(false);
   // 地理定位开关：开启后发送消息自动附带坐标，天气/本地问答免手输城市
   const [geoEnabled, setGeoEnabledState] = useState(isGeoEnabled());
   // 当前定位地名（角标展示用）；从缓存里读出，避免刷新后角标丢失。两级：「茂名 · 茂南区」
@@ -174,9 +177,8 @@ export default function Home() {
 
   // 联网建库后把建议问题预填进输入框（不自动发送），让用户确认/补充
   const [prefill, setPrefill] = useState<{ text: string; ts: number } | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  /** 当前回答的播放器（把 token 按阅读速度往外放，见 lib/typewriter.ts） */
-  const playerRef = useRef<Typewriter | null>(null);
+  // abortRef / playerRef / sending / setSending 已上浮到 ChatProvider（见上方解构），
+  // 不再在这里 new —— 否则切到 forum/library 时 page 卸载，句柄跟着失效。
 
   // 模板广场套用后跳回：?sid 自动选中新建会话，?q 预填引导问题
   // 放在 setPrefill 声明之后；依赖 sessions 列表先回来，列表没回来时这个
@@ -764,7 +766,7 @@ export default function Home() {
       // 注意：这里不再无条件 setSending(false)。上游结束后打字机还要慢慢放十几秒，
       // 这期间按钮必须仍是「停止」，用户才能随时截断回放；收尾交给 onDone / 上面的 abort 分支。
     }
-  }, [activeSid, mode, useKb, useWeb, topK, hybridReset, hybridOnStart, hybridOnNode, hybridOnSwitch, hybridOnDone, setSessions, setActiveSid, setMessages, showToast, refreshSessions]);
+  }, [activeSid, mode, useKb, useWeb, topK, hybridReset, hybridOnStart, hybridOnNode, hybridOnSwitch, hybridOnDone, setSessions, setActiveSid, setMessages, setSending, abortRef, playerRef, showToast, refreshSessions]);
 
   // 消息镜像：重试需要读当前列表，但不能让回调依赖 messages，否则每个 token
   // 都会生成新的 onRetry，把 Bubble 的 memo 全部打穿

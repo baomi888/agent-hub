@@ -4,6 +4,11 @@ import BootSplash from "@/components/boot/BootSplash";
 import PwaRegister from "@/components/PwaRegister";
 import OAuthDeepLinkBridge from "@/components/OAuthDeepLinkBridge";
 import MaintenanceModal from "@/components/maintenance/MaintenanceModal";
+// ★ 2026-12-12：会话域上提到根布局，forum/library 等非 console 路由切页时不再卸载。
+//   ChatProvider 是 Client Component，但这里是 Server Component —— 直接作为 children
+//   的包裹者是合法边界（和 MaintenanceModal 等一样）。ToastHost 随它挂到根，
+//   侧栏/会话操作在任意路由都能报错。
+import ChatProvider from "@/components/shell/ChatProvider";
 // KaTeX 的字体与排版样式必须在 globals.css 之前：globals 里我们对
 // .math-inline / .math-block 的微调要能盖住它的默认值。
 import "katex/dist/katex.min.css";
@@ -148,9 +153,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         ))}
       </head>
       <body className="min-h-full">
-        {children}
+        {/* 会话域（messages / 会话列表 / 正在生成的流控制）挂根布局：
+            forum / library / settings 等所有路由共用同一份，切页不卸载。 */}
+        <ChatProvider>{children}</ChatProvider>
         {/* 维护窗挂根布局：论坛 / 资料库 / 登录页都不在 (console) 组里，
-            挂 ConsoleLayout 会在切路由时随 ChatProvider 一起卸载。 */}
+            挂 ConsoleLayout 会在切路由时一起卸载。 */}
         <MaintenanceModal />
         <BootSplash />
         <PwaRegister />

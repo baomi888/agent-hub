@@ -12,10 +12,26 @@
 //   "保持挂载" ≠ "不重渲染"。消息每来一个 token 就会 setState，
 //   如果侧栏和消息共用一个 value，它会跟着每秒重算几十次（DOM 不变，CPU 白烧）。
 //   这里把**侧栏需要的切片**单独 memo 一份，侧栏只订阅它 —— 流式期间它一次都不重渲染。
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+//
+// ★ 2026-12-12：Provider 从 (console)/layout 提到**根布局**，会话域在 forum/library
+//   等非 console 路由切页时也保持挂载。随之把「正在生成」这一轮的**流控制句柄**
+//   （sending / abortRef / playerRef）也上浮到这里 —— 原来它们住在首页 page.tsx，
+//   一离开对话页 page 卸载，正在跑的 SSE 虽然还在往 Provider 的 messages 写 token，
+//   但「停止生成」按钮找不到 abortRef、sending 状态也跟着丢失。现在句柄在 Provider，
+//   page 只借用，切走再回来仍是同一份引用，流不会被掐断、也停得下来。
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+} from "react";
 import { useSessions } from "@/lib/hooks/useSessions";
 import { useToast } from "@/lib/hooks/useToast";
 import { ToastHost } from "@/components/console/ui";
+import type { Typewriter } from "@/lib/typewriter";
 
 type SessionsStore = ReturnType<typeof useSessions>;
 
@@ -29,6 +45,13 @@ type SessionsStore = ReturnType<typeof useSessions>;
 type Store = SessionsStore & {
   kbNames: Record<string, string>;
   setKbNames: (next: Record<string, string>) => void;
+  /** 是否正在生成。上浮后跨路由切页不丢，返回对话页仍显示「停止」态 */
+  sending: boolean;
+  setSending: (v: boolean) => void;
+  /** 正在跑的 SSE 中断器 —— 「停止生成」按钮靠它，切页后仍可用 */
+  abortRef: MutableRefObject<AbortController | null>;
+  /** 打字机播放器 —— 切页后仍可 stop/cancel */
+  playerRef: MutableRefObject<Typewriter | null>;
 };
 
 /** 侧栏需要的那一片：列表 + 当前选中 + 增删改。**不含 messages** */
@@ -69,9 +92,24 @@ export default function ChatProvider({ children }: { children: ReactNode }) {
   const sessionsStore = useSessions(showToast);
   const [kbNames, setKbNames] = useState<Record<string, string>>({});
 
+  // 流控制句柄（2026-12-12 上浮）：这些原先是首页 page.tsx 的 useState/useRef。
+  // Provider 在根布局常驻，句柄跟着它活得比 page 久 —— 切到 forum/library 时
+  // SSE 仍在往 messages 写 token，回来后「停止」按钮仍能拿到同一个 controller。
+  const [sending, setSending] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const playerRef = useRef<Typewriter | null>(null);
+
   const store = useMemo<Store>(
-    () => ({ ...sessionsStore, kbNames, setKbNames }),
-    [sessionsStore, kbNames],
+    () => ({
+      ...sessionsStore,
+      kbNames,
+      setKbNames,
+      sending,
+      setSending,
+      abortRef,
+      playerRef,
+    }),
+    [sessionsStore, kbNames, sending],
   );
 
   const rail = useMemo<RailStore>(
