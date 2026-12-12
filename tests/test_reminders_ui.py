@@ -79,6 +79,65 @@ def _css_block(css: str, selector: str) -> str:
     return css[j : css.index("}", j)]
 
 
+def _css() -> str:
+    # 统一 LF：文件在 Windows 上是 CRLF，断言 "\n.rem-title {" 这类行首锚点
+    # 会因为多出来的 \r 而"找不到"（报 ValueError，不是静默变绿，但也别踩）。
+    return _strip_comments(CONSOLE_CSS.read_text(encoding="utf-8").replace("\r\n", "\n"))
+
+
+def _css_base(css: str) -> str:
+    """去掉所有 @media 块，只留"全档生效"的规则。
+
+    ★ 不能用 `css[: css.index("@media")]` 切：文件里第一处媒体查询在很靠前的位置
+      （别的组件），切出来的前缀根本不含待办那几条 —— 断言就落在"找不到"上。
+      这里逐块跳过 @media，花括号配平，剩下的是真正的基础层。
+    """
+    res, pos = [], 0
+    while True:
+        i = css.find("@media", pos)
+        if i < 0:
+            res.append(css[pos:])
+            return "".join(res)
+        res.append(css[pos:i])
+        j = css.index("{", i)
+        depth, k = 0, j
+        while k < len(css):
+            if css[k] == "{":
+                depth += 1
+            elif css[k] == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            k += 1
+        pos = k + 1
+
+
+def _media(css: str, query: str) -> str:
+    """取某个 @media 查询下的**全部**块内容，拼成一段（同一文件里可能有多段）。
+
+    ★ 不能用正则 `@media ... \\{([^}]*)\\}`：块里还有选择器花括号，第一次就截断，
+      断言会落在一个残缺的片段上 —— 又是「绿着守空气」。
+      这里按花括号配平逐字符扫。
+    """
+    out, i, needle = [], 0, f"@media ({query})"
+    while True:
+        i = css.find(needle, i)
+        if i < 0:
+            return "\n".join(out)
+        j = css.index("{", i)
+        depth, k = 0, j
+        while k < len(css):
+            if css[k] == "{":
+                depth += 1
+            elif css[k] == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            k += 1
+        out.append(css[j + 1 : k])
+        i = k
+
+
 class TestCardDensity:
     """动作收进「⋯」菜单，不把卡片底平铺成一排按钮。"""
 
@@ -2803,14 +2862,46 @@ class TestCalendarView:
     """
 
     def test_view_segment_switches_between_list_and_calendar(self):
-        """页头下第一行是「列表 / 日历」切换，与主 tab（列表/设置）平行。"""
+        """列表 / 日历 / 设置合成一个三档控件，在页头**同一层**（2026-12-12）。
+
+        上一版是两层：页头「列表 / 设置」+ 正文第一条通栏「列表 / 日历」。
+        同一个词「列表」在一屏里指两件事，用户要先分清两个长得一样的胶囊。
+        合并后约束三条，缺一条就说明有人把第二层放回来了：
+          1. 三档都在页头的 .seg 里，且都用 aria-pressed 表达选中；
+          2. 正文不许再有自己的视图切换分组（aria-label="显示方式" 是旧标记）；
+          3. 日历仍走 changeView —— 视图切换没有旁路。
+        """
         page = _page()
-        assert 'aria-label="显示方式"' in page
-        assert "changeView" in page
-        seg = page[page.index('aria-label="显示方式"') :]
-        seg = seg[: seg.index('aria-label="待办范围"')]
-        for v in ("list", "calendar"):
-            assert f'changeView("{v}")' in seg, f"视图切换里缺 {v} 分支"
+        # 旧结构不许回潮：正文那层独立分组已经撤掉
+        assert 'aria-label="显示方式"' not in page, "正文又出现第二层视图切换了"
+        assert 'className="seg rem-viewseg"' in page, "三档控件没并进页头的 seg"
+        assert 'aria-label="视图"' in page
+
+        # 找到这个 seg，逐个分支都要能走通
+        head = page[page.index('className="seg rem-viewseg"') :]
+        seg = head[: head.index("</div>")]
+        for label in ("列表", "日历", "设置"):
+            assert f">{label}\n" in seg.replace(" ", "") or label in seg, f"三档里缺「{label}」"
+        assert 'changeView("list")' in seg
+        assert 'changeView("calendar")' in seg
+        assert seg.count("aria-pressed=") == 3, "三档都要有选中态"
+        # 日历那一档必须先回到列表 tab，再换视图 —— 否则从设置页点日历会停在设置。
+        # ★ 不能只写 `'setTab("list")' in seg`：列表档自己就有一份，同名误命中，
+        #   "日历档漏了 setTab" 这条照样绿（2026-12-12 反证时抓到）。
+        #   所以锚在 changeView("calendar") 前面那一小段，再加总次数当第二道门。
+        near = seg[max(0, seg.index('changeView("calendar")') - 160) : seg.index('changeView("calendar")')]
+        assert 'setTab("list")' in near, "日历档没先回到列表 tab"
+        assert seg.count('setTab("list")') == 2, "列表档与日历档各一次，设置档不该有"
+
+    def test_view_segment_counts_once_per_screen(self):
+        """「列表 / 日历」这组字在一屏只出现一次：正文不许留副本。
+
+        反证方式按出现次数，而不是 `in`（`in` 对同一字符串永远为真）：
+        第 3 条约束里的旧分组一旦被复制回来，这个计数就会从 1 变 2。
+        """
+        page = _page()
+        assert page.count('aria-label="显示方式"') == 0
+        assert page.count('className="seg rem-viewseg"') == 1
 
     def test_calendar_is_a_branch_not_a_replacement(self):
         """日历是并列分支：切回列表时原结构（scope 行、时间轴）都在。"""
@@ -2907,3 +2998,90 @@ class TestCalendarView:
         assert "text-overflow" not in block
         # 桌面格子高不能跟着涨：58px 里放得下 数字(~15px)+两行标题(~29px)
         assert "height: 58px;" in css, "桌面格子高度被改动了"
+
+
+class TestPhoneTaskRowReadability:
+    """390 宽下待办行的**信息完整性**（2026-12-12 实测重排）。
+
+    起因是一组硬数：390 宽、行 328px 时固定开销是
+    勾选 44 + 时间列 44 + 「⋯」26 + 图标 34 + 等级胶囊 54 = 202px，
+    标题只剩 **77px**；而「交高数作业第三章」实测要 128px ——
+    三条待办三条全被截成「交高数…」。作业名读不全，这一页就读不了。
+
+    这一组钉的是"宽度分配"这个契约，不是某几个像素：
+    谁占了宽度、占的宽度还回来没有、还回来之后有没有把别的信息挤没。
+    """
+
+    def test_phone_title_may_wrap_and_never_ellipsis(self):
+        """手机上标题必须能换行、且不许用 overflow:hidden 裁字。
+
+        ★ 为什么不许 line-clamp：`.rem-title::after` 就是撑到 44px 的触控热区，
+          overflow:hidden 会把它一起裁掉（44 → 26）。所以这条同时钉住
+          "不要为了两行去加 overflow:hidden"。
+        """
+        phone = _media(_css(), "max-width: 639px")
+        blk = _css_block(phone, ".rem-task .rem-title {")
+        assert "white-space: normal" in blk
+        assert "overflow: visible" in blk, "手机上裁了字就等于回到「交高数…」"
+        assert "line-clamp" not in blk, "line-clamp 会连 ::after 热区一起裁掉"
+
+    def test_desktop_title_stays_single_line(self):
+        """反证：桌面标题仍是单行 + 省略号。这条不成立，上面那条就是空话
+        （全局都换成换行，等于没解决"宽度给谁"的问题）。"""
+        blk = _css_block(_css_base(_css()), "\n.rem-title {")
+        assert "white-space: nowrap" in blk
+        assert "text-overflow: ellipsis" in blk
+
+    def test_phone_priority_tag_keeps_only_the_dot(self):
+        """等级胶囊在手机上只留色点，文字让给标题；「普通」整颗藏掉。
+
+        等级判读仍靠颜色（左色条 + 点色），完整名字由 aria-label 给读屏 ——
+        所以这里还要钉住 aria-label 没被删。
+        """
+        phone = _media(_css(), "max-width: 639px")
+        assert "display: none" in _css_block(phone, ".rem-pritag .rem-pri-text {")
+        assert "display: none" in _css_block(phone, '.rem-pritag[data-p="0"] {')
+        page = _page()
+        assert '<span className="rem-pri-text">' in page, "文字没包起来，藏不掉"
+        assert "的等级：" in page, "aria-label 里的等级名不能跟着一起消失"
+
+    def test_phone_drops_the_task_icon_but_keeps_its_entry(self):
+        """图标 34px 在手机让给标题（清单名就在下一行，同一件事说两遍）。
+
+        反证关键：**入口不能跟着消失** —— 改图标/等级的另一个入口是等级圆点，
+        所以等级胶囊不许在手机档被整颗藏掉（只藏「普通」那种默认态）。
+        """
+        phone = _media(_css(), "max-width: 639px")
+        assert "display: none" in _css_block(phone, ".rem-task .rem-markbtn {")
+        assert '.rem-pritag[data-p="0"]' in phone
+        # 整颗胶囊不许藏：手机上"改图标/改等级"只剩这一个入口了
+        assert "display: none" not in _css_block(phone, ".rem-pritag {"), (
+            "整颗胶囊都不许藏 —— 那是手机上唯一的等级入口"
+        )
+
+    def test_phone_meta_keeps_one_line_and_yields_the_quiet_state(self):
+        """meta 保持单行，让「会提醒」让位，而不是把行尾的「逾期 N 天」挤掉。
+
+        实测 390 下这段要 177px、可用 170px；允许换行会把「天」甩成孤字，
+        所以正确做法是**减内容**（藏正常态），不是**加行数**。
+        """
+        phone = _media(_css(), "max-width: 639px")
+        assert "display: none" in _css_block(phone, '.rem-meta [data-quiet="1"] {')
+        blk = _css_block(phone, ".rem-task .rem-meta {") if ".rem-task .rem-meta {" in phone else ""
+        assert "white-space: normal" not in blk, "meta 放开换行会出现孤字"
+        assert 'data-quiet="1"' in _page(), "标记没打上，规则就是空转"
+
+    def test_axis_node_hit_area_clears_the_aa_floor(self):
+        """时间轴圆点视觉 22px、热区 30px：WCAG 2.5.8(AA) 要 24×24，22 差 2px。
+
+        ★ 同时钉住"不许扩到 44"：390 宽下 1 小时只有约 12px，44 会让相邻
+          两枚热区叠在一起，点到哪条变成运气。
+        """
+        css = _css()
+        assert "width: 22px" in _css_block(css, ".rem-ev {")
+        after = _css_block(css, ".rem-ev::after {")
+        m = re.search(r"inset:\s*(-?\d+)px", after)
+        assert m, "热区没往外扩"
+        reach = abs(int(m.group(1)))
+        assert 22 + reach * 2 >= 24, f"22 + {reach}*2 还不够 24"
+        assert 22 + reach * 2 <= 34, "扩太宽会跟相邻圆点抢点击"

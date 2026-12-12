@@ -79,9 +79,17 @@ class TestTaskCardShowsTheClock:
         src = _page()
         assert 'const remindText = state\n    ? ""' in src
         assert '? "会提醒"' in src and '? "不提醒"' in src
-        assert '<span className="rem-state" data-tone="muted">' in src, (
-            "「会提醒」不该是警示色/按钮 —— 它说的是已经设好了"
-        )
+        # 它必须是「muted 的 span」，不能是警示色、也不能是按钮。
+        # ★ 2026-12-12：这一条原来钉的是整串 `<span className="rem-state" data-tone="muted">`，
+        #   本轮给这个 span 加了 data-quiet="1"（手机档让它让位给「逾期 N 天」），
+        #   整串断言就红了 —— 但意图（不是警示色/不是按钮）没被破坏。
+        #   所以改成锚开标签、再断言属性：顺序可以变，语义不能变。
+        m = re.search(r'<span className="rem-state" data-tone="muted"[^>]*>', src)
+        assert m, "「会提醒」不该是警示色/按钮 —— 它说的是已经设好了"
+        assert "rem-state-btn" not in m.group(0), "「会提醒」不该变成可点按钮"
+        assert 'data-tone="warn"' not in m.group(0), "「会提醒」不该用警示色"
+        # 窄屏让位标记：没有它就是死规则（CSS 里那条 display:none 会空转）
+        assert 'data-quiet="1"' in m.group(0)
 
     def test_sentinels_are_not_printed_as_a_time(self):
         """00:00 / 23:59 是「只说了哪天」的落库写法，不能当成用户定的钟点。

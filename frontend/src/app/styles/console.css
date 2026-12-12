@@ -2938,6 +2938,14 @@ textarea.input {
   transform: translateX(-50%);
   cursor: pointer;
 }
+/* 视觉 22、热区 30：WCAG 2.5.8（AA）要求可点目标 ≥24×24，22 差 2px。
+   ★ 只往外扩 4，不再多：1 小时在 390 宽下只有约 12px，扩到 44 会让
+     相邻两枚圆点的热区叠在一起，点到的是哪一条变成运气。 */
+.rem-ev::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
 /* 实心墨点，不是空心圈 —— 这条轴上「今天有几件事」是主角，「过去多少」是背景。
    空心圈只有 1px 的环，视觉重量比它身后的金染还低，那是上一版的问题所在。
    --ink 在浅色下是墨、深色下是米白，一套值两套主题都成立 */
@@ -3271,6 +3279,9 @@ textarea.input {
      计数再金一次就是同一个意思说两遍。 */
   color: var(--text-2);
 }
+/* 窄档（≤375）的间距修正放在文件末尾 —— 文件后面还有一段 639 档的
+   `.rem-tabs button { padding: 0 var(--space-10) }`，同权重、后写胜出，
+   夹在这里会被它盖掉（实测改完宽度一点没变，就是被盖了）。 */
 
 /* ---------- 下一件 ----------
    整页唯一的焦点块：左边一道 3px 金线 + 20px 衬线时刻，扫一眼就知道「现在最该看它」。
@@ -3631,6 +3642,54 @@ textarea.input {
 .rem-pritag:disabled::after {
   content: none;
 }
+
+/* ---------- 窄屏：把标题的宽度要回来（2026-12-12 实测）
+   390 宽下这一行的固定开销：勾选 44 + 时间列 44 + 「⋯」26 + 图标 34 + 等级胶囊 54
+   = 202px，标题只剩 **77px**，而「交高数作业第三章」实测要 128px ——
+   三条待办三条全被截成「交高数…」，作业名读不全等于这一页读不了。
+
+   做法是把胶囊在手机上收成**纯色点**（等级仍靠颜色判读，完整名字由
+   aria-label 给读屏），「普通」整颗藏掉（左色条本来也不给普通上色，
+   点它和点左边图标开的是同一个面板，入口不会丢）：
+     · 普通 → 标题拿到 77 + 54 + 6 = 137px，常见标题一行就够
+     · 重要/紧急 → 107px，配下面的换行兜底
+
+   ★ 标题用「允许换行」而不是 line-clamp：line-clamp 要 overflow:hidden，
+     而 .rem-title::after 正是撑到 44px 的触控热区 —— 一旦裁掉，
+     手机上点标题的热区会从 44 掉回 26。宁可长标题多占一行。 */
+@media (max-width: 639px) {
+  /* 图标这 34px 在手机上是**可以省的**：它表达的是"这条属于哪个清单"，
+     而清单名就在下一行（收件箱）—— 同一件事在一行里说了两遍。
+     省下来的宽度直接给标题：「交高数作业第三章」实测要 144px，
+     藏掉图标后可用 146px，一行放得下，不再断成「…作业第 / 三章」。
+     改图标/等级的入口不会丢：等级圆点开的是同一个面板。 */
+  .rem-task .rem-markbtn {
+    display: none;
+  }
+  .rem-task .rem-title {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+  /* meta 保持单行 + 省略。允许换行会出现「天」这种孤字（实测 390 下
+     「收件箱 · 会提醒 · 逾期 29 天」要 177px、可用 170px，一换行就把
+     「天」甩到第二行）。真正挤掉的是「会提醒」，所以让它在这档让位。 */
+  .rem-meta [data-quiet="1"] {
+    display: none;
+  }
+  .rem-pritag {
+    gap: 0;
+    padding: 0 var(--space-8);
+  }
+  .rem-pritag .rem-pri-text {
+    display: none;
+  }
+  .rem-pritag[data-p="0"] {
+    display: none;
+  }
+}
+
 
 /* 勾完之后这张卡**留在原地**：划一道线、淡下去，等用户决定删不删。
    上一版是直接从列表里删掉，于是「做完了」这件事在界面上没有发生过。 */
@@ -7985,31 +8044,13 @@ img.fbim-face {
    按 outputs/待办日历视图设计稿_v1.html 实现。颜色全部 var() 引令牌，
    圆角只用三档（卡片 12 / 控件 10 / 胶囊 999），字号不放大（13 基准）。 */
 
-/* 视图切换：与页头「列表 / 设置」同族，但独占一行 */
-.rem-viewseg {
-  display: flex;
-  gap: 3px;
-  background: var(--step-0);
-  border-radius: var(--radius-sm);
-  padding: 3px;
-  margin-bottom: var(--space-12);
-}
-.rem-viewseg button {
-  flex: 1;
-  min-height: 38px;
-  font-size: var(--fs-xs);
-  color: var(--text-2);
-  background: transparent;
-  border: none;
-  border-radius: var(--r-ctl);
-  cursor: pointer;
-  transition: 0.14s;
-}
-.rem-viewseg button[aria-pressed="true"] {
-  background: var(--step-2);
-  color: var(--accent-ink);
-  font-weight: 500;
-  box-shadow: 0 1px 2px rgba(61, 47, 26, 0.08);
+/* 视图切换（2026-12-12 并进页头）
+   ★ 原来这里是一条独占一行的通栏控件（flex + 满宽 328/650），和页头的
+     「列表 / 设置」同族却分居两层 —— 同一个「列表」在一屏里出现两次。
+     并进页头后复用 .seg 的骨架，只补一条：三个字宽比两个字窄，
+     390 下要腾地方给标题，所以把横向内边距从 12 收到 10。 */
+.rem-head-acts .seg.rem-viewseg button {
+  padding: 0 var(--space-10);
 }
 
 .rem-cal-wrap {
@@ -8556,4 +8597,24 @@ img.fbim-face {
 .kb-build-cancel:hover {
   border-color: var(--accent);
   color: var(--accent-ink);
+}
+
+/* ==================== 待办：≤375 窄档的间距修正（2026-12-12） ====================
+   实测 360 宽下范围筛选条右端到 333.9，而内容区右边界是 329 ——
+   「已完成 0」被切掉小半截，320 更糟（切到「已完」）。原来靠 overflow-x: auto
+   兜着，但**能滚 ≠ 看得到**：用户只会觉得最后一颗坏了，不会想到去横滑。
+
+   两颗措施：内边距 10 → 8（每颗 -4），仍装不下就整颗换行 ——
+   360 收完是一行，320 让第四颗落到第二行，都不会出现半颗。
+
+   ★ 必须写在文件**末尾**：前面 639 档还有同权重的 `.rem-tabs button` 间距规则，
+     夹在中间会被后写的它覆盖（这次踩了，改完宽度一点没变）。 */
+@media (max-width: 375px) {
+  .rem-tabs {
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+  }
+  .rem-tabs button {
+    padding: 0 var(--space-8);
+  }
 }

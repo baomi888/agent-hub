@@ -970,7 +970,14 @@ function TaskCard({
             }}
           >
             <i aria-hidden="true" />
-            {PRIORITY_LABEL[task.priority] ?? "普通"}
+            {/* ★ 2026-12-12：文字单独包一层，窄屏只留圆点。
+                实测 390 宽下这一行里「44 勾选 + 44 时间 + 26 菜单 + 34 图标
+                + 54 胶囊」已经吃掉 202px，标题只剩 77px（「交高数作业第三章」
+                要 128px）—— 三条待办三条全被截成「交高数…」。
+                手机上把「紧急/重要/普通」三个字让回给标题（色点仍在，等级
+                判读靠颜色；完整名字由 aria-label 给出），标题拿到 107px，
+                再允许两行 = 能放下 14 个字。 */}
+            <span className="rem-pri-text">{PRIORITY_LABEL[task.priority] ?? "普通"}</span>
           </button>
         </div>
         <p className="rem-meta">
@@ -983,7 +990,14 @@ function TaskCard({
               ★ 「会提醒」不给警示色、也不是按钮：它说的是"已经设好了"，
                 再做成可点会让人以为点一下才生效。 */}
           {remindText === "会提醒" ? (
-            <span className="rem-state" data-tone="muted">
+            /* ★ 2026-12-12：这一句在 390 宽下是「多出来」的那一段。
+               实测 meta 行内容要 177px、可用 170px，被挤掉的恰好是行尾的
+               「逾期 29 天」—— 而那句才是要用户做决定的信息。
+               「会提醒」说的是设置状态，且是**正常态**；异常态「不提醒」
+               仍在（还带警示色），所以手机档把它让位：藏着而不是改写，
+               桌面照旧显示。data-quiet 是专用标记，不复用 data-tone ——
+               「已提醒」也是 muted，但那句不能藏。 */
+            <span className="rem-state" data-tone="muted" data-quiet="1">
               {" "}
               · {remindText}
             </span>
@@ -2806,21 +2820,9 @@ export default function RemindersPage() {
     <>
       <PushHealth status={data?.push ?? null} onOpen={() => setTab("settings")} />
 
-      {/* 视图切换：列表 / 日历。与页头「列表 / 设置」主 tab 平行 ——
-          日历不是替换列表，是并列的另一种看法（设计稿 v1）。
-          切到日历时 scope 行、时间轴、多选工具条一起收起。 */}
-      <div className="rem-viewseg" role="group" aria-label="显示方式">
-        <button type="button" aria-pressed={view === "list"} onClick={() => changeView("list")}>
-          列表
-        </button>
-        <button
-          type="button"
-          aria-pressed={view === "calendar"}
-          onClick={() => changeView("calendar")}
-        >
-          日历
-        </button>
-      </div>
+      {/* 视图切换已并进页头那颗三档 segmented control（2026-12-12）——
+          正文这里原来还有一条通栏的「列表 / 日历」，和页头的「列表」重名。
+          现在整页只剩一处"看哪种视图"，纵向也省回 60px。 */}
 
       {view === "calendar" ? (
         /* 数据同源：tasks.all 已经一次拉全，日历不发新请求 */
@@ -2982,9 +2984,33 @@ export default function RemindersPage() {
       // 再挂一句「到点提醒你，课表与打卡自动排好」只是在念下面的内容。
       actions={
         <div className="rem-head-acts">
-          <div className="seg" role="group" aria-label="视图">
-            <button type="button" aria-pressed={tab === "list"} onClick={() => setTab("list")}>
+          {/* ★ 2026-12-12：三个视图合并成一层。
+              上一版页头是「列表 / 设置」，正文里还有一条通栏的「列表 / 日历」——
+              同一个词「列表」在两处各指一件事（一个是"待办这一屏"、一个是
+              "同屏的另一种看法"），实测用户要在两个长得一样的胶囊之间先分清
+              谁是谁。日历本来就是"看这一页的另一种方式"，和列表同级，和设置
+              同级，所以它们该在同一个控件里。
+              收益：390 宽下首屏省掉 44 + 16 的纵向（够多露半条待办）。 */}
+          <div className="seg rem-viewseg" role="group" aria-label="视图">
+            <button
+              type="button"
+              aria-pressed={tab === "list" && view === "list"}
+              onClick={() => {
+                setTab("list");
+                changeView("list");
+              }}
+            >
               列表
+            </button>
+            <button
+              type="button"
+              aria-pressed={tab === "list" && view === "calendar"}
+              onClick={() => {
+                setTab("list");
+                changeView("calendar");
+              }}
+            >
+              日历
             </button>
             <button
               type="button"
