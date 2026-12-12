@@ -79,7 +79,7 @@
   width: 100%;
   height: 4px;
   margin-top: 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   overflow: hidden;
   background: var(--line, #e8dcc0);
 }

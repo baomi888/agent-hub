@@ -8261,7 +8261,7 @@ img.fbim-face {
   width: 76px;
   height: 76px;
   border: 1px solid var(--line);
-  border-radius: var(--r-card, 12px);
+  border-radius: var(--r-card);
   background: color-mix(in srgb, var(--accent) 5%, transparent);
   overflow: hidden;
   transition: opacity 0.16s ease;
@@ -8422,7 +8422,7 @@ img.fbim-face {
   margin-left: auto;
   padding: 2px 9px;
   border: 1px solid var(--line);
-  border-radius: var(--r-pill, 999px);
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--text-2, #6b6152);
   font-size: 11px;
@@ -8545,7 +8545,7 @@ img.fbim-face {
   margin-left: 8px;
   padding: 1px 8px;
   border: 1px solid var(--line);
-  border-radius: var(--r-pill, 999px);
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--text-3, #8b7f6a);
   font-size: 11px;

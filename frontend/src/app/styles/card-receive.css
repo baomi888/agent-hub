@@ -369,7 +369,7 @@
   align-items: center;
   gap: 9px;
   padding: 11px 22px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   color: #241b0f;
   background-color: #e8bc66;
   background-image: linear-gradient(160deg, #f2d089 0%, #e8bc66 52%, #c99a3f 100%);

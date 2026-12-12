@@ -86,7 +86,7 @@
   left: 50%;
   transform: translate(-50%, -50%);
   padding: 3px 10px;
-  border-radius: var(--radius-sm, 8px);
+  border-radius: var(--radius-sm);
   background: rgba(61, 47, 26, 0.72);
   color: #fdfaf2;
   font-size:11px;
@@ -127,7 +127,7 @@
   color: var(--ink-2);
   background: transparent;
   border: 1px dashed var(--line-strong);
-  border-radius: var(--r-ctl, 8px);
+  border-radius: var(--r-ctl);
   cursor: pointer;
   transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
 }
@@ -156,7 +156,7 @@
   gap: 10px;
   margin-top: 16px;
   padding: 10px 14px;
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md);
   border: 1px solid var(--line, #e4d9c0);
   background: var(--step-2, #fdfaf2);
 }
@@ -176,7 +176,7 @@
 /* ---------- 我的排名 ---------- */
 .me-rank {
   padding: 16px 18px;
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md);
   border: 1px solid var(--line, #e4d9c0);
   background: var(--step-2, #fdfaf2);
 }
@@ -240,7 +240,7 @@
   align-items: center;
   gap: 6px;
   padding: 12px 6px 10px;
-  border-radius: var(--radius-md, 12px) var(--radius-md, 12px) 0 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   border: 1px solid var(--line, #e4d9c0);
   border-bottom: 0;
   background: var(--step-2, #fdfaf2);
@@ -303,7 +303,7 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--line, #e4d9c0);
 }

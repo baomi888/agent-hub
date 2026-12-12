@@ -66,7 +66,7 @@
 .ac-sec {
   padding: 14px 15px;
   border: 1px solid var(--line);
-  border-radius: var(--r-card, 12px);
+  border-radius: var(--r-card);
   background: var(--step-2);
 }
 
@@ -115,7 +115,7 @@
   color: var(--ink);
   background: var(--step-1);
   border: 1px solid var(--line);
-  border-radius: var(--r-ctl, 8px);
+  border-radius: var(--r-ctl);
 }
 
 .ac-input::placeholder {
@@ -135,7 +135,7 @@
 .ac-list {
   margin-top: 10px;
   border: 1px solid var(--line);
-  border-radius: var(--r-ctl, 8px);
+  border-radius: var(--r-ctl);
   background: var(--step-2);
   /* 不设 max-height / overflow —— 让整页滚 */
   overflow: hidden;
@@ -282,7 +282,7 @@
   color: var(--ink);
   background: var(--step-1);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
@@ -311,7 +311,7 @@
   align-items: center;
   align-self: flex-start;
   border: 1px solid var(--line);
-  border-radius: var(--r-ctl, 8px);
+  border-radius: var(--r-ctl);
   background: var(--step-1);
   overflow: hidden;
 }
@@ -364,7 +364,7 @@
   color: var(--ink-2);
   background: transparent;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   cursor: pointer;
 }
 
@@ -385,7 +385,7 @@
   align-items: center;
   gap: 12px;
   padding: 12px;
-  border-radius: var(--r-ctl, 8px);
+  border-radius: var(--r-ctl);
   background: var(--step-0);
 }
 
@@ -445,7 +445,7 @@
   color: var(--step-2);
   background: var(--ink);
   border: 0;
-  border-radius: var(--r-ctl, 8px);
+  border-radius: var(--r-ctl);
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease;
 }
@@ -468,7 +468,7 @@
   color: var(--ink);
   background: rgba(111, 162, 135, 0.18);
   border-left: 3px solid #6fa287;
-  border-radius: 0 var(--r-ctl, 8px) var(--r-ctl, 8px) 0;
+  border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
 }
 
 .ac-err {
@@ -478,7 +478,7 @@
   color: var(--ink);
   background: rgba(196, 92, 62, 0.16);
   border-left: 3px solid #c45c3e;
-  border-radius: 0 var(--r-ctl, 8px) var(--r-ctl, 8px) 0;
+  border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
 }
 
 /* ---------- 二次确认核对单 ---------- */
@@ -500,7 +500,7 @@
   color: var(--ink);
   background: var(--step-2);
   border: 1px solid var(--line);
-  border-radius: var(--r-card, 12px);
+  border-radius: var(--r-card);
   box-shadow: 0 12px 40px rgba(60, 44, 18, 0.28);
 }
 
@@ -520,7 +520,7 @@
   align-items: center;
   gap: 11px;
   padding: 11px 12px;
-  border-radius: var(--r-ctl, 8px);
+  border-radius: var(--r-ctl);
   background: var(--step-0);
 }
 
@@ -587,7 +587,7 @@
   color: var(--ink);
   background: transparent;
   border: 1px solid var(--line-strong);
-  border-radius: var(--r-ctl, 8px);
+  border-radius: var(--r-ctl);
   cursor: pointer;
 }
 
@@ -626,7 +626,7 @@
   color: var(--ink-2);
   background: transparent;
   border: 1px dashed var(--line-strong);
-  border-radius: var(--r-ctl, 8px);
+  border-radius: var(--r-ctl);
   cursor: pointer;
   transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
 }

@@ -579,7 +579,7 @@
   color: var(--text-2);
   background: transparent;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
@@ -892,6 +892,35 @@
 
 .campus-details summary {
   cursor: pointer;
+}
+
+/*
+ * 「加权均分」那档没有档位表，只有一句口径 —— 但它必须和收起态的 <summary> 同高，
+ * 否则换算法时整张卡矮一截，下面的成绩单跟着跳一下（GpaTool 的注释里记着这件事）。
+ *
+ * 之前这条规则一直不存在，靠 <p> 从 .campus-details 继承字号和颜色「碰巧」差不多高。
+ * 但 <p> 自带 margin-block:1em、summary 没有，这个差异没被抹平过：一旦有人调整
+ * .campus-details 的 padding 或全局段落样式，那下跳会立刻复现，且没人知道为什么。
+ * 这里把四个量显式写死，让对齐由规则保证，不再依赖继承的巧合。
+ */
+.campus-scale-note {
+  /*
+   * 上边距必须跟 `.campus-details` 的 `margin-top: 12px` 取同一个值：
+   * 两个节点是兄弟、互斥渲染，卡片高度等于各自盒高 + 这个上边距。少了它，
+   * 切到「加权均分」时整张卡会矮 12px（实测 180.92 → 168.92），下面的成绩单跟着跳。
+   * 下边距归零：summary 那一档没有下边距。
+   */
+  margin: 12px 0 0;
+  padding: 0;
+  /*
+   * 字号不能写 inherit：<p> 与 <details> 是**兄弟节点**，details 自己带
+   * `.campus-details { font-size: var(--fs-sm) }`，而 <p> 的父容器没有这一条，
+   * 实测 inherit 拿到 16px，比 summary 的 14px 整整高 3.3px（26.39 vs 23.09）。
+   * 必须显式取同一个令牌，才能和 summary 落在同一行高上。
+   */
+  font-size: var(--fs-sm);
+  line-height: inherit;
+  color: inherit;
 }
 
 .campus-prompt {
@@ -1218,13 +1247,13 @@ body.campus-modal-open .console-scroll {
   margin-bottom: 16px;
   overflow: hidden;
   background: var(--fill-3);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .campus-pomo-fill {
   height: 100%;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   transition: width 0.25s linear;
 }
 
@@ -1349,7 +1378,7 @@ body.campus-modal-open .console-scroll {
   white-space: nowrap;
   background: var(--fill-3);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -1541,7 +1570,7 @@ body.campus-modal-open .console-scroll {
   color: var(--accent-ink);
   background: var(--accent-soft);
   border: 1px solid var(--accent-line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .campus-pomo-done-title {
@@ -1693,7 +1722,7 @@ body.campus-modal-open .console-scroll {
   font-size: var(--fs-xs);
   color: var(--text-2);
   background: var(--fill-3);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .campus-task-act {
@@ -1812,7 +1841,7 @@ body.campus-modal-open .console-scroll {
   font-size: var(--fs-xs);
   color: var(--text-2);
   background: var(--fill-2);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .campus-pomo-log-dur {
@@ -2022,7 +2051,7 @@ body.campus-modal-open .console-scroll {
   white-space: nowrap;
   background: transparent;
   border: 1px dashed var(--line-strong);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   cursor: pointer;
 }
 
@@ -2678,7 +2707,7 @@ body.campus-modal-open .console-scroll {
   white-space: nowrap;
   background: var(--fill-3);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   cursor: pointer;
 }
 
@@ -3098,7 +3127,7 @@ body.campus-modal-open .console-scroll {
   color: var(--accent-ink);
   vertical-align: middle;
   background: var(--accent-soft);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .campus-fullscreen-body {
@@ -3161,7 +3190,7 @@ body.campus-modal-open .console-scroll {
   color: var(--text-2);
   background: var(--fill-3);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   cursor: pointer;
 }
 
@@ -3188,13 +3217,13 @@ body.campus-modal-open .console-scroll {
   margin-bottom: 14px;
   overflow: hidden;
   background: var(--fill-3);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .campus-words-fill {
   height: 100%;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   transition: width 0.2s ease;
 }
 
@@ -3349,7 +3378,7 @@ body.campus-modal-open .console-scroll {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
   background: var(--fill-3);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 /* 级别 chip：选中态原来是「浅金底 + 金字」，跟旁边没选中的灰字只差一点明度。
@@ -3510,7 +3539,7 @@ body.campus-modal-open .console-scroll {
   width: 6px;
   height: 6px;
   background: var(--line-strong);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   transition: width 0.2s ease;
 }
 
@@ -3559,7 +3588,7 @@ body.campus-modal-open .console-scroll {
   width: 5px;
   height: 5px;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 #campus-panel-words .campus-flip-word {
@@ -3574,7 +3603,7 @@ body.campus-modal-open .console-scroll {
   width: 30px;
   height: 2px;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   opacity: 0.9;
 }
 
@@ -3829,7 +3858,7 @@ body.campus-modal-open .console-scroll {
   color: var(--text-3);
   background: transparent;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   cursor: pointer;
   transition: var(--t-color);
 }
@@ -4298,7 +4327,7 @@ body.campus-modal-open .console-scroll {
   font-weight: 500;
   line-height: 1.6;
   vertical-align: middle;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 #campus-panel-words .campus-rb-mark.is-unsure {
@@ -4378,13 +4407,13 @@ body.campus-modal-open .console-scroll {
   margin: 0 16px;
   overflow: hidden;
   background: var(--fill-2);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 #campus-panel-words .campus-deck-progress-fill {
   height: 100%;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   transition: width 0.2s ease;
 }
 
@@ -4487,7 +4516,7 @@ body.campus-modal-open .console-scroll {
   width: 5px;
   height: 5px;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 /* 词头：词 + 一道金短线。翻面时整组让到左边，短线就是「词」与「义」的分界 */
@@ -4503,7 +4532,7 @@ body.campus-modal-open .console-scroll {
   width: 36px;
   height: 2px;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   opacity: 0.9;
 }
 
@@ -4601,7 +4630,7 @@ body.campus-modal-open .console-scroll {
   color: var(--text-2);
   background: transparent;
   border: 1px solid var(--line-strong);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   cursor: pointer;
   transition: var(--t-color);
 }
@@ -4959,7 +4988,7 @@ body.campus-modal-open .console-scroll {
   color: var(--text-2);
   background: var(--fill-3);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -5849,7 +5878,7 @@ body.campus-modal-open .console-scroll {
   color: var(--text-2);
   background: var(--fill-3);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 /* ----- 窄屏 ----- */
@@ -6057,7 +6086,7 @@ body.campus-modal-open .console-scroll {
   color: var(--accent-ink);
   white-space: nowrap;
   background: var(--accent-soft);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .campus-stage-meta {
@@ -6116,13 +6145,13 @@ body.campus-modal-open .console-scroll {
   margin-top: 6px;
   overflow: hidden;
   background: var(--fill-3);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .campus-stage-fill {
   height: 100%;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   transition: width 0.25s linear;
 }
 
@@ -6627,14 +6656,14 @@ body.campus-modal-open .console-scroll {
   height: 6px;
   overflow: hidden;
   background: var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .campus-drill-bar i {
   display: block;
   height: 100%;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .campus-drill-value {
@@ -7132,7 +7161,7 @@ body.campus-modal-open .console-scroll {
   gap: 6px;
   padding: 5px 10px;
   border: 1px solid var(--accent-line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--accent-soft);
   color: var(--ink);
   font-size: var(--fs-sm);
@@ -7383,7 +7412,7 @@ body.campus-modal-open .console-scroll {
   align-self: flex-start;
   margin-top: auto;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--fill-1);
   font-size: 11px;
   font-weight: 600;
@@ -7412,7 +7441,7 @@ body.campus-modal-open .console-scroll {
   min-width: 19px;
   height: 19px;
   padding: 0 4px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--accent-ink);
   /* 跟导航 tab 同一套规矩：工具色块上的字浅色用纸白、深色用深墨 */
   color: #FDFAF2;
@@ -7490,7 +7519,7 @@ body.campus-modal-open .console-scroll {
   align-items: center;
   gap: 5px;
   padding: 1px 7px 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--card-bg);
   font-size: var(--fs-xs);
   color: var(--text-2);
@@ -7739,7 +7768,7 @@ body.campus-modal-open .console-scroll {
   flex: 0 0 auto;
   padding: 3px 8px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--text-3);
   font-family: inherit;
@@ -8167,7 +8196,7 @@ body.campus-modal-open .console-scroll {
 .campus-ev-help {
   padding: 3px 10px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--text-2);
   font-family: inherit;
@@ -8292,7 +8321,7 @@ body.campus-modal-open .console-scroll {
   max-width: min(92vw, 460px);
   margin: 0;
   padding: 9px 16px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--ink);
   color: var(--card-bg);
   font-size: var(--fs-sm);
@@ -8446,7 +8475,7 @@ body.campus-modal-open .console-scroll {
 
 .campus-ev-notices-sync {
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--fill-2);
   font-weight: 400;
   color: var(--text-3);

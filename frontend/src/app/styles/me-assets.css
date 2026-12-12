@@ -32,7 +32,7 @@
 .me-toast {
   margin-bottom: 16px;
   padding: 10px 14px;
-  border-radius: var(--radius-sm, 8px);
+  border-radius: var(--radius-sm);
   background: var(--step-1, #f5f0e1);
   border: 1px solid var(--line, #e4d9c0);
   font-size: 12.5px;
@@ -76,7 +76,7 @@
   align-items: center;
   gap: 6px;
   padding: 14px 8px 12px;
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md);
   border: 1px solid var(--line, #e4d9c0);
   background: var(--step-2, #fdfaf2);
   cursor: pointer;
@@ -149,7 +149,7 @@
   top: 6px;
   right: 6px;
   padding: 1px 5px;
-  border-radius: var(--radius-sm, 8px);
+  border-radius: var(--radius-sm);
   background: var(--accent, #c8892a);
   color: #fff;
   font-size: 11px;
@@ -160,7 +160,7 @@
   top: 6px;
   right: 6px;
   padding: 1px 5px;
-  border-radius: var(--radius-sm, 8px);
+  border-radius: var(--radius-sm);
   background: rgba(61, 47, 26, 0.55);
   color: #fdfaf2;
   font-size: 11px;
@@ -176,7 +176,7 @@
 .me-vip {
   padding: 14px 16px;
   margin-bottom: 10px;
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md);
   border: 1px solid var(--line, #e4d9c0);
   background: var(--step-2, #fdfaf2);
 }
@@ -201,7 +201,7 @@
 
 .me-vip-tag {
   padding: 2px 7px;
-  border-radius: var(--radius-sm, 8px);
+  border-radius: var(--radius-sm);
   background: var(--accent, #c8892a);
   color: #fff;
   font-size: 11px;
@@ -233,7 +233,7 @@
 /* ---------- 按钮 ---------- */
 .me-btn {
   padding: 8px 16px;
-  border-radius: var(--radius-sm, 8px);
+  border-radius: var(--radius-sm);
   border: 1px solid var(--ink, #3d2f1a);
   background: transparent;
   color: var(--ink, #3d2f1a);
@@ -271,7 +271,7 @@
   align-items: center;
   gap: 14px;
   padding: 14px 16px;
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md);
   border: 1px solid var(--line, #e4d9c0);
   background: var(--step-2, #fdfaf2);
 }
@@ -304,7 +304,7 @@
 
 .me-empty {
   padding: 24px 16px;
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md);
   border: 1px dashed var(--line, #e4d9c0);
   text-align: center;
   font-size: 12.5px;
