@@ -811,6 +811,41 @@ def test_home_rail_is_a_vertical_list_with_more_menu():
     )
 
 
+def test_collapsed_rail_badge_sits_below_avatar():
+    """收起态 64px 轨里，身份牌必须在头像**下方**，不能横排挤爆被裁。
+
+    ★ 2026-12-12：收起态账号区原来沿用展开态的横排 —— 头像 24 + gap 8 +
+    身份牌约 45（含 margin-left 5）≈ 82px，而 64px 轨减左右 padding 只有
+    48px。居中后两头都被 side 的 overflow:hidden 裁掉：头像被挤出左边界
+    （实测 x=-13）、身份牌右缘超轨（x=68 > 64），截图里只剩半枚金穗牌、
+    头像整个看不见。竖排后两样各占一行，48px 够放。
+
+    钉三件事（少一件就会退回遮挡）：
+      · 收起态 .sb-acct 是 column；
+      · 收起态身份牌 margin-left 归 0（横排那份间距不能再留）；
+      · 展开态 .sb-acct 保持 row（不能被这次改动连带改成竖排）。
+    """
+    css = _strip_comments(_read(COMPONENTS_CSS))
+
+    acct_collapsed = _css_rule(css, ".side-left.is-collapsed .rail-foot .sb-acct")
+    assert "flex-direction: column" in acct_collapsed, (
+        "收起态账号区不是竖排：头像与身份牌横排会超出 48px 被裁"
+    )
+    ub_collapsed = _css_rule(css, ".side-left.is-collapsed .rail-foot .sb-acct .ub")
+    assert "margin-left: 0" in ub_collapsed, (
+        "收起态身份牌还留着横排的 margin-left：竖排下会把它推离中线"
+    )
+    # 展开态必须仍是横排 —— 负向断言防"顺手全局改成竖排"。
+    # 展开态账号块没有独立 CSS 规则，横排是靠 JSX 的 `flex items-center`；
+    # 所以负向断言落在 JSX class 上（不能出现 flex-col 把展开态也改竖）。
+    sb = _strip_comments(_read(SIDEBAR_TSX))
+    acct_line = re.search(r'className="[^"]*sb-acct[^"]*"', sb)
+    assert acct_line, "没找到账号块 className"
+    assert "flex-col" not in acct_line.group(0), (
+        "展开态账号块被写成竖排了：240px 侧栏本来容得下横排，不该跟着变"
+    )
+
+
 def test_tabbar_closes_on_navigation():
     """换页要收面板。
 
