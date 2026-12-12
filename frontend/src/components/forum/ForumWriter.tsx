@@ -54,6 +54,26 @@ function Writer({ identity, name }: { identity: string; name: string }) {
   const [catsError, setCatsError] = useState("");
   const count = Array.from(articleText(draft.article)).length;
   const pending = unresolvedImages(draft.article).length;
+  const headerRef = useRef<HTMLElement>(null);
+
+  // 工具栏的 sticky 偏移必须等于顶栏**实际**高度。
+  // 原来写死 calc(70px + --app-safe-top)，手机档 99px，但实测顶栏是 72.44 / 102.59 —— 差 2.44 / 3.59px，
+  // 滚动时工具栏向上钻到顶栏底下，`border-top` 那条 1px 线被吃掉，看着像少了一条分隔。
+  // 顶栏高度还会随内容变（切「可拖动编辑」多一行 .fw-mode-hint、手机档 flex-wrap 换行），
+  // 所以不能用分档常量，只能实测后写进变量，CSS 只负责引用。
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const apply = () => root.style.setProperty("--fw-header-h", `${el.getBoundingClientRect().height}px`);
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--fw-header-h");
+    };
+  }, []);
 
   const persist = (next: ForumDraft) => {
     try { saveDraft(sessionStorage, next); setSaved(true); }
@@ -102,7 +122,7 @@ function Writer({ identity, name }: { identity: string; name: string }) {
   };
 
   return <main className="fw-root">
-    <header className="fw-header"><div className="fw-header-inner">
+    <header className="fw-header" ref={headerRef}><div className="fw-header-inner">
       <Link href="/forum" className="fw-back">← <span>知穗论坛</span></Link>
       <div className="fw-mode" role="group" aria-label="选择编辑器">
         {/* ★ 2026-12-02：这两个名字原来叫「富文本 / Notion 块编辑」。

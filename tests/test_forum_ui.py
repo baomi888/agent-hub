@@ -818,3 +818,47 @@ def test_detail_logo_also_explains_itself():
     m = re.search(r'<Link href="/forum" className="tb-logo"[^>]*>', detail)
     assert m, "详情页找不到 logo 链接"
     assert "title=" in m.group(0), "详情页的 logo 没有悬停说明"
+
+
+FORUM_WRITING = SRC / "app" / "styles" / "forum-writing.css"
+FORUM_WRITER = SRC / "components" / "forum" / "ForumWriter.tsx"
+
+
+def _toolbar_tops(css: str) -> list[str]:
+    """取所有 `.fw-toolbar { ... top: X }` 的 X（基础档一条、≤640 档一条）。"""
+    return re.findall(r"\.fw-toolbar\s*\{[^}]*?\btop\s*:\s*([^;}]+)", css)
+
+
+def test_toolbar_sticky_offset_follows_real_header_height():
+    """工具栏 sticky 偏移必须等于顶栏**实测**高度，不能写死。
+
+    2026-12-12 实测：顶栏 72.44px（桌面）/ 102.59px（手机），而 CSS 写的是
+    calc(70px + safe) / calc(99px + safe) —— 差 2.44 / 3.59px。滚动时工具栏向上钻到
+    顶栏底下，`border-top` 那条 1px 分隔线被吃掉，看着像少了一条线。
+
+    顶栏高度还会随内容变：切到「可拖动编辑」会多一行 `.fw-mode-hint`，实测 102.59 →
+    104.3；手机档 `.fw-header-inner` 是 flex-wrap，也会换行。所以分档常量迟早不准，
+   只能由 JS 实测后写进 `--fw-header-h`，CSS 只负责引用。
+    """
+    # 反证：检测器必须能抓到旧写法，否则下面全是"绿着守空气"
+    bad = ".fw-toolbar { position: sticky; top: calc(70px + var(--app-safe-top)); }"
+    caught = _toolbar_tops(bad)
+    assert caught == ["calc(70px + var(--app-safe-top))"], f"检测器抓不到旧写法，抓到的是 {caught}"
+
+    tops = _toolbar_tops(_read(FORUM_WRITING))
+    assert len(tops) == 2, f"应有基础档与 ≤640 档两条 .fw-toolbar top，实际 {len(tops)}：{tops}"
+    for t in tops:
+        assert "var(--fw-header-h" in t, f"工具栏 top 没走实测变量：{t!r}"
+        assert not re.match(r"\s*calc\(\s*\d+px", t), (
+            f"又写死像素值了（顶栏一长高就会重叠）：{t!r}"
+        )
+
+    tsx = _read(FORUM_WRITER)
+    assert "ref={headerRef}" in tsx, "顶栏没挂 ref，量不到真实高度"
+    assert 'setProperty("--fw-header-h"' in tsx, "没有把实测高度写进 --fw-header-h"
+    assert "ResizeObserver" in tsx, (
+        "没有观察顶栏尺寸变化 —— 切「可拖动编辑」时顶栏会长高一行，变量不会跟着变"
+    )
+    assert "removeProperty(\"--fw-header-h\")" in tsx, (
+        "离开写作页没有回收变量，值会泄漏到其它路由"
+    )

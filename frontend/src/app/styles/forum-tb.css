@@ -1996,7 +1996,7 @@
   margin-top: 4px;
   padding: 14px 14px 10px;
   border: 1px solid var(--line, rgba(120, 100, 60, .14));
-  border-radius: var(--radius-md, 14px);
+  border-radius: var(--radius-md);
   background: var(--step-2, #fdfaf2);
   box-shadow: var(--shadow-1, 0 2px 6px -3px rgba(40, 26, 6, .18));
 }
@@ -2015,7 +2015,7 @@
   overflow: hidden;
   display: flex;
   align-items: center;
-  border-radius: 14px;
+  border-radius: var(--r-card);
   box-shadow: 0 3px 10px -6px rgba(40, 26, 6, .28);
 }
 
@@ -2044,7 +2044,7 @@
   gap: 14px;
   padding: 20px 16px;
   margin-bottom: 10px;
-  border-radius: 16px;
+  border-radius: var(--r-card);
 }
 
 /* 第二名：中等 */
