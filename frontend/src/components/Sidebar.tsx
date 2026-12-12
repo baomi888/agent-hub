@@ -466,6 +466,8 @@ export default function Sidebar({
                   href={it.href}
                   role="menuitem"
                   className="rail-more-item"
+                  target={it.newTab ? "_blank" : undefined}
+                  rel={it.newTab ? "noopener noreferrer" : undefined}
                   aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
                   onClick={() => {
                     setMoreOpen(false);

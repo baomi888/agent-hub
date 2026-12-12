@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f5f0e1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#211b11" media="(prefers-color-scheme: dark)">
+  <title>知穗商城 · 新版</title>
+  <link rel="icon" href="/v2/brand.png" type="image/png">
+  <link rel="stylesheet" href="/v2/shop.css">
+  <script src="/v2/shop.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到商城内容</a>
+  <aside class="sidebar" aria-label="商城导航">
+    <div class="store-brand-group">
+      <a class="brand" href="/v2/shop.html">
+        <img src="/v2/brand.png" alt="" width="40" height="40">
+        <span>知穗商城</span>
+      </a>
+      <a class="store-return" id="return-to-hub" href="https://myzhisui.cn/">← 返回知穗主站</a>
+    </div>
+    <nav class="navigation">
+      <a href="#products-view" data-view="products" aria-current="page">
+        <span class="nav-icon" aria-hidden="true">▦</span>选购商品
+      </a>
+      <a href="#orders-view" data-view="orders">
+        <span class="nav-icon" aria-hidden="true">▤</span>我的订单
+      </a>
+    </nav>
+    <a class="classic" href="/"><span class="nav-icon" aria-hidden="true">↗</span>经典版</a>
+  </aside>
+
+  <div class="shell">
+    <header class="topbar">
+      <span class="breadcrumb">知穗 <span aria-hidden="true">/</span> 商城</span>
+      <div class="account">
+        <span id="identity" class="identity" role="status">正在检查登录</span>
+        <a id="login" hidden target="_blank" rel="noopener noreferrer">登录知穗 ↗</a>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <section class="hero" id="shop-intro" aria-labelledby="shop-title">
+        <div class="hero-copy">
+          <p class="mode"><span aria-hidden="true"></span>模拟支付 · 无实际扣款</p>
+          <h1 id="shop-title">知穗商城</h1>
+          <p class="hero-subtitle">选购会员与学习资料，管理订单与权益。</p>
+          <p id="membership" class="membership" aria-live="polite"></p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <img src="/v2/brand.png" alt="" width="192" height="192">
+        </div>
+      </section>
+
+      <p id="message" class="message" role="status" hidden></p>
+
+      <div class="workspace">
+        <div class="views">
+          <section id="products-view" aria-labelledby="catalog-title">
+            <div class="section-head">
+              <h2 id="catalog-title" tabindex="-1">选购商品</h2>
+              <a class="checkout-link" href="#checkout">收银台 ↓</a>
+            </div>
+            <div id="catalog" class="catalog" aria-busy="true"></div>
+          </section>
+
+          <section id="orders-view" class="history" aria-labelledby="history-title" hidden>
+            <div class="section-head">
+              <h2 id="history-title" tabindex="-1">我的订单</h2>
+              <a class="checkout-link" href="#checkout">订单详情 ↓</a>
+            </div>
+            <p id="orders-empty">登录后查看订单与付款状态。</p>
+            <ul id="orders"></ul>
+          </section>
+        </div>
+
+        <section id="checkout" class="checkout" aria-labelledby="checkout-title">
+          <div class="checkout-header">
+            <h2 id="checkout-title" tabindex="-1">收银台</h2>
+            <button id="close-checkout" class="close-checkout" type="button" aria-label="关闭收银台" hidden>×</button>
+          </div>
+          <div id="checkout-empty" class="checkout-empty">
+            <span class="receipt-icon" aria-hidden="true">▤</span>
+            <p>选择商品后查看订单金额与支付方式。</p>
+          </div>
+          <div id="checkout-details" hidden>
+            <p id="checkout-name" class="checkout-name"></p>
+            <strong id="checkout-amount" class="amount"></strong>
+            <p id="checkout-state" class="checkout-state" aria-live="polite"></p>
+            <div class="checkout-countdown" id="checkout-countdown" hidden>
+              <span>付款剩余</span>
+              <strong id="payment-countdown" role="timer" aria-label="付款剩余时间"></strong>
+            </div>
+            <a class="paid-orders-link" id="paid-orders-link" href="#orders-view" hidden>查看我的订单</a>
+            <div class="checkout-actions">
+              <button id="simulate" type="button" hidden>确认模拟支付</button>
+              <button id="cancel-payment" class="secondary" type="button" hidden>取消支付</button>
+              <button id="request-refund" type="button" hidden>申请全额模拟退款</button>
+            </div>
+            <details id="order-feedback">
+              <summary>反馈订单异常</summary>
+              <form id="feedback-form">
+                <label for="feedback-category">异常类型</label>
+                <select id="feedback-category" required>
+                  <option value="PAYMENT_STATUS">付款或订单状态异常</option>
+                  <option value="REFUND_STATUS">退款进度异常</option>
+                  <option value="ENTITLEMENT">权益未到账</option>
+                  <option value="OTHER">其他订单问题</option>
+                </select>
+                <label for="feedback-message">问题说明</label>
+                <textarea id="feedback-message" maxlength="500" required rows="3"></textarea>
+                <button id="submit-feedback" type="submit">提交反馈</button>
+              </form>
+              <p id="feedback-status" role="status"></p>
+              <div class="feedback-history">
+                <h3>处理记录</h3>
+                <button id="refresh-feedback" class="secondary" type="button">刷新</button>
+              </div>
+              <ul id="feedback-list"></ul>
+            </details>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <dialog id="checkout-dialog" aria-labelledby="checkout-title"></dialog>
+</body>
+</html>

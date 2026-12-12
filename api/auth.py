@@ -21,7 +21,14 @@ from __future__ import annotations
 """
 
 import asyncio
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
 import sqlite3
+import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
@@ -391,6 +398,35 @@ def logout(request: Request, response: Response) -> dict:
 async def me(uid: str = Depends(get_current_user)):
     """当前身份。前端用它判断"要不要弹登录"，以及展示今日用量。"""
     return await _load_me(uid)
+
+
+@router.post("/pay-session")
+def pay_session(request: Request, response: Response):
+    """Exchange the existing Hub session for a short-lived, payment-scoped credential."""
+    origin = os.getenv("PAY_PUBLIC_ORIGIN", "https://pay.myzhisui.cn")
+    if not origin or request.headers.get("Origin") != origin:
+        raise HTTPException(403, "Invalid payment origin")
+    headers = {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Credentials": "true",
+        "Cache-Control": "no-store",
+        "Vary": "Origin",
+    }
+    secret = os.getenv("PAY_IDENTITY_SECRET", "").encode()
+    if len(secret) < 32:
+        raise HTTPException(503, "Payment login is unavailable", headers=headers)
+    try:
+        uid = get_current_user(request)
+    except HTTPException as exc:
+        raise HTTPException(exc.status_code, exc.detail, headers=headers) from exc
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", uid) or account.get_user(uid) is None:
+        raise HTTPException(401, "Payment requires an Agent Hub account", headers=headers)
+    expires = int(time.time()) + 120
+    payload = json.dumps({"sub": uid, "aud": "zhisui-pay", "exp": expires}, separators=(",", ":")).encode()
+    encoded = base64.urlsafe_b64encode(payload).rstrip(b"=")
+    signature = hmac.new(secret, encoded, hashlib.sha256).hexdigest()
+    response.headers.update(headers)
+    return {"token": f"{encoded.decode('ascii')}.{signature}", "expiresAt": expires}
 
 
 # ==================== 账号自助（需登录） ====================

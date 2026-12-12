@@ -10,7 +10,8 @@ import SedimentModal from "@/components/chat/SedimentModal";
 import { useChatStore } from "@/components/shell/ChatProvider";
 import { useShell } from "@/components/console/ConsoleLayout";
 import { api } from "@/lib/api";
-import { streamChat } from "@/lib/sse";
+import { updateAccountQuota } from "@/lib/authStore";
+import { ChatQuotaExceededError, streamChat } from "@/lib/sse";
 import { uid } from "@/lib/id";
 import { useToast } from "@/lib/hooks/useToast";
 import { getSendGeo, getCachedGeo, isGeoEnabled, acquireGeo, reverseGeocodePlace, setGeoEnabled, updateCachedPlace, formatPlace, getManualCity, setManualCity } from "@/lib/geo";
@@ -26,7 +27,7 @@ import Landing from "@/components/landing/Landing";
 import AnnounceModal from "@/components/announce/AnnounceModal";
 import { AuthLoading } from "@/components/boot/BootSplash";
 import type { UiMessage } from "@/components/chat/types";
-import type { Grounding, RefSource, ToolEvent, WebSource, IssuedApproval, ToolApprovalRequest } from "@/lib/types";
+import type { Grounding, QuotaInfo, RefSource, ToolEvent, WebSource, IssuedApproval, ToolApprovalRequest } from "@/lib/types";
 import { isPlanRequest } from "@/components/chat/plan";
 import { MAX_ATTACHMENTS } from "@/components/chat/constants";
 import { useHybridTrace } from "@/lib/useHybridTrace";
@@ -155,6 +156,37 @@ export default function Home() {
   // 登录成功后要重新拉一次：门后面的首屏请求是被 401 挡掉的，
   // 两个 hook 的 init effect 已经跑过了，不补这一次就是空列表。
   const authedId = auth.me?.user.id ?? null;
+  const [chatQuota, setChatQuota] = useState<{
+    userId: string; exhausted: boolean; resetAt?: number; cardAvailable?: boolean;
+  } | null>(null);
+  const chatQuotaRevision = useRef(0);
+  const recordChatQuota = useCallback((exhausted: boolean, info?: QuotaInfo) => {
+    if (!authedId) return;
+    chatQuotaRevision.current++;
+    setChatQuota((previous) => ({
+      userId: authedId,
+      exhausted,
+      resetAt: info?.reset_at ?? (previous?.userId === authedId ? previous.resetAt : undefined),
+      cardAvailable: info?.chat_reset_card_available ?? (previous?.userId === authedId ? previous.cardAvailable : undefined),
+    }));
+  }, [authedId]);
+  useEffect(() => {
+    if (!authedId) return;
+    const refreshChatQuota = () => {
+      const revision = ++chatQuotaRevision.current;
+      void api.me().then((me) => {
+        if (revision === chatQuotaRevision.current && me.user.id === authedId) {
+          updateAccountQuota(me.user.id, me.quota);
+          recordChatQuota(me.quota.ask?.chat_exhausted === true, me.quota.ask);
+        }
+      }).catch(() => {});
+    };
+    window.addEventListener("focus", refreshChatQuota);
+    return () => {
+      chatQuotaRevision.current++;
+      window.removeEventListener("focus", refreshChatQuota);
+    };
+  }, [authedId, recordChatQuota]);
   useEffect(() => {
     if (!authedId) return;
     void reloadSessions();
@@ -608,6 +640,7 @@ export default function Home() {
             break;
           }
           case "done": {
+            if (typeof ev.data.chat_exhausted === "boolean") recordChatQuota(ev.data.chat_exhausted);
             const refs = String(ev.data.refs ?? "");
             // 后端回传的 messages 表 id：赞踩要按它落库，
             // 前端自己生成的 uid 后端不认，只能在这里补挂
@@ -736,6 +769,7 @@ export default function Home() {
       }
     } catch (e) {
       // 用户主动停止（AbortError）不视为错误
+      if (e instanceof ChatQuotaExceededError) recordChatQuota(true);
       if ((e as Error)?.name !== "AbortError") {
         // sse.ts 已在 fetch/read 层翻过一次；这里再兜底一次，覆盖 player 等
         // 其它来源的异常。describeFetchError 对非网络错误原样返回，不会误伤。
@@ -766,7 +800,7 @@ export default function Home() {
       // 注意：这里不再无条件 setSending(false)。上游结束后打字机还要慢慢放十几秒，
       // 这期间按钮必须仍是「停止」，用户才能随时截断回放；收尾交给 onDone / 上面的 abort 分支。
     }
-  }, [activeSid, mode, useKb, useWeb, topK, hybridReset, hybridOnStart, hybridOnNode, hybridOnSwitch, hybridOnDone, setSessions, setActiveSid, setMessages, setSending, abortRef, playerRef, showToast, refreshSessions]);
+  }, [activeSid, mode, useKb, useWeb, topK, hybridReset, hybridOnStart, hybridOnNode, hybridOnSwitch, hybridOnDone, setSessions, setActiveSid, setMessages, setSending, abortRef, playerRef, showToast, refreshSessions, recordChatQuota]);
 
   // 消息镜像：重试需要读当前列表，但不能让回调依赖 messages，否则每个 token
   // 都会生成新的 onRetry，把 Bubble 的 memo 全部打穿
@@ -1176,6 +1210,12 @@ export default function Home() {
           onSaveCity={saveCity}
           sessionId={activeSid}
           userId={authedId}
+          chatQuotaExhausted={chatQuota?.userId === authedId
+            ? chatQuota.exhausted : auth.me?.quota.ask?.chat_exhausted === true}
+          chatQuotaResetAt={(chatQuota?.userId === authedId ? chatQuota.resetAt : undefined)
+            ?? auth.me?.quota.ask?.reset_at}
+          chatResetCardAvailable={(chatQuota?.userId === authedId ? chatQuota.cardAvailable : undefined)
+            ?? auth.me?.quota.ask?.chat_reset_card_available}
           // 管理员不限份数；普通用户 9 个，超出的在选择时就提示
           maxAttachments={auth.me?.is_admin ? undefined : MAX_ATTACHMENTS}
         />

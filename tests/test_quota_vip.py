@@ -20,7 +20,7 @@ if ROOT not in sys.path:
 @pytest.fixture()
 def q(tmp_path, monkeypatch):
     """独立库 + 独立额度配置。"""
-    from core import quota, event_assets
+    from core import event_assets, quota
 
     p = tmp_path / "q.db"
     monkeypatch.setattr(quota, "_db_path", lambda: str(p), raising=False)

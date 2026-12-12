@@ -130,10 +130,10 @@ def activate_vip(gid: int, uid: str = Depends(get_current_user)) -> dict:
     """
     try:
         g = event_assets.activate_vip(uid, gid)
-    except event_assets.NotOwner:
-        raise HTTPException(status_code=404, detail="卡不存在")
+    except event_assets.NotOwner as e:
+        raise HTTPException(status_code=404, detail="卡不存在") from e
     except event_assets.AlreadyActive as e:
-        raise HTTPException(status_code=400, detail=str(e) or "这张卡不能启用")
+        raise HTTPException(status_code=400, detail=str(e) or "这张卡不能启用") from e
     return _serialize_vip(g)
 
 
@@ -145,8 +145,8 @@ def use_reset_card(uid: str = Depends(get_current_user)) -> dict:
     """
     try:
         left = event_assets.use_reset_card(uid)
-    except event_assets.NoCardLeft:
-        raise HTTPException(status_code=400, detail="没有可用的重置卡")
+    except event_assets.NoCardLeft as e:
+        raise HTTPException(status_code=400, detail="没有可用的重置卡") from e
     return {"reset_cards": left}
 
 
@@ -159,8 +159,8 @@ def wear(body: WearIn, uid: str = Depends(get_current_user)) -> dict:
     """
     try:
         event_assets.wear_badge(uid, body.code)
-    except event_assets.NotOwner:
-        raise HTTPException(status_code=404, detail="你没有这块牌")
+    except event_assets.NotOwner as e:
+        raise HTTPException(status_code=404, detail="你没有这块牌") from e
     return {"wearing": event_assets.wearing(uid)}
 
 

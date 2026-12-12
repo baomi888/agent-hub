@@ -254,6 +254,7 @@ def describe_kb_images(
 
     try:
         from langchain_core.messages import HumanMessage
+
         from core.llm import get_vision_llm
     except Exception:  # noqa: BLE001
         log.warning("知识库图片描述：视觉模型不可用", exc_info=True)
