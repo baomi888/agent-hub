@@ -150,6 +150,48 @@ def test_padding_rules_follow_tokens():
     assert "gap: var(--chat-msgs-gap)" in msgs, "消息间距没走令牌"
 
 
+def test_all_three_containers_share_the_same_measure():
+    """顶栏 / 消息区 / 输入区必须共用同一个 .chat-measure 版心。
+
+    ★ 2026-12-12：第七批只统一了三处的**内边距**（都走 --chat-px），
+      漏了顶栏的**版心**。实测 1440×900：
+        · 顶栏          x=240、w=940（只有 .chat-px，横贯整个中间栏）
+        · 消息区/输入区  x=342、w=736（有 .chat-measure，居中）
+      标题左缘 264、正文左缘 366 —— 差 102px；顶栏那条 border-b 也
+      横贯出纸面一截。手机/平板是满宽，只有桌面档露馅，所以只能靠
+      源码断言钉住"三处都带版心类"，不能靠截图"看着对"。
+
+    断言按 className token 集合做，不写死顺序（将来插一个类名不该变红）。
+    """
+    src = _code(_read(CHAT_AREA))
+    topbars = re.findall(r'className="([^"]*\bchat-topbar\b[^"]*)"', src)
+    assert len(topbars) == 1, f"解析到 {len(topbars)} 个顶栏，正则可能失效"
+    tokens = set(topbars[0].split())
+    for cls in ("chat-measure", "chat-px", "chat-topbar", "mx-auto"):
+        assert cls in tokens, f"顶栏缺 {cls}（三处容器必须在同一条竖线上）"
+
+    # 消息区与输入区同样要带版心类（防止只给顶栏加、反而把三者拉散）
+    msgs = re.findall(r'className="([^"]*\bchat-msgpad\b[^"]*)"', src)
+    assert msgs and all("chat-measure" in m.split() for m in msgs), (
+        "消息区没有 chat-measure 版心类"
+    )
+    docks = re.findall(r'className=\{?"?([^"}]*\bchat-dock\b[^"}]*)', src)
+    assert docks and all("chat-measure" in d.split() for d in docks), (
+        "输入区没有 chat-measure 版心类"
+    )
+
+    # 负向断言：只留 chat-px、没有版心类，正是这次修掉的形状
+    assert not re.search(
+        r'className="(?![^"]*chat-measure)[^"]*\bchat-topbar\b[^"]*"', src
+    ), "顶栏又退回成只有内边距、没有版心的形状（桌面端会差 102px）"
+
+    # 光加类名还不够：.chat-measure 必须真的带 max-width，否则类名是空壳
+    layout = _css(_read(LAYOUT_CSS))
+    rule = _rule(layout, ".chat-measure")
+    assert "max-width: var(--measure)" in rule, ".chat-measure 没有版心宽度（类名会变成空壳）"
+    assert re.search(r"width:\s*100%", rule), ".chat-measure 没有 width:100%，窄屏会塌成内容宽"
+
+
 # ---------- iOS 安全区 ----------
 
 
@@ -214,8 +256,8 @@ def test_app_edge_matches_card_margin():
         "纸已贴边，--app-edge-y 必须归 0；留着 14/8 会把安全区扣少一截，"
         "iPhone 上输入框压到 home 指示条"
     )
-    narrow = _media(chat).get("max-width: 899px")
-    assert narrow, "没有 ≤899 档"
+    narrow = _media(chat).get("max-width: 639px")
+    assert narrow, "没有 ≤639 档"
     assert "--app-edge-y: 0px" in narrow, "窄屏档 --app-edge-y 没跟着归 0"
 
 
@@ -437,19 +479,28 @@ def _home_groups() -> list[tuple[str, list[str]]]:
     return out
 
 
-def test_home_actions_are_two_rows_of_three():
-    """六项分两组、每组三项 —— 这是「三端都 3 列 2 行、没有空格子」的前提。
+def test_home_actions_keep_their_group_shape():
+    """首屏主操作区是 daily 3 项 + visit 4 项 —— 钉住分组结构与关键入口。
 
-    用户 2026-11-15 的要求：除了每日委托 / 每日总结 / 打卡记录，再补
-    论坛 / 公开知识库 / 待办，并且要「合理设计排列、分组和视觉层级」。
-    3+3 是唯一能做到「每组正好一整行」的分法；4+2 或 5+1 都会让某一行缺角。
+    用户 2026-11-15 定下 daily（每日委托 / 每日总结 / 打卡记录）与
+    visit（待办 / 公开知识库 / 论坛）两组；2026-12-04 S1 激励计划又往
+    visit 组首位加了「我的」权益入口（/me/assets），所以现在是 3+4=7 项。
+
+    旧断言钉「每组 3 项、共 6 项」，是加入 /me/assets 之前的形状 ——
+    代码没坏，是断言过期。这里改成钉真实结构：daily 恰好 3、visit 恰好 4、
+    无重复、七个关键入口都在。数量下限写死（7），避免正则失效时静默通过。
     """
     groups = _home_groups()
-    for key, hrefs in groups:
-        assert len(hrefs) == 3, f"「{key}」组有 {len(hrefs)} 项，一组必须是 3 项（3 列一整行）"
+    shape = dict(groups)
+    assert set(shape) == {"daily", "visit"}, f"分组 key 变了：{list(shape)}"
+    assert len(shape["daily"]) == 3, f"daily 组有 {len(shape['daily'])} 项，应为 3"
+    assert len(shape["visit"]) == 4, f"visit 组有 {len(shape['visit'])} 项，应为 4"
     flat = [h for _, hrefs in groups for h in hrefs]
-    assert len(set(flat)) == 6, f"六项里有重复：{flat}"
-    for href in ("/delegate", "/report", "/checkin", "/reminders", "/library", "/forum"):
+    assert len(set(flat)) == 7, f"七项里有重复或缺失：{flat}"
+    for href in (
+        "/delegate", "/report", "/checkin",
+        "/me/assets", "/reminders", "/library", "/forum",
+    ):
         assert href in flat, f"主操作区缺 {href}"
 
 

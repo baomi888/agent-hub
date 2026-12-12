@@ -1549,8 +1549,13 @@ export default function ChatArea({
       {/* 顶栏。
           ★ 2026-11-14 第七批：左右内边距改走 --chat-px，和下面消息区、输入区
             同一条竖线。三处原来各自写 px-5 / px-6 / px-6，手机上标题比正文
-            还靠外 1px，看着像两套栅格。 */}
-      <div className="chat-px chat-topbar flex items-center gap-2 border-b border-line">
+            还靠外 1px，看着像两套栅格。
+          ★ 2026-12-12：顶栏补上 chat-measure —— 上面只统一了内边距，漏了版心。
+            实测 1440 下顶栏横跨整个中间栏（940px、x=240），而消息区/输入区
+            都是 736px 居中（x=342）：标题左缘 264、正文左缘 366，差 102px，
+            底边那条 border-b 也横贯出纸面一截。手机/平板是满宽看不出来，
+            只有桌面档露馅。三处容器现在共用同一个 .chat-measure 版心。 */}
+      <div className="chat-measure chat-px chat-topbar mx-auto flex items-center gap-2 border-b border-line">
         {onOpenSidebar && (
           <button
             onClick={onOpenSidebar}
