@@ -84,8 +84,19 @@ def _page_sources() -> list[tuple[str, Path]]:
 
 
 def _sub_of(path: Path) -> str | None:
-    m = re.search(r'\bsub="([^"]*)"', _read_code(path))
-    return m.group(1) if m else None
+    """只取 PageShell 页头的 sub，不取行内说明。
+
+    ★ 2026-12-12：原实现是全文 `re.search(r'\bsub="([^"]*)"')`，会命中
+    **SettingRow 的行内说明** —— 设置页里「兴趣方向」那行自带
+    `sub="每日委托默认用对应方向，省掉每次自我介绍"`，于是一直把设置页判成
+    "页头还留着说明"。实际那个页面是 `<PageShell title="设置">`，一个字都没有。
+    现在先圈出 `<PageShell …>` 开标签，只在里面找 sub；行内 sub 不再混进来。
+    """
+    m = re.search(r"<PageShell\b[^>]*>", _read_code(path), flags=re.S)
+    if not m:
+        return None
+    hit = re.search(r'\bsub="([^"]*)"', m.group(0))
+    return hit.group(1) if hit else None
 
 
 def test_only_two_pages_keep_a_sub():

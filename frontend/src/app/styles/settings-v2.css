@@ -375,7 +375,7 @@
    两份叠加会变成 48px，读起来像断了一节。 */
 .sv2-chip {
   flex: none;
-  font-size: 10.5px;
+  font-size: 11px;
   padding: 1px 6px;
 }
 

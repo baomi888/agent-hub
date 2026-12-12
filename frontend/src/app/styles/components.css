@@ -1381,7 +1381,7 @@ button.kb-chip-unbound:hover {
 /* 原生 Fullscreen 那条路：浏览器**强制元素铺满屏幕**，inset/width 都被忽略。
    这时靠内边距制造"留白感"，工具栏同样不会贴边。 */
 .mm-wrap:fullscreen {
-  padding: calc(12px + env(safe-area-inset-top, 0px))
+  padding: calc(12px + var(--app-safe-top))
     calc(12px + env(safe-area-inset-right, 0px))
     calc(12px + env(safe-area-inset-bottom, 0px))
     calc(12px + env(safe-area-inset-left, 0px));
@@ -1431,14 +1431,14 @@ button.kb-chip-unbound:hover {
   background: #F7F2E7;
   box-sizing: border-box;
   overflow: hidden;
-  padding: calc(12px + env(safe-area-inset-top, 0px))
+  padding: calc(12px + var(--app-safe-top))
     calc(12px + env(safe-area-inset-right, 0px))
     calc(12px + env(safe-area-inset-bottom, 0px))
     calc(12px + env(safe-area-inset-left, 0px));
 }
 @media (max-width: 640px) {
   .mm-wrap:fullscreen {
-    padding: calc(8px + env(safe-area-inset-top, 0px))
+    padding: calc(8px + var(--app-safe-top))
       calc(8px + env(safe-area-inset-right, 0px))
       calc(8px + env(safe-area-inset-bottom, 0px))
       calc(8px + env(safe-area-inset-left, 0px));
@@ -1446,7 +1446,7 @@ button.kb-chip-unbound:hover {
 }
 @media (min-width: 641px) {
   .mm-wrap:fullscreen {
-    padding: calc(20px + env(safe-area-inset-top, 0px))
+    padding: calc(20px + var(--app-safe-top))
       calc(24px + env(safe-area-inset-right, 0px))
       calc(20px + env(safe-area-inset-bottom, 0px))
       calc(24px + env(safe-area-inset-left, 0px));
@@ -1468,7 +1468,7 @@ button.kb-chip-unbound:hover {
 /* 基线：通用留边（最小一档，CSS 老浏览器也能用） */
 .mm-wrap.mm-full {
   position: fixed;
-  inset: calc(8px + env(safe-area-inset-top, 0px))
+  inset: calc(8px + var(--app-safe-top))
     calc(8px + env(safe-area-inset-right, 0px))
     calc(8px + env(safe-area-inset-bottom, 0px))
     calc(8px + env(safe-area-inset-left, 0px));
@@ -1489,7 +1489,7 @@ button.kb-chip-unbound:hover {
    横屏时高度紧张，上下边距收小、左右放宽，把有限的竖直空间还给图。 */
 @media (min-width: 641px) and (max-width: 1366px) {
   .mm-wrap.mm-full {
-    inset: calc(14px + env(safe-area-inset-top, 0px))
+    inset: calc(14px + var(--app-safe-top))
       calc(24px + env(safe-area-inset-right, 0px))
       calc(14px + env(safe-area-inset-bottom, 0px))
       calc(24px + env(safe-area-inset-left, 0px));
@@ -1501,7 +1501,7 @@ button.kb-chip-unbound:hover {
    保证工具栏 + 退出钮第一屏就完整可见 */
 @media (orientation: landscape) and (min-width: 1024px) and (max-height: 900px) {
   .mm-wrap.mm-full {
-    inset: calc(10px + env(safe-area-inset-top, 0px))
+    inset: calc(10px + var(--app-safe-top))
       calc(20px + env(safe-area-inset-right, 0px))
       calc(10px + env(safe-area-inset-bottom, 0px))
       calc(20px + env(safe-area-inset-left, 0px));
@@ -1511,7 +1511,7 @@ button.kb-chip-unbound:hover {
 /* 手机横屏（短边 ≤480、宽>高）：高度只有 390–430，顶/底各留 6px */
 @media (orientation: landscape) and (max-height: 480px) {
   .mm-wrap.mm-full {
-    inset: calc(6px + env(safe-area-inset-top, 0px))
+    inset: calc(6px + var(--app-safe-top))
       calc(12px + env(safe-area-inset-right, 0px))
       calc(6px + env(safe-area-inset-bottom, 0px))
       calc(12px + env(safe-area-inset-left, 0px));
@@ -1522,7 +1522,7 @@ button.kb-chip-unbound:hover {
 /* 手机竖屏（窄且高）：几乎铺满但仍留边 */
 @media (orientation: portrait) and (max-width: 640px) {
   .mm-wrap.mm-full {
-    inset: calc(8px + env(safe-area-inset-top, 0px))
+    inset: calc(8px + var(--app-safe-top))
       calc(8px + env(safe-area-inset-right, 0px))
       calc(8px + env(safe-area-inset-bottom, 0px))
       calc(8px + env(safe-area-inset-left, 0px));
@@ -1533,7 +1533,7 @@ button.kb-chip-unbound:hover {
 /* 桌面宽屏（高 > 820）：居中收窄成一张卡片，别拉成一条 */
 @media (min-width: 1367px) and (min-height: 821px) {
   .mm-wrap.mm-full {
-    inset: calc(28px + env(safe-area-inset-top, 0px)) auto
+    inset: calc(28px + var(--app-safe-top)) auto
       calc(28px + env(safe-area-inset-bottom, 0px)) 50%;
     transform: translateX(-50%);
     width: min(1180px, calc(100vw - 96px));
@@ -1570,7 +1570,7 @@ button.kb-chip-unbound:hover {
    所以这枚按钮用 position:fixed + 足够高的 z-index，任何屏幕尺寸都点得到。 */
 .mm-exit-full {
   position: fixed;
-  top: calc(10px + env(safe-area-inset-top, 0px));
+  top: calc(10px + var(--app-safe-top));
   right: calc(12px + env(safe-area-inset-right, 0px));
   z-index: 95;
   width: 40px;

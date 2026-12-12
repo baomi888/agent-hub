@@ -1,6 +1,6 @@
 /* A paper-like writing space, shared article typography for preview and detail. */
 .fw-root { height: 100dvh; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; background: var(--bg-canvas); color: var(--ink); }
-.fw-header { position: sticky; top: 0; z-index: 35; padding-top: env(safe-area-inset-top, 0px); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg-canvas) 96%, transparent); backdrop-filter: blur(14px); }
+.fw-header { position: sticky; top: 0; z-index: 35; padding-top: var(--app-safe-top); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg-canvas) 96%, transparent); backdrop-filter: blur(14px); }
 .fw-header-inner { max-width: 1440px; margin: auto; padding: 14px 32px; display: flex; align-items: center; gap: 28px; }
 .fw-back { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 14px; color: var(--muted); text-decoration: none; }
 .fw-back:hover { color: var(--ink); }
@@ -22,7 +22,7 @@
 .fw-title::placeholder { color: var(--muted); opacity: .55; }
 .fw-title-wrap > span { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .fw-editor { position: relative; }
-.fw-toolbar { position: sticky; top: calc(70px + env(safe-area-inset-top, 0px)); z-index: 15; display: flex; align-items: center; gap: 3px; padding: 8px 24px; overflow-x: auto; scrollbar-width: thin; border-block: 1px solid var(--line); background: var(--bg-card, #fffcf4); }
+.fw-toolbar { position: sticky; top: calc(70px + var(--app-safe-top)); z-index: 15; display: flex; align-items: center; gap: 3px; padding: 8px 24px; overflow-x: auto; scrollbar-width: thin; border-block: 1px solid var(--line); background: var(--bg-card, #fffcf4); }
 .fw-toolbar button { flex: 0 0 auto; padding: 6px 9px; border-radius: 5px; font-size: 12px; color: var(--muted); cursor: pointer; }
 .fw-toolbar button:hover,.fw-toolbar button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--accent); }
 .fw-toolbar i { width: 1px; height: 17px; background: var(--line); margin: 0 5px; flex: 0 0 auto; }
@@ -93,7 +93,7 @@
   .fw-header-inner { flex-wrap: wrap; gap: 10px; padding: 10px 14px; }.fw-back { font-size: 12px; }.fw-mode { order: 3; margin: 0 auto; padding: 2px; }.fw-mode button { padding: 5px 12px; font-size: 12px; }
   .fw-header-actions { gap: 6px; }.fw-preview,.fw-publish { padding: 7px 10px; font-size: 12px; }.fw-workspace { width: calc(100% - 24px); padding-top: 22px; }
   .fw-title-wrap { padding: 23px 20px 20px; gap: 10px; }.fw-title { font-size: 23px; }.fw-title-wrap > span { font-size: 11px; }
-  .fw-toolbar { top: calc(99px + env(safe-area-inset-top, 0px)); padding: 7px 10px; }.fw-toolbar button { padding: 6px 8px; }
+  .fw-toolbar { top: calc(99px + var(--app-safe-top)); padding: 7px 10px; }.fw-toolbar button { padding: 6px 8px; }
   .fw-editable { min-height: 410px; padding: 25px 23px 55px; font-size: 15px; }.fw-editor-blocks .fw-editable { padding-left: 28px; }
   .fw-preview-body { padding: 25px 23px 55px; min-height: 410px; }.fw-block-bar { padding: 8px 14px; gap: 7px; }
   .fw-settings { grid-template-columns: 1fr; gap: 19px; padding: 22px 6px; }.fw-settings-fields { gap: 16px; }.fw-settings label { min-width: 140px; }.fw-paper-footer { padding: 12px 16px; }.fw-signature { padding: 0 12px; line-height: 1.8; }

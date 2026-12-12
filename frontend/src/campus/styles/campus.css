@@ -1403,7 +1403,7 @@ body.campus-modal-open .console-scroll {
 .campus-pomo-sound-sum::before {
   content: "▸";
   flex: 0 0 auto;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-3);
   transition: transform 0.15s ease;
 }
@@ -3166,7 +3166,7 @@ body.campus-modal-open .console-scroll {
 }
 
 .campus-chip small {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
@@ -3263,7 +3263,7 @@ body.campus-modal-open .console-scroll {
 }
 
 .campus-flip-eg-tag {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-3);
   letter-spacing: 0.08em;
 }
@@ -4335,7 +4335,7 @@ body.campus-modal-open .console-scroll {
   gap: 10px;
   align-items: center;
   padding: 10px 16px;
-  padding-top: calc(10px + env(safe-area-inset-top));
+  padding-top: calc(10px + var(--app-safe-top));
 }
 
 #campus-panel-words .campus-deck-exit {
@@ -5093,7 +5093,7 @@ body.campus-modal-open .console-scroll {
   padding: 0;
   display: grid;
   place-items: center;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1;
   color: var(--text-3);
   background: none;
@@ -5553,7 +5553,7 @@ body.campus-modal-open .console-scroll {
   position: absolute;
   top: 6px;
   left: 8px;
-  font-size: 10px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--draw-accent);
   opacity: 0.8;
@@ -5963,7 +5963,7 @@ body.campus-modal-open .console-scroll {
   min-height: 0;
   margin: 0;
   padding: 16px;
-  padding-top: calc(16px + env(safe-area-inset-top));
+  padding-top: calc(16px + var(--app-safe-top));
   padding-right: calc(16px + env(safe-area-inset-right));
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
   padding-left: calc(16px + env(safe-area-inset-left));
@@ -7385,7 +7385,7 @@ body.campus-modal-open .console-scroll {
   padding: 0 5px;
   border-radius: 999px;
   background: var(--fill-1);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.5;
   color: var(--text-2);

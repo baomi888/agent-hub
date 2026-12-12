@@ -212,14 +212,18 @@ def test_tools_header_has_no_explanation_left():
 def test_settings_hint_sits_beside_the_account_card():
     """「改登录名要先验证一次密码」必须夹在账号卡与上手说明按钮之间。
 
-    它解释的是账号卡里的「登录名」。排在「再看一次上手说明」按钮之后时，
+    它解释的是账号卡里的「登录名」。排在「上手说明」按钮之后时，
     位置本身在说"这句话是在解释那个按钮"——而按钮讲的是别的事。
+
+    ★ 2026-12-12：按钮文案后来拆成了 `label="上手说明"` + `value="再看一次"`，
+    原来按整句「再看一次上手说明」找会得到 -1，测试红在"按钮不见了"上 ——
+    实际按钮好好在那儿。这里改按 label 认，文案再拆也不会假红。
     """
     src = _code(SETTINGS)
     i_card = src.find("<AccountCard")
     i_hint = src.find("改登录名要先验证一次密码")
-    i_button = src.find("再看一次上手说明")
-    assert min(i_card, i_hint, i_button) >= 0, "账号卡 / 提示句 / 按钮有一个不见了"
+    i_button = src.find('label="上手说明"')
+    assert min(i_card, i_hint, i_button) >= 0, "账号卡 / 提示句 / 上手说明按钮有一个不见了"
     assert i_card < i_hint < i_button, (
         "提示句不在账号卡与上手说明按钮之间 —— 它读起来会像在解释那个按钮"
     )

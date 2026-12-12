@@ -530,7 +530,7 @@
   max-height: 100dvh;
   border-radius: 0;
   border: 0;
-  padding-top: calc(20px + env(safe-area-inset-top, 0px));
+  padding-top: calc(20px + var(--app-safe-top));
   padding-right: calc(22px + env(safe-area-inset-right, 0px));
   padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   padding-left: calc(22px + env(safe-area-inset-left, 0px));
@@ -573,7 +573,7 @@
   /* 兜底 max(…, 32px)：安卓与部分 WebView 的 env(safe-area-inset-top) 返回 0，
      光靠 env 会让圆钮贴到状态栏底下（实测量到 top=10，低于 47pt 的刘海）。
      取 env 与 32px 的较大者：有刘海时是 47+10，没刘海时也留足 50px，稳稳高过 47pt。 */
-  top: calc(10px + max(env(safe-area-inset-top, 0px), 40px));
+  top: calc(10px + max(var(--app-safe-top), 40px));
   right: calc(12px + max(env(safe-area-inset-right, 0px), 0px));
   z-index: 70;
   width: 40px;
