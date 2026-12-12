@@ -920,7 +920,12 @@
    */
   font-size: var(--fs-sm);
   line-height: inherit;
-  color: inherit;
+  /*
+   * 颜色同样不能写 inherit：.campus-details 自己带 `color: var(--text-2)`，
+   * 而 <p> 的父容器是 .campus-card（正文色）。实测两档分别是
+   * rgb(201,181,138) 与 rgb(237,224,196) —— 换档时不只是高度跳，字色也跳。
+   */
+  color: var(--text-2);
 }
 
 .campus-prompt {
