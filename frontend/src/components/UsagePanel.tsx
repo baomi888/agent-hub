@@ -36,7 +36,13 @@ function QuotaRow({ label, hint, quota }: { label: string; hint: string; quota: 
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-fs-sm text-ink">{label}</span>
         <span className="text-fs-sm tabular-nums text-muted">
-          {quota.unlimited || quota.limit === 0 ? "不限次数" : <>{quota.used} / {quota.limit} 次</>}
+          {quota.unlimited ? "不限次数" : (
+            <>
+              {quota.used}
+              <span className="text-faint"> / </span>
+              {quota.limit === 0 ? "∞" : quota.limit}
+            </>
+          )}
         </span>
       </div>
       <div className="up-bar mt-1.5" aria-hidden="true">

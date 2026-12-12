@@ -1176,7 +1176,6 @@ export default function Home() {
           onToggleKbPanel={() => setKbPanelOpen(!kbPanelOpen)}
           kbPanelOpen={kbPanelOpen}
           onOpenSidebar={shell.narrow ? shell.openSidebar : undefined}
-          onOpenUsage={shell.openUsage}
           prefill={prefill ?? undefined}
           onDeleteTurn={deleteTurn}
           onDeleteTurns={deleteTurns}

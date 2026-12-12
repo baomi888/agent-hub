@@ -192,7 +192,6 @@ interface Props {
   onToggleKbPanel?: () => void;
   /** 窄屏下打开会话列表抽屉 */
   onOpenSidebar?: () => void;
-  onOpenUsage?: () => void;
   /** 外部把建议问题预填进输入框（如联网建库后），不自动发送 */
   prefill?: { text: string; ts: number };
   /** 删除某条消息及其所在的一轮对话（user + 后续 assistant） */
@@ -292,7 +291,6 @@ export default function ChatArea({
   kbPanelOpen,
   onToggleKbPanel,
   onOpenSidebar,
-  onOpenUsage,
   prefill,
   onDeleteTurn,
   onDeleteTurns,
@@ -1679,11 +1677,6 @@ export default function ChatArea({
                 </>
               )}
             </svg>
-          </button>
-        )}
-        {onOpenUsage && (
-          <button type="button" className="chat-quota-btn" aria-haspopup="dialog" onClick={onOpenUsage}>
-            额度
           </button>
         )}
       </div>

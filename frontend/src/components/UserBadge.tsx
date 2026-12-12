@@ -20,7 +20,7 @@ export function badgeMeta(code?: string | null) {
 
 /** 牌位优先级：管理员优先展示，其次奖项，最后知穗 */
 /* orange 是专属定制牌，给它的主人最高优先级 —— 主人要的是「戴上就看见橙子」 */
-const PRIORITY = ["orange", "admin", "gold", "silver", "green", "vip", "zhi"];
+const PRIORITY = ["orange", "admin", "gold", "silver", "green", "zhi"];
 
 /**
  * 从一堆牌里挑一枚最该展示的。
