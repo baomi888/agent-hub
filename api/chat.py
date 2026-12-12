@@ -58,11 +58,13 @@ from api.practice import PracticeReviewRef
 from api.sse_protocol import sse as _sse
 from core import (
     approval_store,
+    chat_credits,
     config,
     data_boundary,
     doc_extract,
     llm_gate,
     metrics,
+    mindmap_marker,
     prompt_security,
     quota,
     tag_taxonomy,
@@ -70,11 +72,9 @@ from core import (
     tool_registry,
     upload,
 )
-from core import chat_credits
 from core import context_compress as ctxcompress
 from core import kb_images as kb_images_mod
 from core import mindmap as mindmap_mod
-from core import mindmap_marker
 from core import router as route_engine
 from core import scenarios as scenarios_mod
 from core import session as store
