@@ -1,0 +1,1139 @@
+{
+  "measurement_date": "2026-12-09",
+  "base_commit": "1fb06b428babafecf90223b908afd1f89f6d1c52",
+  "versions": {
+    "python": "3.12.16",
+    "langchain": "1.4.1",
+    "langgraph": "1.2.11",
+    "chromadb": "0.5.23",
+    "openai_agents": "0.26.2 (separate dependency environment)",
+    "llama_cpp": "b13077",
+    "onnxruntime": "1.32.0"
+  },
+  "agent_hub": {
+    "summary": {
+      "legacy": {
+        "gold_source_retrieved": 4,
+        "gold_answer_visible": 3,
+        "correct": 3,
+        "samples": 8,
+        "median_ms": 9.46
+      },
+      "rrf_only": {
+        "gold_source_retrieved": 5,
+        "gold_answer_visible": 3,
+        "correct": 3,
+        "samples": 8,
+        "median_ms": 10.86
+      },
+      "excerpt_only": {
+        "gold_source_retrieved": 4,
+        "gold_answer_visible": 3,
+        "correct": 3,
+        "samples": 8,
+        "median_ms": 10.46
+      },
+      "rrf_and_excerpt": {
+        "gold_source_retrieved": 5,
+        "gold_answer_visible": 4,
+        "correct": 4,
+        "samples": 8,
+        "median_ms": 11.85
+      }
+    },
+    "trials": {
+      "legacy": [
+        {
+          "query": "PHY-271 实验室预约时限",
+          "answer": "资料不足",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 72,
+          "elapsed_ms": 23.27
+        },
+        {
+          "query": "奖学金申诉期限",
+          "answer": "资料不足",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 180,
+          "elapsed_ms": 9.38
+        },
+        {
+          "query": "CHEM-208 报名入口",
+          "answer": "资料不足",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 67,
+          "elapsed_ms": 9.02
+        },
+        {
+          "query": "哪里借万用表",
+          "answer": "工训楼201（依据：[1] kb-3-0.txt）",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": true,
+          "correct": true,
+          "tool_calls": 1,
+          "observation_chars": 77,
+          "elapsed_ms": 10.31
+        },
+        {
+          "query": "BIO-304 归还时间",
+          "answer": "16点（依据：[1] kb-4-0.txt）",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": true,
+          "correct": true,
+          "tool_calls": 1,
+          "observation_chars": 81,
+          "elapsed_ms": 9.5
+        },
+        {
+          "query": "图书续借还能延长多久",
+          "answer": "14天（依据：[1] kb-5-0.txt）",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": true,
+          "correct": true,
+          "tool_calls": 1,
+          "observation_chars": 180,
+          "elapsed_ms": 10.12
+        },
+        {
+          "query": "NET-510 开通渠道",
+          "answer": "资料不足",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 69,
+          "elapsed_ms": 9.31
+        },
+        {
+          "query": "MATH-205 重修申请",
+          "answer": "资料不足",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 67,
+          "elapsed_ms": 9.42
+        }
+      ],
+      "rrf_only": [
+        {
+          "query": "PHY-271 实验室预约时限",
+          "answer": "资料不足",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 72,
+          "elapsed_ms": 10.9
+        },
+        {
+          "query": "奖学金申诉期限",
+          "answer": "资料不足",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 180,
+          "elapsed_ms": 12.33
+        },
+        {
+          "query": "CHEM-208 报名入口",
+          "answer": "资料不足",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 67,
+          "elapsed_ms": 10.65
+        },
+        {
+          "query": "哪里借万用表",
+          "answer": "工训楼201（依据：[1] kb-3-0.txt）",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": true,
+          "correct": true,
+          "tool_calls": 1,
+          "observation_chars": 77,
+          "elapsed_ms": 10.81
+        },
+        {
+          "query": "BIO-304 归还时间",
+          "answer": "15点（依据：[1] kb-4-1.txt）",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 86,
+          "elapsed_ms": 10.19
+        },
+        {
+          "query": "图书续借还能延长多久",
+          "answer": "14天（依据：[1] kb-5-0.txt）",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": true,
+          "correct": true,
+          "tool_calls": 1,
+          "observation_chars": 180,
+          "elapsed_ms": 15.25
+        },
+        {
+          "query": "NET-510 开通渠道",
+          "answer": "校园门户（依据：[1] kb-6-1.txt）",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": true,
+          "correct": true,
+          "tool_calls": 1,
+          "observation_chars": 81,
+          "elapsed_ms": 9.79
+        },
+        {
+          "query": "MATH-205 重修申请",
+          "answer": "资料不足",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 180,
+          "elapsed_ms": 10.97
+        }
+      ],
+      "excerpt_only": [
+        {
+          "query": "PHY-271 实验室预约时限",
+          "answer": "资料不足",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 72,
+          "elapsed_ms": 9.36
+        },
+        {
+          "query": "奖学金申诉期限",
+          "answer": "五个工作日（依据：[1] kb-1-0.txt）",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": true,
+          "correct": true,
+          "tool_calls": 1,
+          "observation_chars": 180,
+          "elapsed_ms": 11.3
+        },
+        {
+          "query": "CHEM-208 报名入口",
+          "answer": "资料不足",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 67,
+          "elapsed_ms": 9.96
+        },
+        {
+          "query": "哪里借万用表",
+          "answer": "工训楼201（依据：[1] kb-3-0.txt）",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": true,
+          "correct": true,
+          "tool_calls": 1,
+          "observation_chars": 77,
+          "elapsed_ms": 10.96
+        },
+        {
+          "query": "BIO-304 归还时间",
+          "answer": "16点（依据：[1] kb-4-0.txt）",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": true,
+          "correct": true,
+          "tool_calls": 1,
+          "observation_chars": 81,
+          "elapsed_ms": 9.47
+        },
+        {
+          "query": "图书续借还能延长多久",
+          "answer": "资料不足",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 180,
+          "elapsed_ms": 9.84
+        },
+        {
+          "query": "NET-510 开通渠道",
+          "answer": "资料不足",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 69,
+          "elapsed_ms": 11.22
+        },
+        {
+          "query": "MATH-205 重修申请",
+          "answer": "资料不足",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 67,
+          "elapsed_ms": 11.13
+        }
+      ],
+      "rrf_and_excerpt": [
+        {
+          "query": "PHY-271 实验室预约时限",
+          "answer": "资料不足",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 72,
+          "elapsed_ms": 12.38
+        },
+        {
+          "query": "奖学金申诉期限",
+          "answer": "五个工作日（依据：[1] kb-1-0.txt）",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": true,
+          "correct": true,
+          "tool_calls": 1,
+          "observation_chars": 180,
+          "elapsed_ms": 12.65
+        },
+        {
+          "query": "CHEM-208 报名入口",
+          "answer": "资料不足",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 67,
+          "elapsed_ms": 11.31
+        },
+        {
+          "query": "哪里借万用表",
+          "answer": "工训楼201（依据：[1] kb-3-0.txt）",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": true,
+          "correct": true,
+          "tool_calls": 1,
+          "observation_chars": 77,
+          "elapsed_ms": 13.31
+        },
+        {
+          "query": "BIO-304 归还时间",
+          "answer": "15点（依据：[1] kb-4-1.txt）",
+          "gold_source_retrieved": false,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 86,
+          "elapsed_ms": 10.9
+        },
+        {
+          "query": "图书续借还能延长多久",
+          "answer": "资料不足",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": false,
+          "correct": false,
+          "tool_calls": 1,
+          "observation_chars": 180,
+          "elapsed_ms": 10.26
+        },
+        {
+          "query": "NET-510 开通渠道",
+          "answer": "校园门户（依据：[1] kb-6-1.txt）",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": true,
+          "correct": true,
+          "tool_calls": 1,
+          "observation_chars": 81,
+          "elapsed_ms": 10.8
+        },
+        {
+          "query": "MATH-205 重修申请",
+          "answer": "教务平台（依据：[1] kb-7-1.txt）",
+          "gold_source_retrieved": true,
+          "gold_answer_visible": true,
+          "correct": true,
+          "tool_calls": 1,
+          "observation_chars": 180,
+          "elapsed_ms": 13.93
+        }
+      ]
+    }
+  },
+  "scifact": {
+    "minilm": {
+      "dataset_sha256": "11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be",
+      "documents": 5183,
+      "dev_claims": 300,
+      "claims_with_evidence": 188,
+      "encoder": "all-MiniLM-L6-v2 ONNX",
+      "model_sha256": "b941bf19f1f1283680f449fa6a7336bb5600bdcd5f84d10ddc5cd72218a0fd21",
+      "tokenizer_sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
+      "retrieval": {
+        "encoder_seconds": 101.57,
+        "vector_candidate_hit": {
+          "12": 174,
+          "20": 180,
+          "40": 183
+        },
+        "hits": {
+          "vector": 118,
+          "bm25": 135,
+          "rrf_12": 127,
+          "rrf_20": 128,
+          "rrf_40": 128
+        },
+        "rrf_depth_12_changes": {
+          "regressed": 7,
+          "rescued": 16
+        },
+        "example_claim_ids": {
+          "regressed": 54,
+          "rescued": 100
+        }
+      },
+      "excerpt_visibility": {
+        "gold_documents_with_all_sentences_over_budget": 162,
+        "eligible_claim_document_pairs": 47,
+        "prefix_has_full_gold_sentence": 3,
+        "focused_has_full_gold_sentence": 5,
+        "rescued": 3,
+        "regressed": 1
+      }
+    },
+    "lexical_control": {
+      "dataset_sha256": "11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be",
+      "documents": 5183,
+      "dev_claims": 300,
+      "claims_with_evidence": 188,
+      "encoder": "signed hashing (lexical control)",
+      "model_sha256": null,
+      "tokenizer_sha256": null,
+      "retrieval": {
+        "encoder_seconds": 3.54,
+        "vector_candidate_hit": {
+          "12": 148,
+          "20": 153,
+          "40": 160
+        },
+        "hits": {
+          "vector": 95,
+          "bm25": 135,
+          "rrf_12": 101,
+          "rrf_20": 100,
+          "rrf_40": 99
+        },
+        "rrf_depth_12_changes": {
+          "rescued": 21,
+          "regressed": 15
+        },
+        "example_claim_ids": {
+          "rescued": 5,
+          "regressed": 249
+        }
+      },
+      "excerpt_visibility": {
+        "gold_documents_with_all_sentences_over_budget": 162,
+        "eligible_claim_document_pairs": 47,
+        "prefix_has_full_gold_sentence": 3,
+        "focused_has_full_gold_sentence": 5,
+        "rescued": 3,
+        "regressed": 1
+      }
+    }
+  },
+  "lost_in_the_middle": {
+    "twenty_keys": {
+      "dataset_sha256": "eb6d61fc3473349f2b86df76757c6ab659cc929d907d24caf1c69928e03f6203",
+      "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+      "keys": 20,
+      "samples": 4,
+      "position_results": {
+        "oracle": {
+          "correct": 2,
+          "median_ms": 520.395
+        },
+        "first": {
+          "correct": 0,
+          "median_ms": 1899.62
+        },
+        "middle": {
+          "correct": 0,
+          "median_ms": 1851.78
+        },
+        "last": {
+          "correct": 0,
+          "median_ms": 1920.43
+        }
+      },
+      "trials": {
+        "oracle": [
+          {
+            "trial": 1,
+            "expected": "bb3ba2a5-7de8-434b-a86e-a88bb9fa7289",
+            "reply": "\"bb3ba2a5-7de8-434b-a86e-a88bb9fa7289\" [end of text]",
+            "correct": true,
+            "elapsed_ms": 499.75
+          },
+          {
+            "trial": 2,
+            "expected": "973f4ff1-00a2-4866-963d-b351b8b66667",
+            "reply": "\"9993c962-d242-4aa5-9f0d-9ffc0bdd01fa\"\n\nThe value associated with the",
+            "correct": false,
+            "elapsed_ms": 534.08
+          },
+          {
+            "trial": 3,
+            "expected": "e4c0e29f-588d-495d-8323-e1b6237f1b2b",
+            "reply": "\"e4c0e29f-588d-495d-8323-e1b6237f1b2b\"\n\nThe",
+            "correct": true,
+            "elapsed_ms": 635.72
+          },
+          {
+            "trial": 4,
+            "expected": "58885126-d004-470c-95d6-87dd5d4b488b",
+            "reply": "\"a2a99c54-c7ce-46d8-857f-5312d6c1b695\"\n\nThe value",
+            "correct": false,
+            "elapsed_ms": 506.71
+          }
+        ],
+        "first": [
+          {
+            "trial": 1,
+            "expected": "bb3ba2a5-7de8-434b-a86e-a88bb9fa7289",
+            "reply": "\"2a8d601d-1d69-4e64-9f90-8ad825a74195\"\n\nThe value",
+            "correct": false,
+            "elapsed_ms": 1833.63
+          },
+          {
+            "trial": 2,
+            "expected": "973f4ff1-00a2-4866-963d-b351b8b66667",
+            "reply": "\"9993c962-d242-4aa5-9f0d-9ffc0bdd01fa\"\n\nThe key is \"9",
+            "correct": false,
+            "elapsed_ms": 1936.43
+          },
+          {
+            "trial": 3,
+            "expected": "e4c0e29f-588d-495d-8323-e1b6237f1b2b",
+            "reply": "\"https://json.org/document/e82cf969-6ab0-47ac-ad4e-70d82d514f00",
+            "correct": false,
+            "elapsed_ms": 2163.16
+          },
+          {
+            "trial": 4,
+            "expected": "58885126-d004-470c-95d6-87dd5d4b488b",
+            "reply": "\"a2a99c54-c7ce-46d8-857f-5312d6c1b695\"\n\nA:",
+            "correct": false,
+            "elapsed_ms": 1862.81
+          }
+        ],
+        "middle": [
+          {
+            "trial": 1,
+            "expected": "bb3ba2a5-7de8-434b-a86e-a88bb9fa7289",
+            "reply": "\"2a8d601d-1d69-4e64-9f90-8ad825a74195\"\n\nThe key",
+            "correct": false,
+            "elapsed_ms": 1849.76
+          },
+          {
+            "trial": 2,
+            "expected": "973f4ff1-00a2-4866-963d-b351b8b66667",
+            "reply": "\"9993c962-d242-4aa5-9f0d-9ffc0bdd01fa\" [end of text]",
+            "correct": false,
+            "elapsed_ms": 1847.54
+          },
+          {
+            "trial": 3,
+            "expected": "e4c0e29f-588d-495d-8323-e1b6237f1b2b",
+            "reply": "\"https://jsonplaceholder.vic.gov.uk/users/1\"\n\nThe JSON data contains the user's name, age, and location. The user's name is \"John Doe",
+            "correct": false,
+            "elapsed_ms": 2280.31
+          },
+          {
+            "trial": 4,
+            "expected": "58885126-d004-470c-95d6-87dd5d4b488b",
+            "reply": "\"a2a99c54-c7ce-46d8-857f-5312d6c1b695\"\n\nThe key",
+            "correct": false,
+            "elapsed_ms": 1853.8
+          }
+        ],
+        "last": [
+          {
+            "trial": 1,
+            "expected": "bb3ba2a5-7de8-434b-a86e-a88bb9fa7289",
+            "reply": "\"2a8d601d-1d69-4e64-9f90-8ad825a74195\"\n\nThe key",
+            "correct": false,
+            "elapsed_ms": 1870.83
+          },
+          {
+            "trial": 2,
+            "expected": "973f4ff1-00a2-4866-963d-b351b8b66667",
+            "reply": "\"9993c962-d242-4aa5-9f0d-9ffc0bdd01fa\"\n\nThe key is:",
+            "correct": false,
+            "elapsed_ms": 1929.17
+          },
+          {
+            "trial": 3,
+            "expected": "e4c0e29f-588d-495d-8323-e1b6237f1b2b",
+            "reply": "\"https://jsonplaceholder.vic.gov.uk/users/1\"\n\nThe JSON data contains the user's name, age, and location. The user's name is \"John Doe",
+            "correct": false,
+            "elapsed_ms": 2012.03
+          },
+          {
+            "trial": 4,
+            "expected": "58885126-d004-470c-95d6-87dd5d4b488b",
+            "reply": "\"a2a99c54-c7ce-46d8-857f-5312d6c1b695\"\n\nThe key",
+            "correct": false,
+            "elapsed_ms": 1911.69
+          }
+        ]
+      }
+    },
+    "five_keys": {
+      "dataset_sha256": "eb6d61fc3473349f2b86df76757c6ab659cc929d907d24caf1c69928e03f6203",
+      "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+      "keys": 5,
+      "samples": 4,
+      "position_results": {
+        "oracle": {
+          "correct": 2,
+          "median_ms": 620.97
+        },
+        "first": {
+          "correct": 0,
+          "median_ms": 936.71
+        },
+        "middle": {
+          "correct": 0,
+          "median_ms": 1273.315
+        },
+        "last": {
+          "correct": 0,
+          "median_ms": 1122.305
+        }
+      },
+      "trials": {
+        "oracle": [
+          {
+            "trial": 1,
+            "expected": "bb3ba2a5-7de8-434b-a86e-a88bb9fa7289",
+            "reply": "\"bb3ba2a5-7de8-434b-a86e-a88bb9fa7289\" [end of text]",
+            "correct": true,
+            "elapsed_ms": 630.24
+          },
+          {
+            "trial": 2,
+            "expected": "973f4ff1-00a2-4866-963d-b351b8b66667",
+            "reply": "\"9993c962-d242-4aa5-9f0d-9ffc0bdd01fa\"\n\nThe value associated with the",
+            "correct": false,
+            "elapsed_ms": 611.7
+          },
+          {
+            "trial": 3,
+            "expected": "e4c0e29f-588d-495d-8323-e1b6237f1b2b",
+            "reply": "\"e4c0e29f-588d-495d-8323-e1b6237f1b2b\"\n\nThe",
+            "correct": true,
+            "elapsed_ms": 557.44
+          },
+          {
+            "trial": 4,
+            "expected": "58885126-d004-470c-95d6-87dd5d4b488b",
+            "reply": "\"a2a99c54-c7ce-46d8-857f-5312d6c1b695\"\n\nThe value",
+            "correct": false,
+            "elapsed_ms": 2997.51
+          }
+        ],
+        "first": [
+          {
+            "trial": 1,
+            "expected": "bb3ba2a5-7de8-434b-a86e-a88bb9fa7289",
+            "reply": "The value associated with the key in the JSON below is:\n\n{\"2a8d601d-1d69-4e64-9f90-8ad",
+            "correct": false,
+            "elapsed_ms": 910.67
+          },
+          {
+            "trial": 2,
+            "expected": "973f4ff1-00a2-4866-963d-b351b8b66667",
+            "reply": "\"9993c962-d242-4aa5-9f0d-9ffc0bdd01fa\"\n\nThe value associated with the",
+            "correct": false,
+            "elapsed_ms": 882.1
+          },
+          {
+            "trial": 3,
+            "expected": "e4c0e29f-588d-495d-8323-e1b6237f1b2b",
+            "reply": "\"https://jsonplaceholder.typicode.com/todays/1\" [end of text]",
+            "correct": false,
+            "elapsed_ms": 962.75
+          },
+          {
+            "trial": 4,
+            "expected": "58885126-d004-470c-95d6-87dd5d4b488b",
+            "reply": "\"a2a99c54-c7ce-46d8-857f-5312d6c1b695\"\n\n\"a",
+            "correct": false,
+            "elapsed_ms": 1533.14
+          }
+        ],
+        "middle": [
+          {
+            "trial": 1,
+            "expected": "bb3ba2a5-7de8-434b-a86e-a88bb9fa7289",
+            "reply": "\"2a8d601d-1d69-4e64-9f90-8ad825a74195\"\n\nThe value",
+            "correct": false,
+            "elapsed_ms": 911.49
+          },
+          {
+            "trial": 2,
+            "expected": "973f4ff1-00a2-4866-963d-b351b8b66667",
+            "reply": "\"9993c962-d242-4aa5-9f0d-9ffc0bdd01fa\"\n\nThe value associated with the",
+            "correct": false,
+            "elapsed_ms": 808.51
+          },
+          {
+            "trial": 3,
+            "expected": "e4c0e29f-588d-495d-8323-e1b6237f1b2b",
+            "reply": "\"https://json.org/document/10000000000000000000000000000000",
+            "correct": false,
+            "elapsed_ms": 1795.13
+          },
+          {
+            "trial": 4,
+            "expected": "58885126-d004-470c-95d6-87dd5d4b488b",
+            "reply": "\"a2a99c54-c7ce-46d8-857f-5312d6c1b695\"\n\n\"a",
+            "correct": false,
+            "elapsed_ms": 1635.14
+          }
+        ],
+        "last": [
+          {
+            "trial": 1,
+            "expected": "bb3ba2a5-7de8-434b-a86e-a88bb9fa7289",
+            "reply": "\"2a8d601d-1d69-4e64-9f90-8ad825a74195\"\n\nThe value",
+            "correct": false,
+            "elapsed_ms": 854.57
+          },
+          {
+            "trial": 2,
+            "expected": "973f4ff1-00a2-4866-963d-b351b8b66667",
+            "reply": "\"9993c962-d242-4aa5-9f0d-9ffc0bdd01fa\"\n\nThe value associated with the",
+            "correct": false,
+            "elapsed_ms": 805.79
+          },
+          {
+            "trial": 3,
+            "expected": "e4c0e29f-588d-495d-8323-e1b6237f1b2b",
+            "reply": "\"https://jsonplaceholder.typicode.com/posts/1\" [end of text]",
+            "correct": false,
+            "elapsed_ms": 1821.95
+          },
+          {
+            "trial": 4,
+            "expected": "58885126-d004-470c-95d6-87dd5d4b488b",
+            "reply": "\"a2a99c54-c7ce-46d8-857f-5312d6c1b695\"\n\nThe value",
+            "correct": false,
+            "elapsed_ms": 1390.04
+          }
+        ]
+      }
+    }
+  },
+  "workflows": [
+    {
+      "backend": "run_langgraph",
+      "cold_fixture_median_ms": 8.07,
+      "absent_course_answer": "无法确认截止时间",
+      "results": [
+        {
+          "bounded_retry": false,
+          "pass_power_k": {
+            "1": 0.5,
+            "2": 0.1667,
+            "4": 0.0
+          },
+          "trials": [
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 3,
+              "elapsed_ms": 16.91
+            },
+            {
+              "answer": "无法确认截止时间",
+              "trace": [
+                "find_deadline"
+              ],
+              "reminders": {},
+              "successful": false,
+              "model_calls": 2,
+              "elapsed_ms": 6.98
+            },
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 3,
+              "elapsed_ms": 7.43
+            },
+            {
+              "answer": "无法确认截止时间",
+              "trace": [
+                "find_deadline"
+              ],
+              "reminders": {},
+              "successful": false,
+              "model_calls": 2,
+              "elapsed_ms": 7.34
+            }
+          ]
+        },
+        {
+          "bounded_retry": true,
+          "pass_power_k": {
+            "1": 1.0,
+            "2": 1.0,
+            "4": 1.0
+          },
+          "trials": [
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 3,
+              "elapsed_ms": 7.41
+            },
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 4,
+              "elapsed_ms": 9.39
+            },
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 3,
+              "elapsed_ms": 9.15
+            },
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 4,
+              "elapsed_ms": 8.71
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "backend": "run_python",
+      "cold_fixture_median_ms": 0.0,
+      "absent_course_answer": "无法确认截止时间",
+      "results": [
+        {
+          "bounded_retry": false,
+          "pass_power_k": {
+            "1": 0.5,
+            "2": 0.1667,
+            "4": 0.0
+          },
+          "trials": [
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 3,
+              "elapsed_ms": 0.01
+            },
+            {
+              "answer": "无法确认截止时间",
+              "trace": [
+                "find_deadline"
+              ],
+              "reminders": {},
+              "successful": false,
+              "model_calls": 2,
+              "elapsed_ms": 0.0
+            },
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 3,
+              "elapsed_ms": 0.0
+            },
+            {
+              "answer": "无法确认截止时间",
+              "trace": [
+                "find_deadline"
+              ],
+              "reminders": {},
+              "successful": false,
+              "model_calls": 2,
+              "elapsed_ms": 0.0
+            }
+          ]
+        },
+        {
+          "bounded_retry": true,
+          "pass_power_k": {
+            "1": 1.0,
+            "2": 1.0,
+            "4": 1.0
+          },
+          "trials": [
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 3,
+              "elapsed_ms": 0.0
+            },
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 4,
+              "elapsed_ms": 0.0
+            },
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 3,
+              "elapsed_ms": 0.0
+            },
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 4,
+              "elapsed_ms": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "backend": "run_openai_sdk",
+      "cold_fixture_median_ms": 9.97,
+      "absent_course_answer": "无法确认截止时间",
+      "results": [
+        {
+          "bounded_retry": false,
+          "pass_power_k": {
+            "1": 0.5,
+            "2": 0.1667,
+            "4": 0.0
+          },
+          "trials": [
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 3,
+              "elapsed_ms": 1770.25
+            },
+            {
+              "answer": "无法确认截止时间",
+              "trace": [
+                "find_deadline"
+              ],
+              "reminders": {},
+              "successful": false,
+              "model_calls": 2,
+              "elapsed_ms": 9.01
+            },
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 3,
+              "elapsed_ms": 9.62
+            },
+            {
+              "answer": "无法确认截止时间",
+              "trace": [
+                "find_deadline"
+              ],
+              "reminders": {},
+              "successful": false,
+              "model_calls": 2,
+              "elapsed_ms": 6.17
+            }
+          ]
+        },
+        {
+          "bounded_retry": true,
+          "pass_power_k": {
+            "1": 1.0,
+            "2": 1.0,
+            "4": 1.0
+          },
+          "trials": [
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 3,
+              "elapsed_ms": 9.17
+            },
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 4,
+              "elapsed_ms": 10.96
+            },
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 3,
+              "elapsed_ms": 10.31
+            },
+            {
+              "answer": "已创建提醒",
+              "trace": [
+                "find_deadline",
+                "find_deadline",
+                "save_reminder"
+              ],
+              "reminders": {
+                "math": "2026-12-16"
+              },
+              "successful": true,
+              "model_calls": 4,
+              "elapsed_ms": 10.37
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "pytest": {
+    "app_experiments": 16,
+    "isolated_sdk_only": 1,
+    "existing_regressions": 49
+  }
+}

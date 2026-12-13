@@ -1,0 +1,899 @@
+diff --git a/agent/tools.py b/agent/tools.py
+index 589ea27..8703d6f 100644
+--- a/agent/tools.py
++++ b/agent/tools.py
+@@ -137,12 +137,13 @@ def kb_search(query: str, top_k: int = 3, config: RunnableConfig = None) -> str:
+         return "当前会话没有绑定可用的知识库，无法检索库内资料；需要外部信息请改用 web_search。"
+ 
+     try:
++        from core import config as app_config
+         from kb import pipelines
+ 
+         # 距离 → 余弦相似度，和 RAG 链路（build_sources / _format_refs）保持同一口径。
+         # 直接把 Chroma 距离打出来会显示成 >1 的"相似度"（线上见过 1.237），
+         # 和同一条数据在 RAG 卡片上的 0.558 对不上。
+-        from kb.rag_core import _to_similarity, assess_grounding, grounding_note
++        from kb.rag_core import _to_similarity, assess_grounding, grounding_note, query_excerpt
+ 
+         # 归属在这一行校验：无权访问的库抛 NotOwned，落到下面的 except 里。
+         # allow_public：owner 注入的是提问者，绑定的可能是别人公开的库——
+@@ -164,7 +165,8 @@ def kb_search(query: str, top_k: int = 3, config: RunnableConfig = None) -> str:
+             src = d.metadata.get("source", "?")
+             page = d.metadata.get("page")
+             loc = f" 第{page + 1}页" if page is not None else ""
+-            preview = d.page_content.replace("\n", " ")[:120]
++            text = d.page_content.replace("\n", " ")
++            preview = query_excerpt(query, text, limit=120) if app_config.KB_QUERY_EXCERPT_ENABLED else text[:120]
+             sim = _to_similarity(score)
+             # 换不了就整段省掉，绝不把原始距离当相似度透出去
+             score_txt = f" | score={sim:.3f}" if sim is not None else ""
+diff --git a/core/config.py b/core/config.py
+index 480b778..d8948d9 100644
+--- a/core/config.py
++++ b/core/config.py
+@@ -179,6 +179,10 @@ RETRIEVE_MIN_SIM = float(os.getenv("RETRIEVE_MIN_SIM", "0.25"))
+ # 纯向量对专有名词 / 缩写 / 编号（"第 3 条""CUDA 12.4"）召回差，关键词通道能补上。
+ # 置 0 即退回纯向量，无需改代码。
+ HYBRID_ENABLED = bool(int(os.getenv("HYBRID_ENABLED", "1")))
++# 单条结果的融合排序实验。多条结果仍由 HYBRID_ENABLED 控制。
++HYBRID_SINGLE_RESULT_ENABLED = bool(int(os.getenv("HYBRID_SINGLE_RESULT_ENABLED", "0")))
++# 知识库 Agent 工具的查询相关摘录实验，沿用原有 120 字符额度。
++KB_QUERY_EXCERPT_ENABLED = bool(int(os.getenv("KB_QUERY_EXCERPT_ENABLED", "0")))
+ # RRF 融合常数：score = Σ 1/(K + rank)，K 越大越弱化头部名次差异（业界惯用 60）
+ HYBRID_RRF_K = int(os.getenv("HYBRID_RRF_K", "60"))
+ # 关键词通道取前几条参与融合
+diff --git a/kb/rag_core.py b/kb/rag_core.py
+index b8fe5ef..6723fee 100644
+--- a/kb/rag_core.py
++++ b/kb/rag_core.py
+@@ -178,6 +178,32 @@ def _tokenize(text: str) -> list[str]:
+     return tokens
+ 
+ 
++def query_excerpt(query: str, text: str, *, limit: int) -> str:
++    """Keep a contiguous source excerpt covering as many distinct query terms as possible."""
++    if len(text) <= limit:
++        return text
++    terms = set(_tokenize(query))
++    if not terms:
++        return text[:limit]
++
++    last_start = len(text) - limit
++    # Overlap neighboring windows so evidence near a split still has surrounding text.
++    step = max(1, limit // 3)
++    best = text[:limit]
++    best_score = len(terms.intersection(_tokenize(best)))
++    if best_score == len(terms):
++        return best
++    for next_start in range(step, last_start + step, step):
++        start = min(next_start, last_start)
++        excerpt = text[start : start + limit]
++        score = len(terms.intersection(_tokenize(excerpt)))
++        if score > best_score:
++            best, best_score = excerpt, score
++            if best_score == len(terms):
++                break
++    return best
++
++
+ class _BM25:
+     """极简 BM25（k1=1.5, b=0.75），只用标准库。
+ 
+@@ -559,12 +585,13 @@ def select_diverse(docs_scores, top_k: int, lambda_mult: float | None = None) ->
+         d = _dist(cands[i])
+         return d if d is not None else float("inf")
+ 
+-    shingles = [_shingles(d.page_content) for d, *_ in cands]
+-    order: list[int] = []
+     remaining = list(range(len(cands)))
+     # 第一条固定取最相关的，给后面的多样性比较一个基准
+     first = min(remaining, key=_first_key)
+-    order.append(first)
++    if top_k == 1:
++        return [(cands[first][0], cands[first][1])]
++    shingles = [_shingles(d.page_content) for d, *_ in cands]
++    order = [first]
+     remaining.remove(first)
+ 
+     while remaining and len(order) < top_k:
+@@ -1673,8 +1700,13 @@ class RagPipeline:
+         # 就是为了让我们自己控制这层缓存。
+         vec = _embed_query(question)
+         mult = config.RETRIEVE_FETCH_MULT
+-        if top_k <= 1 or mult <= 1:
+-            # 只要一条（或关掉了候选池）时，多捞没有意义
++        single_hybrid = (
++            config.HYBRID_SINGLE_RESULT_ENABLED
++            and config.HYBRID_ENABLED
++            and total <= config.HYBRID_MAX_DOCS
++        )
++        if top_k <= 0 or mult <= 1 or (top_k == 1 and not single_hybrid):
++            # 单条纯向量查询、或显式关闭候选池时，直接走短路径。
+             result = self._vs.similarity_search_by_vector_with_relevance_scores(vec, k=top_k)
+         else:
+             fetch_k = min(max(top_k * mult, top_k + 6, config.RETRIEVE_MIN_FETCH), total)
+@@ -1688,7 +1720,7 @@ class RagPipeline:
+                 if merged:
+                     result = select_diverse(merged, top_k)
+             if result is None:
+-                result = select_diverse(vec_cands, top_k)
++                result = vec_cands[:1] if top_k == 1 else select_diverse(vec_cands, top_k)
+ 
+         # D 块：按用户画像偏置（仅重排，不改原始 distance；含 owner 避免跨用户串缓存）
+         if owner and config.RETRIEVAL_BIAS_ENABLED and result:
+diff --git a/tests/test_agent/conftest.py b/tests/test_agent/conftest.py
+new file mode 100644
+index 0000000..37def0b
+--- /dev/null
++++ b/tests/test_agent/conftest.py
+@@ -0,0 +1,6 @@
++import pytest
++
++
++@pytest.fixture(autouse=True)
++def _fresh_rate_window():
++    """These fixture-only experiments do not need the parent fixture that writes rate buckets."""
+diff --git a/tests/test_agent/lost_in_middle_eval.py b/tests/test_agent/lost_in_middle_eval.py
+new file mode 100644
+index 0000000..fded009
+--- /dev/null
++++ b/tests/test_agent/lost_in_middle_eval.py
+@@ -0,0 +1,101 @@
++"""Run a small real-model position sweep on the published key-value data."""
++
++import argparse
++import gzip
++import hashlib
++import json
++import re
++import subprocess
++import sys
++import tempfile
++from itertools import islice
++from pathlib import Path
++from statistics import median
++from time import perf_counter
++
++UUID = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.IGNORECASE)
++
++
++def matching_records(row, width):
++    pairs = row["ordered_kv_records"]
++    [answer] = [pair for pair in pairs if pair[0] == row["key"]]
++    assert answer[1] == row["value"]
++    distractors = [pair for pair in pairs if pair[0] != row["key"]][: width - 1]
++    assert len(distractors) == width - 1
++    return {
++        "oracle": [answer],
++        **{
++            label: distractors[:index] + [answer] + distractors[index:]
++            for label, index in (("first", 0), ("middle", width // 2), ("last", width - 1))
++        },
++    }
++
++
++def generate(executable, model, prompt_file, question, records):
++    document = json.dumps(dict(records), separators=(",", ":"))
++    prompt_file.write_text(
++        "<|im_start|>user\nFind the value associated with the key in the JSON below. "
++        "Reply with the UUID value only.\n"
++        f"{document}\nKey: {question}\n<|im_end|>\n<|im_start|>assistant\n",
++        encoding="utf-8",
++    )
++    command = [
++        str(executable), "-m", str(model), "-f", str(prompt_file), "-no-cnv",
++        "--no-display-prompt", "--simple-io", "-ngl", "0", "-t", "4", "-c", "4096",
++        "-n", "42", "--temp", "0", "--seed", "42",
++    ]
++    started = perf_counter()
++    completed = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
++    if completed.returncode:
++        raise RuntimeError(f"llama-completion exit {completed.returncode}: {completed.stderr[-1500:]}")
++    return completed.stdout.strip(), round((perf_counter() - started) * 1000, 2)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("data", type=Path, help="Author file kv-retrieval-75_keys.jsonl.gz")
++    parser.add_argument("--executable", type=Path, required=True, help="Path to llama-completion")
++    parser.add_argument("--model", type=Path, required=True, help="SmolLM2-135M-Instruct GGUF")
++    parser.add_argument("--samples", type=int, default=4)
++    parser.add_argument("--keys", type=int, default=20)
++    args = parser.parse_args()
++    if not 3 <= args.keys <= 75 or args.samples < 1:
++        parser.error("Use 3 to 75 keys and at least one sample")
++    with gzip.open(args.data, "rt", encoding="utf-8") as data:
++        rows = [json.loads(line) for line in islice(data, args.samples)]
++    if len(rows) != args.samples:
++        parser.error("Dataset contains fewer rows than requested")
++    executable = args.executable.resolve()
++    model = args.model.resolve()
++    outcomes = {label: [] for label in ("oracle", "first", "middle", "last")}
++    with tempfile.TemporaryDirectory(prefix="agent-position-") as temp:
++        prompt_file = Path(temp) / "prompt.txt"
++        for trial, row in enumerate(rows, start=1):
++            for label, records in matching_records(row, args.keys).items():
++                reply, elapsed = generate(executable, model, prompt_file, row["key"], records)
++                uuids = UUID.findall(reply)
++                result = {
++                    "trial": trial, "expected": row["value"], "reply": reply,
++                    "correct": bool(uuids and uuids[0].lower() == row["value"].lower()),
++                    "elapsed_ms": elapsed,
++                }
++                outcomes[label].append(result)
++                print(
++                    f"trial={trial} position={label} correct={result['correct']} ms={elapsed}",
++                    file=sys.stderr, flush=True,
++                )
++    print(json.dumps({
++        "dataset_sha256": hashlib.sha256(args.data.read_bytes()).hexdigest(),
++        "model_sha256": hashlib.sha256(model.read_bytes()).hexdigest(),
++        "keys": args.keys,
++        "samples": args.samples,
++        "position_results": {
++            label: {"correct": sum(v["correct"] for v in result), "median_ms": median(v["elapsed_ms"] for v in result)}
++            for label, result in outcomes.items()
++        },
++        "trials": outcomes,
++    }, indent=2))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/test_agent/scifact_eval.py b/tests/test_agent/scifact_eval.py
+new file mode 100644
+index 0000000..705ab65
+--- /dev/null
++++ b/tests/test_agent/scifact_eval.py
+@@ -0,0 +1,160 @@
++"""Measure SciFact dev retrieval and evidence visibility with the real Hub ranking functions."""
++
++import argparse
++import hashlib
++import json
++import re
++import tarfile
++from collections import Counter
++from pathlib import Path
++from time import perf_counter
++
++import numpy as np
++from langchain_core.documents import Document
++
++from kb.rag_core import _BM25, _rrf_merge, _tokenize, query_excerpt, select_diverse
++
++
++def read_rows(archive, member):
++    with archive.extractfile(member) as rows:
++        return [json.loads(row) for row in rows]
++
++
++def lexical_control(texts):
++    """Deterministic cosine control using word features, independent of BM25 scoring."""
++    vectors = np.zeros((len(texts), 2048), dtype=np.float32)
++    for i, text in enumerate(texts):
++        for term, frequency in Counter(_tokenize(text)).items():
++            digest = hashlib.blake2s(term.encode(), digest_size=4).digest()
++            column = int.from_bytes(digest[:2], "little") % vectors.shape[1]
++            vectors[i, column] += (1 + np.log(frequency)) * (1 if digest[2] & 1 else -1)
++    return vectors
++
++
++def onnx_vectors(texts, model, tokenizer_file):
++    import onnxruntime as ort
++    from tokenizers import Tokenizer
++
++    tokenizer = Tokenizer.from_file(str(tokenizer_file))
++    tokenizer.enable_padding(pad_id=0, pad_token="[PAD]")
++    tokenizer.enable_truncation(max_length=256)
++    options = ort.SessionOptions()
++    options.intra_op_num_threads = 4
++    session = ort.InferenceSession(str(model), sess_options=options, providers=["CPUExecutionProvider"])
++    output = []
++    for start in range(0, len(texts), 48):
++        encoded = tokenizer.encode_batch(texts[start : start + 48])
++        values = {
++            "input_ids": np.array([row.ids for row in encoded], dtype=np.int64),
++            "attention_mask": np.array([row.attention_mask for row in encoded], dtype=np.int64),
++            "token_type_ids": np.array([row.type_ids for row in encoded], dtype=np.int64),
++        }
++        inputs = {entry.name: values[entry.name] for entry in session.get_inputs()}
++        raw = session.run(None, inputs)[0]
++        mask = values["attention_mask"].astype(np.float32)[..., None]
++        output.append((raw * mask).sum(axis=1) / mask.sum(axis=1))
++    return np.concatenate(output)
++
++
++def retrieval(corpus, claims, use_onnx, model, tokenizer):
++    documents = [
++        Document(id=str(row["doc_id"]), page_content=row["title"] + " " + " ".join(row["abstract"]))
++        for row in corpus
++    ]
++    questions = [claim["claim"] for claim in claims]
++    texts = [d.page_content for d in documents] + questions
++    started = perf_counter()
++    vectors = onnx_vectors(texts, model, tokenizer) if use_onnx else lexical_control(texts)
++    vectors /= np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-12)
++    similarities = np.clip(vectors[len(corpus) :] @ vectors[: len(corpus)].T, -1, 1)
++    encoder_seconds = round(perf_counter() - started, 2)
++    bm25 = _BM25([_tokenize(doc.page_content) for doc in documents])
++    counters = {name: Counter() for name in ("vector", "bm25", "rrf_12", "rrf_20", "rrf_40")}
++    surfacing = Counter()
++    changes = Counter()
++    examples = {}
++    for claim, scores in zip(claims, similarities, strict=True):
++        question = claim["claim"]
++        gold = set(claim["evidence"])
++        inds = np.argsort(-scores, kind="stable")[:40]
++        # Unit-normalized production Chroma vectors use squared L2, equal to 2(1 - cosine).
++        vector = [(documents[i], float(2 * (1 - scores[i]))) for i in inds]
++        keyword = bm25.top(question, 20)
++        rankings = {
++            "vector": [d.id for d, _ in vector],
++            "bm25": [documents[i].id for i, _ in keyword],
++        }
++        for depth in (12, 20, 40):
++            fused = _rrf_merge(vector[:depth], keyword, documents, 60)
++            rankings[f"rrf_{depth}"] = [d.id for d, _ in select_diverse(fused, 1)]
++            surfacing[depth] += bool(gold.intersection(d.id for d, _ in vector[:depth]))
++        for name, ranking in rankings.items():
++            counters[name]["hits_at_1"] += bool(gold.intersection(ranking[:1]))
++        old_hit = bool(gold.intersection(rankings["vector"][:1]))
++        new_hit = bool(gold.intersection(rankings["rrf_12"][:1]))
++        if old_hit != new_hit:
++            status = "rescued" if new_hit else "regressed"
++            changes[status] += 1
++            examples.setdefault(status, claim["id"])
++    return {
++        "encoder_seconds": encoder_seconds,
++        "vector_candidate_hit": dict(surfacing),
++        "hits": {name: counts["hits_at_1"] for name, counts in counters.items()},
++        "rrf_depth_12_changes": dict(changes),
++        "example_claim_ids": examples,
++    }
++
++
++def excerpt_visibility(corpus, claims):
++    # Freeze retrieval to an annotated gold document. This isolates context
++    # selection from retrieval recall and never compares a paraphrase as evidence.
++    by_id = {str(row["doc_id"]): row for row in corpus}
++    outcome = Counter()
++    for claim in claims:
++        for doc_id, evidence_sets in claim["evidence"].items():
++            abstract = by_id[doc_id]["abstract"]
++            sentences = {re.sub(r"\s+", " ", abstract[i]) for group in evidence_sets for i in group["sentences"]}
++            fits = {sentence for sentence in sentences if 0 < len(sentence) <= 120}
++            if not fits:
++                outcome["gold_documents_with_all_sentences_over_budget"] += 1
++                continue
++            outcome["eligible_claim_document_pairs"] += 1
++            text = re.sub(r"\s+", " ", " ".join(abstract))
++            prefix = any(sentence in text[:120] for sentence in fits)
++            focus = query_excerpt(claim["claim"], text, limit=120)
++            proposed = any(sentence in focus for sentence in fits)
++            outcome["prefix_has_full_gold_sentence"] += prefix
++            outcome["focused_has_full_gold_sentence"] += proposed
++            outcome["rescued"] += proposed and not prefix
++            outcome["regressed"] += prefix and not proposed
++    return dict(outcome)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("dataset", type=Path, help="SciFact author's data.tar.gz")
++    parser.add_argument("--model", type=Path, help="Optional all-MiniLM-L6-v2 ONNX file")
++    parser.add_argument("--tokenizer", type=Path, help="Tokenizer matching the ONNX file")
++    args = parser.parse_args()
++    if bool(args.model) != bool(args.tokenizer):
++        parser.error("--model and --tokenizer must be passed together")
++    with tarfile.open(args.dataset, "r:gz") as archive:
++        corpus = read_rows(archive, "data/corpus.jsonl")
++        claims = read_rows(archive, "data/claims_dev.jsonl")
++    evidence_claims = [claim for claim in claims if claim["evidence"]]
++    report = {
++        "dataset_sha256": hashlib.sha256(args.dataset.read_bytes()).hexdigest(),
++        "documents": len(corpus),
++        "dev_claims": len(claims),
++        "claims_with_evidence": len(evidence_claims),
++        "encoder": "all-MiniLM-L6-v2 ONNX" if args.model else "signed hashing (lexical control)",
++        "model_sha256": hashlib.sha256(args.model.read_bytes()).hexdigest() if args.model else None,
++        "tokenizer_sha256": hashlib.sha256(args.tokenizer.read_bytes()).hexdigest() if args.tokenizer else None,
++        "retrieval": retrieval(corpus, evidence_claims, bool(args.model), args.model, args.tokenizer),
++        "excerpt_visibility": excerpt_visibility(corpus, evidence_claims),
++    }
++    print(json.dumps(report, ensure_ascii=False, indent=2))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/test_agent/test_agent_matrix.py b/tests/test_agent/test_agent_matrix.py
+new file mode 100644
+index 0000000..fee6784
+--- /dev/null
++++ b/tests/test_agent/test_agent_matrix.py
+@@ -0,0 +1,181 @@
++"""Run the real Agent Hub agent loop with fixed model responses and a temporary Chroma index."""
++
++import json
++import re
++from dataclasses import dataclass
++from time import perf_counter
++
++import chromadb
++from langchain_core.language_models import BaseChatModel
++from langchain_core.messages import AIMessage, ToolMessage
++from langchain_core.outputs import ChatGeneration, ChatResult
++
++from agent import builder
++from core import config, tool_guard
++from kb import pipelines, rag_core
++
++
++@dataclass(frozen=True)
++class Case:
++    query: str
++    passages: tuple[str, str]
++    gold_index: int
++    answer: str
++
++
++# Vector order is intentionally fixed per scenario. Exact and paraphrased wording,
++# evidence at the head/tail, and a misleading exact identifier are all represented.
++BACKGROUND = "本章节介绍资料管理、联系窗口和日常使用注意事项。 " * 10
++CASES = (
++    Case(
++        "PHY-271 实验室预约时限",
++        ("实验室常规计划另行通知。", "PHY-271 实验室预约时限，结果=48小时。"),
++        1, "48小时",
++    ),
++    Case(
++        "奖学金申诉期限",
++        (BACKGROUND + "奖学金申诉期限，结果=五个工作日。", "经济援助到账流程。"),
++        0, "五个工作日",
++    ),
++    Case(
++        "CHEM-208 报名入口",
++        ("实验报名介绍。", BACKGROUND + "CHEM-208 报名入口，结果=实验中心系统。"),
++        1, "实验中心系统",
++    ),
++    Case(
++        "哪里借万用表",
++        ("仪表领用位置，结果=工训楼201。", "安全教育简章。"),
++        0, "工训楼201",
++    ),
++    Case(
++        "BIO-304 归还时间",
++        ("实验室设备应当于下课时交回，结果=16点。", "BIO-304 归还时间（历史草稿），结果=15点。"),
++        0, "16点",
++    ),
++    Case(
++        "图书续借还能延长多久",
++        ("馆藏借期可再延长两周，结果=14天。" + BACKGROUND + "图书续借的帮助页。", "开馆说明。"),
++        0, "14天",
++    ),
++    Case(
++        "NET-510 开通渠道",
++        ("无线网络登记指引。", "NET-510 开通渠道，结果=校园门户。"),
++        1, "校园门户",
++    ),
++    Case(
++        "MATH-205 重修申请",
++        ("历年教学安排。", BACKGROUND + "MATH-205 重修申请，结果=教务平台。"),
++        1, "教务平台",
++    ),
++)
++
++VARIANTS = {
++    "legacy": (False, False),
++    "rrf_only": (True, False),
++    "excerpt_only": (False, True),
++    "rrf_and_excerpt": (True, True),
++}
++
++
++class ExtractiveReplayModel(BaseChatModel):
++    """Fixed policy sends one kb_search call and copies a visible answer field."""
++
++    @property
++    def _llm_type(self) -> str:
++        return "agent-hub-extractive-replay"
++
++    def bind_tools(self, tools, **kwargs):
++        return self
++
++    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
++        last = messages[-1]
++        if isinstance(last, ToolMessage):
++            hit = re.search(r"\*\*\[1\]\*\* ([^|]+).*?结果=([^。]+)\。", last.content)
++            message = AIMessage(content=f"{hit[2]}（依据：[1] {hit[1].strip()}）" if hit else "资料不足")
++        else:
++            message = AIMessage(
++                content="",
++                tool_calls=[{"name": "kb_search", "args": {"query": last.content, "top_k": 1}, "id": "lookup"}],
++            )
++        return ChatResult(generations=[ChatGeneration(message=message)])
++
++
++def test_agent_variant_matrix(monkeypatch, tmp_path):
++    model = ExtractiveReplayModel()
++    monkeypatch.setattr(builder, "get_llm", lambda **_: model)
++    monkeypatch.setattr(builder, "_AGENT_CACHE", builder._AGENT_CACHE.copy())
++    builder._AGENT_CACHE.clear()
++    monkeypatch.setattr(builder.prompt_store, "resolve", lambda _, default: (default, 0))
++    monkeypatch.setattr("core.data_boundary.kb_origin_map", lambda *_: {})
++    monkeypatch.setattr(rag_core.embed_guard, "check", lambda _: None)
++    monkeypatch.setattr(rag_core, "_embed_query", lambda _: [1.0, 0.0])
++    monkeypatch.setattr(config, "RETRIEVAL_BIAS_ENABLED", False)
++    monkeypatch.setattr(config, "RETRIEVE_FETCH_MULT", 3)
++    monkeypatch.setattr(config, "HYBRID_MAX_DOCS", 20_000)
++    monkeypatch.setattr(config, "HYBRID_KEYWORD_TOP", 20)
++    monkeypatch.setattr(config, "HYBRID_ENABLED", True)
++    client = chromadb.PersistentClient(
++        path=str(tmp_path / "chroma"), settings=chromadb.Settings(anonymized_telemetry=False)
++    )
++    monkeypatch.setattr(rag_core, "chroma_client", lambda: client)
++
++    agent = builder.build_agent(has_kb=True, use_web=False)
++    results = {variant: [] for variant in VARIANTS}
++    for i, case in enumerate(CASES):
++        pipe = rag_core.RagPipeline(f"test_agent_matrix_{i}")
++        # Chroma is real. Use manually installed unit vectors to control which
++        # document wins the vector channel and avoid any embedding credentials.
++        pipe._vs = rag_core.Chroma(
++            client=client,
++            collection_name=pipe.collection_name,
++        )
++        sources = [f"kb-{i}-{j}.txt" for j in range(2)]
++        pipe._vs._collection.add(
++            ids=sources,
++            documents=list(case.passages),
++            metadatas=[{"source": source} for source in sources],
++            embeddings=[[1.0, 0.0], [0.8, 0.6]],
++        )
++        monkeypatch.setattr(pipelines, "get_or_create", lambda *_, pipe=pipe, **__: pipe)
++
++        # Rotate timing order so the same strategy does not always run first.
++        variants = list(VARIANTS)
++        offset = i % len(variants)
++        for variant in variants[offset:] + variants[:offset]:
++            hybrid, excerpt = VARIANTS[variant]
++            monkeypatch.setattr(config, "HYBRID_SINGLE_RESULT_ENABLED", hybrid)
++            monkeypatch.setattr(config, "KB_QUERY_EXCERPT_ENABLED", excerpt)
++            rag_core._cache_invalidate(pipe.collection_name)
++            started = perf_counter()
++            with tool_guard.guard_scope():
++                state = agent.invoke(
++                    {"messages": [("user", case.query)]},
++                    config={
++                        "configurable": {"thread_id": f"trial-{i}", "owner_id": "test-user", "kb_id": "test-book"}
++                    },
++                )
++            elapsed_ms = (perf_counter() - started) * 1000
++            messages = state["messages"]
++            [observation] = [msg.content for msg in messages if isinstance(msg, ToolMessage)]
++            answer = messages[-1].content
++            gold_source = sources[case.gold_index]
++            results[variant].append({
++                "query": case.query,
++                "answer": answer,
++                "gold_source_retrieved": gold_source in observation,
++                "gold_answer_visible": f"结果={case.answer}。" in observation,
++                "correct": answer.startswith(f"{case.answer}（") and gold_source in answer,
++                "tool_calls": 1,
++                "observation_chars": len(observation),
++                "elapsed_ms": round(elapsed_ms, 2),
++            })
++    print(json.dumps(results, ensure_ascii=False, indent=2))
++    assert all(len(rows) == len(CASES) for rows in results.values())
++    assert results["legacy"][0]["answer"] == "资料不足"
++    assert results["rrf_only"][6]["correct"]
++    assert not results["rrf_only"][0]["correct"]  # RRF tie leaves the vector winner in place
++    assert results["excerpt_only"][1]["correct"]
++    assert results["rrf_and_excerpt"][7]["correct"]
++    # The combined option must expose losses as well as wins.
++    assert results["legacy"][4]["correct"]
++    assert not results["rrf_and_excerpt"][4]["correct"]
+diff --git a/tests/test_agent/test_retrieval_contract.py b/tests/test_agent/test_retrieval_contract.py
+new file mode 100644
+index 0000000..2bd435d
+--- /dev/null
++++ b/tests/test_agent/test_retrieval_contract.py
+@@ -0,0 +1,122 @@
++"""Agent Hub retrieval changes through the existing pipeline and tool contracts."""
++
++from types import SimpleNamespace
++
++import pytest
++from langchain_core.documents import Document
++
++from agent.tools import kb_search
++from core import config
++from kb import pipelines, rag_core
++
++
++@pytest.fixture
++def ranked_pipeline(monkeypatch):
++    distractor = Document(id="general", page_content="通用实验室开放与设备借用指南")
++    evidence = Document(id="answer", page_content="PHY-271 实验室借用须提前 48 小时预约。")
++    candidates = [(distractor, 0.2), (evidence, 0.3)]
++    depths = []
++
++    def search(_vector, k):
++        depths.append(k)
++        return candidates[:k]
++
++    pipe = rag_core.RagPipeline("agent_test_top_one")
++    pipe._vs = SimpleNamespace(similarity_search_by_vector_with_relevance_scores=search)
++    monkeypatch.setattr(pipe, "count", lambda: len(candidates))
++    monkeypatch.setattr(rag_core.embed_guard, "check", lambda _: None)
++    monkeypatch.setattr(rag_core, "_embed_query", lambda _: [1.0, 0.0])
++    monkeypatch.setattr(rag_core, "_cache_get", lambda *args: None)
++    monkeypatch.setattr(rag_core, "_cache_set", lambda *args: None)
++    monkeypatch.setattr(config, "HYBRID_ENABLED", True)
++    monkeypatch.setattr(config, "HYBRID_SINGLE_RESULT_ENABLED", True)
++    monkeypatch.setattr(config, "HYBRID_MAX_DOCS", 20_000)
++    monkeypatch.setattr(config, "RETRIEVE_FETCH_MULT", 3)
++    docs = [distractor, evidence]
++    index = rag_core._BM25([rag_core._tokenize(doc.page_content) for doc in docs])
++    monkeypatch.setattr(rag_core, "_get_bm25", lambda *_: (docs, index))
++    return pipe, depths
++
++
++def test_top_one_can_return_hybrid_evidence(ranked_pipeline):
++    pipe, depths = ranked_pipeline
++    [(hit, distance)] = pipe.retrieve_with_score("PHY-271 提前预约", 1)
++    assert (hit.id, distance) == ("answer", 0.3)
++    assert depths == [2]
++
++
++@pytest.mark.parametrize("keyword_state", ["disabled", "unavailable", "no_match", "error"])
++def test_top_one_keeps_vector_fallback(ranked_pipeline, monkeypatch, keyword_state):
++    pipe, depths = ranked_pipeline
++    question = "PHY-271 提前预约"
++    if keyword_state == "disabled":
++        monkeypatch.setattr(config, "HYBRID_ENABLED", False)
++    elif keyword_state == "unavailable":
++        monkeypatch.setattr(rag_core, "_get_bm25", lambda *_: None)
++    elif keyword_state == "no_match":
++        question = "unmatched"
++    else:
++        def failed(*_):
++            raise RuntimeError("index not available")
++
++        monkeypatch.setattr(rag_core, "_get_bm25", failed)
++    [(hit, distance)] = pipe.retrieve_with_score(question, 1)
++    assert (hit.id, distance) == ("general", 0.2)
++    assert depths == ([1] if keyword_state == "disabled" else [2])
++
++
++def test_top_one_preserves_disabled_candidate_pool(ranked_pipeline, monkeypatch):
++    pipe, depths = ranked_pipeline
++    monkeypatch.setattr(config, "RETRIEVE_FETCH_MULT", 1)
++    [(hit, _)] = pipe.retrieve_with_score("PHY-271 提前预约", 1)
++    assert hit.id == "general"
++    assert depths == [1]
++
++
++@pytest.mark.parametrize(
++    ("flag", "value"), [("HYBRID_SINGLE_RESULT_ENABLED", False), ("HYBRID_MAX_DOCS", 1)]
++)
++def test_top_one_avoids_expansion_when_opted_out_or_library_too_large(ranked_pipeline, monkeypatch, flag, value):
++    pipe, depths = ranked_pipeline
++    monkeypatch.setattr(config, flag, value)
++    [(hit, _)] = pipe.retrieve_with_score("PHY-271 提前预约", 1)
++    assert hit.id == "general"
++    assert depths == [1]
++
++
++@pytest.mark.parametrize(
++    ("query", "answer"),
++    [
++        ("PHY-271 的预约时限？", "PHY-271 须提前 48 小时预约。"),
++        ("奖学金申诉期限？", "奖学金申诉期限为五个工作日。"),
++    ],
++)
++def test_kb_tool_keeps_tail_evidence_inside_source_boundary(monkeypatch, query, answer):
++    text = "本章列出通用背景及公示流程。\n" * 15 + answer
++    doc = Document(page_content=text, metadata={"source": "课程手册.txt", "page": 2})
++    pipe = SimpleNamespace(peek=lambda: 1, retrieve_with_score=lambda *_: [(doc, 0.3)])
++    monkeypatch.setattr(pipelines, "get_or_create", lambda *_, **__: pipe)
++    monkeypatch.setattr("core.data_boundary.kb_origin_map", lambda *_: {})
++    monkeypatch.setattr(config, "INSTRUCTION_DATA_SEPARATION_ENABLED", True)
++    monkeypatch.setattr(config, "KB_QUERY_EXCERPT_ENABLED", True)
++    response = kb_search.invoke(
++        {"query": query, "top_k": 1},
++        config={"configurable": {"owner_id": "test-user", "kb_id": "test-book"}},
++    )
++    [line] = [line for line in response.splitlines() if line.startswith("**[1]**")]
++    assert "课程手册.txt 第3页" in line
++    assert answer in line
++    assert len(line.rsplit(" | ", 1)[1].removesuffix("...")) <= 120
++    assert response.index("【资料开始") < response.index(answer) < response.index("【资料结束")
++
++
++def test_query_excerpt_keeps_prefix_without_lexical_match():
++    text = "untitled preface " * 20
++    assert rag_core.query_excerpt("other topic", text, limit=120) == text[:120]
++
++
++def test_query_excerpt_prefers_distinct_query_terms():
++    text = "deadline " * 28 + "LAB-271 deadline is Friday."
++    excerpt = rag_core.query_excerpt("LAB-271 deadline", text, limit=120)
++    assert "LAB-271 deadline is Friday." in excerpt
++    assert len(excerpt) <= 120
+diff --git a/tests/test_agent/test_workflow_backends.py b/tests/test_agent/test_workflow_backends.py
+new file mode 100644
+index 0000000..0848769
+--- /dev/null
++++ b/tests/test_agent/test_workflow_backends.py
+@@ -0,0 +1,170 @@
++"""ReAct-style tool loop and tau-bench-style final-state checks on a campus reminder fixture."""
++
++import asyncio
++import json
++from dataclasses import dataclass, field
++from math import comb
++from statistics import median
++from time import perf_counter
++
++import pytest
++from langchain.agents import create_agent
++from langchain_core.language_models import BaseChatModel
++from langchain_core.messages import AIMessage, ToolMessage
++from langchain_core.outputs import ChatGeneration, ChatResult
++from langchain_core.tools import tool
++
++EXPECTED_DATE = "2026-12-16"
++
++
++@dataclass
++class ReminderFixture:
++    fail_first_lookup: bool
++    reminders: dict[str, str] = field(default_factory=dict)
++    trace: list[str] = field(default_factory=list)
++
++    def find_deadline(self, course: str) -> str:
++        """Read the deadline from the fixture course registry."""
++        self.trace.append("find_deadline")
++        if self.fail_first_lookup and len(self.trace) == 1:
++            return "temporary"
++        return EXPECTED_DATE if course == "math" else "not found"
++
++    def save_reminder(self, course: str, due: str) -> str:
++        """Save a reminder in the fixture state; repeated writes are idempotent."""
++        self.trace.append("save_reminder")
++        self.reminders[course] = due
++        return "saved"
++
++
++def policy(observations, retry, course):
++    if not observations or (observations == ["temporary"] and retry):
++        return "find_deadline", {"course": course}
++    last = observations[-1]
++    if last == "saved":
++        return "已创建提醒", {}
++    if last in ("not found", "temporary"):
++        return "无法确认截止时间", {}
++    return "save_reminder", {"course": course, "due": last}
++
++
++class ReminderPolicyModel(BaseChatModel):
++    retry: bool
++    course: str
++    call_count: int = 0
++
++    @property
++    def _llm_type(self):
++        return "fixture-reminder-policy"
++
++    def bind_tools(self, tools, **kwargs):
++        return self
++
++    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
++        self.call_count += 1
++        observations = [message.content for message in messages if isinstance(message, ToolMessage)]
++        action, arguments = policy(observations, self.retry, self.course)
++        if arguments:
++            message = AIMessage(
++                content="", tool_calls=[{"name": action, "args": arguments, "id": f"call-{self.call_count}"}]
++            )
++        else:
++            message = AIMessage(content=action)
++        return ChatResult(generations=[ChatGeneration(message=message)])
++
++
++def run_langgraph(fixture, retry, course):
++    model = ReminderPolicyModel(retry=retry, course=course)
++    agent = create_agent(model=model, tools=[tool(fixture.find_deadline), tool(fixture.save_reminder)])
++    state = agent.invoke({"messages": [("user", f"帮我为 {course} 的截止时间创建提醒")]})
++    return state["messages"][-1].content, model.call_count
++
++
++def run_python(fixture, retry, course):
++    action, arguments = policy([], retry, course)
++    observations = []
++    model_calls = 1
++    while arguments and model_calls < 5:
++        observe = {"find_deadline": fixture.find_deadline, "save_reminder": fixture.save_reminder}[action]
++        observations.append(observe(**arguments))
++        action, arguments = policy(observations, retry, course)
++        model_calls += 1
++    assert not arguments, "fixture policy failed to finish within the model call budget"
++    return action, model_calls
++
++
++def run_openai_sdk(fixture, retry, course):
++    agents_sdk = pytest.importorskip("agents", reason="安装独立的 openai-agents 依赖后运行框架对照")
++    from agents.testing import ModelStep, ScriptedModel, assistant_message, function_call
++
++    def respond(call):
++        observations = [entry["output"] for entry in call.input if entry.get("type") == "function_call_output"]
++        action, arguments = policy(observations, retry, course)
++        output = function_call(action, arguments, call_id=f"call-{len(observations)}") if arguments else (
++            assistant_message(action)
++        )
++        return {"output": [output]}
++
++    will_find_course = course == "math" and (not fixture.fail_first_lookup or retry)
++    turns = 2 + int(will_find_course) + int(fixture.fail_first_lookup and retry)
++    model = ScriptedModel([ModelStep.respond(respond) for _ in range(turns)])
++    agent = agents_sdk.Agent(
++        name="Campus reminder",
++        model=model,
++        tools=[agents_sdk.function_tool(fixture.find_deadline), agents_sdk.function_tool(fixture.save_reminder)],
++    )
++
++    async def run():
++        return await agents_sdk.Runner.run(
++            agent, f"帮我为 {course} 的截止时间创建提醒",
++            run_config=agents_sdk.RunConfig(tracing_disabled=True),
++        )
++
++    result = asyncio.run(run())
++    model.assert_complete()
++    return result.final_output, len(model.calls)
++
++
++def pass_power_k(successes, total, k):
++    """Estimate the probability all k sampled trials succeed without replacement."""
++    return comb(successes, k) / comb(total, k)
++
++
++@pytest.mark.parametrize("run", [run_langgraph, run_python, run_openai_sdk], ids=["langgraph", "python", "openai"])
++def test_fixture_workflow_final_state(run):
++    timings = []
++    results = []
++    for retry, failures in ((False, (False, True, False, True)), (True, (False, True, False, True))):
++        trials = []
++        for fail_first_lookup in failures:
++            fixture = ReminderFixture(fail_first_lookup=fail_first_lookup)
++            start = perf_counter()
++            answer, model_calls = run(fixture, retry, "math")
++            elapsed = (perf_counter() - start) * 1000
++            timings.append(elapsed)
++            successful = fixture.reminders == {"math": EXPECTED_DATE} and answer == "已创建提醒"
++            trials.append({
++                "answer": answer, "trace": fixture.trace, "reminders": fixture.reminders,
++                "successful": successful, "model_calls": model_calls,
++                "elapsed_ms": round(elapsed, 2),
++            })
++            assert fixture.trace.count("save_reminder") <= 1
++        successes = sum(t["successful"] for t in trials)
++        pass_at = {str(k): round(pass_power_k(successes, len(trials), k), 4) for k in (1, 2, 4)}
++        assert successes == (4 if retry else 2)
++        results.append({"bounded_retry": retry, "pass_power_k": pass_at, "trials": trials})
++    absent = ReminderFixture(fail_first_lookup=True)
++    answer, _ = run(absent, True, "unknown")
++    assert answer == "无法确认截止时间"
++    assert absent.reminders == {}
++    assert absent.trace == ["find_deadline", "find_deadline"]
++    print(json.dumps({
++        "backend": run.__name__, "cold_fixture_median_ms": round(median(timings), 2),
++        "absent_course_answer": answer, "results": results,
++    }, ensure_ascii=False))
++
++
++def test_pass_power_k_matches_combinations():
++    assert pass_power_k(2, 4, 1) == 0.5
++    assert pass_power_k(2, 4, 2) == 1 / 6
++    assert pass_power_k(2, 4, 4) == 0
