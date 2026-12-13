@@ -846,6 +846,63 @@ def test_collapsed_rail_badge_sits_below_avatar():
     )
 
 
+def test_collapsed_avatar_is_the_only_logout_entry():
+    """折叠态 64px 轨隐藏了 .sb-quit，头像必须弹出含「退出登录」的账号菜单。
+
+    事故背景：收起侧栏只为省宽度，但 .sb-acct-name / .sb-quit 一起被
+    display:none 之后，整个界面**没有任何退出按钮** —— 用户只能刷新页面
+    或重开浏览器。这不是样式瑕疵，是账号安全的可用性问题。
+
+    钉住四件事：
+      · 折叠分支是 button + toggleAcct，不是直接跳设置的 Link；
+      · 菜单里「退出登录」真的调 onLogout（不能只是一段文案）；
+      · 浮层 portal 到 body，且横纵都夹在视口内（头像在底部，菜单向上弹）；
+      · 展开态行为不变（头像仍 Link 去设置）。
+    """
+    sb = _strip_comments(_read(SIDEBAR_TSX))
+
+    # 折叠分支单独取出来验：整份文件里搜 SETTINGS_HREF 会在展开分支命中，
+    # 那样即使折叠态也改成 Link 也不会红（同名误命中，硬约束 18）。
+    m = re.search(r"\{collapsed \? \((.*?)\) : \(", sb, re.S)
+    assert m, "头像没有按 collapsed 分出两个分支"
+    branch = m.group(1)
+    assert "<button" in branch and "toggleAcct" in branch, (
+        "折叠态头像不是账号菜单按钮"
+    )
+    assert "SETTINGS_HREF" not in branch, (
+        "折叠态头像仍直接跳设置：菜单弹出后退出入口还是没有"
+    )
+    assert "aria-haspopup=\"menu\"" in branch and "aria-expanded={acctOpen}" in branch, (
+        "账号菜单缺语义：读屏用户不知道这里能展开"
+    )
+    # 负向：展开分支必须仍是 Link（不能被连带改成 button）
+    assert "aria-label=\"打开设置\"" in sb and "href={SETTINGS_HREF}" in sb, (
+        "展开态头像不再去设置页了"
+    )
+
+    assert 'role="menu"' in sb and 'aria-label="账号菜单"' in sb
+    assert "createPortal(" in sb, "账号菜单没 portal：会被侧栏 overflow:hidden 裁掉"
+
+    logout = re.search(r'className="rail-more-item is-quit"[^>]*>(.*?)</button>', sb, re.S)
+    assert logout, "账号菜单里没有退出项"
+    assert "退出登录" in logout.group(1)
+    assert "onLogout()" in logout.group(1), "退出项只写了文案，没真调 onLogout"
+
+    # 定位：头像在底部，菜单必须向上弹且上下左右都夹视口。
+    assert "br.top - estH - 6" in sb, "菜单没从头像上方展开，会掉出视口底部"
+    assert "window.innerHeight - estH - margin" in sb, "菜单纵向没夹视口"
+    assert "window.innerWidth - popW - margin" in sb, "菜单横向没夹视口"
+
+    css = _strip_comments(_read(COMPONENTS_CSS))
+    assert "min-width: 200px" in _css_rule(css, ".sb-acct-menu"), (
+        "菜单宽度变了：Sidebar.tsx 里 popW=200 的估算要同步改"
+    )
+    hit = _css_rule(css, ".side-left.is-collapsed .sb-avatar-link::before")
+    assert "inset: -10px 0" in hit, (
+        "折叠态头像热区没补：24px 是唯一的账号入口，补到 44 才够点"
+    )
+
+
 def test_tabbar_closes_on_navigation():
     """换页要收面板。
 

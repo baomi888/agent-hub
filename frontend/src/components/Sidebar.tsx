@@ -209,11 +209,52 @@ export default function Sidebar({
   /** 浮层的纵向锚点是「更多」按钮，横向锚点是整条侧栏（避免压住边框） */
   const moreBtnRef = useRef<HTMLButtonElement | null>(null);
 
+  /* ★ 2026-12-13：折叠态（64px 图标轨）下 .sb-acct-name / .sb-quit 都被
+     display:none，头像只剩「打开设置」一个动作 —— 用户收起侧栏后找不到
+     退出登录。展开态保持原来的「点头像去设置」，只有折叠态改成弹账号菜单。
+     菜单必须 portal 到 body：侧栏为了会话列表自己滚设了 overflow:hidden。 */
+  const [acctOpen, setAcctOpen] = useState(false);
+  const [acctPos, setAcctPos] = useState({ top: 0, left: 0, max: 420 });
+  const avatarRef = useRef<HTMLElement | null>(null);
+  // 名称行之外实际会渲染几项：设置恒在，用量/退出按有无回调决定
+  const acctItems = 1 + (onOpenUsage ? 1 : 0) + (onLogout ? 1 : 0);
+
+  const toggleAcct = useCallback(() => {
+    if (acctOpen) {
+      setAcctOpen(false);
+      return;
+    }
+    setMoreOpen(false); // 两个浮层不同时开，否则遮罩叠两层
+    const rail = containerRef?.current;
+    const btn = avatarRef.current;
+    if (rail && btn) {
+      const rr = rail.getBoundingClientRect();
+      const br = btn.getBoundingClientRect();
+      const margin = 12;
+      const max = Math.max(200, window.innerHeight - margin * 2);
+      // 实测三项菜单高 167.5px：每项约 38（含 border），名称行 + padding 约 54。
+      // 估小了会让菜单底沿压住头像（第一版用 36/46 算出 154，实测压了 7px）。
+      const estH = Math.min(max, acctItems * 38 + 54);
+      // 头像在侧栏靠下的账号区：菜单从头像**上方**展开，底沿离头像 6px，
+      // 不能照抄「更多」那样从按钮 top 往下排 —— 那样整块会掉出视口。
+      // 上下都要夹：极矮视口（横屏手机）里 estH 会被 max 压小，仍不越界。
+      const top = Math.max(
+        margin,
+        Math.min(br.top - estH - 6, window.innerHeight - estH - margin),
+      );
+      const popW = 200; // 与 .sb-acct-menu 的 min-width 一致
+      const left = Math.max(margin, Math.min(rr.right + 8, window.innerWidth - popW - margin));
+      setAcctPos({ top: Math.round(top), left: Math.round(left), max });
+    }
+    setAcctOpen(true);
+  }, [acctOpen, acctItems, containerRef]);
+
   const toggleMore = useCallback(() => {
     if (moreOpen) {
       setMoreOpen(false);
       return;
     }
+    setAcctOpen(false); // 与账号菜单互斥
     // 横向贴着**整条侧栏**的右缘（按钮有内边距，用它算会压住边框）；
     // 纵向对齐「更多」那颗按钮。
     const rail = containerRef?.current;
@@ -243,13 +284,16 @@ export default function Sidebar({
   // React 的 lint 也会拦（而且浏览器后退时遮罩本来就在，点一下就收）。
 
   useEffect(() => {
-    if (!moreOpen) return;
+    if (!moreOpen && !acctOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMoreOpen(false);
+      if (e.key === "Escape") {
+        setMoreOpen(false);
+        setAcctOpen(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [moreOpen]);
+  }, [moreOpen, acctOpen]);
 
   // ★ 窄屏抽屉左滑关闭（2026-11-23 用户反馈「不可以左滑消除」）。
   //   抽屉是 translateX 出场的浮层，浏览器不会替它做边缘滑动，只能自己接管手势。
@@ -379,7 +423,12 @@ export default function Sidebar({
           <button
             type="button"
             className="rail-collapse"
-            onClick={onToggleCollapsed}
+            onClick={() => {
+              // 展开/收起时浮层锚点会变，先收掉再切，避免菜单飘在旧位置
+              setAcctOpen(false);
+              setMoreOpen(false);
+              onToggleCollapsed?.();
+            }}
             title={collapsed ? "展开侧栏" : "收起侧栏"}
             aria-label={collapsed ? "展开侧栏" : "收起侧栏"}
             aria-pressed={collapsed}
@@ -810,15 +859,35 @@ export default function Sidebar({
                 三处各写一遍必然会漂移（换了头像侧栏没变，就是那么来的）。
                 2026-11-18：头像本身点开设置页；账号名仍是看板入口，两者互不覆盖。
                 UserAvatar 内部是 aria-hidden 的 span，可读名由这层 Link 提供。 */}
-            <Link
-              href={SETTINGS_HREF}
-              className="sb-avatar-link shrink-0"
-              title="打开设置"
-              aria-label="打开设置"
-              onClick={() => onNavigate?.()}
-            >
-              <UserAvatar avatar={avatar} name={displayName || username} className="h-6 w-6" />
-            </Link>
+            {collapsed ? (
+              /* 折叠轨里没有账号名与「退出」，头像改成账号菜单的唯一入口。
+                 ref 用 callback 而不是 RefObject<HTMLElement> —— 两种元素的
+                 ref 类型不同（a / button），直接传共用 ref 过不了类型检查。 */
+              <button
+                type="button"
+                ref={(el) => {
+                  avatarRef.current = el;
+                }}
+                className="sb-avatar-link shrink-0"
+                title={`${displayName || username} · 账号菜单`}
+                aria-label={`${displayName || username} · 账号菜单`}
+                aria-haspopup="menu"
+                aria-expanded={acctOpen}
+                onClick={toggleAcct}
+              >
+                <UserAvatar avatar={avatar} name={displayName || username} className="h-6 w-6" />
+              </button>
+            ) : (
+              <Link
+                href={SETTINGS_HREF}
+                className="sb-avatar-link shrink-0"
+                title="打开设置"
+                aria-label="打开设置"
+                onClick={() => onNavigate?.()}
+              >
+                <UserAvatar avatar={avatar} name={displayName || username} className="h-6 w-6" />
+              </Link>
+            )}
             {/* 身份牌紧贴头像右下角 —— 主人要的是「头像旁边能看出我戴了哪块牌」。
                 宽度有限，这里用 compact 版，完整牌面在「我的」。 */}
             {wornBadge && <UserBadge code={wornBadge} compact />}
@@ -850,6 +919,69 @@ export default function Sidebar({
           </div>
         )}
       </div>
+
+      {/* 折叠态账号菜单：退出登录在 64px 轨里没有位置，就收进这里。
+          和「更多」一样 portal 到 body —— 侧栏 overflow:hidden 会裁掉浮层。 */}
+      {acctOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <>
+            <div className="rail-more-mask" onClick={() => setAcctOpen(false)} />
+            <div
+              className="rail-more sb-acct-menu"
+              role="menu"
+              aria-label="账号菜单"
+              style={{ top: acctPos.top, left: acctPos.left, maxHeight: acctPos.max }}
+            >
+              <div className="sb-acct-menu-name" role="presentation">
+                {displayName || username}
+              </div>
+              <Link
+                href={SETTINGS_HREF}
+                role="menuitem"
+                className="rail-more-item"
+                onClick={() => {
+                  setAcctOpen(false);
+                  onNavigate?.();
+                }}
+              >
+                <NavTile name="settings" />
+                <span>打开设置</span>
+              </Link>
+              {onOpenUsage && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="rail-more-item"
+                  onClick={() => {
+                    setAcctOpen(false);
+                    onOpenUsage();
+                  }}
+                >
+                  <NavTile name="feedback" />
+                  <span>用量与反馈</span>
+                </button>
+              )}
+              {onLogout && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="rail-more-item is-quit"
+                  onClick={() => {
+                    setAcctOpen(false);
+                    onLogout();
+                  }}
+                >
+                  <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M14 16l4-4-4-4M18 12H9" />
+                  </svg>
+                  <span>退出登录</span>
+                </button>
+              )}
+            </div>
+          </>,
+          document.body,
+        )}
     </aside>
   );
 }
