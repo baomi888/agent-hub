@@ -353,9 +353,19 @@ def run_housekeeping(planned_at: int | None = None) -> dict:
 
     运行记录是本模块自己的表，自己清；上传件属于业务，留给 hook。
     """
-    stat: dict[str, Any] = {"purged": 0, "uploads": None}
+    stat: dict[str, Any] = {"purged": 0, "uploads": None, "verification": None}
     cutoff = (sched.now_ts() if planned_at is None else int(planned_at)) - RUN_KEEP_DAYS * 86400
     stat["purged"] = sched.purge_runs(cutoff)
+    # 验证码五张表只增不减（清单4）：挂 housekeeping 日任务清过期行。
+    # 单独兜异常：安全邮箱没启用/未迁移时 purge_expired 返回全 0，库打不开也
+    # 不该拖垮其它 housekeeping 动作。
+    try:
+        from core import session as session_store
+        from core import verification
+
+        stat["verification"] = verification.purge_expired(session_store._db_path(), planned_at)
+    except Exception as e:  # noqa: BLE001
+        _log_json("verification_purge_error", error=str(e)[:300])
     module = _handlers.get("housekeeping")
     cleanup = _hook(module, "housekeeping_uploads") if module is not None else None
     if cleanup is not None:

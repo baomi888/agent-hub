@@ -22,6 +22,12 @@ from typing import Any
 
 from core import security_mail
 
+# 验证码相关的失败对外只说这一句（2026-12-13 补，清单0 账号枚举）。
+# send 阶段已经把「地址是否存在」抹平；verify 阶段若还按「请求不存在」/
+# 「账号不存在」/「验证码不对」分几句回答，不登录的攻击者就能拿 request_id
+# 反推某个邮箱是否注册过。所有 verify 出口必须归一到这一句。
+INVALID_PROOF = "验证码不正确或尝试次数已达上限"
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS security_emails(
  user_id TEXT PRIMARY KEY, address TEXT NOT NULL UNIQUE,
@@ -43,6 +49,66 @@ CREATE TABLE IF NOT EXISTS verification_cooldowns(
 CREATE INDEX IF NOT EXISTS idx_verification_expiry ON verification_requests(expires);
 CREATE INDEX IF NOT EXISTS idx_grant_expiry ON verification_grants(expires);
 """
+
+
+# 五张验证表清理时统一留的缓冲：只删「过期超过 1 天」的行，
+# 避免边界上刚过期的凭证被清理掉（清单4，2026-12-13）。
+PURGE_GRACE_SECONDS = 86400
+
+
+def purge_expired(path: str | Path, now: int | None = None) -> dict[str, int]:
+    """清理过期的验证码数据（挂 worker housekeeping 日任务）。
+
+    五张表按各自语义删，不能一刀切：
+    - requests / grants：expires 过期超过缓冲期的；
+    - cooldowns：sent_at 过期超过缓冲期的；
+    - rate_limits：窗口已翻篇的（10 分钟数字桶 + 上海时区的日桶，按窗口语义）；
+    - slots：latest_id 已不在 requests、且没有活跃凭证的（活跃凭证按 active_id 判）。
+
+    只删过期行，绝不动仍可验证的凭证。表不存在（安全邮箱未启用/未迁移）时
+    返回全 0，不抛错 —— housekeeping 不该因为功能没开而红。
+
+    返回每张表的删除行数，供 worker 结构化日志记录。
+    """
+    ts = int(time.time()) if now is None else int(now)
+    cutoff = ts - PURGE_GRACE_SECONDS
+    day_cutoff = datetime.fromtimestamp(cutoff, timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+    minute_cutoff = cutoff // 600
+    names = (
+        "requests", "grants", "cooldowns", "rate_limits", "slots"
+    )
+    stat = {name: 0 for name in names}
+    with sqlite3.connect(str(path), timeout=10) as db:
+        tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        required = {
+            "verification_requests", "verification_grants", "verification_cooldowns",
+            "verification_rate_limits", "verification_slots",
+        }
+        if not required <= tables:
+            return stat
+        # 先删 requests/grants 再判 slots：slots 的判活依赖 requests 剩余行。
+        stat["requests"] = db.execute(
+            "DELETE FROM verification_requests WHERE expires < ?", (cutoff,)
+        ).rowcount
+        stat["grants"] = db.execute(
+            "DELETE FROM verification_grants WHERE expires < ?", (cutoff,)
+        ).rowcount
+        stat["cooldowns"] = db.execute(
+            "DELETE FROM verification_cooldowns WHERE sent_at < ?", (cutoff,)
+        ).rowcount
+        # 数字桶（now//600）按分钟判断；日桶（YYYY-MM-DD，含 '-'）按日期判断。
+        # 别用 CAST(window AS INTEGER) 统吃 —— 日桶会转成 2026 这种假数字。
+        stat["rate_limits"] = db.execute(
+            "DELETE FROM verification_rate_limits WHERE "
+            "(instr(window,'-')=0 AND CAST(window AS INTEGER) < ?) "
+            "OR (instr(window,'-')>0 AND window < ?)",
+            (minute_cutoff, day_cutoff),
+        ).rowcount
+        stat["slots"] = db.execute(
+            "DELETE FROM verification_slots WHERE latest_id NOT IN (SELECT id FROM verification_requests) "
+            "AND (active_id IS NULL OR active_id NOT IN (SELECT id FROM verification_requests))"
+        ).rowcount
+    return stat
 
 
 class VerificationError(ValueError):
@@ -272,7 +338,8 @@ class VerificationStore:
                 (request_id,),
             ).fetchone()
             if not row or row["context"] != payload or row["expires"] <= now:
-                raise VerificationError("验证请求不存在或已失效")
+                # 归一化：与下面的验证码错误同文案，避免 request_id 探测（清单0）。
+                raise VerificationError(INVALID_PROOF)
             matches = isinstance(code, str) and bool(re.fullmatch(r"[0-9]{6}", code))
             matches = matches and hmac.compare_digest(row["code_hash"], self._hash("code", request_id + payload + code))
             if not matches:
@@ -290,7 +357,7 @@ class VerificationStore:
                 )
         # 必须在事务提交后抛错，否则错误次数会被回滚。
         if error:
-            raise VerificationError("验证码不正确或尝试次数已达上限")
+            raise VerificationError(INVALID_PROOF)
         return grant
 
     def consume(self, grant: str, context: Context, effect, *, current_context=None) -> Any:
