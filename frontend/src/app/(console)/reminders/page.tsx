@@ -727,9 +727,14 @@ function NextCard({
      为什么是 30 分钟：再远的时候它只是元信息，金色该留给"选中"和"主操作"；
      半小时是"现在真该准备了"的那条线，也让这一处成为**唯一会变的强调**。 */
   const soon = now !== null && toMs(next.at) - now >= 0 && toMs(next.at) - now <= 30 * 60 * 1000;
-  const meta = isTask
+  const rawMeta = isTask
     ? `${listLabel[next.task.list_key] ?? ""}${next.task.priority > 0 ? ` · ${PRIORITY_LABEL[next.task.priority]}` : ""}`
     : sourceLabel[next.item.source] ?? next.item.source;
+  /* 「每日回顾」这条：后端把 title 写成「每日回顾」，sourceLabel.system 也是
+     「每日回顾」——标题和副标题会渲染成同一个词。来源标签只有在它补充了标题
+     没说的信息时才值得占一行，同文就收起来（2026-12-13）。只处理联动提醒：
+     待办那侧的 meta 是「清单 · 等级」，后面还要拼截止日期，不能整行拿掉。 */
+  const meta = !isTask && rawMeta === title ? "" : rawMeta;
 
   return (
     <section className="rem-next" aria-label="下一件">
@@ -749,12 +754,14 @@ function NextCard({
         ) : null}
         <span>{title}</span>
       </h3>
-      <p className="rem-next-meta">
-        {meta}
-        {isTask && next.task.due_at
-          ? ` · ${shortDay(next.task.due_at, now ?? next.at)} 截止`
-          : ""}
-      </p>
+      {!isTask && !meta ? null : (
+        <p className="rem-next-meta">
+          {meta}
+          {isTask && next.task.due_at
+            ? ` · ${shortDay(next.task.due_at, now ?? next.at)} 截止`
+            : ""}
+        </p>
+      )}
       <div className="rem-next-acts">
         {isTask ? (
           <>
@@ -2829,27 +2836,32 @@ export default function RemindersPage() {
         <CalendarView tasks={tasks.all} now={now} renderCard={taskCard} />
       ) : (
         <>
-      {/* 范围 tab：四个视图的语义见实施单 §5.3。逾期不会消失，它留在「今天」 */}
-      <div className="rem-tabs" role="group" aria-label="待办范围">
-        {SCOPE_OPTIONS.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            aria-pressed={scope === o.value}
-            onClick={() => {
-              setScope(o.value);
-              // 换 tab 就退出多选/排序：选中的 id 属于上一个列表，
-              // 留着它们会在新列表里执行到看不见的行上。
-              exitMode();
-            }}
-          >
-            {o.label}
-            <span className="rem-tabcount">{scopeCount[o.value]}</span>
-          </button>
-        ))}
-      </div>
+      {/* 范围 tab：四个视图的语义见实施单 §5.3。逾期不会消失，它留在「今天」。
+          ★ 2026-12-13：正常模式把「排序 / 多选」并进 tab 同一行 —— 它们原来
+          独占一行又靠右，左边整片空白，白吃掉一整行高度。多选/排序模式的状态条
+          是带边框的信息块，仍留在下一行（is-normal 只对正常模式生效）。 */}
+      <div className={`rem-tabline${mode === "normal" ? " is-normal" : ""}`}>
+        <div className="rem-tabs" role="group" aria-label="待办范围">
+          {SCOPE_OPTIONS.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              aria-pressed={scope === o.value}
+              onClick={() => {
+                setScope(o.value);
+                // 换 tab 就退出多选/排序：选中的 id 属于上一个列表，
+                // 留着它们会在新列表里执行到看不见的行上。
+                exitMode();
+              }}
+            >
+              {o.label}
+              <span className="rem-tabcount">{scopeCount[o.value]}</span>
+            </button>
+          ))}
+        </div>
 
-      {toolBar}
+        {toolBar}
+      </div>
 
       {/* 多选 / 排序时不显示「下一件」：它会抢走视线，而它上面那颗勾
           作用的对象又不在选中的那几条里 */}

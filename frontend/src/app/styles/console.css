@@ -3279,6 +3279,39 @@ textarea.input {
      计数再金一次就是同一个意思说两遍。 */
   color: var(--text-2);
 }
+/* ---------- tab 行 + 正常模式工具入口（2026-12-13）----------
+   「排序 / 多选」原来独占一行又靠右：左边整片空白，白吃掉一整行高。
+   宽屏直接并进 tab 同一行；窄屏四个 tab 已经占满 390，塞不下两个按钮，
+   就让工具条紧贴下一行、靠左排 —— 不再是一个空旷的独立行。
+   多选/排序模式的状态条是带边框的信息块，留下一行（不加 is-normal）。 */
+.rem-tabline.is-normal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.rem-tabline.is-normal .rem-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.rem-tabline.is-normal .rem-toolrow {
+  flex: none;
+  margin-top: 0;
+}
+@media (max-width: 639px) {
+  .rem-tabline.is-normal {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .rem-tabline.is-normal .rem-tabs {
+    flex: 1 1 100%;
+  }
+  .rem-tabline.is-normal .rem-toolrow {
+    justify-content: flex-start;
+    margin-top: var(--space-2);
+  }
+}
+
 /* 窄档（≤375）的间距修正放在文件末尾 —— 文件后面还有一段 639 档的
    `.rem-tabs button { padding: 0 var(--space-10) }`，同权重、后写胜出，
    夹在这里会被它盖掉（实测改完宽度一点没变，就是被盖了）。 */

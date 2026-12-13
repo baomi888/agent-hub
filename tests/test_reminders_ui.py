@@ -3085,3 +3085,45 @@ class TestPhoneTaskRowReadability:
         reach = abs(int(m.group(1)))
         assert 22 + reach * 2 >= 24, f"22 + {reach}*2 还不够 24"
         assert 22 + reach * 2 <= 34, "扩太宽会跟相邻圆点抢点击"
+
+
+class TestNextMetaDedupAndTabline:
+    """2026-12-13 两处：下一件副标题去重 + 正常模式工具行并入 tab 行。
+
+    这两条都是「画面上看不出错，但会走回去」的契约：
+      - 副标题：后端 title 与 sourceLabel.system 同文，守卫钉「同文就不渲染」，
+        而不是钉某个具体词（文案有两个来源，写死词会随后端改文案而误报）。
+      - 工具行：钉 is-normal 只对正常模式加、窄屏 wrap 后靠左，
+        防止后来者又把它拆回独占一行靠右。
+    """
+
+    def test_next_meta_dedups_event_source_equal_to_title(self):
+        page = _page()
+        # 判据是「同文」，不是「等于每日回顾」：后端文案改了也照样去重
+        assert "rawMeta === title" in page, "副标题去重判据没了"
+        assert 'const meta = !isTask && rawMeta === title ? "" : rawMeta;' in page
+        # 待办那侧后面拼截止日期，不能因为去重被整行拿掉
+        assert "isTask && next.task.due_at" in page
+
+    def test_next_meta_row_hidden_only_for_event(self):
+        page = _page()
+        # 整行隐藏的判据必须同时含 !isTask（只作用于联动提醒）
+        assert "!isTask && !meta ? null" in page, "隐藏判据没限定 event"
+        assert 'className="rem-next-meta"' in page, "整块被误删"
+
+    def test_tabline_wraps_tabs_and_toolbar(self):
+        page = _page()
+        assert 'className={`rem-tabline${mode === "normal" ? " is-normal" : ""}`}' in page
+        # is-normal 是条件类：多选/排序模式的状态条仍独占下一行
+        assert 'mode === "normal" ? " is-normal" : ""' in page
+
+    def test_tabline_css_joins_row_on_wide_and_left_aligns_on_phone(self):
+        css = _css()
+        assert "display: flex" in _css_block(css, ".rem-tabline.is-normal {")
+        assert "margin-bottom: 0" in _css_block(css, ".rem-tabline.is-normal .rem-tabs {")
+        phone = _media(css, "max-width: 639px")
+        assert "flex-wrap: wrap" in _css_block(phone, ".rem-tabline.is-normal {")
+        assert "flex: 1 1 100%" in _css_block(phone, ".rem-tabline.is-normal .rem-tabs {")
+        assert "justify-content: flex-start" in _css_block(
+            phone, ".rem-tabline.is-normal .rem-toolrow {"
+        )
