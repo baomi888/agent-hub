@@ -243,7 +243,7 @@ class TestAxis:
         """
         body = _css_block(CONSOLE_CSS.read_text(encoding="utf-8"), ".rem-tape-body {")
         assert "background-color: var(--step-0);" in body, "带子又和卡片同色了"
-        assert "rgba(61, 47, 26, 0.06)" in body, "底色那层暖墨压深没了，明度台阶不够"
+        assert "rgba(var(--axis-ink), 0.06)" in body, "底色那层墨压深没了，明度台阶不够"
         assert body.count("inset 0") >= 3, "凹槽的三层（暗边/上缘影/下唇）缺了层"
         assert "inset 0 -1px 0" in body, "下缘那道「唇」没了，槽就只剩上暗、读成阴影"
 
@@ -252,18 +252,22 @@ class TestAxis:
 
         24 道都贯穿的话，18px 高的带子会变成条形码 —— 那是把「有刻度」和「有节奏」
         搞混了。
+
+        ★ 2026-12-13 换肤：刻度的暖墨改成 rgba(var(--axis-ink), α)（浅/深/三皮肤
+        各定义一次 axis-ink），这里钉「令牌写法 + alpha 档」，不再钉死暖棕字面量 ——
+        否则换肤后断言会红在颜色上，却守不住真正的 alpha 层级契约。
         """
         css = CONSOLE_CSS.read_text(encoding="utf-8")
         tick = _css_block(css, ".rem-tick {")
         assert "height: 7px;" in tick, "整点刻线又贯穿全高了"
         assert "bottom: 0;" in tick
-        assert "rgba(61, 47, 26, 0.34)" in tick, "短划退回看不见的那一档"
+        assert "rgba(var(--axis-ink), 0.34)" in tick, "短划退回看不见的那一档"
         major = _css_block(css, '.rem-tick[data-major="1"] {')
         assert "height: 100%;" in major, "6 小时的主刻度不再是贯穿的那一道"
         # 主刻度必须比短划「更重」，不能只靠高度差：1x 下高度差读不出来，
         # 只剩带子下缘的一点灰噪（评审实测两档 1.38:1 / 1.45:1，几乎一样）
         assert "width: 1.5px;" in major, "主刻度没加重量"
-        assert "rgba(61, 47, 26, 0.42)" in major
+        assert "rgba(var(--axis-ink), 0.42)" in major
 
     def test_quiet_hours_are_drawn(self):
         """静默时段要画成斜纹 —— 「这一段到点也不响」是轴上第二条真信息。
@@ -707,7 +711,7 @@ class TestAxisCarriesInformation:
         assert 'data-quiet={inQuiet(quiet, h * TICK_MIN) ? "1" : "0"}' in page
         css = CONSOLE_CSS.read_text(encoding="utf-8")
         block = _css_block(css, '.rem-tick[data-quiet="1"] {')
-        assert "rgba(61, 47, 26, 0.11)" in block
+        assert "rgba(var(--axis-ink), 0.11)" in block
 
     def test_legend_sits_outside_the_tape(self):
         """图例不许撑高轴本身：`.rem-tape` 的 60px 是量过的，涨了卡里就出现空档。"""

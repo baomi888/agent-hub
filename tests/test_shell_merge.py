@@ -258,10 +258,12 @@ def test_sidebar_online_status_removed():
     # 侧栏底部不再有字号档位 / 深色开关（2026-11-22 用户要求）
     assert "fs-picker" not in code, "侧栏又出现了字号档位控件"
     assert "theme-chip" not in code, "侧栏又出现了深色模式开关"
-    # 但两项偏好的入口必须在设置页 —— 只在侧栏删 UI，不能把能力一起删没
+    # 但两项偏好的入口必须在设置页 —— 只在侧栏删 UI，不能把能力一起删没。
+    # ★ 2026-12-13：主题入口从「深色纸面」开关升级成「主题皮肤」选择器
+    #   （深色是其中一档），能力仍在，只是换了个更强的入口；断言跟着认新文案。
     page = _code(SETTINGS)
-    assert "字号" in page and "深色纸面" in page, (
-        "设置页「本地偏好」里的字号/主题开关没了 —— 两项偏好彻底没有入口了"
+    assert "字号" in page and "主题皮肤" in page, (
+        "设置页「本地偏好」里的字号/主题入口没了 —— 两项偏好彻底没有入口了"
     )
     # .status 样式是这一行独占的，删干净；但顶栏 kb-chip 的绿点不能误伤
     comp = _code(SRC / "app" / "styles" / "components.css")

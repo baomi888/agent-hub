@@ -38,6 +38,9 @@
   --card-bg: var(--step-2);
   --surface: var(--step-1);
   --ink: #3D2F1A;
+  /* 时间轴刻度的墨色 RGB 三元组：console.css 用 rgba(var(--axis-ink), α)。
+     暖米=暖墨，深色=米白，三套浅色皮肤=各自 ink —— 换肤时刻度不会残留暖棕。 */
+  --axis-ink: 61, 47, 26;
   --paper: var(--panel);
   --solid: var(--ink);
   --solid-text: var(--panel);
@@ -353,7 +356,132 @@ html:root {
   }
 }
 
+/* 薄荷纸（mint）：浅色系皮肤，覆盖 :root 的色相令牌；
+   深色仍走 .dark，两者互斥（切皮肤时摘掉另一方）。
+   ★ 功能语义色 red/success/warning/info/memo/cat-* 与 tile-paper（贴纸底座）
+   刻意不覆盖：它们对三套纸面都过 AA，便签冷色与吉祥物暖米贴纸是设计的一部分。
+   ★ 92 处 .dark .xxx 补丁只在深色下触发，浅色皮肤不受影响。 */
+[data-skin="mint"] {
+  --axis-ink: 31, 58, 44;
+  --step-0: #E4EEE7;
+  --step-1: #F1F7F2;
+  --step-2: #FBFEFC;
+  --desk-0: #EAF2EC;
+  --desk-1: #D7E6DB;
+  --fill-1: rgba(31, 58, 44, 0.12);
+  --fill-2: rgba(31, 58, 44, 0.07);
+  --fill-3: rgba(31, 58, 44, 0.035);
+  --fill-4: rgba(31, 58, 44, 0.018);
+  --line: rgba(31, 58, 44, 0.10);
+  --line-strong: rgba(31, 58, 44, 0.25);
+  --scrollbar: rgba(31, 58, 44, 0.20);
+  --ink: #1F3A2C;
+  --text-2: #3C5A49;
+  --text-3: #4F6D5C;
+  --on-accent: #FFFFFF;
+  --accent: #2E7D5B;
+  --accent-ink: #206148;
+  --accent-soft: rgba(46, 125, 91, 0.10);
+  --accent-tint: rgba(46, 125, 91, 0.18);
+  --accent-line: rgba(46, 125, 91, 0.15);
+  --accent-line-soft: rgba(46, 125, 91, 0.12);
+  --glow: rgba(46, 125, 91, 0.18);
+  --ring-accent: 0 0 0 3px rgba(46, 125, 91, 0.35);
+  --input-border: #BFD3C3;
+  --veil: rgba(251, 254, 252, 0.72);
+  --veil-strong: rgba(251, 254, 252, 0.88);
+  --canvas-light: rgba(251, 254, 252, 0.85);
+  --shadow-1: 0 1px 2px rgba(31, 58, 44, 0.06);
+  --shadow-2: 0 2px 8px rgba(31, 58, 44, 0.10);
+  --knob-shadow: 0 1px 2px rgba(31, 58, 44, 0.30), 0 0 0 1px rgba(31, 58, 44, 0.10);
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.18 0 0 0 0 0.49 0 0 0 0 0.36 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 雾蓝纸（blue）：浅色系皮肤，覆盖 :root 的色相令牌；
+   深色仍走 .dark，两者互斥（切皮肤时摘掉另一方）。
+   ★ 功能语义色 red/success/warning/info/memo/cat-* 与 tile-paper（贴纸底座）
+   刻意不覆盖：它们对三套纸面都过 AA，便签冷色与吉祥物暖米贴纸是设计的一部分。
+   ★ 92 处 .dark .xxx 补丁只在深色下触发，浅色皮肤不受影响。 */
+[data-skin="blue"] {
+  --axis-ink: 34, 52, 74;
+  --step-0: #E4EAF2;
+  --step-1: #F1F5FA;
+  --step-2: #FBFCFE;
+  --desk-0: #EAEFF6;
+  --desk-1: #D6DEEA;
+  --fill-1: rgba(34, 52, 74, 0.12);
+  --fill-2: rgba(34, 52, 74, 0.07);
+  --fill-3: rgba(34, 52, 74, 0.035);
+  --fill-4: rgba(34, 52, 74, 0.018);
+  --line: rgba(34, 52, 74, 0.10);
+  --line-strong: rgba(34, 52, 74, 0.25);
+  --scrollbar: rgba(34, 52, 74, 0.20);
+  --ink: #22344A;
+  --text-2: #3E546D;
+  --text-3: #526980;
+  --on-accent: #FFFFFF;
+  --accent: #356BA0;
+  --accent-ink: #27537F;
+  --accent-soft: rgba(53, 107, 160, 0.10);
+  --accent-tint: rgba(53, 107, 160, 0.18);
+  --accent-line: rgba(53, 107, 160, 0.15);
+  --accent-line-soft: rgba(53, 107, 160, 0.12);
+  --glow: rgba(53, 107, 160, 0.18);
+  --ring-accent: 0 0 0 3px rgba(53, 107, 160, 0.35);
+  --input-border: #BFCAD8;
+  --veil: rgba(251, 252, 254, 0.72);
+  --veil-strong: rgba(251, 252, 254, 0.88);
+  --canvas-light: rgba(251, 252, 254, 0.85);
+  --shadow-1: 0 1px 2px rgba(34, 52, 74, 0.06);
+  --shadow-2: 0 2px 8px rgba(34, 52, 74, 0.10);
+  --knob-shadow: 0 1px 2px rgba(34, 52, 74, 0.30), 0 0 0 1px rgba(34, 52, 74, 0.10);
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.21 0 0 0 0 0.42 0 0 0 0 0.63 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 藕粉纸（rose）：浅色系皮肤，覆盖 :root 的色相令牌；
+   深色仍走 .dark，两者互斥（切皮肤时摘掉另一方）。
+   ★ 功能语义色 red/success/warning/info/memo/cat-* 与 tile-paper（贴纸底座）
+   刻意不覆盖：它们对三套纸面都过 AA，便签冷色与吉祥物暖米贴纸是设计的一部分。
+   ★ 92 处 .dark .xxx 补丁只在深色下触发，浅色皮肤不受影响。 */
+[data-skin="rose"] {
+  --axis-ink: 58, 38, 40;
+  --step-0: #F2E7E7;
+  --step-1: #FAF0F0;
+  --step-2: #FEF9F9;
+  --desk-0: #F6EDED;
+  --desk-1: #E7D7D7;
+  --fill-1: rgba(58, 38, 40, 0.12);
+  --fill-2: rgba(58, 38, 40, 0.07);
+  --fill-3: rgba(58, 38, 40, 0.035);
+  --fill-4: rgba(58, 38, 40, 0.018);
+  --line: rgba(58, 38, 40, 0.10);
+  --line-strong: rgba(58, 38, 40, 0.25);
+  --scrollbar: rgba(58, 38, 40, 0.20);
+  --ink: #3A2628;
+  --text-2: #5B4043;
+  --text-3: #765A5D;
+  --on-accent: #FFFFFF;
+  --accent: #A84550;
+  --accent-ink: #8A323D;
+  --accent-soft: rgba(168, 69, 80, 0.10);
+  --accent-tint: rgba(168, 69, 80, 0.18);
+  --accent-line: rgba(168, 69, 80, 0.15);
+  --accent-line-soft: rgba(168, 69, 80, 0.12);
+  --glow: rgba(168, 69, 80, 0.18);
+  --ring-accent: 0 0 0 3px rgba(168, 69, 80, 0.35);
+  --input-border: #DAC2C3;
+  --veil: rgba(254, 249, 249, 0.72);
+  --veil-strong: rgba(254, 249, 249, 0.88);
+  --canvas-light: rgba(254, 249, 249, 0.85);
+  --shadow-1: 0 1px 2px rgba(58, 38, 40, 0.06);
+  --shadow-2: 0 2px 8px rgba(58, 38, 40, 0.10);
+  --knob-shadow: 0 1px 2px rgba(58, 38, 40, 0.30), 0 0 0 1px rgba(58, 38, 40, 0.10);
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.66 0 0 0 0 0.27 0 0 0 0 0.31 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+
 .dark {
+  --axis-ink: 237, 224, 196;
   /* 深色同样三级，ΔL* = +2.7 / +9.1（原先 7.5 / 10.2 / 13.7，第二档只有 +3.5）。
      ★ 2026-11-15：step-2 从 #292217(L*13.7) 提到 #362E1D(L*19.3)。
        原因不是"想亮一点"，是**纸面那层暖色噪点只加在 main 上**：

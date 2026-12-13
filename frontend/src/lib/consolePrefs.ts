@@ -92,18 +92,71 @@ export function patchPrefs(patch: Record<string, unknown>): void {
   }
 }
 
+/**
+ * 主题皮肤（2026-12-13）。存 localStorage.theme，取值：
+ *   light 暖米纸（默认）/ mint 薄荷纸 / blue 雾蓝纸 / rose 藕粉纸 / dark 深色。
+ *
+ * 浅色皮肤走 html[data-skin] 覆盖 :root 的色相令牌；深色走 html.dark class
+ * （它有 92 处 .dark .xxx 补丁，不能改成属性）。两者互斥：写其中一个必摘另一个。
+ * 老数据只有 "dark"/"light" 两个值，照旧能读 —— 读不到的一律当 light。
+ */
+export type Skin = "light" | "mint" | "blue" | "rose" | "dark";
+
+export const SKINS: { value: Skin; label: string; hint: string }[] = [
+  { value: "light", label: "暖米", hint: "默认 · 玉米纸的暖色" },
+  { value: "mint", label: "薄荷", hint: "清爽的冷绿纸" },
+  { value: "blue", label: "雾蓝", hint: "沉静的冷蓝纸" },
+  { value: "rose", label: "藕粉", hint: "柔和的暖粉纸" },
+  { value: "dark", label: "深色", hint: "夜间 · 暗底亮字" },
+];
+
+const SKIN_VALUES: Skin[] = ["light", "mint", "blue", "rose", "dark"];
+
+/** 把任意存储值收敛成合法皮肤；未知值（含老的其它写法）一律 light */
+export function normalizeSkin(raw: string | null | undefined): Skin {
+  return SKIN_VALUES.find((s) => s === raw) ?? "light";
+}
+
+/**
+ * 应用皮肤到 <html>。这是唯一的写入口：内联首帧脚本、设置页都走与它相同的规则，
+ * 保证 data-skin 与 dark class 永远互斥（同时存在会让 .dark 之后写的规则赢，
+ * 但首帧那一瞬可能闪一下另一种纸色）。
+ */
+export function applySkin(skin: Skin): void {
+  if (typeof document === "undefined") return;
+  const el = document.documentElement;
+  if (skin === "dark") {
+    el.classList.add("dark");
+    el.removeAttribute("data-skin");
+  } else {
+    el.classList.remove("dark");
+    if (skin === "light") el.removeAttribute("data-skin");
+    else el.setAttribute("data-skin", skin);
+  }
+}
+
+export function readSkin(): Skin {
+  if (typeof document === "undefined") return "light";
+  if (document.documentElement.classList.contains("dark")) return "dark";
+  return normalizeSkin(document.documentElement.getAttribute("data-skin"));
+}
+
+export function writeSkin(skin: Skin): void {
+  applySkin(skin);
+  try {
+    localStorage.setItem(THEME_KEY, skin);
+  } catch {
+    /* 偏好写不进去就算了 */
+  }
+}
+
+/** 向后兼容：设置页旧代码把主题当布尔用。dark 为 true 当且仅当深色皮肤。 */
 export function readTheme(): boolean {
-  if (typeof document === "undefined") return false;
-  return document.documentElement.classList.contains("dark");
+  return readSkin() === "dark";
 }
 
 export function writeTheme(dark: boolean): void {
-  document.documentElement.classList.toggle("dark", dark);
-  try {
-    localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
-  } catch {
-    /* 同上 */
-  }
+  writeSkin(dark ? "dark" : "light");
 }
 
 /**

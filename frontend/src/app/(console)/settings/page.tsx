@@ -58,8 +58,10 @@ import {
   normalizeFontScale,
   patchPrefs,
   readPrefs,
-  readTheme,
-  writeTheme,
+  readSkin,
+  writeSkin,
+  SKINS,
+  type Skin,
   type FontScale,
 } from "@/lib/consolePrefs";
 import FontScaleSlider from "@/components/console/FontScaleSlider";
@@ -91,7 +93,7 @@ const TOP_K_OPTIONS = [
 ];
 
 /** 行下方就地展开的面板。同一时间只开一个 —— 两个都开着会把这一组撑成一屏半 */
-type Panel = "font" | "tags" | "topk" | "dev" | null;
+type Panel = "font" | "skin" | "tags" | "topk" | "dev" | null;
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -117,7 +119,7 @@ export default function SettingsPage() {
   const [jobs, setJobs] = useState<ProbeState<ScheduleJob[]>>({ state: "loading" });
 
   // 本地偏好：挂载后读，避免 SSR/CSR 首帧不一致
-  const [dark, setDark] = useState(false);
+  const [skin, setSkin] = useState<Skin>("light");
   const [fontScale, setFontScale] = useState<FontScale>("m");
   /** 连续字号百分比；null = 跟随系统 */
   const [fontPercent, setFontPercent] = useState<number | null>(FS_DEFAULT);
@@ -143,7 +145,7 @@ export default function SettingsPage() {
     // 延到下一个宏任务再 setState：直接在 effect 里同步 setState 会被判成级联渲染
     // （eslint react-hooks/set-state-in-effect），这是本仓库既有的做法
     const t = window.setTimeout(() => {
-      setDark(readTheme());
+      setSkin(readSkin());
       const saved = readPrefs();
       // 存的是两种格式：老用户的档位字符串（"m"/"l"/"xl"/"auto"，还有更早的 "s"）
       // 和新用户的百分比数字。**先统一折成百分比，再由百分比反推档位名** ——
@@ -214,9 +216,9 @@ export default function SettingsPage() {
     return () => clearTimeout(timer);
   }, []);
 
-  const onToggleDark = useCallback((next: boolean) => {
-    writeTheme(next);
-    setDark(next);
+  const onSkinChange = useCallback((next: Skin) => {
+    writeSkin(next);
+    setSkin(next);
   }, []);
 
   /**
@@ -284,6 +286,7 @@ export default function SettingsPage() {
       ? "跟随系统"
       : `${FONT_SCALE_OPTIONS.find((o) => o.value === fontScale)?.label ?? "标准"} · ${fontPercent}%`;
   const topKLabel = TOP_K_OPTIONS.find((o) => o.value === topK)?.label ?? `${topK} 段`;
+  const skinLabel = SKINS.find((o) => o.value === skin)?.label ?? "暖米";
   const kbValue = kbsLoading
     ? "读取中…"
     : `${kbs.length} 个 · ${fmtNum(kbs.reduce((s, k) => s + (k.chunks || 0), 0))} 片段`;
@@ -352,9 +355,36 @@ export default function SettingsPage() {
               <SettingRow
                 glyph="moon"
                 color={SYS.dark}
-                label="深色纸面"
-                control={<Switch checked={dark} onChange={onToggleDark} label="深色纸面" />}
+                label="主题皮肤"
+                sub="换一套纸色，整站跟着变"
+                value={skinLabel}
+                onClick={() => togglePanel("skin")}
               />
+              {panel === "skin" && (
+                <div className="sic-panel skin-picker">
+                  {SKINS.map((o) => (
+                    <button
+                      key={o.value}
+                      type="button"
+                      className={`skin-option${skin === o.value ? " is-active" : ""}`}
+                      aria-pressed={skin === o.value}
+                      title={o.hint}
+                      onClick={() => onSkinChange(o.value)}
+                    >
+                      <span
+                        className="skin-swatch"
+                        data-skin-preview={o.value}
+                        aria-hidden="true"
+                      />
+                      <span className="skin-option-text">
+                        <span className="skin-option-label">{o.label}</span>
+                        <span className="skin-option-hint">{o.hint}</span>
+                      </span>
+                      {skin === o.value && <CornIcon name="check" className="skin-option-check" />}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* 兴趣方向：30 条定稿词表（core/tag_taxonomy.py）。
                   标签名一律由后端下发，这里不硬编码任何一个词。 */}
