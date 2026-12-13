@@ -45,7 +45,7 @@
 /* 背面：和正面同尺寸的深色确认卡 */
 .mc-flip-back {
   transform: rotateY(180deg);
-  border-radius: 16px;
+  border-radius: var(--r-card);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -92,7 +92,7 @@
   color: #241b0f;
   background: #e8bc66;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   cursor: pointer;
 }
 
@@ -145,7 +145,7 @@
 
 .tk-confirm {
   transform: rotateY(180deg);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -188,7 +188,7 @@
   color: #fdfaf2;
   background: #2a2113;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   cursor: pointer;
 }
 

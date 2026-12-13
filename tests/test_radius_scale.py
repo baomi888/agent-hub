@@ -170,3 +170,58 @@ def test_icon_radius_is_local():
     assert users == ["boot.css"], (
         f"--r-icon 只该给开机页用，现在也被这些引用了：{', '.join(users)}"
     )
+
+def _css_block(rel: str, selector: str, nth: int = 1) -> str:
+    """取某个选择器第 nth 次出现的块（已剥注释）。
+
+    nth 是必须的：s1-cards.css 里 `.s1card` 先用于变量定义块、再用于样式块，
+    写死取第一个会拿到没有 border-radius 的那个，断言就成了守空气。
+    """
+    src = _strip_comments((SRC / rel).read_text(encoding="utf-8"))
+    pat = re.compile(
+        r"(?m)^\s*" + re.escape(selector) + r"\s*\{([^}]*)\}"
+    )
+    matches = list(pat.finditer(src))
+    assert len(matches) >= nth, f"{rel} 里 {selector} 只出现 {len(matches)} 次，取不到第 {nth} 个"
+    return matches[nth - 1].group(1)
+
+
+def _pinned_radius(rel: str, selector: str, nth: int = 1) -> str:
+    m = re.search(r"border-radius\s*:\s*([^;{}]+)", _css_block(rel, selector, nth))
+    assert m, f"{rel} {selector} 第 {nth} 块里没有 border-radius"
+    return m.group(1).strip()
+
+
+def test_semantic_tiers_are_pinned():
+    """77 处收敛不只是「换个合法值」，每处还得归对语义档。
+
+    闸门 test_only_three_tiers 只挡散值回流，挡不住「把进度条从胶囊改成 10px」
+    这种合法但错档的改动。这里挑 12 处有争议的钉住归档依据：
+      进度/胶囊 → --r-pill，卡片/弹层 → --r-card，
+      按钮/输入 → --r-ctl，微标/小标签 → --radius-xs，装饰直角 → 0。
+    """
+    pins = {
+        # 进度轨道/填充：成条的 → 胶囊档
+        ("app/styles/console.css", ".fsx-track"): "var(--r-pill)",
+        ("app/styles/console.css", ".fsx-fill"): "var(--r-pill)",
+        ("app/styles/console.css", ".kb-build-track"): "var(--r-pill)",
+        ("app/styles/console.css", ".kb-build-fill"): "var(--r-pill)",
+        # 弹层外壳：装内容的 → 卡片档
+        ("app/styles/components.css", ".mm-wrap.mm-full"): "var(--r-card)",
+        ("app/styles/maintenance.css", ".maint-mark"): "var(--r-card)",
+        ("app/styles/s1-cards.css", ".s1card"): "var(--r-card)",
+        # 控件：手能点的 → 控件档
+        ("app/styles/navtile.css", ".navtile"): "var(--r-ctl)",
+        ("campus/styles/campus.css", ".campus-draw-chip-input"): "var(--r-ctl)",
+        # 微标/小标签：沿用 campus 同模块 28 处的既有惯例
+        ("campus/styles/campus.css", ".campus-draw-chip-count"): "var(--r-pill)",
+        ("app/styles/practice.css", ".pqs-code"): "var(--radius-xs)",
+        # 试管只圆上沿、菱形刻度直角：注释明确要贴边/直角
+        ("campus/styles/campus.css", ".campus-draw-tube-stick"): "var(--r-ctl) var(--r-ctl) 0 0",
+        ("app/styles/s1-cards.css", ".pips i"): "0",
+    }
+    for (rel, selector), expected in pins.items():
+        # .s1card 同名块有两处：第一个只定义变量，样式在第二个
+        nth = 2 if (rel, selector) == ("app/styles/s1-cards.css", ".s1card") else 1
+        got = _pinned_radius(rel, selector, nth)
+        assert got == expected, f"{rel} {selector}#{nth}: 期望 {expected}，实际 {got}"

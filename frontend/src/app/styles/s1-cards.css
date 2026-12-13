@@ -30,7 +30,7 @@
 /* ---------- 卡牌本体 ---------- */
 .s1card{
   position:relative;width:var(--cw,290px);height:calc(var(--cw,290px) * 1.4);
-  border-radius:20px;overflow:hidden;padding:16px;
+  border-radius:var(--r-card);overflow:hidden;padding:16px;
   display:flex;flex-direction:column;
   /* 三层底：颗粒(overlay) → 机刻纹(soft-light) → 底色 */
   background-image:
@@ -63,7 +63,7 @@
 }
 /* 压印细线：一道暗线 + 暗线下方的亮线 = 凹刻，不是印刷 */
 .safeline{
-  position:absolute;inset:9px;border-radius:13px;z-index:2;pointer-events:none;
+  position:absolute;inset:9px;border-radius:var(--r-card);z-index:2;pointer-events:none;
   border:1px solid var(--s1-safel);
   box-shadow:0 1px 0 rgba(255,255,255,.10);
 }
@@ -71,14 +71,14 @@
 /* 顶部条 */
 .c-top{position:relative;z-index:3;height:22px;display:flex;justify-content:space-between;align-items:center;padding:0 6px}
 .c-chip{
-  font-size:11px;line-height:1;padding:5px 8px 4px;border-radius:3px;
+  font-size:11px;line-height:1;padding:5px 8px 4px;border-radius:var(--r-pill);
   background:var(--s1-chipbg);border:1px solid var(--s1-chipbd);color:var(--s1-foil);
   letter-spacing:.16em;text-indent:.16em;font-variant-numeric:tabular-nums;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 1px 0 rgba(0,0,0,.18);
 }
 /* 四档刻度：实心数 = 档位（金 4 / 银 3 / 青 2 / 知 1） */
 .pips{display:flex;gap:4px;align-items:center}
-.pips i{width:5.5px;height:5.5px;border-radius:1.5px;background:var(--s1-foil);opacity:.95;transform:rotate(45deg);box-shadow:0 1px 0 rgba(0,0,0,.22)}
+.pips i{width:5.5px;height:5.5px;border-radius:0;background:var(--s1-foil);opacity:.95;transform:rotate(45deg);box-shadow:0 1px 0 rgba(0,0,0,.22)}
 .pips i.off{background:transparent;box-shadow:inset 0 0 0 1px var(--s1-foil);opacity:.42}
 
 /* 中部 */
@@ -212,7 +212,7 @@
   display:grid;place-items:center;
 }
 .s1card--back .back-pat{
-  position:absolute;inset:14px;border-radius:12px;
+  position:absolute;inset:14px;border-radius:var(--r-card);
   border:1px solid rgba(200,137,42,.22);
   background:
     repeating-linear-gradient(45deg,rgba(214,164,74,.13) 0 1px,transparent 1px 9px),
@@ -224,12 +224,12 @@
 .s1card--back .ring{width:62px;height:62px;border-radius:50%;border:1px solid rgba(214,164,74,.48);display:grid;place-items:center;box-shadow:inset 0 0 0 5px rgba(214,164,74,.05)}
 
 /* ---------- 小尺寸变体：等比缩不解决字号，必须显式给一档 ---------- */
-.s1card--sm{padding:10px;border-radius:12px;height:auto;aspect-ratio:5/7}
-.s1card--sm .safeline{inset:6px;border-radius:8px}
+.s1card--sm{padding:10px;border-radius:var(--r-card);height:auto;aspect-ratio:5/7}
+.s1card--sm .safeline{inset:6px;border-radius:var(--r-card)}
 .s1card--sm .c-top{height:13px;padding:0 4px}
-.s1card--sm .c-chip{font-size:11px;padding:3px 5px 2px;letter-spacing:.12em;border-radius:2px}
+.s1card--sm .c-chip{font-size:11px;padding:3px 5px 2px;letter-spacing:.12em;border-radius:var(--r-pill)}
 .s1card--sm .pips{gap:2.5px}
-.s1card--sm .pips i{width:3.5px;height:3.5px;border-radius:1px}
+.s1card--sm .pips i{width:3.5px;height:3.5px;border-radius:0}
 .s1card--sm .c-mid{gap:8px}
 .s1card--sm .s1seal{width:64px;height:73px}
 .s1card--sm .s1seal__core svg{width:28px;height:28px}

@@ -1337,7 +1337,7 @@ button.kb-chip-unbound:hover {
 .mm-wrap {
   margin: 10px 0 4px;
   border: 1px solid var(--line);
-  border-radius: 2px;               /* 直角+细线，与站点基调一致 */
+  border-radius: 0;               /* 直角+细线，与站点基调一致 */
   background: #F7F2E7;
   overflow: hidden;
   /* 宽度永远不超过消息气泡：SVG 超宽时由 .mm-canvas 横向滚动，不外溢 */
@@ -1381,7 +1381,7 @@ button.kb-chip-unbound:hover {
   font-size: 12px;
   padding: 3px 10px;
   border: 1px solid rgba(122, 81, 13, 0.25);
-  border-radius: 2px;
+  border-radius: 0;
   background: transparent;
   color: var(--accent-ink);
   cursor: pointer;
@@ -1509,7 +1509,7 @@ button.kb-chip-unbound:hover {
   z-index: 90;
   margin: 0;
   border: 1px solid color-mix(in srgb, var(--ink, #3d2f1a) 12%, transparent);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   display: flex;
   flex-direction: column;
   background: #F7F2E7;
@@ -1528,7 +1528,7 @@ button.kb-chip-unbound:hover {
       calc(14px + env(safe-area-inset-bottom, 0px))
       calc(24px + env(safe-area-inset-left, 0px));
     max-height: calc(100dvh - 28px);
-    border-radius: 16px;
+    border-radius: var(--r-card);
   }
 }
 /* iPad 横屏（宽度≥1024 且高度≤900）：竖直空间最紧，进一步压顶部留白，
@@ -1550,7 +1550,7 @@ button.kb-chip-unbound:hover {
       calc(6px + env(safe-area-inset-bottom, 0px))
       calc(12px + env(safe-area-inset-left, 0px));
     max-height: calc(100dvh - 12px);
-    border-radius: 10px;
+    border-radius: var(--r-card);
   }
 }
 /* 手机竖屏（窄且高）：几乎铺满但仍留边 */
@@ -1560,7 +1560,7 @@ button.kb-chip-unbound:hover {
       calc(8px + env(safe-area-inset-right, 0px))
       calc(8px + env(safe-area-inset-bottom, 0px))
       calc(8px + env(safe-area-inset-left, 0px));
-    border-radius: 12px;
+    border-radius: var(--r-card);
     max-height: calc(100dvh - 16px);
   }
 }
@@ -1572,7 +1572,7 @@ button.kb-chip-unbound:hover {
     transform: translateX(-50%);
     width: min(1180px, calc(100vw - 96px));
     max-height: calc(100dvh - 56px);
-    border-radius: 18px;
+    border-radius: var(--r-card);
   }
 }
 
@@ -1644,7 +1644,7 @@ button.kb-chip-unbound:hover {
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: rgba(200, 137, 42, 0.08);
   border: 1px solid rgba(200, 137, 42, 0.25);
   color: var(--accent-ink);
@@ -1669,7 +1669,7 @@ button.kb-chip-unbound:hover {
 .mm-ask {
   margin: 10px 0 4px;
   padding: 14px 16px;
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: #FBF7EE;
   border: 1px solid #E4D8C2;
 }
@@ -1689,7 +1689,7 @@ button.kb-chip-unbound:hover {
   flex-direction: column;
   gap: 2px;
   padding: 8px 14px;
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   background: #FFFFFF;
   border: 1px solid #E4D8C2;
   cursor: pointer;

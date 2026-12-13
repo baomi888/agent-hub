@@ -23,7 +23,7 @@
   flex: none;
   width: var(--nt-size);
   height: var(--nt-size);
-  border-radius: 30%; /* squircle 观感 */
+  border-radius: var(--r-ctl); /* squircle 观感 */
   display: grid;
   place-items: center;
   /* 顶部玻璃高光 + 三色对角渐变 + 底部背光，一次叠出立体感 */

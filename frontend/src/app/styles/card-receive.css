@@ -72,7 +72,7 @@
 .cr-back-inner {
   position: absolute;
   inset: 0;
-  border-radius: 20px;
+  border-radius: var(--r-card);
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -91,7 +91,7 @@
   content: "";
   position: absolute;
   inset: 14px;
-  border-radius: 12px;
+  border-radius: var(--r-card);
   border: 1px solid rgba(200, 137, 42, 0.22);
   background:
     repeating-linear-gradient(45deg, rgba(214, 164, 74, 0.13) 0 1px, transparent 1px 9px),
@@ -133,7 +133,7 @@
   z-index: 9;
   pointer-events: none;
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: var(--r-card);
   animation: cr-fadeOut 0.18s linear 1.02s both;
 }
 

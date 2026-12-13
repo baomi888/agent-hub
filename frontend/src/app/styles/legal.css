@@ -96,7 +96,7 @@
   padding: 14px 16px;
   border-left: 2px solid var(--accent-line);
   background: var(--accent-soft);
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
   font-size: var(--fs-sm);
   line-height: 1.85;
   color: var(--text-2);
@@ -177,7 +177,7 @@
   margin: 4px 0 14px;
   overflow-x: auto;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
 }
 
 .lg-table {

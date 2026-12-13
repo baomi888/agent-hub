@@ -64,7 +64,7 @@
 /* 卡片四角是圆的，内容层要自己裁一下，否则底纹会从圆角外露出来 */
 .s1-card-btn.s1card > .c-mark,
 .s1-card-btn.s1card > .safeline {
-  border-radius: 20px;
+  border-radius: var(--r-card);
 }
 
 .s1-card-btn:not(:disabled):hover {
@@ -473,7 +473,7 @@
 .mc {
   position: relative;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: var(--r-card);
   padding: 14px 16px;
   min-height: 148px;
   display: flex;
@@ -545,7 +545,7 @@
   background: rgba(232, 188, 102, 0.12);
   border: 1px solid rgba(232, 188, 102, 0.34);
   padding: 4px 8px;
-  border-radius: 5px;
+  border-radius: var(--r-pill);
   flex: 0 0 auto;
 }
 
@@ -575,7 +575,7 @@
   width: 52px;
   height: 52px;
   border: 2px solid rgba(198, 58, 38, 0.8);
-  border-radius: 6px;
+  border-radius: var(--r-card);
   display: grid;
   place-items: center;
   transform: rotate(-5deg);
@@ -621,7 +621,7 @@
   gap: 12px;
   padding: 13px 14px;
   background: var(--step-2, #fdfaf2);
-  border-radius: 13px;
+  border-radius: var(--r-card);
   border: 1px solid rgba(120, 100, 60, 0.1);
   margin-bottom: 8px;
 }
@@ -629,7 +629,7 @@
 .me-ic {
   width: 34px;
   height: 34px;
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
   display: grid;
   place-items: center;
   flex: 0 0 auto;
@@ -664,7 +664,7 @@
   color: var(--ink, #3d2f1a);
   background: rgba(255, 255, 255, 0.6);
   border: 1px solid rgba(120, 100, 60, 0.3);
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   cursor: pointer;
   transition: background 0.14s ease, border-color 0.14s ease;
 }
@@ -693,7 +693,7 @@
   position: relative;
   flex: 1;
   height: 124px;
-  border-radius: 10px;
+  border-radius: var(--r-card);
   overflow: hidden;
   padding: 11px 10px;
   display: flex;

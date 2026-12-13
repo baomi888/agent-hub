@@ -8413,13 +8413,13 @@ img.fbim-face {
   top: 50%;
   height: 6px;
   margin-top: -3px;
-  border-radius: 3px;
+  border-radius: var(--r-pill);
   background: var(--fill-2, #efe7d6);
   overflow: visible;
 }
 .fsx-fill {
   height: 100%;
-  border-radius: 3px;
+  border-radius: var(--r-pill);
   background: linear-gradient(90deg,
     color-mix(in srgb, var(--accent) 72%, #fff) 0%,
     var(--accent) 100%);
@@ -8527,7 +8527,7 @@ img.fbim-face {
   width: min(320px, calc(100vw - 32px));
   padding: 13px 15px 14px;
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: var(--r-card);
   background: var(--card-bg, #fffcf4);
   box-shadow: 0 6px 24px -8px rgba(61, 47, 26, 0.28);
   animation: kb-build-in 0.22s ease-out;
@@ -8578,13 +8578,13 @@ img.fbim-face {
 }
 .kb-build-track {
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--r-pill);
   background: var(--fill-2, #efe7d6);
   overflow: hidden;
 }
 .kb-build-fill {
   height: 100%;
-  border-radius: 2px;
+  border-radius: var(--r-pill);
   background: var(--accent);
   /* 走 width 而不是 transform: 这条只在每秒 1-2 次更新，成本可忽略，
      换来的是"填到多少就是多少"的准确观感 */

@@ -52,7 +52,7 @@
   /* 浅米底，靠边框而不是阴影分层 —— 与全站纸感一致 */
   background: color-mix(in srgb, var(--ink) 4%, transparent);
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   padding: 12px 14px;
   margin: 10px 0;
   white-space: pre-wrap;      /* 保留换行；长行自动折 */
@@ -250,7 +250,7 @@
   width: 18px;
   height: 18px;
   margin-top: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   display: grid;
   place-items: center;
   font-size: 11px;
@@ -328,7 +328,7 @@
 .pqs-reading-bar {
   flex: 0 0 auto;
   width: 2px;
-  border-radius: 1px;
+  border-radius: var(--r-pill);
   background: var(--accent);
 }
 
@@ -789,7 +789,7 @@
   flex: 0 0 auto;
   width: 18px;
   height: 18px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   display: grid;
   place-items: center;
   font-size: 11px;
@@ -815,7 +815,7 @@
 /* ---------- 生成中的骨架 ---------- */
 .pqs-skel {
   background: var(--fill-2);
-  border-radius: 4px;
+  border-radius: var(--r-ctl);
   display: block;
 }
 
@@ -899,7 +899,7 @@
   margin-top: 14px;
   padding: 14px 16px;
   border: 1px solid color-mix(in srgb, var(--ink, #3d2f1a) 14%, transparent);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   background: color-mix(in srgb, var(--paper, #faf6ee) 60%, transparent);
 }
 .pqs-batch--pending {
@@ -1036,7 +1036,7 @@
   background: color-mix(in srgb, var(--ink, #3d2f1a) 9%, transparent);
   /* 收紧：只圈住字本身，不做成整块背景板 */
   padding: 0 2px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
   /* 关键字里若夹着长英文，允许在必要处断开，避免把行撑出画框 */
@@ -1047,7 +1047,7 @@
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   font-size: 0.94em;
   padding: 0 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--ink, #3d2f1a) 6%, transparent);
   /* 术语本身也要能断：sustainability 这种词在窄屏必须允许折行 */
   overflow-wrap: anywhere;

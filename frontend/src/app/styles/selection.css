@@ -326,7 +326,7 @@
 .ms-share-error {
   margin: 0 var(--chat-px, 16px) 8px;
   padding: 8px 12px;
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
   background: color-mix(in srgb, var(--warning) 12%, transparent);
   color: var(--ink);
   font-size: var(--fs-xs);

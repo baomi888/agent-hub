@@ -68,7 +68,7 @@
 .sgrp-list {
   background: var(--card-bg);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   /* 裁掉首尾行的直角，否则第一行会把圆角顶出来 */
   overflow: hidden;
   box-shadow: 0 1px 2px rgba(80, 60, 30, 0.06);
@@ -121,7 +121,7 @@
   flex: none;
   width: var(--ic);
   height: var(--ic);
-  border-radius: 7.5px;
+  border-radius: var(--r-ctl);
   display: grid;
   place-items: center;
   background:
@@ -456,7 +456,7 @@
   position: relative;
   padding: 1px 7px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: transparent;
   font-size: 11px;
   line-height: 1.6;

@@ -183,7 +183,7 @@
   background: var(--accent);
   color: var(--on-accent);
   padding: 1px 6px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 .plan-tl-row.is-milestone .plan-tl-body {
   color: var(--ink);

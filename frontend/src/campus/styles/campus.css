@@ -2415,7 +2415,7 @@ body.campus-modal-open .console-scroll {
   font-size: 10px;
   font-weight: 600;
   line-height: 14px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .campus-week-mark.is-off {
@@ -2914,7 +2914,7 @@ body.campus-modal-open .console-scroll {
   /* 圆角跟参考图：8 → 12px，块内边距收窄换出每行多半个字 */
   .campus-week-block {
     padding: 4px 3px;
-    border-radius: 12px;
+    border-radius: var(--campus-radius);
   }
 
   /*
@@ -5042,7 +5042,7 @@ body.campus-modal-open .console-scroll {
   font-size: 0.95em;
   color: var(--text-2);
   background: var(--fill-3);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .campus-draw-chip {
@@ -5086,7 +5086,7 @@ body.campus-modal-open .console-scroll {
   color: var(--text-2);
   background: transparent;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-pill);
   opacity: 0.75;
   cursor: pointer;
 }
@@ -5117,7 +5117,7 @@ body.campus-modal-open .console-scroll {
   text-align: center;
   background: var(--card-bg);
   border: 1px solid var(--draw-accent);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
 }
 
 .campus-draw-chip-del {
@@ -5132,7 +5132,7 @@ body.campus-modal-open .console-scroll {
   color: var(--text-3);
   background: none;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--r-ctl);
   cursor: pointer;
   opacity: 0.45;
   transition: opacity 0.12s ease, color 0.12s ease, background-color 0.12s ease;
@@ -5710,7 +5710,7 @@ body.campus-modal-open .console-scroll {
   color: #4a3a22;
   background: linear-gradient(180deg, #fbf4e2, #eddfbc);
   border: 1px solid rgba(120, 95, 50, 0.32);
-  border-radius: 5px;
+  border-radius: var(--r-card);
   opacity: 0;
   transform: translateY(26px) rotate(-3deg);
   transition: opacity 0.3s ease, transform 0.42s cubic-bezier(0.2, 0.9, 0.25, 1);
@@ -5770,7 +5770,7 @@ body.campus-modal-open .console-scroll {
   background: linear-gradient(180deg, #f7ecd2, #dcc79b);
   border: 1px solid rgba(120, 95, 50, 0.3);
   border-bottom: 0;
-  border-radius: 3px 3px 0 0;
+  border-radius: var(--r-ctl) var(--r-ctl) 0 0;
 }
 
 .dark .campus-draw-tube-stick {
@@ -5786,7 +5786,7 @@ body.campus-modal-open .console-scroll {
   height: 126px;
   background: linear-gradient(180deg, #cbac72, #a8894f 55%, #8a6e3b);
   border: 1px solid rgba(90, 70, 35, 0.45);
-  border-radius: 12px 12px 22px 22px;
+  border-radius: var(--r-card);
   box-shadow:
     inset 0 10px 18px rgba(0, 0, 0, 0.18),
     0 6px 16px rgba(0, 0, 0, 0.14);
@@ -6499,7 +6499,7 @@ body.campus-modal-open .console-scroll {
   width: 10px;
   height: 10px;
   background: var(--pie);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 
 .campus-pie-seg {
@@ -7706,7 +7706,7 @@ body.campus-modal-open .console-scroll {
 .campus-ev-row-mark {
   width: 3px;
   height: 20px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 
 .campus-ev-row-when {
@@ -7721,7 +7721,7 @@ body.campus-modal-open .console-scroll {
   display: inline-block;
   margin-left: 4px;
   padding: 0 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--fill-3);
   color: var(--text-2);
 }
@@ -7830,7 +7830,7 @@ body.campus-modal-open .console-scroll {
   display: inline-block;
   margin-left: 6px;
   padding: 0 5px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--accent-soft);
   color: var(--accent-ink);
   font-size: var(--fs-xs);
@@ -8006,7 +8006,7 @@ body.campus-modal-open .console-scroll {
 .campus-ev-month-now {
   margin-left: 6px;
   padding: 0 5px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--accent-soft);
   color: var(--accent-ink);
   font-size: var(--fs-xs);
@@ -8361,7 +8361,7 @@ body.campus-modal-open .console-scroll {
 .campus-ev-detail-kind {
   margin-left: 4px;
   padding: 0 5px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--fill-3);
   color: var(--text-2);
 }
