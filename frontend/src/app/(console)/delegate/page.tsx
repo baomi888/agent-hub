@@ -461,8 +461,11 @@ export default function DelegatePage() {
     return {
       pct,
       fresh,
-      startLabel: `${dayWord(startMs)} ${fmtHM(startMs)}`,
-      atLabel: fmtHM(nextAt),
+      startLabel: `${dayWord(startMs, new Date(nowTs))} ${fmtHM(startMs)}`,
+      /* 右端必须带「哪天」：删掉顶部小标签行后，这里只剩裸时刻时，
+         明天 21:00 和今天 21:00 长得一模一样 —— 线上真实数据第一眼就撞上了。
+         now 传 nowTs 而不是 new Date()，避免跨午夜时两端各算各的。 */
+      atLabel: `${dayWord(nextAt, new Date(nowTs))} ${fmtHM(nextAt)}`,
       lastLabel: fresh && tag ? tag[1] : null,
       lastBad: fresh && nextLastRun?.status === "failed",
     };
