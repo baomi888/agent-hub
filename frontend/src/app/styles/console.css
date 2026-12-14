@@ -1177,6 +1177,15 @@ textarea.input {
   gap: var(--space-10);
   margin-top: var(--space-2);
 }
+/* 右半区在手机上不成立：display:contents 让 .del-eta / .del-hero-acts 直接
+   参与外层纵列（否则 328 宽会被这一层包成一个窄列，按钮就铺不满了）。 */
+.del-hero-side {
+  display: contents;
+}
+/* 「还剩 1 小时 34 分」的第二个大字只在宽屏出现，见下面 760 断点 */
+.del-eta {
+  display: none;
+}
 /* 首屏这两颗是这一页的主要动作，不按 .btn-sm 的 38px 走：
    手指擦过去就点空的概率太高。只提这一处，不动全站 .btn-sm 的密度。 */
 .del-hero-acts .btn {
@@ -1322,18 +1331,22 @@ textarea.input {
 }
 
 @media (min-width: 760px) {
-  /* 宽屏：动作收到右侧并与内容垂直居中。
-     原来按钮压在左下，卡片右半边整片空着，进度条又拉满全宽，空得更明显。
-     760 起就够放（左列还有 500px 以上），不必等到 900 —— 834 的竖屏平板也算宽屏。 */
+  /* 宽屏：两处焦点 —— 左「什么时候 / 做什么」，右「还剩多久 + 两颗动作」，
+     刻度条压满底部。上一版按钮单独挂在右中：926 宽的卡里中间 500px 是空的，
+     高度只有 165（5.6:1），整块像条横幅。右列补上 54 高的大字后，
+     宽度和高度才同时有内容撑着（见 .del-eta）。760 起就够放（左列还有 500px）。 */
   .del-hero {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "main   acts"
-      "scale  acts";
+      "main  side"
+      "scale scale";
     column-gap: var(--space-24);
-    row-gap: var(--space-10);
-    padding: var(--space-20) var(--space-24);
+    row-gap: var(--space-12);
+    /* 右列比左列高（还剩大字 + 两颗动作），左列顶对齐会在「每天 21:00」
+       和刻度条之间空出 80px。两列都按行高居中，上下留白才一样。 */
+    align-items: center;
+    padding: var(--space-20) var(--space-24) var(--space-16);
   }
   .del-hero-main {
     grid-area: main;
@@ -1342,10 +1355,53 @@ textarea.input {
     grid-area: scale;
     margin-top: 0;
   }
+  .del-hero-side {
+    grid-area: side;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-10);
+  }
   .del-hero-acts {
-    grid-area: acts;
-    align-self: center;
     margin-top: 0;
+  }
+  /* 「还有 1 小时 34 分」在 meta 行里让位给右侧大字：一条信息只说一次 */
+  .del-hero-left {
+    display: none;
+  }
+  .del-eta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .del-eta-label {
+    font-size: var(--fs-xs);
+    line-height: 1.2;
+    color: var(--text-3);
+  }
+  /* 数用 ink 不用金色：金色是「时刻」和「可点的动作」的颜色，
+     第二个大焦点再染金，两个大字会互相抢。tabular-nums 让每分钟跳动不抖宽度。 */
+  .del-eta-val {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    line-height: 1;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .del-eta-val b {
+    font-size: 34px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .del-eta-unit {
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+  .del-eta-rest {
+    font-size: var(--fs-xs);
+    color: var(--text-3);
   }
   .del-hero-hm {
     font-size: 48px;
@@ -1355,6 +1411,20 @@ textarea.input {
 @media (min-width: 1100px) {
   .del-hero-hm {
     font-size: 56px;
+  }
+  .del-eta-val b {
+    font-size: 40px;
+  }
+  /* 最宽一档把两颗按钮竖着排，右列成了真正的「动作栏」：
+     卡片高度 190 → 250，926 宽下宽高比 4.87 → 3.7，才和左边一块 56px
+     时刻的分量对得上。按钮等宽（stretch）—— 按字数排会出现 82 / 68 的参差。 */
+  .del-hero-side .del-hero-acts {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+  .del-hero-side .del-hero-acts .btn {
+    width: 100%;
   }
 }
 

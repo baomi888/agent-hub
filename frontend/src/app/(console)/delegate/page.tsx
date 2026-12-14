@@ -461,9 +461,27 @@ export default function DelegatePage() {
     if (total <= 0) return null;
     const pct = Math.min(100, Math.max(0, ((nowTs - startMs) / total) * 100));
     const tag = nextLastRun ? RUN_TAG[nextLastRun.status] : null;
+    /* 宽屏第二个焦点：把「还有 1 小时 34 分」拆成 数 / 单位 / 余数 三段，
+       数才能上到展示级字号（整串 14px 时，右半边永远只是一行灰字）。
+       窄屏不渲染（.del-eta 默认 display:none）—— 328 宽下多一块就把比例拉方，
+       那里 meta 行已经写着「还有 1 小时 34 分」。 */
+    const mins = Math.round((toMs(nextAt) - nowTs) / 60000);
+    const eta =
+      mins <= 0
+        ? { big: "随时", unit: "触发", rest: "" }
+        : mins < 60
+          ? { big: String(mins), unit: "分钟", rest: "" }
+          : Math.floor(mins / 60) < 24
+            ? {
+                big: String(Math.floor(mins / 60)),
+                unit: "小时",
+                rest: mins % 60 ? `${mins % 60} 分` : "",
+              }
+            : { big: String(Math.floor(mins / 1440)), unit: "天", rest: "" };
     return {
       pct,
       fresh,
+      eta,
       startLabel: `${dayWord(startMs, new Date(nowTs))} ${fmtHM(startMs)}`,
       /* 右端必须带「哪天」：删掉顶部小标签行后，这里只剩裸时刻时，
          明天 21:00 和今天 21:00 长得一模一样 —— 线上真实数据第一眼就撞上了。
@@ -745,8 +763,11 @@ export default function DelegatePage() {
                 <span className="del-hero-hm">{fmtHM(nextAt)}</span>
                 <p className="del-hero-name">{nextUp.name}</p>
                 <p className="del-hero-meta">
-                  {scheduleText(nextUp)} ·{" "}
-                  <span className="del-hero-left">{fmtRemaining(nextAt)}</span>
+                  {scheduleText(nextUp)}
+                  {/* 「· 还有 1 小时 34 分」整段跟着分隔符一起搬进 span：
+                      宽屏有右侧的 .del-eta 大字说同一件事，这里整段隐藏，
+                      不能把「·」单独留在行尾（那正是这一版要消灭的残字）。 */}
+                  <span className="del-hero-left"> · {fmtRemaining(nextAt)}</span>
                 </p>
               </div>
 
@@ -768,22 +789,38 @@ export default function DelegatePage() {
                 </div>
               )}
 
-              <div className="del-hero-acts">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={busy === `run-${nextUp.id}`}
-                  onClick={() => void doRun(nextUp, true)}
-                >
-                  预览这次
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => openForm(toForm(nextUp))}
-                >
-                  改设置
-                </button>
+              {/* 右半区（仅宽屏）：还剩多久的大字 + 两颗动作，竖着叠成一列。
+                  原来按钮单独挂在右中，530px 的横向空间里只有两颗 44 高的按钮，
+                  中间整片是空的 —— 现在这一列有 54 + 44 的内容，卡片不再是扁条。 */}
+              <div className="del-hero-side">
+                {scale && (
+                  <div className="del-eta">
+                    <span className="del-eta-label">还剩</span>
+                    <span className="del-eta-val">
+                      <b>{scale.eta.big}</b>
+                      <span className="del-eta-unit">{scale.eta.unit}</span>
+                      {scale.eta.rest && <span className="del-eta-rest">{scale.eta.rest}</span>}
+                    </span>
+                  </div>
+                )}
+
+                <div className="del-hero-acts">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={busy === `run-${nextUp.id}`}
+                    onClick={() => void doRun(nextUp, true)}
+                  >
+                    预览这次
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => openForm(toForm(nextUp))}
+                  >
+                    改设置
+                  </button>
+                </div>
               </div>
             </section>
           )}
