@@ -1,7 +1,13 @@
 {
-  "generatedAt": "2026-11-22T08:59:01.123Z",
-  "noticeCount": 12,
+  "generatedAt": "2026-12-14T07:26:36.167Z",
+  "noticeCount": 13,
   "notices": {
+    "ncre2": [
+      {
+        "title": "2026年9月全国计算机等级考试报名工作启动",
+        "url": "https://ncre.neea.edu.cn/html1/report/2606/16-1.htm"
+      }
+    ],
     "cet4": [
       {
         "title": "2026年下半年全国大学英语四、六级考试报名工作启动",
@@ -20,12 +26,6 @@
       {
         "title": "2026年上半年全国大学英语四、六级考试报名工作启动",
         "url": "https://cet.neea.edu.cn/html1/report/2603/2-1.htm"
-      }
-    ],
-    "ncre2": [
-      {
-        "title": "2026年9月全国计算机等级考试报名工作启动",
-        "url": "https://ncre.neea.edu.cn/html1/report/2606/16-1.htm"
       }
     ],
     "ntce-written": [
@@ -60,6 +60,10 @@
     ],
     "kaoyan": [
       {
+        "title": "教育部关于印发《2027年全国硕士研究生招生工作管理规定》的通知",
+        "url": "https://yz.chsi.com.cn/kyzx/jybzc/202609/20260924/2293971511.html"
+      },
+      {
         "title": "教育部关于印发《2026年全国硕士研究生招生工作管理规定》的通知",
         "url": "https://yz.chsi.com.cn/kyzx/jybzc/202509/20250924/2293432108.html"
       }
@@ -84,7 +88,7 @@
     {
       "name": "研招网",
       "ok": true,
-      "found": 1
+      "found": 2
     },
     {
       "name": "数学建模",
