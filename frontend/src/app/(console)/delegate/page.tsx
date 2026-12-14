@@ -13,7 +13,7 @@
 // 关键设计点：**「预览」不投递**。
 // 后端给的是 `POST /{id}/run?dry_run=true`（只生成、不改 next_run_at），
 // 这正好是产品方向文档要的「系统先跑一遍，人再确认」—— 先看到内容，再决定投不投。
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import PageShell from "@/components/console/PageShell";
 import CornIcon from "@/components/CornIcon";
 import DialogShell from "@/components/settings/DialogShell";
@@ -22,7 +22,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { DEMO_DELEGATES, DEMO_RUNS } from "@/lib/consoleDemo";
 import { errProbe, toProbe, type ProbeState } from "@/lib/probe";
-import { fmtDuration, fmtNum, fmtRemaining, fmtWhen } from "@/lib/time";
+import { fmtDate, fmtDuration, fmtHM, fmtNum, fmtRemaining, fmtWhen, toMs } from "@/lib/time";
 import { useToast } from "@/lib/hooks/useToast";
 import type {
   Conversation,
@@ -71,6 +71,44 @@ const RUN_TAG: Record<DelegateRunStatus, [string, string]> = {
   pending: ["info", "排队中"],
   skipped: ["warn", "已跳过"],
 };
+
+/** 一条委托的「当前状态」。四档，对应四种要分开说的处境：
+ *  正常 / 已暂停 / 出错（worker 自动停用）/ 待首次（刚建好还没派发过）。
+ *  ★ 第 4 档以前被错归到「已暂停」——开关明明是开的，用户以为坏了。 */
+type DelState = "ok" | "off" | "bad" | "wait";
+
+const DEL_STATE_LABEL: Record<DelState, string> = {
+  ok: "正常",
+  off: "已暂停",
+  bad: "出错",
+  wait: "待首次",
+};
+
+function delState(d: Delegate): DelState {
+  if (!d.enabled) return "off";
+  if (d.last_error) return "bad";
+  if (!d.next_run_at) return "wait";
+  return "ok";
+}
+
+/* 分钟级「现在」：首屏刻度用。
+   服务端没有"此刻"可言，快照返回 null，客户端挂载后再补 —— 这样不会水合不一致。 */
+const subscribeMinute = (onChange: () => void) => {
+  const t = window.setInterval(onChange, 60_000);
+  return () => window.clearInterval(t);
+};
+const nowMinute = () => Math.floor(Date.now() / 60_000) * 60_000;
+
+/** 「今天 / 明天 / 后天 / 10 月 13 日」——首屏大号时刻下面那一行，
+ *  只回答「哪一天」，时刻已经用 44px 写在上面了，不再重复。 */
+function dayWord(ts: number, now = new Date()): string {  const x = new Date(toMs(ts));
+  const key = (v: Date) => `${v.getFullYear()}-${v.getMonth()}-${v.getDate()}`;
+  const diff = Math.round((new Date(key(x)).getTime() - new Date(key(now)).getTime()) / 86400000);
+  if (diff === 0) return "今天";
+  if (diff === 1) return "明天";
+  if (diff === 2) return "后天";
+  return `${x.getMonth() + 1} 月 ${x.getDate()} 日`;
+}
 
 /** 把结构化 schedule 翻译成一句人话。用户不该看到 cron。 */
 function scheduleText(d: Delegate): string {
@@ -331,6 +369,44 @@ export default function DelegatePage() {
   const runOk = runItems.filter((r) => r.status === "succeeded").length;
   const runBad = runItems.filter((r) => r.status === "failed").length;
 
+  /* ---- 首屏主角：下一次会替你做的那一条（2026-12-14）----
+     这一页的全部价值是「它会自己来找我」，那么进页面第一件事应该是
+     「下一次是什么时候、做什么」，而不是先读一串委托行。
+     取「启用中 + 算得出下次时间」里最快的；算不出下次的（刚建好）不参与。 */
+  /* 首屏刻度的「现在」。
+     用 useSyncExternalStore 而不是 useEffect + setState：服务端快照给 null（不画刻度），
+     客户端挂载后拿到分钟级时间戳，天然没有水合差异，也不用在 effect 里 setState。
+     每分钟走一格 —— 这一屏只有「还有多久」随时间变，秒级刷新是浪费。 */
+  const nowTs = useSyncExternalStore(subscribeMinute, nowMinute, () => null);
+
+  const nextUp = useMemo(() => {
+    const cand = items.filter((d) => d.enabled && d.next_run_at);
+    if (!cand.length) return null;
+    return cand.reduce((a, b) => ((a.next_run_at ?? 0) <= (b.next_run_at ?? 0) ? a : b));
+  }, [items]);
+
+  const nextAt = nextUp?.next_run_at ?? 0;
+
+
+  /* 今天跑了没有、跑成没有 —— 用户真正会问的是「今天为什么没收到」。
+     只数**已经跑完**的（成功 / 失败）：排队中和运行中的还没结果，
+     算进「已跑 N 次」会让这个数字跳来跳去，也和下面的失败数对不上。
+     普通用户也看得到这一行（执行历史表才限管理员）。 */
+  const todayStat = useMemo(() => {
+    const key = fmtDate(new Date());
+    const done = runItems.filter(
+      (r) =>
+        r.planned_at &&
+        fmtDate(r.planned_at) === key &&
+        (r.status === "succeeded" || r.status === "failed")
+    );
+    return {
+      total: done.length,
+      ok: done.filter((r) => r.status === "succeeded").length,
+      bad: done.filter((r) => r.status === "failed").length,
+    };
+  }, [runItems]);
+
   /* 执行历史只对管理员整块展开：普通用户要的不是「第 37 次执行的 tokens_out」，
      而是「它上次到底跑没跑成」—— 那一句已经并进每条委托的行内（见 .dele-last）。
      整张历史表留给排障，普通用户看了只会多一个疑问。 */
@@ -350,6 +426,47 @@ export default function DelegatePage() {
     }
     return (id: string) => m.get(id) ?? null;
   }, [runItems]);
+
+  /* 这一轮走到哪了：把「还有 1 小时 37 分」画成一条会慢慢填满的进度条。
+     委托是周期性的，用户真正想知道的是"这一轮还剩多少"。
+     ★ 起点优先用**真实的上次执行时间**（lastRunOf），没有记录才按周期反推 ——
+       反推出来的时刻只是"理论上该跑的时间"，拿它冒充"上次跑了"是骗人的。
+     ★ 一开始画的是 24 小时刻度，结果 18:06 和 19:43 两个点挤在右端几乎重合；
+       固定一天做尺子，对"每两小时一次"这种短周期完全没有分辨率。改成按周期算比例。 */
+  const nextLastRun = useMemo(
+    () => (nextUp ? lastRunOf(nextUp.id) : null),
+    [nextUp, lastRunOf]
+  );
+
+  const scale = useMemo(() => {
+    const s = nextUp?.schedule;
+    if (!nextAt || nowTs === null || !s) return null;
+    const period =
+      s.freq === "daily"
+        ? 86_400_000
+        : s.freq === "weekly"
+          ? 7 * 86_400_000
+          : s.freq === "interval" && s.every_minutes
+            ? s.every_minutes * 60_000
+            : null;
+    if (!period) return null;
+    const lastMs = nextLastRun?.planned_at ? toMs(nextLastRun.planned_at) : null;
+    // 记录太旧（超过 1.5 个周期）就说明这一轮还没真正跑过，别拿它当起点
+    const fresh = lastMs !== null && lastMs > toMs(nextAt) - period * 1.5;
+    const startMs = fresh ? (lastMs as number) : toMs(nextAt) - period;
+    const total = toMs(nextAt) - startMs;
+    if (total <= 0) return null;
+    const pct = Math.min(100, Math.max(0, ((nowTs - startMs) / total) * 100));
+    const tag = nextLastRun ? RUN_TAG[nextLastRun.status] : null;
+    return {
+      pct,
+      fresh,
+      startLabel: `${dayWord(startMs)} ${fmtHM(startMs)}`,
+      atLabel: fmtHM(nextAt),
+      lastLabel: fresh && tag ? tag[1] : null,
+      lastBad: fresh && nextLastRun?.status === "failed",
+    };
+  }, [nextAt, nowTs, nextUp, nextLastRun]);
 
   /** 正在编辑的那条（删除 / 预览要拿到完整对象，表单里只有字段） */
   const editingItem = useMemo(
@@ -378,7 +495,7 @@ export default function DelegatePage() {
         kind: "head",
         key: "g-run",
         title: "正在跑",
-        note: "按下次触发时间，最快来的在前",
+        note: "",
         count: running.length,
         collapsible: false,
         open: true,
@@ -390,7 +507,7 @@ export default function DelegatePage() {
         kind: "head",
         key: "g-pause",
         title: "停下来了",
-        note: openPaused ? "不会再触发，直到你重新打开开关" : "不会再触发 · 点这里展开",
+        note: openPaused ? "不会再触发，直到你重新打开开关" : "不会再触发",
         count: paused.length,
         collapsible: true,
         open: openPaused,
@@ -598,10 +715,73 @@ export default function DelegatePage() {
 
           {/* 2026-11-17：两栏收成一条纵列 —— 我的委托 → 新建委托 → 执行历史。
               手机上原来执行历史（最多 50 行）夹在中间，把新建表单推到了三四屏之外。 */}
+          {/* 首屏主角：下一个时刻（2026-12-14 二版）。
+              这一页的价值是「它会自己来找我」，所以第一屏只回答一件事：
+              下一次什么时候、做什么、还要等多久。
+              ★ 不用强调色铺底：金色在这个产品里是「可点的动作」的颜色，
+                整块铺开就把按钮和提示条一起稀释了。这里用纸面层级 + 一条细线，
+                把强调色留给大号时刻、主按钮和刻度上那个点（占画面远不到 10%）。 */}
+          {nextUp && (
+            <section className="del-hero" aria-label="下一次委托">
+              <div className="del-hero-main">
+                <span className="del-hero-hm">{fmtHM(nextAt)}</span>
+                <p className="del-hero-name">{nextUp.name}</p>
+                <p className="del-hero-meta">
+                  {scheduleText(nextUp)} ·{" "}
+                  <span className="del-hero-left">{fmtRemaining(nextAt)}</span>
+                </p>
+              </div>
+
+              {scale && (
+                <div className="del-scale" aria-hidden="true">
+                  <div className="del-scale-track">
+                    <span className="del-scale-fill" style={{ width: `${scale.pct}%` }} />
+                    <span className="del-scale-at" style={{ left: `${scale.pct}%` }} />
+                  </div>
+                  <div className="del-scale-labels">
+                    <span className={scale.lastBad ? "is-bad" : undefined}>
+                      {scale.fresh ? "上次" : "这一轮"} {scale.startLabel}
+                      {scale.lastLabel && ` · ${scale.lastLabel}`}
+                    </span>
+                    {/* 右端补上「下次」：上一版这行写在小标签里（「下一次 · 今天」），
+                        去掉那行后语义得在这里接住，否则只剩一个裸时刻。 */}
+                    <span>下次 {scale.atLabel}</span>
+                  </div>
+                </div>
+              )}
+
+              <div className="del-hero-acts">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={busy === `run-${nextUp.id}`}
+                  onClick={() => void doRun(nextUp, true)}
+                >
+                  预览这次
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => openForm(toForm(nextUp))}
+                >
+                  改设置
+                </button>
+              </div>
+            </section>
+          )}
+
           <div className="del-page">
             <div>
-              <p className="sec-label">
+              <p className="sec-label del-sec">
                 我的委托{isDemo && <span className="ctag warn" style={{ marginLeft: 6 }}>演示数据</span>}
+                <span className="del-today">
+                  今天已跑 {todayStat.total} 次
+                  {todayStat.total === 0
+                    ? " · 还没到点"
+                    : todayStat.bad > 0
+                      ? ` · 失败 ${todayStat.bad}`
+                      : " · 全部成功"}
+                </span>
               </p>
 
               <div className="card card-pad">
@@ -659,6 +839,7 @@ export default function DelegatePage() {
                       );
                     }
                     const d = r.d;
+                    const dState = delState(d);
                     const last = lastRunOf(d.id);
                     const [lastCls, lastLabel] = last
                       ? RUN_TAG[last.status] ?? ["warn", last.status]
@@ -677,53 +858,50 @@ export default function DelegatePage() {
                         <div className="dele-main">
                           <div className="dele-name">
                             {d.name}
-                            <span className="ctag">{KIND_LABEL[d.kind] ?? d.kind}</span>
+                            <span className="dele-kind">{KIND_LABEL[d.kind] ?? d.kind}</span>
                           </div>
                           <div className="dele-when">
+                            <span className={`del-st ${dState}`}>{DEL_STATE_LABEL[dState]}</span>
                             <span className="sched">
                               <CornIcon name={d.schedule.freq === "weekly" ? "calendar" : "clock"} />
                               {scheduleText(d)}
                             </span>
-                            {/* 中间那个「·」用 CSS 伪元素画在状态文字前面，不写成独立元素：
-                                独立 span 在 flex-wrap 下会被留在行尾，变成「每天 21:00 ·」
-                                然后下一行才开始「下次 …」（10-30 手机截图就是这个）。 */}
-                            {!d.enabled ? (
-                              <span className="dele-off">已暂停</span>
-                            ) : d.last_error ? (
-                              <span className="dele-bad">{d.last_error}</span>
-                            ) : d.next_run_at ? (
+                            {/* 状态用一枚标签先说完（正常 / 已暂停 / 出错 / 待首次），
+                                后面才是细节：出错说原因、正常说下次、待首次说一句解释。
+                                原来这四种处境都是一行灰字，扫一眼分不出哪条出了问题。 */}
+                            {dState === "bad" && <span className="dele-bad">{d.last_error}</span>}
+                            {dState === "ok" && d.next_run_at && (
                               <span className="next">
                                 下次 {fmtWhen(d.next_run_at)}
                                 {/* 相对时间（还有 5 小时）只有 24h 内才直观，
                                     窄屏放不下就让位，绝对时刻已经说清了 */}
                                 <span className="dele-remain">（{fmtRemaining(d.next_run_at)}）</span>
                               </span>
-                            ) : (
-                              <span className="dele-wait">已启用，等第一次执行</span>
                             )}
+                            {dState === "wait" && <span className="dele-wait">等第一次执行</span>}
                           </div>
-                          {/* 上次执行：普通用户只需要这一行，不需要整张历史表 */}
-                          {last && (
-                            <div className="dele-last">
-                              上次 {last.planned_at ? fmtWhen(last.planned_at) : "—"}
-                              <span className={`ctag ${lastCls}`} style={{ marginLeft: 6 }}>
-                                {lastLabel}
-                              </span>
-                              {last.trigger === "manual" && (
-                                <span className="dele-dim">（你手动跑的）</span>
+                          {/* 上次执行 / 结果去处：合成一行次要信息。
+                              分开写时每条委托要读四行字，列表读起来像文档；
+                              合成一行后，一屏能多看见一条委托。 */}
+                          {(last || d.session_title || d.kb_name) && (
+                            <div className="dele-foot">
+                              {last && (
+                                <span className="dele-foot-item">
+                                  上次 {last.planned_at ? fmtWhen(last.planned_at) : "—"}
+                                  <span className={`ctag ${lastCls}`} style={{ marginLeft: 6 }}>
+                                    {lastLabel}
+                                  </span>
+                                  {last.trigger === "manual" && <span className="dele-dim">手动</span>}
+                                  {last.error && <span className="dele-bad"> · {last.error}</span>}
+                                </span>
                               )}
-                              {last.error && <span className="dele-bad"> · {last.error}</span>}
-                            </div>
-                          )}
-                          {(d.session_title || d.kb_name) && (
-                            <div className="dele-sub">
                               {d.session_title && (
-                                <span>
+                                <span className="dele-foot-item">
                                   结果放回 <b>{d.session_title}</b>
                                 </span>
                               )}
                               {d.kb_name && (
-                                <span>
+                                <span className="dele-foot-item">
                                   只参考 <b>{d.kb_name}</b>
                                 </span>
                               )}

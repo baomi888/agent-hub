@@ -845,7 +845,10 @@ textarea.input {
 /* ---------- 委托卡 ---------- */
 /* 首次进页的一次性提示条。不是 popover 而是占位的横条：
    弹层要算锚点、要处理点外关闭、还会盖住列表；这条只出现一次，
-   用完就走，占位的成本最低也最不会出错。 */
+   用完就走，占位的成本最低也最不会出错。
+   ★ 2026-12-14：原来是金底 + 金边 + 金字，3 行的高亮框成了全屏最重的东西，
+     把下面的首屏区块压住了。改成中性底 + 细线，只留图标一点金色 ——
+     金色在这个产品里代表"可以点的动作"，不该拿来糊一整块说明文字。 */
 .del-tip {
   display: flex;
   align-items: flex-start;
@@ -853,9 +856,9 @@ textarea.input {
   margin-bottom: var(--space-14);
   padding: var(--space-12) var(--space-14);
   border-radius: var(--radius-md);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent);
-  color: var(--accent-ink);
+  background: var(--fill-2);
+  border: 1px solid var(--line);
+  color: var(--text-2);
   font-size: var(--fs-md);
   line-height: 1.65;
 }
@@ -865,26 +868,27 @@ textarea.input {
 }
 .del-tip-body b {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 600;
 }
+/* 24px 的关闭点在手机上几乎点不中；44 是热区下限，视觉仍是个小叉 */
 .del-tip-x {
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: 44px;
+  height: 44px;
+  margin: -10px -10px -10px 0;
   display: grid;
   place-items: center;
   border: 0;
   border-radius: 50%;
   background: none;
-  color: var(--accent-ink);
+  color: var(--text-3);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
-  opacity: 0.75;
 }
 .del-tip-x:hover {
-  opacity: 1;
   background: var(--fill-2);
+  color: var(--ink);
 }
 
 /* 分组标题行。做成整行可点（含收起的那一组），
@@ -1047,6 +1051,258 @@ textarea.input {
   text-underline-offset: 3px;
 }
 
+/* ---------- 首屏：下一个时刻（2026-12-14 三版） ----------
+   结构：大号时刻 + 名称 → 这一轮刻度 → 两个动作。
+   底色走 --step-2（抬起的纸面）而不是 --accent-soft：金色是"可点的动作"的颜色，
+   整块铺开会和上面的提示条、下面的主按钮抢同一件事，主次就没了。
+   强调色只出现在三处：时刻、刻度上的落点、主按钮，合计远不到画面 10%。
+   ★ 三版去掉「下一次 · 今天」那行小标签：手机 328 宽下它把卡片堆到 230 高
+     （宽高比 1.42，像个方块，比下面的委托卡还胖），而「今天」在刻度左标签里
+     已经有了，属于重复。语义改由右标签「下次 19:43」承担。 */
+.del-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  margin-bottom: var(--space-20);
+  padding: var(--space-16) var(--space-18) var(--space-16);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--step-2);
+}
+/* 时刻和名称同排，频率与剩余横跨整行。
+   挤在同一列里时，「每 120 分钟 · 还有 1 小时 37 分」会被压成两行、
+   还把「·」留在行尾 —— 宽度不够是结构问题，不是字号问题。 */
+.del-hero-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "hm name"
+    "meta meta";
+  align-items: baseline;
+  column-gap: var(--space-12);
+  row-gap: 5px;
+}
+/* 时刻是这一屏唯一的展示字：字重 600 不是 700 —— 700 在深色底上会发糊，
+   而这里要的是"清楚"，不是"喊出来"。tabular-nums 让 19:43 / 21:00 竖着对齐。 */
+.del-hero-hm {
+  grid-area: hm;
+  font-size: 36px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-ink);
+}
+.del-hero-name {
+  grid-area: name;
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.del-hero-meta {
+  grid-area: meta;
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+/* 「还有 1 小时 37 分」整体不拆：窄屏放不下时让它整段换行，
+   别把「分」一个字留在第二行。 */
+.del-hero-left {
+  white-space: nowrap;
+}
+
+/* 这一轮的进度：把「还有 1 小时 37 分」画成一条会填满的条。
+   条的长度 = 一个周期，填充 = 这一轮已经过去的部分，金色落点 = 下次触发。 */
+.del-scale {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: var(--space-2);
+}
+.del-scale-track {
+  position: relative;
+  height: 4px;
+  /* 圆角只认三档（tests/test_radius_scale.py）：4px 高的轨道用胶囊档，
+     999px 在 4px 高上渲染成 2px 圆角，和手写 2px 视觉一致但不是散值。 */
+  border-radius: var(--r-pill);
+  background: var(--fill-2);
+}
+.del-scale-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  opacity: 0.5;
+}
+/* 外圈用纸面色描一圈，让落点从轨道上"浮"起来，而不是糊成一段 */
+.del-scale-at {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--step-2);
+}
+.del-scale-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-8);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.del-scale-labels .is-bad {
+  color: var(--red-ink);
+}
+
+.del-hero-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  margin-top: var(--space-2);
+}
+/* 首屏这两颗是这一页的主要动作，不按 .btn-sm 的 38px 走：
+   手指擦过去就点空的概率太高。只提这一处，不动全站 .btn-sm 的密度。 */
+.del-hero-acts .btn {
+  min-height: 44px;
+}
+
+/* 委托状态：一个 6px 圆点 + 两个字。
+   上一版做成胶囊标签，一行里和「鼓励/复盘」两个 pill 撞在一起像标签墙；
+   状态要的是"扫一眼分辨"，不是"贴一个牌子"。 */
+.del-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.del-st::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+.del-st.ok::before {
+  background: var(--success);
+}
+.del-st.bad {
+  color: var(--red-ink);
+}
+.del-st.bad::before {
+  background: var(--red);
+}
+.del-st.wait::before {
+  background: var(--warning);
+}
+
+/* 委托类型（鼓励 / 复盘）：跟在名字后面的一行灰字，不再做成标签 ——
+   它一年也不会变一次，不值得占用一个视觉层级。 */
+.dele-kind {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+/* 「今天已跑 N 次」贴着「我的委托」右端。
+   .sec-label 本身不是 flex（全站共用），所以只给这一处加修饰类。 */
+.del-sec {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  /* 分组标题不再染金色：这一页金色已经给了时刻和主按钮 */
+  color: var(--text-2);
+}
+.del-today {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .del-hero {
+    gap: var(--space-10);
+    padding: var(--space-14);
+  }
+  .del-hero-main {
+    column-gap: var(--space-10);
+  }
+  .del-hero-acts {
+    gap: var(--space-6);
+  }
+  /* 手机上两个动作各占一半。上一版按内容宽度排（82 + 68），
+     328 宽的卡里右下角空出 148px —— 卡片下半截整片发空，
+     宽高比被拉到 1.42，看着像个方块。铺满后底部有了重量。 */
+  .del-hero-acts .btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .del-sec {
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-8);
+  }
+  /* 390 宽下「我的委托」+「今天已跑 0 次 · 还没到点」能并排（约 230px），
+     不强制换行 —— 首屏高度这一页很紧，能省一行就省一行。放不下时自动折行。 */
+  .del-today {
+    margin-left: auto;
+  }
+}
+
+@media (min-width: 760px) {
+  /* 宽屏：动作收到右侧并与内容垂直居中。
+     原来按钮压在左下，卡片右半边整片空着，进度条又拉满全宽，空得更明显。
+     760 起就够放（左列还有 500px 以上），不必等到 900 —— 834 的竖屏平板也算宽屏。 */
+  .del-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "main   acts"
+      "scale  acts";
+    column-gap: var(--space-24);
+    row-gap: var(--space-10);
+    padding: var(--space-20) var(--space-24);
+  }
+  .del-hero-main {
+    grid-area: main;
+  }
+  .del-scale {
+    grid-area: scale;
+    margin-top: 0;
+  }
+  .del-hero-acts {
+    grid-area: acts;
+    align-self: center;
+    margin-top: 0;
+  }
+  .del-hero-hm {
+    font-size: 48px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .del-hero-hm {
+    font-size: 56px;
+  }
+}
+
 /* 委托卡：信息 | 开关 | 动作 三列（桌面一行，手机动作落第二行） */
 .dele {
   display: grid;
@@ -1059,7 +1315,9 @@ textarea.input {
 }
 .dele-name {
   font-size: var(--fs-lg);
-  font-weight: 600;
+  /* 600 → 500：一屏 3–5 条委托，条条加粗就变成一堵墙；
+     名字只需要比下面的元信息重一档，不需要喊。 */
+  font-weight: 500;
   display: flex;
   align-items: center;
   gap: var(--space-8);
@@ -1086,21 +1344,24 @@ textarea.input {
 .dele-bad {
   color: var(--red-ink);
 }
-.dele-last {
-  margin-top: var(--space-4);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-}
-.dele-sub {
+/* 上次执行 + 结果去处：一行次要信息，能折行但不各占一行 */
+.dele-foot {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-12);
-  margin-top: var(--space-4);
+  align-items: baseline;
+  gap: var(--space-2) var(--space-14);
+  margin-top: var(--space-6);
   font-size: var(--fs-xs);
   color: var(--text-3);
 }
-.dele-sub b {
-  font-weight: 600;
+.dele-foot-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+.dele-foot b {
+  font-weight: 500;
   color: var(--text-2);
 }
 .dele-side {
@@ -1111,6 +1372,17 @@ textarea.input {
   display: flex;
   align-items: center;
   gap: var(--space-6);
+}
+/* 手机上这两个动作也要够得着：立即执行 38 → 44，编辑图标 34 → 44。
+   桌面保持紧凑（鼠标点击不需要 44）。 */
+@media (max-width: 760px) {
+  .dele-acts .btn {
+    min-height: 44px;
+  }
+  .dele-acts .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
 }
 .pos-actions {
   display: flex;
@@ -1128,12 +1400,14 @@ textarea.input {
   width: 15px;
   height: 15px;
   flex: none;
-  color: var(--accent-ink);
+  color: var(--text-3);
 }
+/* 「下次 今天 19:43」不再用金色：金色留给首屏时刻和主按钮，
+   每行都染一遍等于把强调色摊平，反而没有重点。 */
 .next {
   font-size: var(--fs-sm);
-  color: var(--accent-ink);
-  font-weight: 600;
+  color: var(--text-2);
+  font-weight: 500;
 }
 
 /* 表单底部工具区（预览 / 删除），仍在弹窗里用。
