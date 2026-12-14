@@ -93,7 +93,11 @@ def test_any_image_usable_contract():
         with open(cut, "wb") as f:
             f.write(raw[: len(raw) - 8])
 
-        # 直接构造 attachments，绕过上传目录校验
+        # 直接构造 attachments，绕过上传目录校验。
+        # ★ 不能用 del 恢复：_resolve_upload_path 是模块级真函数，del 会把它
+        #   从 api.chat 永久抹掉，后面同一进程里的 test_upload_attachments_formats
+        #   再引用就 AttributeError/NameError（全量里两条红了好几轮）。必须存原件还回去。
+        original_resolver = chat._resolve_upload_path
         chat._resolve_upload_path = lambda p: p  # type: ignore[assignment]
         try:
             assert chat._any_image_usable([{"type": "image/png", "path": good}])
@@ -101,4 +105,4 @@ def test_any_image_usable_contract():
             assert not chat._any_image_usable([{"type": "image/jpeg", "path": junk}])
             assert not chat._any_image_usable([])
         finally:
-            del chat._resolve_upload_path
+            chat._resolve_upload_path = original_resolver

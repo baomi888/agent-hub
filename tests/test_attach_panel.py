@@ -74,8 +74,9 @@ def test_css_sheet_is_mobile_only_with_safe_touch_targets():
     assert re.search(r"\.attach-sheet,\s*\.attach-sheet-backdrop\s*\{\s*display:\s*none", css), (
         "桌面没有默认隐藏手机面板"
     )
-    m = re.search(r"@media \(max-width: 899px\)\s*\{[\s\S]*?\.attach-sheet\s*\{([\s\S]*?)\n  \}", css)
-    assert m, "没有 899px 以下的手机面板媒体查询"
+    # 断点 899 -> 639 是 63ebeef3 三端布局统一时的有意调整，不是功能回退。
+    m = re.search(r"@media \(max-width: 639px\)\s*\{[\s\S]*?\.attach-sheet\s*\{([\s\S]*?)\n  \}", css)
+    assert m, "没有 639px 以下的手机面板媒体查询"
     body = m.group(1)
     assert "position: fixed" in body and "display: block" in body, "手机面板不是 fixed 弹层"
     assert "env(safe-area-inset-bottom" in body, "手机面板没有避让 iPhone 底部横条"
@@ -128,8 +129,8 @@ def test_mobile_sheet_shows_recent_grid_before_actions():
 
 def test_recent_grid_css_is_mobile_only_with_touch_targets():
     css = _strip_comments(_read(KB_CSS))
-    m = re.search(r"@media \(max-width: 899px\)\s*\{[\s\S]*?\.attach-sheet-recent-row\s*\{([\s\S]*?)\n  \}", css)
-    assert m, "最近图片网格没有放进手机媒体查询"
+    m = re.search(r"@media \(max-width: 639px\)\s*\{[\s\S]*?\.attach-sheet-recent-row\s*\{([\s\S]*?)\n  \}", css)
+    assert m, "最近图片网格没有放进 639px 手机媒体查询"
     assert "overflow-x: auto" in m.group(1), "最近图片横排不能滑动"
     # 缩略图 60px >= 44px 触控基准（硬约束 39）
     item = re.search(r"\.attach-sheet-recent-item\s*\{([\s\S]*?)\n  \}", css)
