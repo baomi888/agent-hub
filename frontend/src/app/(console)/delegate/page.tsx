@@ -238,6 +238,9 @@ export default function DelegatePage() {
       /* ignore */
     }
   }, [tipKey]);
+  /* 窄屏这把提示条收成一行，展开态只在本次会话里有效：
+     它不是设置项，没必要进 localStorage（真记住「展开过」反而更怪）。 */
+  const [tipOpen, setTipOpen] = useState(false);
 
   const loadList = useCallback(() => {
     api.delegate
@@ -675,7 +678,19 @@ export default function DelegatePage() {
       }
     >
       {tip && (
-        <div className="del-tip" role="status">
+        /* 手机上这段说明占 190px（四条正文 + 一个关闭叉），把 hero 顶到第二屏。
+           窄屏默认只留一行「第一次用？看怎么下委托」，点开才展开；宽屏 summary
+           隐藏、正文常显，桌面端和原来一模一样（见 console.css 的 .del-tip-sum）。 */
+        <div className={`del-tip${tipOpen ? " is-open" : ""}`}>
+          <button
+            type="button"
+            className="del-tip-sum"
+            aria-expanded={tipOpen}
+            onClick={() => setTipOpen((v) => !v)}
+          >
+            第一次用？看怎么下委托
+            <span className="del-tip-chev" aria-hidden="true" />
+          </button>
           <div className="del-tip-body">
             <b>直接说你要做什么就行。</b>
             比如「每天早上 7 点提醒我背 20 个单词」。点「新建委托」直接出表单，不用先建别的。
@@ -844,6 +859,11 @@ export default function DelegatePage() {
                     const d = r.d;
                     const dState = delState(d);
                     const last = lastRunOf(d.id);
+                    /* 上面那块 hero 讲的就是这一条：时刻、频率、还剩多久、下次是哪天。
+                       列表里再写一遍，是同一句话在 200px 内说两次（手机首屏为此多花
+                       近 100px）。主角卡只留「状态 + 上一轮去哪了 + 两个动作」，
+                       排期一律归 hero —— 一条信息在全页只出现一次。 */
+                    const isHero = nextUp?.id === d.id;
                     const [lastCls, lastLabel] = last
                       ? RUN_TAG[last.status] ?? ["warn", last.status]
                       : ["", ""];
@@ -865,15 +885,19 @@ export default function DelegatePage() {
                           </div>
                           <div className="dele-when">
                             <span className={`del-st ${dState}`}>{DEL_STATE_LABEL[dState]}</span>
-                            <span className="sched">
-                              <CornIcon name={d.schedule.freq === "weekly" ? "calendar" : "clock"} />
-                              {scheduleText(d)}
-                            </span>
+                            {/* 主角卡不复述 hero 已经说过的排期（频率 / 下次 / 还剩多久）。
+                                出错原因例外：那是 hero 没有的事，必须留在这一行。 */}
+                            {!isHero && (
+                              <span className="sched">
+                                <CornIcon name={d.schedule.freq === "weekly" ? "calendar" : "clock"} />
+                                {scheduleText(d)}
+                              </span>
+                            )}
                             {/* 状态用一枚标签先说完（正常 / 已暂停 / 出错 / 待首次），
                                 后面才是细节：出错说原因、正常说下次、待首次说一句解释。
                                 原来这四种处境都是一行灰字，扫一眼分不出哪条出了问题。 */}
                             {dState === "bad" && <span className="dele-bad">{d.last_error}</span>}
-                            {dState === "ok" && d.next_run_at && (
+                            {!isHero && dState === "ok" && d.next_run_at && (
                               <span className="next">
                                 下次 {fmtWhen(d.next_run_at)}
                                 {/* 相对时间（还有 5 小时）只有 24h 内才直观，
@@ -881,7 +905,11 @@ export default function DelegatePage() {
                                 <span className="dele-remain">（{fmtRemaining(d.next_run_at)}）</span>
                               </span>
                             )}
-                            {dState === "wait" && <span className="dele-wait">等第一次执行</span>}
+                            {!isHero && dState === "wait" && <span className="dele-wait">等第一次执行</span>}
+                            {/* 这一行原本写着「每天 21:00 · 下次 今天 21:00（还有 1 小时）」
+                                —— 与上面的 hero 一字不差。删掉后如果不作声，读起来像
+                                「这条少了下次时间」，所以补一句指路，而不是把信息搬回来。 */}
+                            {isHero && <span className="dele-wait">下一次就在上面</span>}
                           </div>
                           {/* 上次执行 / 结果去处：合成一行次要信息。
                               分开写时每条委托要读四行字，列表读起来像文档；

@@ -890,6 +890,12 @@ textarea.input {
   background: var(--fill-2);
   color: var(--ink);
 }
+/* 提示条的折叠头只在窄屏出现（见文末 ≤560 的覆盖）：宽屏正文本来就只占两行，
+   再收一层等于让用户多点一次。窄屏表现由 .del-tip.is-open 控制，
+   所以这里用 display:none 而不是 visibility —— 桌面端它不该占格。 */
+.del-tip-sum {
+  display: none;
+}
 
 /* 分组标题行。做成整行可点（含收起的那一组），
    不用开关图标：这一行要同时承载「组名 + 条数 + 排序依据 + 展开/收起」四件事，
@@ -1238,6 +1244,55 @@ textarea.input {
 }
 
 @media (max-width: 560px) {
+  /* 首次提示条：4 行正文 + 关闭叉占 190px，把 hero 顶到第二屏。
+     窄屏收成一行「第一次用？看怎么下委托 ▾」，点开才展开正文。
+     整行 44px 可点 —— 收起来却点不中，等于把它变成了一条静默广告。 */
+  .del-tip {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 var(--space-2);
+    margin-bottom: var(--space-10);
+    padding: var(--space-4) var(--space-6) var(--space-4) var(--space-12);
+  }
+  .del-tip-sum {
+    display: flex;
+    grid-area: 1 / 1;
+    align-items: center;
+    gap: var(--space-6);
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    text-align: left;
+    cursor: pointer;
+  }
+  .del-tip-x {
+    grid-area: 1 / 2;
+  }
+  /* 小箭头用两条边画，不引图标：7px 的方块转 45° 就是 ▾，展开转 -135° 变 ▴ */
+  .del-tip-chev {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid var(--text-3);
+    border-bottom: 1.5px solid var(--text-3);
+    transform: rotate(45deg);
+    transition: transform 0.15s ease;
+  }
+  .del-tip.is-open .del-tip-chev {
+    transform: rotate(-135deg);
+  }
+  .del-tip-body {
+    grid-area: 2 / 1 / 3 / -1;
+    padding-bottom: var(--space-4);
+  }
+  /* 收起时正文整块不占位（不写 height:0 —— 那会留下可聚焦内容和底边距） */
+  .del-tip:not(.is-open) .del-tip-body {
+    display: none;
+  }
   .del-hero {
     gap: var(--space-10);
     padding: var(--space-14);
