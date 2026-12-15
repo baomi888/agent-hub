@@ -3131,3 +3131,83 @@ class TestNextMetaDedupAndTabline:
         assert "justify-content: flex-start" in _css_block(
             phone, ".rem-tabline.is-normal .rem-toolrow {"
         )
+
+
+class TestNextCardWideTwoFocus:
+    """2026-12-15：下一件卡宽屏双焦点。
+
+    改前：1440 实测整卡 926×163（5.68:1），只有左上角一坨内容（右上是 52px 灰字），
+    中间 600px 空着 —— 与 /delegate 首屏修前的 hero 同一个形状。
+    改后：左「几点 / 哪一件 / 说明」，右「还剩多久 + 动作」；手机档不动
+    （328×159，2.06）—— 那里 head 行的 rest 已经把同一件事说过。
+    """
+
+    def test_next_card_splits_into_lead_and_side(self):
+        page = _page()
+        assert 'className="rem-next-lead"' in page
+        assert 'className="rem-next-side"' in page
+        assert 'className="rem-next-eta"' in page
+        # 窄屏没有第二个大字：基础层藏起来，只在宽屏显示
+        base = _css_base(_css())
+        assert "display: none" in _css_block(base, ".rem-next-eta {")
+        # 右列在手机上不成立：display:contents 让动作照旧参与外层纵列
+        assert "display: contents" in _css_block(base, ".rem-next-side {")
+
+    def test_wide_layout_is_two_columns_and_eta_visible(self):
+        wide = _media(_css(), "min-width: 760px")
+        blk = _css_block(wide, ".rem-next {")
+        assert "grid-template-columns" in blk
+        assert "minmax(0, 1fr) auto" in blk
+        assert "display: flex" in _css_block(wide, ".rem-next-eta {")
+        # head 行里的「还有 X」在宽屏让位给右侧大字：一条信息只说一次
+        assert "display: none" in _css_block(wide, ".rem-next-rest {")
+        # 两颗动作竖排撑起右列（并排的话右列只剩 44 高，668 宽下整卡比改前还矮）
+        acts = _css_block(wide, ".rem-next-side .rem-next-acts {")
+        assert "flex-direction: column" in acts
+        assert "align-items: stretch" in acts
+
+    def test_mobile_head_row_keeps_when_and_rest(self):
+        # 反证：窄屏的 head 行（时刻 + 还剩）不许被顺手删掉
+        page = _page()
+        i = page.index('className="rem-next-head"')
+        seg = page[i : i + 420]
+        assert "rem-next-when" in seg and "rem-next-rest" in seg
+
+    def test_now_state_eta_carries_the_whole_phrase(self):
+        # 「即将触发」没有数可拆：不渲染「还剩」小标签，整句进 <b>，data-now 单独降字号
+        page = _page()
+        assert 'data-now={eta.now ? "1" : undefined}' in page
+        assert '{eta.now ? null : <span className="rem-next-eta-label">还剩</span>}' in page
+        wide = _media(_css(), "min-width: 760px")
+        now = _css_block(wide, '.rem-next-eta[data-now="1"] .rem-next-eta-val b {')
+        assert "font-size" in now
+
+
+class TestNextRowDedup:
+    """2026-12-15：列表里那条「下一件」不复述时刻。
+
+    实测页面文本里同一条标题出现两次；行里的时间列（11/15 17:00）与页首卡
+    （17:00 大字 + 11/15 截止）说的是同一件事。现在那一格放三个小字「下一件」
+    指上面，列宽不动（去掉整格会让该行标题比上下行左移 44px，扫读竖线断掉）。
+    """
+
+    def test_next_row_marks_time_cell_with_pointer(self):
+        page = _page()
+        assert 'data-next={isNext ? "1" : undefined}' in page
+        assert 'className="rem-when rem-when-next"' in page
+        # 去重只在页首卡真渲染时成立（列表视图 / 非已完成 / 非多选排序）
+        assert (
+            'view === "list" && nextUp !== null && scope !== "completed" && mode === "normal"'
+            in page
+        )
+        assert (
+            'isNext={showNextCard && nextUp?.kind === "task" && nextUp.task.id === task.id}' in page
+        )
+
+    def test_when_next_is_quiet_and_keeps_column(self):
+        css = _css()
+        blk = _css_block(css, ".rem-when.rem-when-next {")
+        assert "font-size: var(--fs-xs)" in blk
+        assert "white-space: nowrap" in blk
+        # 还是第 2 列的那个 .rem-when，不能改 grid-column 另起一列
+        assert "grid-column" not in blk

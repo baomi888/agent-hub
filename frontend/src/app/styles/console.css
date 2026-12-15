@@ -2901,6 +2901,16 @@ textarea.input {
   font-weight: 400;
   color: var(--text-3);
 }
+/* 「下一件」那一行（页首卡片里的同一条，在列表里的那一行）：时刻已经在大字卡上，
+   这一格不再复述（11/15 17:00），只放「下一件」三个小字指上面。
+   列宽不动 —— 去掉整格会让这一行的标题比上下行左移 44px，扫读的竖线就断了。 */
+.rem-when.rem-when-next {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--text-3);
+  white-space: nowrap;
+}
 
 .rem-main {
   grid-column: 2;
@@ -3814,6 +3824,123 @@ textarea.input {
 }
 .rem-next-main:hover {
   background: var(--accent);
+}
+/* 右半区（仅宽屏的双焦点）在手机上不成立：display:contents 让 .rem-next-eta /
+   .rem-next-acts 直接参与外层纵列（否则 328 宽会被这一层包成一个窄列）。 */
+.rem-next-side {
+  display: contents;
+}
+/* 「还剩 1 小时 34 分」的第二个大字只在宽屏出现，见下面 760 断点 */
+.rem-next-eta {
+  display: none;
+}
+
+@media (min-width: 760px) {
+  /* 宽屏：两处焦点 —— 左「几点 / 哪一件 / 说明」，右「还剩多久 + 动作」。
+     上一版整张卡只有左上角一坨（右上是 52px 的小灰字），1440 实测 926×163
+     （5.68:1），中间 600px 空着，像根横幅而不是一张卡 —— 与 /delegate 首屏
+     修前的 hero 同一个形状，照同一套办法改（2026-12-15）。
+     760 起就够放（左列还有 400px 以上）。 */
+  .rem-next {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "main side";
+    column-gap: var(--space-24);
+    align-items: center;
+    padding: var(--space-20) var(--space-24);
+  }
+  .rem-next-lead {
+    grid-area: main;
+    min-width: 0;
+  }
+  .rem-next-side {
+    grid-area: side;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-10);
+  }
+  /* 「还有 X」在 head 行让位给右侧大字：一条信息只说一次 */
+  .rem-next-rest {
+    display: none;
+  }
+  .rem-next-head {
+    justify-content: flex-start;
+  }
+  .rem-next-when {
+    font-size: 44px;
+    line-height: 1;
+  }
+  .rem-next-eta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .rem-next-eta-label {
+    font-size: var(--fs-xs);
+    line-height: 1.2;
+    color: var(--text-3);
+  }
+  /* 数用 ink 不用金色：金色留给 30 分钟内的「会变」强调与可点的动作；
+     tabular-nums 让每分钟跳动不抖宽度。 */
+  .rem-next-eta-val {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    line-height: 1;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .rem-next-eta-val b {
+    font-size: 34px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .rem-next-eta-unit {
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+  .rem-next-eta-rest {
+    font-size: var(--fs-xs);
+    color: var(--text-3);
+  }
+  /* 半小时内：这张卡唯一的动态强调（与手机档 .rem-next-rest[data-soon] 同一口径） */
+  .rem-next-eta[data-soon="1"] .rem-next-eta-val b {
+    color: var(--accent-ink);
+  }
+  /* 「即将触发」是整句、没有数可拆：字号降一档，仍走金色强调 */
+  .rem-next-eta[data-now="1"] .rem-next-eta-val b {
+    font-size: 28px;
+    letter-spacing: 0;
+    color: var(--accent-ink);
+  }
+  .rem-next-acts {
+    margin-top: 0;
+  }
+  /* 两颗动作在右列竖着排，右列成了「还剩多久 + 动作」的一栏：
+     按钮等宽（stretch）—— 按字数排会出现 68 / 74 的参差；
+     并排的话右列只有 44 高，整张卡就又扁回去（668 宽下 141 高，比改前还矮）。 */
+  .rem-next-side .rem-next-acts {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+  .rem-next-side .rem-next-acts > * {
+    width: 100%;
+  }
+}
+
+@media (min-width: 1100px) {
+  .rem-next {
+    padding: var(--space-24);
+  }
+  .rem-next-when {
+    font-size: 60px;
+  }
+  .rem-next-eta-val b {
+    font-size: 40px;
+  }
 }
 
 /* ---------- 页头的两个新建入口（2026-11-17） ----------

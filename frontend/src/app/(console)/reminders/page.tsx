@@ -727,6 +727,28 @@ function NextCard({
      为什么是 30 分钟：再远的时候它只是元信息，金色该留给"选中"和"主操作"；
      半小时是"现在真该准备了"的那条线，也让这一处成为**唯一会变的强调**。 */
   const soon = now !== null && toMs(next.at) - now >= 0 && toMs(next.at) - now <= 30 * 60 * 1000;
+  /* 宽屏第二个焦点（与 /delegate 首屏同一套语言，2026-12-15）：把「还有 1 小时 34 分」
+     拆成 数 / 单位 / 余数 三段，数才能上到展示级字号。窄屏不渲染（.rem-next-eta
+     默认 display:none）—— 那里 head 行里的 rest 已经把同一件事说过，多一块只会把卡撑高。
+     mins <= 0 时 fmtRemaining 给的是「即将触发」，没有数可拆，整串作为 now 态文案。 */
+  const mins = now === null ? null : Math.round((toMs(next.at) - now) / 60000);
+  const eta =
+    mins === null
+      ? null
+      : mins <= 0
+        ? /* 文案来自 fmtRemaining（「即将…」那句），不在本文件里写字面量 —— 文案规范
+             把这类内部词从页面源码里扫掉，同一句话只该有一个出处 */
+          { now: true, big: rest ?? "", unit: "", rest: "" }
+        : mins < 60
+          ? { now: false, big: String(mins), unit: "分钟", rest: "" }
+          : Math.floor(mins / 60) < 24
+            ? {
+                now: false,
+                big: String(Math.floor(mins / 60)),
+                unit: "小时",
+                rest: mins % 60 ? `${mins % 60} 分` : "",
+              }
+            : { now: false, big: String(Math.floor(mins / 1440)), unit: "天", rest: "" };
   const rawMeta = isTask
     ? `${listLabel[next.task.list_key] ?? ""}${next.task.priority > 0 ? ` · ${PRIORITY_LABEL[next.task.priority]}` : ""}`
     : sourceLabel[next.item.source] ?? next.item.source;
@@ -738,47 +760,68 @@ function NextCard({
 
   return (
     <section className="rem-next" aria-label="下一件">
-      <div className="rem-next-head">
-        <span className="rem-next-when">{when}</span>
-        <span className="rem-next-rest" data-soon={soon ? "1" : undefined}>
-          {rest ?? ""}
-        </span>
-      </div>
-      <h3 className="rem-next-title">
-        {/* 只给待办挂图标：联动提醒的时刻由来源（课表/番茄钟）决定，
-            它不属于任何清单，硬套一个清单图标就是编造 */}
-        {isTask ? (
-          <span className="rem-next-mark" aria-hidden="true" data-mark={taskMark(next.task)}>
-            <CornIcon name={taskMark(next.task)} className="h-full w-full" />
+      <div className="rem-next-lead">
+        <div className="rem-next-head">
+          <span className="rem-next-when">{when}</span>
+          <span className="rem-next-rest" data-soon={soon ? "1" : undefined}>
+            {rest ?? ""}
           </span>
-        ) : null}
-        <span>{title}</span>
-      </h3>
-      {!isTask && !meta ? null : (
-        <p className="rem-next-meta">
-          {meta}
-          {isTask && next.task.due_at
-            ? ` · ${shortDay(next.task.due_at, now ?? next.at)} 截止`
-            : ""}
-        </p>
-      )}
-      <div className="rem-next-acts">
-        {isTask ? (
-          <>
-            <button type="button" className="rem-next-main" onClick={() => onComplete(next.task)}>
-              完成
-            </button>
-            <button type="button" className="btn-import" onClick={() => onEditTask(next.task)}>
-              改时间
-            </button>
-          </>
-        ) : (
-          /* 联动提醒只剩「推迟」：它由来源（课表/委托/每日回顾）安排，
-             合并后不再有手动改时间的入口 —— 要关去设置页的来源开关。 */
-          <button type="button" className="rem-next-main" onClick={() => onSnooze(next.item)}>
-            推迟 10 分钟
-          </button>
+        </div>
+        <h3 className="rem-next-title">
+          {/* 只给待办挂图标：联动提醒的时刻由来源（课表/番茄钟）决定，
+              它不属于任何清单，硬套一个清单图标就是编造 */}
+          {isTask ? (
+            <span className="rem-next-mark" aria-hidden="true" data-mark={taskMark(next.task)}>
+              <CornIcon name={taskMark(next.task)} className="h-full w-full" />
+            </span>
+          ) : null}
+          <span>{title}</span>
+        </h3>
+        {!isTask && !meta ? null : (
+          <p className="rem-next-meta">
+            {meta}
+            {isTask && next.task.due_at
+              ? ` · ${shortDay(next.task.due_at, now ?? next.at)} 截止`
+              : ""}
+          </p>
         )}
+      </div>
+
+      {/* 右半区（仅宽屏）：还剩多久的大字 + 动作。手机上 display:contents，
+          动作照旧跟在 meta 下面——整卡纵向排布与改动前一致。 */}
+      <div className="rem-next-side">
+        {eta ? (
+          <div
+            className="rem-next-eta"
+            data-soon={soon ? "1" : undefined}
+            data-now={eta.now ? "1" : undefined}
+          >
+            {eta.now ? null : <span className="rem-next-eta-label">还剩</span>}
+            <span className="rem-next-eta-val">
+              <b>{eta.big}</b>
+              {eta.unit ? <span className="rem-next-eta-unit">{eta.unit}</span> : null}
+              {eta.rest ? <span className="rem-next-eta-rest">{eta.rest}</span> : null}
+            </span>
+          </div>
+        ) : null}
+        <div className="rem-next-acts">
+          {isTask ? (
+            <>
+              <button type="button" className="rem-next-main" onClick={() => onComplete(next.task)}>
+                完成
+              </button>
+              <button type="button" className="btn-import" onClick={() => onEditTask(next.task)}>
+                改时间
+              </button>
+            </>
+          ) : (
+            /* 联动提醒只剩「推迟」：它由来源（课表/委托/每日回顾）安排，
+               合并后不再有手动改时间的入口 —— 要关去设置页的来源开关。 */
+            <button type="button" className="rem-next-main" onClick={() => onSnooze(next.item)}>
+              推迟 10 分钟
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -806,6 +849,7 @@ function TaskCard({
   now,
   dim,
   flash,
+  isNext,
   pick,
   picked,
   onToggle,
@@ -819,6 +863,8 @@ function TaskCard({
   now: number | null;
   dim: boolean;
   flash: boolean;
+  /** 这一条就是页首「下一件」卡片里的那条：时间列不再复述时刻（2026-12-15 去重） */
+  isNext: boolean;
   /** 多选模式：最左那格改成「选中」，标题上也一点就选 */
   pick: boolean;
   picked: boolean;
@@ -885,6 +931,7 @@ function TaskCard({
       id={`rem-card-${task.id}`}
       data-off={dim || done ? "1" : undefined}
       data-flash={flash ? "1" : undefined}
+      data-next={isNext ? "1" : undefined}
       data-priority={task.priority || undefined}
       data-done={done ? "1" : undefined}
       data-pick={pick ? "1" : undefined}
@@ -918,10 +965,23 @@ function TaskCard({
         </span>
       </button>
 
-      <div className="rem-when">
-        {when.main}
-        <small>{when.small}</small>
-      </div>
+      {isNext ? (
+        /* 这一条就是上方「下一件」卡片里的那条：时刻卡上已经用大字说了，
+           这一格不再复述（11/15 17:00）—— 同一件事在首屏只说一次。
+           列宽不动（还是第 2 列 44px）：「下一件」三个小字占位，
+           告诉用户时刻看上面；去掉整格会让这一行的标题比上下行左移 44px。 */
+        <div
+          className="rem-when rem-when-next"
+          title={`就是上方「下一件」那条：${when.main} ${when.small}`}
+        >
+          下一件
+        </div>
+      ) : (
+        <div className="rem-when">
+          {when.main}
+          <small>{when.small}</small>
+        </div>
+      )}
 
       <div className="rem-main">
         <div className="rem-head">
@@ -2577,6 +2637,12 @@ export default function RemindersPage() {
     completed: tasks.completed.length,
   };
 
+  /** 页首「下一件」卡片此刻是否真的渲染着：只在列表视图、非「已完成」、
+      非多选/排序时出现。列表里对应的那一行要跟着它一起做去重（data-next），
+      日历视图里没有这张卡，行上就不能少掉时刻。 */
+  const showNextCard =
+    view === "list" && nextUp !== null && scope !== "completed" && mode === "normal";
+
   const taskCard = (task: Task) => (
     <TaskCard
       key={task.id}
@@ -2584,6 +2650,7 @@ export default function RemindersPage() {
       now={now}
       dim={scope === "completed" || task.status === "done"}
       flash={flash === task.id}
+      isNext={showNextCard && nextUp?.kind === "task" && nextUp.task.id === task.id}
       pick={mode === "select"}
       picked={picked.includes(task.id)}
       onToggle={toggleTask}
@@ -2865,7 +2932,7 @@ export default function RemindersPage() {
 
       {/* 多选 / 排序时不显示「下一件」：它会抢走视线，而它上面那颗勾
           作用的对象又不在选中的那几条里 */}
-      {nextUp && scope !== "completed" && mode === "normal" ? (
+      {showNextCard && nextUp ? (
         <NextCard
           next={nextUp}
           now={now}
