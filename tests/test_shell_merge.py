@@ -174,6 +174,24 @@ def test_page_icon_scales_with_the_title():
     assert "flex: none" in rule, "图标会被 flex 压扁（标题长时先扁图标）"
 
 
+def test_header_actions_anchor_to_the_right_when_they_wrap():
+    """2026-12-15：窄屏操作区被挤到第二行后要贴页头右沿。
+
+    390 宽实测（改前）：委托 249/359、待办 288/359、流程 292/359、路径 239/359 ——
+    flex-wrap 把 .pg-actions 甩到行首后又按 flex-start 落位，右沿和正文列差出
+    70–110px，同一屏出现两条右基准线（卡片右沿 359，操作区右沿 249）。
+    两条声明缺一不可：justify-content: flex-end 管"块内还要换行"（打卡页 4 颗
+    按钮折成两行时各行右对齐），margin-left: auto 管"块自身在第二行"时被推到右沿。
+    """
+    css = _code(CONSOLE_CSS)
+    assert ".pg-actions {" in css, "缺 .pg-actions 规则"
+    rule = css[css.index(".pg-actions {"):]
+    rule = rule[: rule.index("}")]
+    assert "flex-wrap: wrap" in rule, "操作区不能换行的话这条规则没有对象"
+    assert re.search(r"justify-content:\s*flex-end", rule), f".pg-actions 块内未右对齐：{rule}"
+    assert re.search(r"margin-left:\s*auto", rule), f".pg-actions 换行后没被推到右沿：{rule}"
+
+
 def test_chat_topbar_has_the_same_icon_grammar():
     """对话顶栏也要有图标，且和控制台页头一样"图标在左、标题在右"。"""
     chat = _code(CHAT)
