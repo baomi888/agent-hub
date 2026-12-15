@@ -123,7 +123,7 @@ def _load_handlers(force: bool = False) -> tuple[bool, str]:
         # reminder.tick 同理，业务在 service/reminder_tick.py（2026-11-09）。
         # kb.upload 的业务在 service/kb_upload.py（2026-11-18 P2 异步上传），
         # 单独挂；挂到 daily 上会因 daily 没有对应实现而静默空转。
-        if job_key in ("push.daily", "reminder.tick", "kb.upload"):
+        if job_key in ("push.daily", "reminder.tick", "kb.upload", "kb.topics"):
             continue
         register_handler(job_key, daily)
     # prompt.evolve 的业务在 service/prompt_evo.py，不属于 daily：
@@ -165,6 +165,12 @@ def _load_handlers(force: bool = False) -> tuple[bool, str]:
         register_handler(kb_upload.JOB_KEY, kb_upload)
     except Exception as e:  # noqa: BLE001
         _log_json("handler_missing", job_key="kb.upload", reason=f"{e}"[:200])
+    try:
+        from service import kb_topics
+
+        register_handler(kb_topics.JOB_KEY, kb_topics)
+    except Exception as e:  # noqa: BLE001
+        _log_json("handler_missing", job_key="kb.topics", reason=f"{e}"[:200])
     return True, ""
 
 

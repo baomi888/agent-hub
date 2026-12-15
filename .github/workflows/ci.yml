@@ -118,6 +118,13 @@ jobs:
                  tests/test_signup_service_availability.py \
                  tests/test_email_registration.py -q
 
+      - name: Upload progress, topic jobs and byte quotas (offline)
+        env:
+          DEEPSEEK_API_KEY: ci-fake-key-not-used-offline-0000
+          EMBEDDING_API_KEY: ci-fake-key-not-used-offline-0000
+          EMBEDDING_BASE_URL: https://example.invalid/v1
+        run: python -m pytest tests/test_kb_upload_async.py tests/test_kb_upload_state.py tests/test_upload_quota.py tests/test_kb_images.py -q
+
       - name: Practice HTTP, persistence and model contracts (offline)
         env:
           DEEPSEEK_API_KEY: ci-fake-key-not-used-offline-0000
@@ -202,6 +209,9 @@ jobs:
 
       - name: TypeScript 类型检查
         run: npx tsc --noEmit
+
+      - name: Upload progress regressions
+        run: node --test tests/upload-progress.test.mjs
 
       - name: Practice state and protocol tests
         run: node --test tests/practice.test.mjs

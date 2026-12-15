@@ -21,6 +21,7 @@ import json
 import logging
 import os
 import time
+from collections.abc import Callable
 
 from core import quota
 from core import scheduler as sched
@@ -50,7 +51,28 @@ CREATE INDEX IF NOT EXISTS idx_kb_upload_jobs_kb ON kb_upload_jobs(kb_id, create
 def _ensure_upload_table() -> None:
     sched.ensure_tables()
     with sched._get_conn() as conn:  # noqa: SLF001 —— 同项目内复用调度库连接（WAL/busy_timeout 已配好）
+        additions = {
+            "stage": "TEXT NOT NULL DEFAULT 'queued'",
+            "stage_timings_ms": "TEXT NOT NULL DEFAULT '{}'",
+            "topics_status": "TEXT NOT NULL DEFAULT 'skipped'",
+        }
+        columns = {r["name"] for r in conn.execute("PRAGMA table_info(kb_upload_jobs)")}
+        if additions.keys() <= columns:
+            return  # Normal polling remains read-only once the schema is current.
         conn.executescript(_UPLOAD_SCHEMA)
+        # Serialize migrations, then recheck: another process may have completed it.
+        conn.execute("BEGIN IMMEDIATE")
+        columns = {r["name"] for r in conn.execute("PRAGMA table_info(kb_upload_jobs)")}
+        for name, definition in additions.items():
+            if name not in columns:
+                conn.execute(f"ALTER TABLE kb_upload_jobs ADD COLUMN {name} {definition}")
+        if "stage" not in columns:
+            conn.execute(
+                "UPDATE kb_upload_jobs SET stage=CASE "
+                "WHEN status IN ('succeeded','done') THEN 'done' "
+                "WHEN status IN ('failed','error') THEN 'error' "
+                "WHEN status='running' THEN 'parsing' ELSE 'queued' END"
+            )
 
 
 # ==================== 共用的入库核心 ====================
@@ -64,6 +86,7 @@ def index_sources(
     chunk_size: int,
     chunk_overlap: int,
     now: int | None = None,
+    on_stage: Callable[[str], None] | None = None,
 ) -> tuple[int, list[str]]:
     """合批 + 去重 + defer_topics 入库。saved 是 (落盘路径, 原始文件名) 列表。
 
@@ -75,7 +98,10 @@ def index_sources(
     """
     if now is None:
         now = int(time.time())
+    notify = on_stage or (lambda _stage: None)
+    notify("waiting_lock")
     with pipelines.kb_lock(kb_id):
+        notify("parsing")
         pipe = pipelines.get_or_create(uid, kb_id)
         all_chunks: list = []
         pending: list[dict] = []
@@ -96,11 +122,14 @@ def index_sources(
             # P1-2 合批：所有成功文件只做一次 embedding（不满 10 片的小文件不再
             # 各发一次半空请求）；P1-1 主题异步：defer_topics 跳过同步 LLM 抽取。
             if all_chunks:
+                notify("indexing")
                 pipe.store_chunks(
                     all_chunks, mode, chunk_size, chunk_overlap, defer_topics=True
                 )
             if pending:
+                notify("registering")
                 pipelines.add_file_records(uid, kb_id, pending)
+        notify("registering")
         if mode == "rebuild":
             pipelines.retain_file_records(uid, kb_id, {name for _, name in saved})
         return sum(r["chunks"] for r in pending), pipelines.get_file_names(uid, kb_id)
@@ -159,21 +188,28 @@ def get_job(job_id: str, uid: str) -> dict | None:
     with sched._get_conn() as conn:
         row = conn.execute(
             "SELECT j.*, r.status AS run_status, r.attempts, r.error AS run_error, "
-            "r.next_attempt_at, r.finished_at "
-            "FROM kb_upload_jobs j LEFT JOIN job_runs r ON r.subject_id = j.job_id "
+            "r.next_attempt_at, r.finished_at, t.status AS topics_run_status, "
+            "t.next_attempt_at AS topics_next_attempt_at "
+            "FROM kb_upload_jobs j LEFT JOIN job_runs r ON r.subject_id = j.job_id AND r.job_key='kb.upload' "
+            "LEFT JOIN job_runs t ON t.subject_id=j.job_id AND t.job_key='kb.topics' "
             "WHERE j.job_id = ? AND j.uid = ? ORDER BY r.planned_at DESC LIMIT 1",
             (job_id, uid),
         ).fetchone()
     if not row:
         return None
     d = dict(row)
-    # 以业务表 status 为准（run_one 直接写，最直接）；job_runs 只做兜底：
-    # 业务表还停在 queued/running 但调度已 failed（如 handler 没挂上被判 fatal）时，
-    # 用 run_status 兜住，避免前端永远 processing。
     biz = d.get("status")
     run_status = d.get("run_status")
+    retrying = (
+        run_status == "failed" and d.get("next_attempt_at") is not None
+    ) or (
+        biz in ("failed", "error")
+        and (run_status == "running" or (run_status == "pending" and int(d.get("attempts") or 0) > 0))
+    )
     if biz in ("succeeded", "done"):
         status = "done"
+    elif retrying:
+        status = "processing"
     elif biz in ("failed", "error"):
         status = "error"
     elif run_status == "succeeded":
@@ -182,6 +218,17 @@ def get_job(job_id: str, uid: str) -> dict | None:
         status = "error"
     else:
         status = "processing"
+    stage = "done" if status == "done" else "error" if status == "error" else "retrying" if retrying else d["stage"]
+    topics_status = d["topics_status"]
+    if topics_status not in ("done", "skipped"):
+        if d.get("topics_run_status") == "failed":
+            topics_status = "retrying" if d.get("topics_next_attempt_at") is not None else "error"
+        elif d.get("topics_run_status") == "running":
+            topics_status = "running"
+    try:
+        timings = json.loads(d["stage_timings_ms"])
+    except (ValueError, TypeError):
+        timings = {}
     return {
         "job_id": d["job_id"],
         "kb_id": d["kb_id"],
@@ -189,6 +236,10 @@ def get_job(job_id: str, uid: str) -> dict | None:
         "chunks": int(d.get("chunks") or 0),
         "error": d.get("error") or d.get("run_error"),
         "attempts": int(d.get("attempts") or 0),
+        "stage": stage,
+        "stage_timings_ms": timings,
+        "next_attempt_at": d.get("next_attempt_at"),
+        "topics_status": topics_status,
         "created_at": int(d.get("created_at") or 0),
         "updated_at": int(d.get("updated_at") or 0),
     }
@@ -206,8 +257,32 @@ def _set_job(job_id: str, **fields) -> None:
         )
 
 
+class _StageTimer:
+    """Completed phase durations use a monotonic clock; queue age uses wall time."""
+
+    def __init__(self, row: dict):
+        self.job_id = row["job_id"]
+        self.stage: str | None = None
+        self.started = time.perf_counter()
+        self.timings = json.loads(row["stage_timings_ms"] or "{}")
+        if row["stage"] == "queued":
+            self.timings["queued"] = max(0, int((time.time() - row["created_at"]) * 1000))
+
+    def enter(self, stage: str, **fields) -> None:
+        tick = time.perf_counter()
+        if self.stage == stage and not fields:
+            return
+        if self.stage is not None:
+            self.timings[self.stage] = self.timings.get(self.stage, 0) + max(0, int((tick - self.started) * 1000))
+        self.stage, self.started = stage, tick
+        _set_job(
+            self.job_id, stage=stage,
+            stage_timings_ms=json.dumps(self.timings), **fields,
+        )
+
+
 def run_one(job_key: str, subject_id: str, planned_at: int) -> dict:
-    """worker 执行入口：读参数 → index_sources → quota 记账 → 补抽主题。
+    """worker 执行入口：读参数 → index_sources → quota 记账 → 独立主题任务入队。
 
     由 worker/scheduler.py 的 _execute_one 调用；异常向上抛，由它统一做重试分级
     （CLASS_FATAL 不重试，其余按 1/5/15 分钟退避）。业务侧只更新进度字段。
@@ -222,27 +297,36 @@ def run_one(job_key: str, subject_id: str, planned_at: int) -> dict:
         _log.warning("kb.upload job not found: %s", job_id)
         return {}
     d = dict(row)
+    timer = _StageTimer(d)
     try:
         p = json.loads(d["payload"])
         paths = list(p["paths"])
         names = list(p["names"])
         saved = [(paths[i], names[i]) for i in range(min(len(paths), len(names)))]
-        _set_job(job_id, status="running")
+        _set_job(job_id, status="running", error=None)
 
         # 逐文件校验原始文件还在（清理任务可能删过），缺了就当失败重试也无力回天 → FATAL
-        for path, _name in saved:
+        for path, name in saved:
             if not os.path.exists(path):
-                raise FileNotFoundError(f"上传的临时文件已不存在，请重新上传：{path}")
+                raise FileNotFoundError(f"上传的临时文件已不存在，请重新上传：{name}")
 
         total, _names = index_sources(
             d["uid"], d["kb_id"], saved, p["mode"],
             int(p["chunk_size"]), int(p["chunk_overlap"]),
+            on_stage=timer.enter,
         )
+        timer.enter("registering")
         if total:
             quota.bump_usage(d["uid"], "embed", total)
-        # 主题补抽：worker 本来就在后台，直接同步跑（失败静默，不影响任务成功）
-        backfill_after_upload(d["uid"], d["kb_id"], names)
-        _set_job(job_id, status="succeeded", chunks=int(total), error=None)
+        timer.enter("done", status="succeeded", chunks=int(total), error=None, topics_status="pending")
+        # Success is durable before the independent task is visible. Its scheduled
+        # sweep repairs a crash/enqueue failure between these two writes.
+        try:
+            from service import kb_topics
+
+            kb_topics.submit(job_id, int(d["created_at"]))
+        except Exception:
+            _log.exception("kb.topics enqueue deferred job=%s", job_id)
         _log.info("kb.upload done job=%s kb=%s chunks=%s", job_id, d["kb_id"], total)
         return {"tokens_out": int(total)}
     except Exception as e:  # noqa: BLE001 —— 转成任务失败，让 worker 做重试分级
@@ -257,5 +341,5 @@ def run_one(job_key: str, subject_id: str, planned_at: int) -> dict:
             )
         elif "Expected metadata" in msg:
             msg = "文件里有无法识别的空片段，请换一个文件重试。"
-        _set_job(job_id, status="failed", error=msg[:300])
+        timer.enter("error", status="failed", error=msg[:300])
         raise

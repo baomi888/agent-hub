@@ -14,7 +14,6 @@ from __future__ import annotations
 import sqlite3
 import time
 
-
 # 参与统计的学习类接口前缀
 _LEARN_PREFIXES = (
     "/api/chat",

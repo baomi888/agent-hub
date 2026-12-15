@@ -127,9 +127,8 @@ async def _validate_and_save(
 
     upload_bytes = sum(os.path.getsize(p) for p, _ in saved)
     if upload_bytes:
-        upload_mb = max(1, (upload_bytes + 1024 * 1024 - 1) // (1024 * 1024))
         try:
-            await asyncio.to_thread(quota.consume, uid, "upload", upload_mb)
+            await asyncio.to_thread(quota.consume_upload_bytes, uid, upload_bytes)
         except quota.QuotaExceeded:
             upload.cleanup(p for p, _ in saved)
             raise

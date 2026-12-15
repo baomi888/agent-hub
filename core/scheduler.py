@@ -155,6 +155,10 @@ def job_defs() -> dict[str, dict]:
             "cron": "* * * * *",
             "description": "资料库上传异步建库（事件驱动，每分钟排空待办）",
         },
+        "kb.topics": {
+            "cron": "* * * * *",
+            "description": "资料库主题补抽（独立重试，补齐成功上传后的待办）",
+        },
     }
 
 

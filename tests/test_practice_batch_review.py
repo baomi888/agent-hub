@@ -18,7 +18,7 @@ import sqlite3
 
 import pytest
 
-from core.practice_store import PracticeConflict, PracticeStore
+from core.practice_store import PracticeConflict, PracticeNotFound, PracticeStore
 
 
 def draft():
@@ -73,7 +73,12 @@ REVIEW_OK = {
     "overview": "两道对了 1 道。三大特性记对了，但类变量这题没答上来。下一步建议：把类变量和实例变量各写一遍验证。",
     "items": [
         {"question_id": "q1", "verdict": "correct", "feedback": "三大特性记对了。", "reference_answer": "封装继承多态"},
-        {"question_id": "q2", "verdict": "incorrect", "feedback": "类体里、方法外定义的是类变量。", "reference_answer": "类"},
+        {
+            "question_id": "q2",
+            "verdict": "incorrect",
+            "feedback": "类体里、方法外定义的是类变量。",
+            "reference_answer": "类",
+        },
     ],
 }
 
@@ -164,7 +169,7 @@ def test_other_user_cannot_claim(store):
     """别人的组不能交卷（归属校验）。"""
     part = frozen(store)
     answer(store, part, "q1", "a1", "A")
-    with pytest.raises(Exception):
+    with pytest.raises(PracticeNotFound):
         store.claim_batch_review("bob", "other", part["artifact_id"])
 
 
