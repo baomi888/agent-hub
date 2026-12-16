@@ -1,44 +1,27 @@
-/* ============ 首次进入 · 上手说明弹窗 ============
+/* ============ 首次进入 · 上手说明悬浮卡（2026-12-16 起不拦路）============
    组件：components/guide/GuideModal.tsx
-   语言对齐「贴在纸上的一张说明卡」：纸底 + 一条金线 + 衬线标题，
-   不用玻璃拟态 / 不用大面积深色 / 不用 emoji 图标（玉米金只做点缀）。
 
-   遮罩用半透暖墨（46,36,22）而不是纯黑：纯黑压在暖米黄上会发灰，
-   和全站的纸感是两套东西；用墨色等于"把灯调暗一点看这张纸"。 */
+   旧版是全屏遮罩 + 锁焦点的模态。2026-12-16 真实账号走查首屏要连撞三层，
+   这里是按需信息却占了一整层。改成右上角悬浮卡：
+     · 不铺遮罩、不锁背景滚动、不做焦点陷阱 —— 输入框随时可用；
+     · role=dialog 但没有 aria-modal，读屏认得出、又不宣称模态；
+     · 想读的人翻四步，不想读的人点「跳过」/ Esc。
+   语言仍是「贴在纸上的一张说明卡」：纸底 + 一条金线 + 衬线标题，
+   不用玻璃拟态 / 不用大面积深色 / 不用 emoji（玉米金只做点缀）。
 
-.guide-mask {
+   ★ 定位避开两处：顶部让开页头（--app-safe-top + 一截），底部不碰输入区。
+     卡片自身限高、内部滚，头尾按钮永远看得见。 */
+.guide-float {
   position: fixed;
-  inset: 0;
+  top: calc(var(--app-safe-top, 0px) + 72px);
+  right: 18px;
   z-index: 95;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(46, 36, 22, 0.5);
-  animation: guideFade 0.18s ease;
+  max-width: calc(100vw - 24px);
+  /* 只包住卡片本身，不铺满视口：背景（含输入框）照常可点 */
+  pointer-events: none;
 }
-@keyframes guideFade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.guide-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(560px, 100%);
-  /* 矮屏（629 高那种笔记本窗口）不能顶出视口：上限跟着视口走，
-     内容超出时由 .guide-body 自己滚，头尾按钮永远看得见 */
-  max-height: calc(100dvh - 40px);
-  background: var(--card-bg);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 20px 48px rgba(61, 47, 26, 0.22);
-  overflow: hidden;
+.guide-float > .guide-card {
+  pointer-events: auto;
   animation: guideRise 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 }
 @keyframes guideRise {
@@ -51,7 +34,22 @@
     transform: translateY(0);
   }
 }
-/* 顶上一条金线：和卡片里的 .ec-icon、引导条的虚线金边是同一种"点一下"的语言 */
+
+.guide-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100vw - 24px));
+  /* 悬浮卡不占满视口：上限同时让开页头与底部输入区，超出部分由 .guide-body 滚 */
+  max-height: min(560px, calc(100dvh - var(--app-safe-top, 0px) - 180px));
+  min-height: 0;
+  background: var(--card-bg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 48px rgba(61, 47, 26, 0.22);
+  overflow: hidden;
+}
+/* 顶上一条金线：和 .ec-icon、引导条的虚线金边是同一种"点一下"的语言 */
 .guide-card::before {
   content: "";
   position: absolute;
@@ -59,7 +57,6 @@
   height: 3px;
   background: linear-gradient(90deg, var(--accent), var(--accent-line));
 }
-/* 卡片本身拿焦点（读屏念整段），但不要描边圈 */
 .guide-card:focus {
   outline: none;
 }
@@ -223,11 +220,14 @@
 }
 
 @media (max-width: 560px) {
-  .guide-mask {
-    padding: 10px;
+  .guide-float {
+    top: calc(var(--app-safe-top, 0px) + 12px);
+    right: 12px;
+    left: 12px;
   }
   .guide-card {
-    max-height: calc(100dvh - 20px);
+    width: 100%;
+    max-height: min(520px, calc(100dvh - var(--app-safe-top, 0px) - 150px));
   }
   .guide-head {
     padding: 15px 15px 0;
@@ -246,5 +246,11 @@
   .guide-acts {
     width: 100%;
     justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-float > .guide-card {
+    animation: none;
   }
 }

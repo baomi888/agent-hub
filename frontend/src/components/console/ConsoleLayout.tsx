@@ -39,7 +39,6 @@ import ViewportOcclusion from "./ViewportOcclusion";
 import GuideModal from "../guide/GuideModal";
 import AnnounceModal from "../announce/AnnounceModal";
 import { MQ } from "@/lib/breakpoints";
-import BindEmailHint from "../BindEmailHint";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRailStore } from "@/components/shell/ChatProvider";
 import { getRailCollapsed, getRailCollapsedServer, subscribeRail, toggleRailCollapsed } from "@/lib/railPref";
@@ -419,9 +418,9 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
               不一定先看到首页。 */}
           <GuideModal userId={auth.me.user.id} />
           <AnnounceModal userId={auth.me.user.id} />
-          {/* 没绑邮箱的用户提醒一次补绑（2026-11-30）。挂在这里而不是登录页：
-              注册完会立刻跳进工作台，这一屏才看得到。 */}
-          <BindEmailHint />
+          {/* 绑邮箱提示 2026-12-16 挪到设置页账号区：首屏连撞三层弹层是走查
+              发现的最大拦路点。绑定入口本就在设置页「账号与安全」，把"忘密码
+              找不回来"的后果放在那里讲，比在首屏弹更贴近后果发生的时刻。 */}
         </div>
 
         {usageOpen && <UsagePanel onClose={() => setUsageOpen(false)} />}

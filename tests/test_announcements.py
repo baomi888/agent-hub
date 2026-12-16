@@ -1,21 +1,25 @@
-"""更新公告：内容纪律 + 「滑到底才放行」这条机制本身（2026-11-15 第 20 批）。
+"""更新说明：内容纪律 + 「不拦路」这条机制本身。
 
-这一批加了第 3 期公告。公告是**每期强制**的（见 AnnounceModal 顶部注释），
-用户没有「稍后再说」，所以它有两个不能靠自觉的地方，必须由测试钉住：
+2026-12-16 起公告从全屏强制页降级为「可关闭小提示 + 展开详情」（B 方案，
+见 AnnounceModal 顶部注释）。首屏要能直接提问，所以原先钉住"无出口/触底
+解锁/Esc 无效"的测试整段换成钉住新边界；期号、预览、挂载、语气断言保留。
+
+必须由测试钉住的两件事：
 
   一、期号与已读键
      已读判定是 `baomi.announce.v1.<uid>.<期号 id>`。**id 复用不会报错**，
      只是读过那一期的人再也不会看到 —— 静默失效，而且发现不了。
      所以这里把用过的 id 写成一份冻结清单，新一期必须不在里面。
 
-  二、强制机制的四条边界
-     ① 没有关闭按钮、点空白不关；② 滑到底一定能关（内容不足一屏直接解锁）；
-     ③ 解锁后不回锁；④ 新用户先读四步引导，公告顺延。
-     这四条只要有任意一条被「优化」掉，用户就会被彻底困住，而页面上看不出异常。
+  二、不拦路的三条边界
+     ① 多条随时可关的出口（× / 知道了 / Esc / 预览也能关），没有一条要求滑到底；
+     ② 已读键带期号，关掉后换一期会重新看到；
+     ③ 新用户先读四步引导，公告顺延（不叠层）。
+     任意一条丢了，用户又会被拦在首屏外面，而页面上看不出异常。
 
 ★ 假绿防护（沿用 test_chat_layout 的三条）：
-  1. 断言源码前先 `_code()` 剥注释 —— `AnnounceModal` 的注释里就写着
-     「没有关闭按钮」「Esc 在读到底之前无效」，不剥的话这几条永远绿。
+  1. 断言源码前先 `_code()` 剥注释 —— 组件注释里会写「没有关闭按钮」这类
+     旧机制的话，不剥的话断言会被注释骗过。
   2. 每条扫描型断言都配数量下限，正则一失效就红。
   3. 文案断言按**逐条**判，不做整文件子串 —— 一个词在注释里出现一次就够骗过整文件。
 """
@@ -174,39 +178,52 @@ def test_no_product_weekly_speak():
 # ---------------------------------------------------------------- 机制本身
 
 
-def test_modal_has_no_close_affordance():
+def test_tip_has_multiple_immediate_exit_affordances():
+    """B 方案：四条出口随时可关，没有一条要求「滑到底」。"""
     code = _code(_read(MODAL))
-    assert "unlocked" in code
-    # 没有关闭按钮、没有右上角 ×、点遮罩不关
-    assert "ann-x" not in code, "公告出现了关闭按钮"
-    assert 'aria-label="关闭' not in code
-    assert not re.search(r"ann-page[^>]*onClick", code), "点空白能关，强制就不成立了"
-    # 唯一的出口是「开始使用」，且它必须挂着 disabled。
-    # ★ 必须排除 `aria-disabled`：那一行也有 `={!unlocked}`，
-    #   裸子串 `disabled={!unlocked}` 会被它匹配上 —— 按钮真去掉 disabled 也照样绿
-    #   （第 20 批的反证第 1 条就是这么漏的）。
-    assert re.search(r"(?<!aria-)disabled=\{!unlocked\}", code), "按钮没有锁"
+    # ① 小提示上有可见 ×（不是只有 aria-label）
+    assert "ann-x" in code and 'aria-label="关闭更新提示"' in code, "小提示没有关闭按钮"
+    # ② 全文详情右上角 × + 底部「知道了」
+    assert 'aria-label="关闭更新说明"' in code, "全文没有关闭按钮"
+    assert "知道了" in code, "全文底部没有关闭按钮"
+    # ③ 点开看全文的入口还在（否则降级成了纯通知，读不到内容）
+    assert "看看改了啥" in code, "没有展开详情的入口"
+    # ④ 旧强制机制必须彻底消失：一旦回来就是首屏拦路
+    assert "unlocked" not in code, "触底解锁机制又回来了"
+    assert "BOTTOM_EPS" not in code, "触底判定又回来了"
+    assert not re.search(r"disabled=\{!unlocked\}", code), "按钮又被锁住了"
 
 
-def test_unlock_condition_is_reaching_the_bottom():
-    code = _code(_read(MODAL))
-    assert "BOTTOM_EPS" in code
-    # 内容不足一屏直接解锁 —— 否则大屏上「没东西可滚、按钮永远灰着」
-    assert re.search(r"max\s*<=\s*BOTTOM_EPS", code), "不足一屏时没有直接解锁"
-    assert re.search(r"scrollTop\s*>=\s*max\s*-\s*BOTTOM_EPS", code), "没有触底判定"
-
-
-def test_esc_is_inert_before_unlock():
+def test_esc_closes_immediately():
+    """Esc 随时能关 —— 旧版「没解锁时吃掉 Esc」是首屏拦路的一部分。"""
     code = _code(_read(MODAL))
     assert re.search(r'if\s*\(e\.key\s*!==\s*"Escape"\)\s*return;', code)
-    esc = code.split('e.key !== "Escape"')[1][:260]
-    assert "if (!unlocked)" in esc and "preventDefault" in esc, "没解锁时 Esc 没被吃掉"
+    esc = code.split('e.key !== "Escape"')[1][:200]
+    assert "close()" in esc, "Esc 关不掉公告"
+    assert "if (!unlocked)" not in esc, "Esc 又被触底锁拦住了"
 
 
-def test_never_relocks_after_unlock():
-    """往回滚一点又给锁上，是拿用户的手势惩罚用户。"""
+def test_preview_can_be_closed_in_session():
+    """?ann= 预览的 open 恒为真，必须靠本地 closed 状态才能关掉当次面板。
+
+    2026-12-16 真机走查抓到的 bug：只写 useDismissed 时预览点 × 没反应。
+    """
     code = _code(_read(MODAL))
-    assert not re.search(r"setUnlocked\(false\)", code), "存在回锁路径"
+    assert "const [closed, setClosed]" in code, "没有本地关闭状态，预览关不掉"
+    assert re.search(r"!closed\s*&&\s*\(isDebug", code), "closed 没进 open 条件"
+    assert re.search(r"setClosed\(true\)", code), "close() 没设置 closed"
+    # 反证：三个出口都走同一个 close，不能有人漏用 dismiss 导致预览关不掉
+    assert code.count("onClick={close}") >= 3, "有关闭按钮没走 close()"
+
+
+def test_tip_is_not_modal_and_does_not_steal_focus():
+    """首屏要能直接提问：提示是 role=status、详情不宣称 aria-modal、不抢焦点。"""
+    code = _code(_read(MODAL))
+    assert 'className="ann-tip" role="status"' in code, "小提示不是 status，会被读屏当弹窗"
+    assert 'role="dialog"' in code, "全文没有 dialog 语义"
+    assert 'aria-modal="true"' not in code, "全文声明了模态，读屏会屏蔽背景输入框"
+    # 旧版的 focusin 守卫会把焦点从输入框抢回公告，必须彻底消失
+    assert "onFocusIn" not in code, "焦点守卫还在，会抢走输入框焦点"
 
 
 def test_guide_goes_first_for_new_users():

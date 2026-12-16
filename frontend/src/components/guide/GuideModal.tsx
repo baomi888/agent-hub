@@ -1,32 +1,39 @@
 "use client";
 
 /**
- * 首次进入平台时的「上手说明」弹窗（L0 引导）。
+ * 首次进入平台的「上手说明」悬浮卡（L0 引导，2026-12-16 起不拦路）。
  *
- * 它是新用户**唯一**的说明入口。首页原先还有一张「第一次来？三步就能用起来」
- * 的引导条（OnboardBar），2026-10-30 删掉了：
- *   ① 弹窗已经把「知穗是什么 / 资料放哪 / 左边那些页干嘛的」讲过一遍，
- *      关掉弹窗又看见一张三步卡，属于重复告知；
- *   ② 那张卡本身有 80px 高，390×844 上正好把第三张主线卡挤到输入框底下。
- * 弹窗是**一次性**的：走完或者跳过都按人记住，之后不再出现；
- * 想再看，设置页「账号」下面留了入口。
+ * ★ 为什么从全屏模态改成悬浮卡：
+ *   2026-12-16 真实账号走查，新用户首屏要连撞三层（上手说明 → 全屏更新说明 →
+ *   绑邮箱）才能提问。上手说明是"想知道就看"的按需信息，却占着一层带遮罩、
+ *   锁焦点的全屏模态。按 oil-ux 的最小决定原则降级成一张右上角悬浮卡：
+ *   **输入框始终可用**，想读的人翻四步，不想读的人点「跳过」或按 Esc 即可。
  *
- * 三条硬规矩（每条都是踩过的坑）：
- *  ① 未登录一律不渲染，也不写 key。否则会把"已读"记到公共 key 上，
- *     之后这台电脑上的新用户全都看不到说明。
- *  ② 用 useDismissed（useSyncExternalStore）：服务端 snapshot 固定"已读"，
- *     水合不会不一致；也避开 eslint 的 react-hooks/set-state-in-effect。
- *  ③ portal 到 body：首页右栏和控制台都可能处在带 transform 的容器里，
- *     fixed 会被裁成那个容器大小（FilePreviewModal 同一个坑）。
+ * 降级的是「拦路」，不是「读得懂」。四步内容一字未改——它们回答的是
+ * "知穗是什么 / 资料放哪 / 能帮我做什么"，删了会让新用户踩坑。
  *
- * 交互上两个刻意的选择：
- *  · 点遮罩**不**关闭。引导只弹一次，手抖点空白就再也看不到，代价太大；
- *    要退出请按「跳过」或 Esc —— 都是显式动作。
- *  · 方向键 ←/→ 可翻页，Esc 退出，Tab 锁在卡片内，焦点进来先落在卡片上
- *    （读屏会把整段念出来，而不是从页面顶上重新找起）。
+ * 三条硬规矩（保留，原因见下）：
+ *  ① 未登录一律不渲染、不写 key。否则"已读"记到公共 key 上，这台电脑的
+ *     新用户全都看不到说明。
+ *  ② useDismissed + 惰性快照：服务端 snapshot 固定"已读"，水合不不一致；
+ *     也避开 eslint react-hooks/set-state-in-effect。
+ *  ③ portal 到 body：右栏抽屉、控制台外壳都带 transform，fixed 会被裁成
+ *     那个容器大小（FilePreviewModal 同一个坑）。
+ *
+ * 和 AnnounceModal 的关系：
+ *   公告读 `baomi.guide.v1.<uid> === "1"`（挂载时的快照）决定要不要顺延，
+ *   所以这里的 key 与写入值 ("1") 不能改。引导没读完时公告先不弹，
+ *   关掉引导的那一刻也不会紧接着弹下一层。
+ *
+ * 交互：
+ *  · 卡片悬浮在右上角，不铺遮罩、不锁背景滚动、不做焦点陷阱——背景可交互，
+ *    输入框随时能点。
+ *  · 方向键 ←/→ 翻页、Esc 关闭；Tab 不再锁在卡片里（它不是模态了）。
+ *  · 跳过 / 看完都按人记已读；设置页「账号 → 上手说明·再看一次」走
+ *    GUIDE_OPEN_EVENT 重新打开（那条入口不动）。
  */
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import CornIcon, { type CornIconName } from "../CornIcon";
 import { useDismissed } from "@/lib/hooks/useDismissed";
@@ -44,7 +51,7 @@ interface Step {
 /**
  * 四步，一步一件事。
  * 每一步都回答「这是什么 / 我要做什么 / 有什么坑」，不写形容词堆砌的介绍 ——
- * 说明弹窗最容易犯的错是写成产品宣传页，读完还是不知道从哪下手。
+ * 说明最容易犯的错是写成产品宣传页，读完还是不知道从哪下手。
  */
 const STEPS: Step[] = [
   {
@@ -106,17 +113,11 @@ export default function GuideModal({ userId = null }: Props) {
   const [dismissed, dismiss, restore] = useDismissed(key);
   const [step, setStep] = useState(0);
   const mounted = useSyncExternalStore(subscribe, mountedSnapshot, serverSnapshot);
-  const cardRef = useRef<HTMLDivElement>(null);
-  // 惰性初始值在首次 render 阶段抓触发元素：进 effect 再读 activeElement，
-  // 拿到的已经是弹窗自己了（FilePreviewModal 同样的处理）
-  const [opener] = useState<Element | null>(() =>
-    typeof document === "undefined" ? null : document.activeElement
-  );
 
   const open = mounted && !!userId && !dismissed;
   const last = step === STEPS.length - 1;
 
-  // Esc 退出 + ←/→ 翻页 + Tab 锁在卡片内
+  // ←/→ 翻页、Esc 关闭。Tab 不再锁在卡片里：它不是模态，背景要能正常用。
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -133,55 +134,11 @@ export default function GuideModal({ userId = null }: Props) {
       if (e.key === "ArrowLeft") {
         e.preventDefault();
         setStep((s) => Math.max(s - 1, 0));
-        return;
-      }
-      if (e.key !== "Tab" || !cardRef.current) return;
-      const nodes = cardRef.current.querySelectorAll<HTMLElement>(
-        'button, [href], input, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-      if (nodes.length === 0) return;
-      const first = nodes[0];
-      const end = nodes[nodes.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        end.focus();
-      } else if (!e.shiftKey && document.activeElement === end) {
-        e.preventDefault();
-        first.focus();
       }
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
   }, [open, dismiss]);
-
-  // 打开时焦点给卡片（读屏整段念），关掉时还给进来前的元素。
-  //
-  // ★ 光 focus 一次不够：首页的输入框有自己的"挂载后自动聚焦"逻辑，
-  //   它比弹窗晚一步跑，会把焦点从卡片抢回 textarea（第一版就是这么翻的：
-  //   探针里 activeElement 是 TEXTAREA，按 ← → 变成在输入框里移光标）。
-  //   所以弹窗开着的时候要守一层：焦点一旦跑出卡片就立刻拉回来。
-  //   这也是 modal 该有的行为 —— 遮罩挡着背景，键盘焦点本来就不该在外面。
-  useEffect(() => {
-    if (!open) return;
-    cardRef.current?.focus();
-    const onFocusIn = (e: FocusEvent) => {
-      const card = cardRef.current;
-      if (!card) return;
-      const t = e.target as Element | null;
-      if (!t || card.contains(t)) return;
-      // ★ 焦点落在**另一个**模态里（比如盖在上面的更新公告）时不能抢。
-      //   两套守卫都以「不在我这里面就拉回来」为规则，同时在场就会互相抢，
-      //   focus() 同步派发 focusin，于是一路递归到 RangeError: Maximum call stack。
-      //   实测：公告和引导同屏时每次进首页必报。
-      if (t.closest?.('[role="dialog"][aria-modal="true"]')) return;
-      card.focus();
-    };
-    document.addEventListener("focusin", onFocusIn);
-    return () => {
-      document.removeEventListener("focusin", onFocusIn);
-      if (opener instanceof HTMLElement) opener.focus?.();
-    };
-  }, [open, opener]);
 
   // 设置页的「再看一次」：清掉已读标记，并从第一步开始
   useEffect(() => {
@@ -200,12 +157,12 @@ export default function GuideModal({ userId = null }: Props) {
   const s = STEPS[step];
 
   return createPortal(
-    <div className="guide-mask" role="presentation">
+    /* 悬浮卡：role=dialog（读屏能认出这是说明），但**没有** aria-modal——
+       背景输入框始终可用，这是这次降级的核心。 */
+    <div className="guide-float" role="presentation">
       <div
-        ref={cardRef}
         className="guide-card"
         role="dialog"
-        aria-modal="true"
         aria-labelledby="guide-title"
         tabIndex={-1}
       >
