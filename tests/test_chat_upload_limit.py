@@ -106,3 +106,42 @@ def test_chat_area_validates_size_before_upload():
     assert "单个附件最大" in src and "本次附件总大小超过" in src, (
         "超限要在选文件时给出可读提示，而不是静默丢弃"
     )
+
+
+# ==================== 链路各道闸门对齐 ====================
+# 上传体依次经过：nginx → Next rewrite 代理 → FastAPI。任何一道低于总量闸，
+# 请求体都会在那一层被截断，后端收到半截 multipart 报 ECONNRESET，用户只看到「上传失败」。
+# 这三处必须一起随 100/200MB 的新口径上调，漏一处就等于没修。
+
+
+def _read_root(rel: str) -> str:
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def test_next_proxy_body_limit_covers_total():
+    """Next 代理缓冲上限必须 ≥ 总量闸 + multipart 边界开销，否则大附件在代理层被截断。"""
+    cfg = _read_root(os.path.join("frontend", "next.config.ts"))
+    m = re.search(r'proxyClientMaxBodySize\s*:\s*"(\d+)mb"', cfg)
+    assert m, "next.config.ts 必须显式设置 proxyClientMaxBodySize，别用默认的 10mb"
+    proxy_mb = int(m.group(1))
+    # 总量 200MB，multipart 每部分带 boundary/头部，留 10MB 余量 → 至少 210MB
+    assert proxy_mb >= config.UPLOAD_TOTAL_MB + 10, (
+        f"Next 代理上限 {proxy_mb}mb 低于总量 {config.UPLOAD_TOTAL_MB}MB + 边界开销，"
+        "满额上传会被静默截断（表现为上传失败/服务连不上）"
+    )
+
+
+def test_nginx_body_limit_covers_total():
+    """nginx server 级请求体上限同样必须覆盖总量闸 + 边界开销。"""
+    conf = _read_root(os.path.join("ops", "nginx-baomi.conf"))
+    server_vals = re.findall(r"client_max_body_size\s+(\d+)m\s*;", conf)
+    assert server_vals, "nginx 模板必须有 client_max_body_size"
+    # 第一处是 server 级（后面 forum 10m / avatar 6m 在各自 location）
+    assert int(server_vals[0]) >= config.UPLOAD_TOTAL_MB + 10, (
+        f"nginx server 级 {server_vals[0]}m 覆盖不住总量 {config.UPLOAD_TOTAL_MB}MB 上传"
+    )
+    # 头像/论坛配图仍各自压住（10m / 6m），不能被顺手放大 —— 这是攻击面收敛
+    assert "10" in server_vals and "6" in server_vals, (
+        "forum/avatar 的 location 级小上限必须保留，作为攻击面收敛"
+    )

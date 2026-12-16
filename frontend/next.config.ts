@@ -24,8 +24,13 @@ const nextConfig: NextConfig = {
     // （只在服务端打一行 warning，客户端完全无感）。后端收到被截断的 multipart
     // 直接 ECONNRESET，nginx 记成 500 —— 用户只看到「服务暂时连不上」，反复重试都失败。
     // 2026-11-17 有用户连传两个 PDF（5.47+3.53MB，multipart 编码后 >10MB）连续 5 次 500。
-    // 提到 100mb 与后端单文件上限（api/kb.py MAX_UPLOAD_MB=100）和 nginx（100m）对齐。
-    proxyClientMaxBodySize: "100mb",
+    // ★ 2026-12-16 提到 210mb：聊天附件已放宽到单文件 100MB / 一批总量 200MB
+    //   （api/chat.py MAX_CHAT_UPLOAD_MB=100、config.UPLOAD_TOTAL_MB=200），资料库同为
+    //   100/200。代理层必须 ≥ 总量 200MB + multipart 边界开销，否则传接近满额的一批时
+    //   请求体在这里被截断，后端收到半截 multipart 报 ECONNRESET，用户只看到「上传失败」。
+    //   与 nginx server 级 client_max_body_size 210m 逐档对齐（头像 6m / 论坛 10m 在各自
+    //   location 单独压住）。守卫测试：tests/test_upload_body_limits.py。
+    proxyClientMaxBodySize: "210mb",
   },
 
   // 独立输出：build 后在 .next/standalone 生成自带精简 node_modules 的服务包，
