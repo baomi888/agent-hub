@@ -41,3 +41,14 @@ def test_attachment_lists_scroll_instead_of_pushing_send_button():
     assert "max-h-40" in panel and "overflow-y-auto" in panel, (
         "知识库已选文件列表必须内部滚动，否则「上传到…」按钮会看不见"
     )
+
+
+def test_submit_clears_pending_through_ref():
+    """2026-12-16 线上：发送后附件不消失、下一轮和新增文件一起发出去。
+
+    submit 里直接 setPending([]) 不同步 pendingRef，addFiles 又从 ref 拷贝，
+    旧附件就残留了。清空必须走 applyPending([])。
+    """
+    chat = _read("components/ChatArea.tsx")
+    assert "applyPending([]);" in chat, "submit 清空附件必须同步 pendingRef"
+    assert "setPending([]);" not in chat, "不能再绕过 applyPending 直接 setPending([])"

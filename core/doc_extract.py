@@ -35,12 +35,15 @@ class ImageDecodeError(Exception):
     """
 
 # 文本/图片硬上限（防打爆内存与 token）
-MAX_FILE_TEXT_CHARS = 12000
-MAX_TOTAL_TEXT_CHARS = 40000
+# ★ 2026-12-16 放宽：用户传 100 道判断题的复习资料被 1.2 万字 / 30 页截掉大半，
+#   体感「几十道题只提取四五道」。现在单文件 3 万字、整次 6 万字、PDF 翻前 80 页，
+#   常见复习资料能一次读完；超出时仍会截断并在文本里明确告知。
+MAX_FILE_TEXT_CHARS = 30000
+MAX_TOTAL_TEXT_CHARS = 60000
 MAX_FILE_IMAGES = 4
 MAX_TOTAL_IMAGES = 8
 # PDF 最多翻这么多页；再往后大概率是附录，不值得烧 token
-MAX_PDF_PAGES = 30
+MAX_PDF_PAGES = 80
 # 单张图压缩后仍超过 2MB 就跳过（base64 会再涨 1/3）
 _MAX_IMAGE_BYTES = 2 * 1024 * 1024
 # 单张媒体文件太小的基本是 1x1 占位图；阈值只挡真正的图标，
@@ -213,6 +216,9 @@ def _pdf_content(path: str, image_budget: int) -> tuple[str, list[str], bool]:
 
         reader = PdfReader(path)
         parts: list[str] = []
+        if len(reader.pages) > MAX_PDF_PAGES:
+            # 页数超限也要标记截断，否则用户不知道后面几十页没读
+            truncated = True
         for page in reader.pages[:MAX_PDF_PAGES]:
             try:
                 t = page.extract_text() or ""
@@ -382,7 +388,11 @@ def format_text_for_prompt(result: ExtractResult) -> str:
         else:
             lines.append("（未能从该附件抽取到文字）")
         if fc.truncated:
-            lines.append("（内容已按长度/数量上限截断）")
+            lines.append(
+                "（注意：本附件内容超过单次读取上限，只读取了前面部分。"
+                "回答时请如实告知用户内容被截断、只看到部分，"
+                "并建议把完整文件上传到资料库后检索，或拆分/精简后再发。）"
+            )
         lines.append(f"【附件结束：{fc.filename}】")
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks)

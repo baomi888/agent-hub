@@ -40,6 +40,8 @@ import {
   saveRecentImages,
   type RecentImage,
 } from "@/lib/recentImages";
+// 与资料库共用同一套大小口径：单文件 100MB / 单次总量 200MB（对齐 api/chat.py、config.UPLOAD_TOTAL_MB）
+import { UPLOAD_SINGLE_MB, UPLOAD_TOTAL_MB } from "@/lib/uploadLimits";
 
 // 兼容导出：page.tsx 仍从 "@/components/ChatArea" 引入这些符号
 export type { UiMessage, ChatAttachment } from "./chat/types";
@@ -1076,12 +1078,26 @@ export default function ChatArea({
     const arr = Array.from(files);
     if (arr.length === 0) return;
     const next = [...pendingRef.current];
+    const singleLimit = UPLOAD_SINGLE_MB * 1024 * 1024;
+    const totalLimit = UPLOAD_TOTAL_MB * 1024 * 1024;
     let overflow = 0;
+    let tooBig = 0;
+    let totalOver = 0;
     for (const f of arr) {
       // 先去重再看上限：满额时重选同一批不该被算成「多出来的」
       if (next.some((a) => a.name === f.name && a.size === f.size)) continue;
+      // 选完当场挡：别等传完 100MB 才被后端拒绝，白等还费流量
+      if (f.size > singleLimit) {
+        tooBig += 1;
+        continue;
+      }
       if (maxAttachments !== undefined && next.length >= maxAttachments) {
         overflow += 1;
+        continue;
+      }
+      const used = next.reduce((s, a) => s + a.size, 0);
+      if (used + f.size > totalLimit) {
+        totalOver += 1;
         continue;
       }
       next.push({
@@ -1093,9 +1109,17 @@ export default function ChatArea({
         file: f,
       });
     }
-    if (overflow > 0) {
-      onNotice?.("info", `一次最多上传 ${maxAttachments} 个附件，多出来的 ${overflow} 个没有加上`);
+    const notices: string[] = [];
+    if (tooBig > 0) {
+      notices.push(`单个附件最大 ${UPLOAD_SINGLE_MB}MB，有 ${tooBig} 个超过上限没有加上`);
     }
+    if (totalOver > 0) {
+      notices.push(`本次附件总大小超过 ${UPLOAD_TOTAL_MB}MB，有 ${totalOver} 个没有加上，请分批发送`);
+    }
+    if (overflow > 0) {
+      notices.push(`一次最多上传 ${maxAttachments} 个附件，多出来的 ${overflow} 个没有加上`);
+    }
+    if (notices.length > 0) onNotice?.("info", notices.join("；"));
     applyPending(next);
     // 图片存进「最近使用」缓存（非阻塞、失败静默），下次点「+」可直接勾选。
     // 只对真正加进去的图片做缓存：被去重/超限挡掉的不该占据最近列表。
@@ -1336,7 +1360,11 @@ export default function ChatArea({
     setInput("");
     // 发出去了就把草稿清掉，否则下次进这个会话会把已发送的内容填回来
     clearDraft(sessionId);
-    setPending([]);
+    // ★ 2026-12-16：必须走 applyPending 同步 pendingRef，只 setPending([]) 会让
+    //   ref 里残留上一轮附件；下一轮 addFiles 从 pendingRef 拷贝，就把旧附件
+    //   一起带出去（线上"发送后不消失、下次和新增文件一起发"）。这里不 revoke
+    //   objectURL：刚发出去的气泡还在用同一份 url。
+    applyPending([]);
     pushHistory(q);
     histIdxRef.current = -1;
     draftRef.current = "";

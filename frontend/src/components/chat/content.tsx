@@ -300,6 +300,8 @@ export interface ListNode {
   children: ListNode[];
   /** 这一层子列表是 ul 还是 ol —— 由第一个子项自己的写法决定 */
   childType: "ul" | "ol";
+  /** 有序列表项的原始序号（1. / 2. / …）。渲染 <ol start> 用，避免每段都从 1 重数 */
+  num?: number;
 }
 
 function indentWidth(ws: string): number {
@@ -308,8 +310,18 @@ function indentWidth(ws: string): number {
   return n;
 }
 
-function matchListItem(line: string, type: "ul" | "ol"): { indent: number; text: string } | null {
-  const m = LIST_ITEM_RE[type].exec(line);
+function matchListItem(
+  line: string,
+  type: "ul" | "ol"
+): { indent: number; text: string; num?: number } | null {
+  if (type === "ol") {
+    // ★ 2026-12-16：连原始序号一起解析。模型常在每道题后插「解析：…」段落，
+    //   列表被段段打断，每段都是新的 <ol>；不把序号传给 start，浏览器会每段都从 1 开始，
+    //   100 道题显示成「1. 1. 1.…」（线上用户截图反馈）。
+    const m = /^(\s*)(\d+)[.、)]\s*(.*)$/.exec(line);
+    return m ? { indent: indentWidth(m[1]), text: m[3], num: Number(m[2]) } : null;
+  }
+  const m = LIST_ITEM_RE.ul.exec(line);
   return m ? { indent: indentWidth(m[1]), text: m[2] } : null;
 }
 
@@ -350,7 +362,12 @@ function collectListItems(
     }
 
     const prevArr = stack[stack.length - 1].arr;
-    const node: ListNode = { text: hit.text, children: [], childType: "ul" };
+    const node: ListNode = {
+      text: hit.text,
+      children: [],
+      childType: "ul",
+      ...(hitType === "ol" && hit.num !== undefined ? { num: hit.num } : {}),
+    };
 
     // 缩进变深 → 作为上一项的子树
     if (hit.indent > stack[stack.length - 1].indent && prevArr.length > 0) {
@@ -380,7 +397,9 @@ function renderListNode(
 ): ReactNode {
   const kids = node.children.length ? (
     node.childType === "ol" ? (
-      <ol className="md-ol">{node.children.map((c, i) => renderListNode(c, `${key}-${i}`, inlineOf))}</ol>
+      <ol className="md-ol" start={node.children[0]?.num ?? 1}>
+        {node.children.map((c, i) => renderListNode(c, `${key}-${i}`, inlineOf))}
+      </ol>
     ) : (
       <ul className="md-ul">{node.children.map((c, i) => renderListNode(c, `${key}-${i}`, inlineOf))}</ul>
     )
@@ -755,7 +774,7 @@ export function renderMarkdown(
       const collected = collectListItems(lines, i, "ol");
       i = collected.end;
       out.push(
-        <ol key={nk()} className="md-ol">
+        <ol key={nk()} className="md-ol" start={collected.items[0]?.num ?? 1}>
           {collected.items.map((node, ii) => renderListNode(node, `${ii}-o`, inlineOf))}
         </ol>
       );

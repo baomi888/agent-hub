@@ -190,7 +190,7 @@ def _tool_allowed(name: str, *, kb_bound: bool, use_web: bool) -> bool:
 
     `get_weather` 不挂开关：它是只读感知工具，问天气才调，不会增加无谓开销。
     """
-    if name == "kb_search":
+    if name in ("kb_search", "kb_read_file"):
         return kb_bound
     if name in ("web_search", "download_file"):
         # download_file 依赖 web_search 产出的下载允许清单，两者同开同关
@@ -267,18 +267,19 @@ def build_agent(
             system_prompt += (
                 "\n\n【当前会话已绑定知识库】\n"
                 "需要查资料时调用 kb_search（不需要也不接受 kb_id 参数，"
-                "系统会自动检索本会话绑定的库）。\n"
+                "系统会自动检索本会话绑定的库）；用户要资料全文/全部题目/整章内容，"
+                "或检索结果明显不全时，调用 kb_read_file 按来源读完整份文件（可分页续读）。\n"
                 "需要把网页 / 文件存进库时用 download_file。"
             )
         elif use_kb:
             system_prompt += (
                 "\n\n【当前会话没有绑定知识库】\n"
-                "kb_search 不在工具清单里；需要外部信息时用 web_search。"
+                "kb_search / kb_read_file 不在工具清单里；需要外部信息时用 web_search。"
             )
         else:
             system_prompt += (
                 "\n\n【本轮未开启知识库检索】\n"
-                "kb_search 不在工具清单里。用户问起之前聊过的资料时，"
+                "kb_search / kb_read_file 不在工具清单里。用户问起之前聊过的资料时，"
                 "如实说明本轮没有开检索，不要凭印象编造文件内容。"
             )
         if not use_web:

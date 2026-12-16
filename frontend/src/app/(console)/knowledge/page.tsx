@@ -254,6 +254,8 @@ export default function KnowledgePage() {
       if (result.error) throw new Error(result.error);
       await refresh(active.kb_id);
       showToast("success", `收进 ${fmtNum(result.chunks)} 段`);
+      // 扫描版 PDF 这类「只转写了少量图、内容可能不全」的提示：留够阅读时间
+      for (const w of result.warnings) showToast("info", w, 9000);
     } catch (e) {
       // 用户点了取消：不是错误，告诉他后台还在跑就够了
       if (e instanceof DOMException && e.name === "AbortError") {

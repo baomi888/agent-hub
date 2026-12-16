@@ -195,6 +195,52 @@ def _pdf_images(path: str) -> list[dict]:
     return out
 
 
+def _pdf_images_limited(path: str, limit: int) -> tuple[list[dict], int, bool]:
+    """PDF 流式抽图：边遍历边过滤去重，只保留前 limit 张可用图。
+
+    2026-12-16 内存保护：扫描版 PDF 动辄两三百页，原先把所有页的图片字节
+    一次性读进内存再过滤（252 页 × 每页整页截图），2G 内存的部署机有 OOM 风险。
+    现在图片字节只在需要时读取；候选满 limit 后只计数、不再读 bytes。
+
+    返回 (picked, total_found, capped)：
+      - total_found：文档里图片总数（只计数，不读内容）
+      - capped：因达到上限提前停止提取（后面还有图没看）
+    """
+    from pypdf import PdfReader
+
+    out: list[dict] = []
+    seen: set[int] = set()
+    total = 0
+    capped = False
+    reader = PdfReader(path)
+    for i, page in enumerate(reader.pages, 1):
+        try:
+            imgs = list(page.images)
+        except Exception:  # noqa: BLE001 某页取不到就跳，不影响其它页
+            continue
+        total += len(imgs)
+        if len(out) >= limit:
+            if imgs:
+                capped = True
+            continue
+        for im in imgs:
+            if len(out) >= limit:
+                capped = True
+                break
+            try:
+                data = im.data
+            except Exception:  # noqa: BLE001
+                continue
+            if not data or not _is_usable(data):
+                continue
+            key = hash(data)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({"data": data, "label": f"第 {i} 页"})
+    return out, total, capped
+
+
 def extract_images(file_path: str) -> list[dict]:
     """按扩展名抽文档内嵌图。返回 [{data: bytes, label: str}]。
 
@@ -223,30 +269,38 @@ def describe_document_images(file_path: str, limit: int = MAX_DOC_IMAGES) -> str
     if ext not in (".docx", ".pptx", ".pdf"):
         return ""
 
-    raw = extract_images(file_path)
-    if not raw:
-        return ""
+    if ext == ".pdf":
+        # ★ 2026-12-16 内存保护：PDF 走流式抽图（见 _pdf_images_limited），
+        #   不再把所有页的图片字节一次读进内存。
+        picked, total_found, capped = _pdf_images_limited(file_path, limit)
+        if not picked:
+            return ""
+        truncated = max(0, total_found - len(picked)) if capped else 0
+    else:
+        raw = extract_images(file_path)
+        if not raw:
+            return ""
 
-    total_found = len(raw)
+        total_found = len(raw)
 
-    # 过滤 + 按字节去重（PPT 每页同一 logo 只转一次，但位置标签保留第一个）
-    seen: set[int] = set()
-    usable: list[dict] = []
-    for it in raw:
-        data = it.get("data") or b""
-        if not _is_usable(data):
-            continue
-        key = hash(data)
-        if key in seen:
-            continue
-        seen.add(key)
-        usable.append(it)
+        # 过滤 + 按字节去重（PPT 每页同一 logo 只转一次，但位置标签保留第一个）
+        seen: set[int] = set()
+        usable: list[dict] = []
+        for it in raw:
+            data = it.get("data") or b""
+            if not _is_usable(data):
+                continue
+            key = hash(data)
+            if key in seen:
+                continue
+            seen.add(key)
+            usable.append(it)
 
-    if not usable:
-        return ""
+        if not usable:
+            return ""
 
-    picked = usable[:limit]
-    truncated = len(usable) - len(picked)
+        picked = usable[:limit]
+        truncated = len(usable) - len(picked)
 
     from kb import image_text as image_text_mod
 
@@ -280,6 +334,41 @@ def describe_document_images(file_path: str, limit: int = MAX_DOC_IMAGES) -> str
             lines.append(f"图 {done}（{it['label']}）：〔图片，未生成说明〕")
 
     return "\n".join(lines) if len(lines) > 1 else ""
+
+
+def pdf_scan_warning(file_path: str, name: str | None = None) -> str | None:
+    """扫描版 PDF 入库提示：文字层几乎没有、只能靠转写少量图片。
+
+    只对 .pdf 生效；抽前 5 页文字层判断（扫描件前几页通常就没字）。
+    读不动 / 非 PDF / 有正常文字层一律返回 None —— 提示检测绝不阻断上传。
+    """
+    if Path(file_path).suffix.lower() != ".pdf":
+        return None
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(file_path)
+        pages = len(reader.pages)
+        if pages <= 0:
+            return None
+        sample = min(pages, 5)
+        chars = 0
+        for page in reader.pages[:sample]:
+            try:
+                chars += len((page.extract_text() or "").strip())
+            except Exception:  # noqa: BLE001 单页读不到就跳过，不影响判定
+                continue
+        # 前几页平均每页不到 20 个字 → 视为扫描版 / 图片版
+        if chars >= sample * 20:
+            return None
+    except Exception:  # noqa: BLE001
+        return None
+    label = f"「{name}」" if name else "这份 PDF"
+    return (
+        f"{label}看起来是扫描版（共 {pages} 页，几乎没有文字层）："
+        f"系统最多转写其中前 {MAX_DOC_IMAGES} 张图片的说明，其余页面无法检索，内容可能不全。"
+        f"如需完整识别，请提供带文字层的 PDF/Word，或先做 OCR 后再上传。"
+    )
 
 
 def _describe_bytes(data: bytes) -> str | None:

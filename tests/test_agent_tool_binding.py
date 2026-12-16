@@ -25,7 +25,7 @@ def test_tool_set_has_no_calculator():
     """算数工具于 2026-10-30 移除，天气保留。"""
     assert "calculator" not in ALL_NAMES
     assert "get_weather" in ALL_NAMES
-    assert ALL_NAMES == {"kb_search", "web_search", "get_weather", "download_file"}
+    assert ALL_NAMES == {"kb_search", "kb_read_file", "web_search", "get_weather", "download_file"}
 
 
 @pytest.mark.parametrize(
@@ -33,10 +33,10 @@ def test_tool_set_has_no_calculator():
     [
         # 都不开：只剩永远可用的天气（只读感知，不会凭空增加开销）
         (False, False, {"get_weather"}),
-        (True, False, {"kb_search", "get_weather"}),
+        (True, False, {"kb_search", "kb_read_file", "get_weather"}),
         # 联网开时连同下载一起绑：download_file 依赖 web_search 产出的允许清单
         (False, True, {"web_search", "download_file", "get_weather"}),
-        (True, True, {"kb_search", "web_search", "download_file", "get_weather"}),
+        (True, True, {"kb_search", "kb_read_file", "web_search", "download_file", "get_weather"}),
     ],
 )
 def test_switch_to_tools(kb_bound, use_web, expect):
@@ -47,6 +47,8 @@ def test_kb_search_needs_both_switch_and_kb():
     """开了检索但没绑库时不该给 kb_search：给了它调也是空。"""
     assert builder._tool_allowed("kb_search", kb_bound=False, use_web=True) is False
     assert builder._tool_allowed("kb_search", kb_bound=True, use_web=False) is True
+    assert builder._tool_allowed("kb_read_file", kb_bound=False, use_web=True) is False
+    assert builder._tool_allowed("kb_read_file", kb_bound=True, use_web=False) is True
 
 
 def test_weather_not_gated_by_switches():

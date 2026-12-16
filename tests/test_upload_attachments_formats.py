@@ -245,9 +245,10 @@ def test_pptx_text_extracted_via_rag_core(tmp_path):
 
 def test_extraction_hard_limits(tmp_path):
     attachments = []
-    for i in range(4):
+    big = doc_extract.MAX_FILE_TEXT_CHARS + 5000
+    for i in range(3):
         p = tmp_path / f"big{i}.txt"
-        p.write_text("啊" * 15000, encoding="utf-8")
+        p.write_text("啊" * big, encoding="utf-8")
         attachments.append({"filename": p.name, "path": str(p), "type": "text/plain"})
     for i in range(12):
         p = tmp_path / f"img{i}.png"
@@ -256,10 +257,10 @@ def test_extraction_hard_limits(tmp_path):
 
     result = doc_extract.extract_attachments(attachments, resolver=lambda p: p)
 
-    assert result.total_text <= 40000 + 200, "整次文本上限没生效"
+    assert result.total_text <= doc_extract.MAX_TOTAL_TEXT_CHARS + 200, "整次文本上限没生效"
     assert result.total_images == 8, "整次图片上限没生效"
-    assert any("单文件上限" in f.text for f in result.files[:4])
-    assert any("整次上限" in f.text for f in result.files[:4])
+    assert any("单文件上限" in f.text for f in result.files[:3])
+    assert any("整次上限" in f.text for f in result.files[:3])
 
 
 # ==================== 知识库格式白名单 ====================

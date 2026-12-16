@@ -1,10 +1,11 @@
 """Agent 工具集（LangChain v1 @tool 装饰器）。
 
-4 个工具：
+5 个工具：
   1. kb_search      — 从指定知识库检索 top-k 片段
-  2. web_search     — Serper 联网搜索
-  3. get_weather    — 中国城市实时天气（高德 + Open-Meteo 双数据源）
-  4. download_file  — 下载文件（文档 / 应用安装包等），文档可并入知识库
+  2. kb_read_file   — 按来源读取某份资料的完整正文（可分页）
+  3. web_search     — Serper 联网搜索
+  4. get_weather    — 中国城市实时天气（高德 + Open-Meteo 双数据源）
+  5. download_file  — 下载文件（文档 / 应用安装包等），文档可并入知识库
 
 所有工具函数返回 str（Agent 框架把它作为 Observation 回灌给模型）。
 
@@ -118,16 +119,18 @@ def kb_search(query: str, top_k: int = 3, config: RunnableConfig = None) -> str:
     """从当前会话绑定的知识库中检索最相关的资料片段。
 
     当用户的问题需要知识库中的特定资料（如 RAG 场景）时调用。
-    返回包含来源文件名、页码、相似度分数和内容预览的 Markdown 文本。
+    返回包含来源文件名、页码、相似度分数和正文片段的 Markdown 文本。
 
     查哪个库由系统决定（不需要也不允许你指定），没有绑定知识库时会直接告诉你。
+    第一次检索没找全时可以换关键词再调（例如换题号、章节名、题型词）；
+    需要读某份资料的完整正文时改用 kb_read_file。
 
     Args:
         query: 要检索的问题或关键词。
         top_k: 返回的片段数量，默认 3，范围 1~10。
 
     Returns:
-        Markdown 格式的检索结果，包含 [1][2] 角标、来源、分数和内容预览。
+        Markdown 格式的检索结果，包含 [1][2] 角标、来源、分数和正文片段。
     """
     if top_k < 1 or top_k > 10:
         top_k = 3
@@ -164,11 +167,14 @@ def kb_search(query: str, top_k: int = 3, config: RunnableConfig = None) -> str:
             src = d.metadata.get("source", "?")
             page = d.metadata.get("page")
             loc = f" 第{page + 1}页" if page is not None else ""
-            preview = d.page_content.replace("\n", " ")[:120]
+            # ★ 2026-12-16：不再截到 120 字。截断后模型只能看到片段开头，
+            #   「提取资料里全部判断题」这类需求永远只能拿到几条（线上实测）。
+            #   片段本身受 chunk_size 约束，单条不会失控；总输出上限由 tool_guard 管。
+            preview = d.page_content.replace("\n", " ")
             sim = _to_similarity(score)
             # 换不了就整段省掉，绝不把原始距离当相似度透出去
             score_txt = f" | score={sim:.3f}" if sim is not None else ""
-            line = f"**[{i + 1}]** {src}{loc}{score_txt} | {preview}..."
+            line = f"**[{i + 1}]** {src}{loc}{score_txt} | {preview}"
             # 下面那句 grounding 约束留在标签外——它是**指令**，不是资料。
             kind = data_boundary.source_for_file(src, origin_map)
             lines.append(data_boundary.wrap(kind, line))
@@ -188,6 +194,104 @@ def kb_search(query: str, top_k: int = 3, config: RunnableConfig = None) -> str:
         # 给 LLM 看的话要写清楚"这是确定性失败，别重试"（见 docs 第 8 轮第 20 条）
         return (
             "知识库检索不可用：当前会话绑定的知识库无法访问。"
+            "请改用 web_search，不要重复调用本工具。"
+        )
+
+
+@tool
+def kb_read_file(
+    source: str,
+    offset: int = 0,
+    max_chars: int = 12000,
+    config: RunnableConfig = None,
+) -> str:
+    """按来源文件名读取当前知识库里某份资料的完整正文（按片段顺序拼接，可分页）。
+
+    适用于「把资料里全部题目/全部条款/整章内容列出来」这类需要读完整份资料的场景；
+    普通找某个知识点仍优先用 kb_search（更快、带相关度）。
+
+    Args:
+        source: 资料文件名（就是 kb_search 结果里「来源」那一项，或库里已有文件名）。
+        offset: 从正文第几个字符开始读，默认 0；返回值末尾会告诉你下一页的 offset。
+        max_chars: 本次最多返回多少字符，默认 12000，范围 500~20000。
+
+    Returns:
+        带来源、进度提示的 Markdown 正文；文件名不存在时会列出库里可用的资料名。
+    """
+    try:
+        offset = max(0, int(offset or 0))
+    except (TypeError, ValueError):
+        offset = 0
+    try:
+        max_chars = int(max_chars or 12000)
+    except (TypeError, ValueError):
+        max_chars = 12000
+    max_chars = max(500, min(max_chars, 20000))
+
+    owner, kb_id = _runtime(config)
+    if not owner or not kb_id:
+        return "当前会话没有绑定可用的知识库，无法读取库内资料；需要外部信息请改用 web_search。"
+
+    try:
+        from kb import pipelines
+
+        pipe = pipelines.get_or_create(owner, kb_id, allow_public=True)
+        if pipe.peek() == 0:
+            return "当前绑定的知识库为空，请先上传文档构建索引。"
+
+        wanted = (source or "").strip()
+        names = [str(s.get("name") or "") for s in pipe.list_sources()]
+        resolved = ""
+        if wanted in names:
+            resolved = wanted
+        else:
+            base = wanted.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+            exact_base = [n for n in names if n.rsplit("/", 1)[-1] == base]
+            if len(exact_base) == 1:
+                resolved = exact_base[0]
+            else:
+                partial = [n for n in names if wanted and (wanted in n or n in wanted)]
+                if len(partial) == 1:
+                    resolved = partial[0]
+        if not resolved:
+            listing = "\n".join(f"- {n}" for n in names[:30]) or "（空）"
+            return (
+                f"未找到来源「{wanted}」。当前知识库里的资料有：\n{listing}\n"
+                "请用上面列出的完整文件名再调一次。"
+            )
+
+        chunks = pipe.get_source_chunks(resolved)
+        if not chunks:
+            return f"资料「{resolved}」没有可读的正文片段。"
+        parts: list[str] = []
+        for c in chunks:
+            page = c.get("page")
+            text = (c.get("text") or "").strip()
+            if not text:
+                continue
+            parts.append(f"（第{page + 1}页）\n{text}" if isinstance(page, int) else text)
+        full = "\n\n".join(parts)
+        total = len(full)
+        if offset >= total:
+            return f"「{resolved}」共 {total} 字，offset={offset} 已超出正文末尾，没有更多内容了。"
+        part = full[offset : offset + max_chars]
+        end = offset + len(part)
+        header = f"《{resolved}》正文（第 {offset}–{end} 字 / 共 {total} 字，{len(chunks)} 个片段）"
+        tail = ""
+        if end < total:
+            tail = (
+                f"\n\n...（未完，还有 {total - end} 字；"
+                f"继续读取请调用 kb_read_file(source='{resolved}', offset={end})）"
+            )
+        origin_map = data_boundary.kb_origin_map(owner, kb_id)
+        kind = data_boundary.source_for_file(resolved, origin_map)
+        return data_boundary.wrap(kind, header + "\n\n" + part + tail)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(
+            "kb_read_file 异常 source=%r kb=%s: %s: %s", source, kb_id, type(exc).__name__, exc
+        )
+        return (
+            "知识库读取不可用：当前会话绑定的知识库无法访问。"
             "请改用 web_search，不要重复调用本工具。"
         )
 
@@ -776,7 +880,7 @@ def download_file(url: str, config: RunnableConfig = None) -> str:
 
 # ==================== 工具清单 ====================
 
-AGENT_TOOLS = [kb_search, web_search, get_weather, download_file]
+AGENT_TOOLS = [kb_search, kb_read_file, web_search, get_weather, download_file]
 
 # 注：工具守卫（core/tool_guard.py 的截断/审批/封禁）**不在工具对象上做包装**。
 # 原因：LangChain 的 StructuredTool 会在 `_run` 与 `func` 两层做签名内省并注入

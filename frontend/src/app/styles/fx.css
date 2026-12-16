@@ -216,6 +216,57 @@
      而 1440 是 none。 */
 }
 
+/* ★ 2026-12-16：平板档（640–1023）侧栏可展开成浮层抽屉。
+   原来平板档把侧栏写死成 64px 图标轨：展开键不渲染（ConsoleLayout 传 undefined）、
+   会话列表被 .is-collapsed 藏掉、抽屉样式只写在 ≤639 的媒体块里 ——
+   iPad 上没有任何入口能看到历史会话，误点「新建对话」后旧会话就找不回来。
+   收起态仍是网格里的 64px 图标轨（正文不跳）；展开态脱离网格成浮层，
+   盖在正文上，与手机抽屉同一套形态和层级（z-index 70 > 遮罩 60）。 */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .side-left.open {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    bottom: 12px;
+    height: auto;
+    max-height: none;
+    margin-top: 0;
+    width: 264px;
+    max-width: 84vw;
+    z-index: 70;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: 12px 0 32px rgba(0, 0, 0, 0.3);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    transition: none;
+    animation: railDrawerIn 0.2s ease;
+  }
+  .side-left.open::after {
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  }
+  /* 与手机抽屉同一条 flex 账：固定块不压扁，会话列表吃剩余空间、自己滚 */
+  .side-left.open > * {
+    flex-shrink: 0;
+  }
+  .side-left.open > nav[aria-label="会话列表"] {
+    flex: 1 1 auto;
+    min-height: 96px;
+  }
+}
+
+@keyframes railDrawerIn {
+  from {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
 /* ★ 2026-12-11：这里原来有一条 `(min-width:900px) and (max-width:900px)` 的补丁，
    用来盖住「底栏断点 ≤900 / 布局切换 ≤899」那 1px 的缝（正好 900 宽时底栏出现、
    高度却没让，输入区被压 51px）。断点统一到 639 之后两边同值，缝不存在了，

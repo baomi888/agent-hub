@@ -132,6 +132,8 @@ export interface UploadJob {
   status: "processing" | "done" | "error";
   chunks: number;
   error: string | null;
+  /** 入库提示（如扫描版 PDF 只转写了少量图，内容可能不全）；旧后端可能不返回 */
+  warnings?: string[];
   attempts: number;
 }
 
@@ -812,7 +814,7 @@ export const api = {
     /** 取消信号：abort 后停止轮询并 reject AbortError 语义的错。
      *  注意后端 job 不会被终止 —— 这里只让前端不再等它。 */
     signal?: AbortSignal,
-  ): Promise<{ chunks: number; error: string | null }> =>
+  ): Promise<{ chunks: number; error: string | null; warnings: string[] }> =>
     new Promise((resolve, reject) => {
       const started = Date.now();
       const INTERVAL = 1500;
@@ -837,11 +839,11 @@ export const api = {
             onProgress({ elapsed, percent, stage, chunks: job.chunks });
           }
           if (job.status === "done") {
-            resolve({ chunks: job.chunks, error: null });
+            resolve({ chunks: job.chunks, error: null, warnings: job.warnings ?? [] });
             return;
           }
           if (job.status === "error") {
-            resolve({ chunks: 0, error: job.error || "建库失败，请重试" });
+            resolve({ chunks: 0, error: job.error || "建库失败，请重试", warnings: [] });
             return;
           }
         } catch (e) {

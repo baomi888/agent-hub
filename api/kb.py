@@ -215,7 +215,9 @@ async def upload_and_build(
     # P1-1：同步路径也走后台补抽主题——用户不再等 DeepSeek 那几十秒。
     # fire-and-forget，失败静默（backfill_after_upload 内部已吞异常）。
     asyncio.create_task(asyncio.to_thread(kb_upload.backfill_after_upload, uid, kb_id, names))
-    return {"kb_id": kb_id, "chunks": total, "files": names}
+    # 扫描版 PDF 等入库提示：告诉用户只转写了少量图、内容可能不全，而不是让 TA 以为已完整入库
+    warnings = await asyncio.to_thread(kb_upload.collect_warnings, saved)
+    return {"kb_id": kb_id, "chunks": total, "files": names, "warnings": warnings}
 
 
 @router.post("/{kb_id}/upload-async", status_code=202)

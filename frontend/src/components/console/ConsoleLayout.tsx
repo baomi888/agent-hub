@@ -90,7 +90,7 @@ export interface ShellUi {
   isChat: boolean;
   /** 是否手机档（<640）：决定要不要用抽屉形态 */
   narrow: boolean;
-  /** 是否平板档（640–1023）：侧栏常驻图标栏、无底部 Tab */
+  /** 是否平板档（640–1023）：侧栏常驻图标栏、可展开浮层抽屉、无底部 Tab */
   tablet: boolean;
 }
 
@@ -248,11 +248,18 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 
   const narrow = useNarrow();
   const tablet = useTablet();
-  /* 平板档没有抽屉：侧栏常驻成图标栏，所以 sidebarPref 不参与 */
-  const sidebarOpen = narrow && sidebarPref;
-  /* 平板档强制收起（复用已有的 is-rail-collapsed 形态），用户不能展开 ——
-     834 宽里塞 240px 侧栏，正文只剩 570，比单列还挤。 */
+  /* 抽屉形态：手机（侧栏整体是抽屉）+ 平板（图标栏常驻，点展开变浮层抽屉）。
+     2026-12-16：平板档原来把 sidebarPref 排除在外，64px 轨上又没有展开键，
+     会话列表在 iPad 上根本没有入口（用户反馈「iPad 打不开会话列表」）。 */
+  const drawerCapable = narrow || tablet;
+  const sidebarOpen = drawerCapable && sidebarPref;
+  /* 平板档默认收起成图标栏（复用 is-rail-collapsed），但允许展开成浮层抽屉：
+     · 网格列保持 64px，抽屉是 position:fixed 浮层，展开时正文不跟着跳；
+     · 抽屉展开时给 Sidebar 传 collapsed=false，否则 is-collapsed 会把会话列表藏掉。 */
   const railCollapsed = (collapsed || tablet) && !narrow;
+  /* 手机：侧栏本体就是抽屉；平板：只有展开成浮层时才算 overlay（收起时那 64px 图标栏
+     要能点，不能 inert）。桌面恒 false。 */
+  const railOverlay = narrow || (tablet && sidebarOpen);
 
   // 必须 useMemo：Provider 的 value 每次渲染新建对象的话，所有消费者都会
   // 跟着重渲染，而这个外壳的子组件是整棵页面树。
@@ -329,10 +336,14 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 
   const rail = (
     <Rail
-      overlay={narrow}
+      overlay={railOverlay}
       open={sidebarOpen}
-      collapsed={railCollapsed}
-      onToggleCollapsed={narrow || tablet ? undefined : toggleRailCollapsed}
+      collapsed={railCollapsed && !sidebarOpen}
+      /* 平板档的展开键走抽屉开关（收起态图标栏上那个 › 就是会话列表入口）；
+         手机档轨不可见，不渲染；桌面走 railPref 的收起/展开。 */
+      onToggleCollapsed={
+        tablet ? (sidebarOpen ? closeSidebar : openSidebar) : narrow ? undefined : toggleRailCollapsed
+      }
       containerRef={sidebarRef}
       username={auth.me.user.username}
       displayName={auth.me.user.nickname || auth.me.user.username}

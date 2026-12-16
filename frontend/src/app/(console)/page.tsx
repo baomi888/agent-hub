@@ -75,14 +75,24 @@ export default function Home() {
     // 以及老偏好迁移的输入。2026-10-31 批 B 起界面上已没有改它的入口。
     mode, topK, setTopK, chunkSize, setChunkSize,
     chunkOverlap, setChunkOverlap, kbPanelPref, setKbPanelPref, savedRef,
+    prefsReady,
     useKb, setUseKb, useWeb, setUseWeb,
   } = prefs;
   // 能力开关的当前值（2026-10-31 批 B 起常驻，不再是 ?caps=1 的预览）。
   // 由页面层持有是必须的：它要进请求体（use_kb / use_web / mindmap），
   // 住在 ChatArea 内部的 state 里就发不出去。
   const capValue = { kb: useKb, web: useWeb };
+  // 用户是否亲手动过「知识库检索」开关。没动过时，切到已绑库的会话自动开检索
+  // （换设备/刷新/上线前绑的库，localStorage 里没有 useKb，不能因此不查资料）。
+  const kbTouchedRef = useRef(false);
+  useEffect(() => {
+    if (prefsReady && typeof savedRef.current.useKb === "boolean") {
+      kbTouchedRef.current = true;
+    }
+  }, [prefsReady, savedRef]);
   const onCapChange = useCallback(
     (next: { kb: boolean; web: boolean }) => {
+      kbTouchedRef.current = true;
       setUseKb(next.kb);
       setUseWeb(next.web);
     },
@@ -114,6 +124,14 @@ export default function Home() {
   useEffect(() => {
     setKbNames(kbNameMap);
   }, [kbNameMap, setKbNames]);
+
+  // 会话已绑定资料库、且用户从未手动关过检索开关：自动打开检索，
+  // 避免「绑了库却没查资料」——跨设备/刷新/上线前绑的库都覆盖到。
+  useEffect(() => {
+    if (!prefsReady || useKb || kbTouchedRef.current) return;
+    const conv = sessions.find((s) => s.id === activeSid);
+    if (conv?.kb_id) setUseKb(true);
+  }, [prefsReady, useKb, activeSid, sessions, setUseKb]);
 
   // ---------- 混合架构（mode=hybrid）----------
   //
@@ -943,6 +961,9 @@ export default function Home() {
     try {
       const conv = await api.bindKb(sid, kbId);
       setSessions((prev) => prev.map((c) => (c.id === sid ? conv : c)));
+      // ★ 2026-12-16：绑上库就顺手打开「知识库检索」开关。useKb 默认 false，
+      //   之前绑完还要用户自己去点开关，体感就是"绑了库 AI 也不查资料"。
+      if (kbId) setUseKb(true);
       showToast(kbId ? "success" : "info", kbId ? "已绑定资料库" : "已解绑资料库");
     } catch {
       showToast("error", "绑定失败，请稍后重试");

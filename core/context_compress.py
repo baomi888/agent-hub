@@ -685,6 +685,90 @@ def _assistant_gist(text: str, limit: int) -> str:
     return _clip(extractive_compress(text, limit), limit)
 
 
+# 编号/条目型长回答（100 题清单、条款列表、步骤清单）不能只留首尾句：
+# 2026-12-16 线上，助手上一轮列了 1–100 题，压缩后摘要里只剩 80 字首尾句，
+# 用户再说「把答案替换后给全部解析」时模型手里没有题目清单，只能重新编题。
+_NUMBERED_LINE = re.compile(
+    r"^\s*\*{0,2}\s*(?:\d+\s*[.．、)）]|第\s*\d+\s*[题条项]|[-*•]\s+)"
+)
+
+
+def _is_structured_answer(text: str) -> bool:
+    lines = [ln for ln in (text or "").splitlines() if ln.strip()]
+    if len(lines) < 4:
+        return False
+    numbered = sum(1 for ln in lines if _NUMBERED_LINE.match(ln))
+    return numbered >= 3
+
+
+# 条目题号标签：把「**12. 第12题……」「3. xxx」「- xxx」统一成可截断的骨架头。
+_ITEM_LABEL_RE = re.compile(
+    r"^\s*\*{0,2}\s*(?:(\d+)\s*[.．、)）]|(第\s*\d+\s*[题条项])|[-*•]\s+)"
+)
+
+
+def _item_label(line: str) -> tuple[str, int] | None:
+    """返回 (规范化题号标签, 标签在原行的结束下标)；非条目行返回 None。"""
+    m = _ITEM_LABEL_RE.match(line)
+    if not m:
+        return None
+    if m.group(1):
+        return f"第{m.group(1)}题", m.end()
+    if m.group(2):
+        return re.sub(r"\s+", "", m.group(2)), m.end()
+    return "•", m.end()
+
+
+def _structured_gist(text: str, limit: int) -> str:
+    """结构化长回答按**条目**保留骨架：每条留题号 + 题干开头，覆盖首尾。
+
+    旧实现 `flat[:limit]` 只留开头几题——100 题清单压完只剩前 14 题，
+    用户隔几轮说「把答案替换后给我全部解析」时，摘要里既没有题号范围
+    也没有条目数，模型只能重编题（2026-12-16 线上反馈）。
+
+    新实现把每条压成「第N题 题干前若干字」，在 limit 内均匀覆盖全部条目，
+    并标注总数，明确提示模型完整正文在原始资料/资料库里。
+    """
+    lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
+    items = [(ln, lab) for ln in lines if (lab := _item_label(ln)) is not None]
+    if not items:
+        flat = _squash(text)
+        if len(flat) <= limit:
+            return flat
+        return flat[: max(1, int(limit) - 1)].rstrip() + "…"
+
+    n = len(items)
+    note = f"（共{n}条，此处仅留题目骨架；完整题目与解析请查原始资料）"
+    avail = max(1, int(limit) - len(note))
+
+    # 题号标签优先：先算「只放题号」的成本（标签 + 条目间分隔空格）。
+    # 只有标签全部放得下，才用剩余预算分给题干；这样即使预算再紧，
+    # 首尾题号也不会被尾部硬截砍掉——那正是用户判断"清单全不全"的依据。
+    # items 每项是 (原行, (题号标签, 结束下标))；只要题号标签长度，不要原行长度。
+    label_cost = sum(len(lab) for _, (lab, _end) in items) + (n - 1)
+    sep_cost = n  # 每条题号后接题干的空格（按最坏预留）
+    if label_cost + sep_cost >= avail:
+        # 极端：预算连题号都放不全，尽量多放几条并标注截断。
+        out = ""
+        for _, (lab, _end) in items:
+            piece = lab + " "
+            if len(out) + len(piece) > avail - 2:
+                out += "…"
+                break
+            out += piece
+        return out.strip() + note
+
+    title_width = max(0, (avail - label_cost - sep_cost) // n)
+    kept = []
+    for ln, (label, end) in items:
+        title = ln[end:].lstrip("：: 　*")
+        s = label
+        if title_width > 0 and title:
+            s += " " + title[:title_width]
+        kept.append(s)
+    return " ".join(kept) + note
+
+
 def compress_turns(
     messages: list[dict],
     max_chars: int | None = None,
@@ -714,11 +798,18 @@ def compress_turns(
     u = max(_MIN_USER_CHARS, USER_KEEP_CHARS if user_chars is None else user_chars)
     a = max(_MIN_ASSIST_CHARS, ASSIST_KEEP_CHARS if assist_chars is None else assist_chars)
 
+    # 结构化长回答的保留额度：默认 80 字*16 封顶 1200 字（仍随 a_lim 收缩，
+    # 保证下面的 while 收缩循环能收敛）。
+    structured_cap = int(getattr(config, "COMPRESS_STRUCTURED_KEEP_CHARS", 1200))
+
     def render(u_lim: int, a_lim: int) -> str:
         lines = []
         for role, content in rows:
             if role == "user":
                 lines.append(f"用户: {_clip(content, u_lim)}")
+            elif _is_structured_answer(content):
+                lim = max(a_lim, min(structured_cap, a_lim * 16))
+                lines.append(f"助手: {_structured_gist(content, lim)}")
             else:
                 lines.append(f"助手: {_assistant_gist(content, a_lim)}")
         return "\n".join(lines)
@@ -920,6 +1011,10 @@ def assemble_history(
     return out
 
 
+# 结构化长回答在输入预算裁剪里的单条硬上限：再长也不能把整段上下文顶爆
+_TRIM_STRUCT_MAX_CHARS = 40000
+
+
 def trim_with_prelude(history: list[dict], budget: int) -> list[dict]:
     """按字符预算从最新往旧保留历史，但**压缩前置那条永远保留**。
 
@@ -946,8 +1041,25 @@ def trim_with_prelude(history: list[dict], budget: int) -> list[dict]:
     total = sum(len(m.get("content") or "") for m in head)
     kept: list[dict] = []
     for m in reversed(rest):
-        c = len(m.get("content") or "")
+        content = m.get("content") or ""
+        c = len(content)
         if kept and total + c > budget:
+            # ★ 2026-12-16：最近一条助手结构化长回答（100 题清单）优先保留。
+            #   它往往是下一轮「把答案替换后给全部解析」的唯一依据；按 24000 字
+            #   预算直接丢掉，模型只能凭空重编题。放行但单条封顶，避免上下文失控。
+            recent_assistant = m.get("role") == "assistant" and not any(
+                x.get("role") == "assistant" for x in kept
+            )
+            if recent_assistant and _is_structured_answer(content):
+                if c > _TRIM_STRUCT_MAX_CHARS:
+                    m = {
+                        **m,
+                        "content": content[:_TRIM_STRUCT_MAX_CHARS] + "\n…（内容过长已截断）",
+                    }
+                    c = len(m["content"])
+                kept.append(m)
+                total += c
+                continue
             break
         kept.append(m)
         total += c

@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS kb_upload_jobs (
     status      TEXT NOT NULL DEFAULT 'queued',
     chunks      INTEGER NOT NULL DEFAULT 0,
     error       TEXT,
+    warnings    TEXT,                   -- JSON 数组：入库提示（如扫描版 PDF 仅转写少量图）
     created_at  INTEGER NOT NULL,
     updated_at  INTEGER NOT NULL
 );
@@ -51,6 +52,25 @@ def _ensure_upload_table() -> None:
     sched.ensure_tables()
     with sched._get_conn() as conn:  # noqa: SLF001 —— 同项目内复用调度库连接（WAL/busy_timeout 已配好）
         conn.executescript(_UPLOAD_SCHEMA)
+        # 老库没有 warnings 列：CREATE TABLE IF NOT EXISTS 不会补列，这里显式迁移一次。
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(kb_upload_jobs)")}
+        if "warnings" not in cols:
+            conn.execute("ALTER TABLE kb_upload_jobs ADD COLUMN warnings TEXT")
+
+
+def collect_warnings(saved: list[tuple[str, str]]) -> list[str]:
+    """入库文件的可读提示（目前只有扫描版 PDF）。检测失败静默返回空列表，不阻断入库。"""
+    out: list[str] = []
+    try:
+        from kb import doc_images
+
+        for path, name in saved:
+            w = doc_images.pdf_scan_warning(path, name)
+            if w:
+                out.append(w)
+    except Exception:  # noqa: BLE001 —— 提示是锦上添花，绝不能因此让入库失败
+        return out
+    return out
 
 
 # ==================== 共用的入库核心 ====================
@@ -188,10 +208,22 @@ def get_job(job_id: str, uid: str) -> dict | None:
         "status": status,
         "chunks": int(d.get("chunks") or 0),
         "error": d.get("error") or d.get("run_error"),
+        "warnings": _load_warnings(d.get("warnings")),
         "attempts": int(d.get("attempts") or 0),
         "created_at": int(d.get("created_at") or 0),
         "updated_at": int(d.get("updated_at") or 0),
     }
+
+
+def _load_warnings(raw: str | None) -> list[str]:
+    """把表里存的 JSON 提示解析回列表；坏数据一律当空，不让查询报错。"""
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw)
+        return [str(x) for x in data] if isinstance(data, list) else []
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def _set_job(job_id: str, **fields) -> None:
@@ -242,7 +274,14 @@ def run_one(job_key: str, subject_id: str, planned_at: int) -> dict:
             quota.bump_usage(d["uid"], "embed", total)
         # 主题补抽：worker 本来就在后台，直接同步跑（失败静默，不影响任务成功）
         backfill_after_upload(d["uid"], d["kb_id"], names)
-        _set_job(job_id, status="succeeded", chunks=int(total), error=None)
+        warnings = collect_warnings(saved)
+        _set_job(
+            job_id,
+            status="succeeded",
+            chunks=int(total),
+            error=None,
+            warnings=json.dumps(warnings, ensure_ascii=False) if warnings else None,
+        )
         _log.info("kb.upload done job=%s kb=%s chunks=%s", job_id, d["kb_id"], total)
         return {"tokens_out": int(total)}
     except Exception as e:  # noqa: BLE001 —— 转成任务失败，让 worker 做重试分级

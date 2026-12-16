@@ -100,8 +100,8 @@ log = logging.getLogger(__name__)
 
 # 聊天附件上传目录（多模态理解用）
 CHAT_UPLOAD_DIR = os.path.join(config.DATA_DIR, "chat_uploads")
-# 单文件 20MB 闸不变；份数只对普通用户生效，管理员不受限。
-MAX_CHAT_UPLOAD_MB = 20
+# 单文件 100MB，与资料库口径一致（api/kb.py MAX_UPLOAD_MB）；份数只对普通用户生效，管理员不受限。
+MAX_CHAT_UPLOAD_MB = 100
 MAX_CHAT_FILES = 9
 # 图片直接进视觉模型；文档由 core.doc_extract 抽文字/内嵌图后再送模型。
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"}
@@ -711,7 +711,7 @@ async def upload_attachments(
 ) -> dict:
     """上传聊天附件（图片 + 常见文档），返回服务端路径供多模态理解使用。
 
-    普通用户一次最多 9 个；管理员不受份数限制（但仍受单文件 20MB 与总量闸约束）。
+    普通用户一次最多 9 个；管理员不受份数限制（但仍受单文件 100MB 与总量闸约束）。
     整批先校验再落盘，有一份不合格就全部拒绝，不留孤儿文件。
     """
     # 份数闸只对普通用户生效：管理员按 quota._is_admin 判定，与配额/限流口径一致。
@@ -726,7 +726,8 @@ async def upload_attachments(
         )
 
     # 单次请求的声明总大小（S-06）：必须在第一个字节落盘前挡住。
-    # 单份上限 20MB × 9 份仍可能一次传 180MB，对 2G 内存的部署机是压力。
+    # 单份上限 100MB × 9 份仍可能一次传 900MB，对 2G 内存的部署机是压力；
+    # 总量闸（默认 200MB）在第一个字节落盘前兜住。
     declared = sum(
         f.size for f in files if isinstance(getattr(f, "size", None), int)
     )
@@ -905,7 +906,7 @@ def _resolve_upload_path(path: str) -> str | None:
 def _image_to_data_url(path: str) -> str:
     """把本地图片转为 base64 data URL（供视觉模型读取）。
 
-    大图先压到长边 1024 再编码：20MB 原图直接 base64 发 qwen-vl-plus
+    大图先压到长边 1024 再编码：大体积原图直接 base64 发 qwen-vl-plus
     既慢又易被拒收。Pillow 不可用时退回原图，不引入硬依赖。
     """
     return doc_extract.image_to_data_url(path)

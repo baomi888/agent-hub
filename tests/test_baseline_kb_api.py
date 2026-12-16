@@ -66,7 +66,8 @@ def test_upload_response_shape_and_records(monkeypatch):
 
     out = _upload(kb_id, [_uf("a.txt", "甲" * 300), _uf("b.txt", "乙" * 300)])
 
-    assert set(out) == {"kb_id", "chunks", "files"}
+    assert set(out) == {"kb_id", "chunks", "files", "warnings"}
+    assert out["warnings"] == [], "普通文本文件不该带扫描版提示"
     assert out["kb_id"] == kb_id
     assert out["files"] == ["a.txt", "b.txt"]
     assert out["chunks"] > 0

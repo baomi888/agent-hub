@@ -164,6 +164,8 @@ export function useKnowledge(showToast: ShowToast, chunkSize: number, chunkOverl
       // 建库/追加成功才记档位：失败回滚的库不该留下记录
       rememberChunk(kb_id, params);
       showToast("success", `已导入 ${result.chunks} 个片段到「${kbName}」`);
+      // 扫描版 PDF 这类「只转写了少量图、内容可能不全」的提示：留够阅读时间
+      for (const w of result.warnings) showToast("info", w, 9000);
       return kb_id;
     } catch (e) {
       // 回滚空壳库（复用已有库时不删，那里面可能有别的文件）

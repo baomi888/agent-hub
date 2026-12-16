@@ -10,17 +10,17 @@ export interface Toast {
   msg: string;
 }
 
-export type ShowToast = (type: Toast["type"], msg: string) => void;
+export type ShowToast = (type: Toast["type"], msg: string, durationMs?: number) => void;
 
 export function useToast() {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
-  const showToast = useCallback<ShowToast>((type, msg) => {
+  const showToast = useCallback<ShowToast>((type, msg, durationMs = 2800) => {
     const id = uid();
     setToasts((prev) => [...prev, { id, type, msg }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 2800);
+    }, durationMs);
   }, []);
 
   return { toasts, showToast };
