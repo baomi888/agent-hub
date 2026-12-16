@@ -31,23 +31,39 @@ class PracticeQuestion(ClosedModel):
 
     @model_validator(mode="after")
     def validate_kind(self):
-        if self.kind == "short_answer":
-            if not self.rubric or not self.example_answer:
-                raise ValueError("short answers require rubric and example_answer")
-            if self.options or self.answers:
-                raise ValueError("short answers cannot have rule options or answers")
-        elif self.kind == "fill_blank":
-            if self.prompt.count("___") != 1 or "____" in self.prompt:
-                raise ValueError("fill_blank requires exactly one ___ blank")
-            if not self.answers or self.options:
-                raise ValueError("fill_blank requires answers and no options")
-        else:
-            ids = [option.id for option in self.options]
-            if not 2 <= len(ids) <= 6 or len(set(ids)) != len(ids):
-                raise ValueError("single_choice requires 2-6 unique options")
-            if len(self.answers) != 1 or self.answers[0] not in ids:
-                raise ValueError("single_choice answer must identify exactly one option")
+        # Pydantic has already checked the shared fields once. Only the selected
+        # kind's business rules run here, without repeating type/length checks.
+        _QUESTION_VALIDATORS[self.kind](self)
         return self
+
+
+def _validate_fill_blank(question: PracticeQuestion) -> None:
+    if question.prompt.count("___") != 1 or "____" in question.prompt:
+        raise ValueError("fill_blank requires exactly one ___ blank")
+    if not question.answers or question.options:
+        raise ValueError("fill_blank requires answers and no options")
+
+
+def _validate_single_choice(question: PracticeQuestion) -> None:
+    ids = [option.id for option in question.options]
+    if not 2 <= len(ids) <= 6 or len(set(ids)) != len(ids):
+        raise ValueError("single_choice requires 2-6 unique options")
+    if len(question.answers) != 1 or question.answers[0] not in ids:
+        raise ValueError("single_choice answer must identify exactly one option")
+
+
+def _validate_short_answer(question: PracticeQuestion) -> None:
+    if not question.rubric or not question.example_answer:
+        raise ValueError("short answers require rubric and example_answer")
+    if question.options or question.answers:
+        raise ValueError("short answers cannot have rule options or answers")
+
+
+_QUESTION_VALIDATORS = {
+    "fill_blank": _validate_fill_blank,
+    "single_choice": _validate_single_choice,
+    "short_answer": _validate_short_answer,
+}
 
 
 class PracticeDraft(ClosedModel):
