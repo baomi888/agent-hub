@@ -21,7 +21,7 @@
  *   3. Word/表格/文本才走后端抽正文（浏览器打不开 docx），抽不出文字时
  *      （扫描件）明确提示"只能下载"，而不是给一个空白预览。
  */
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import MascotLogo from "@/components/chat/MascotLogo";
@@ -514,14 +514,80 @@ function FileViewer({
   const [msg, setMsg] = useState("");
   const showPdf = mode === "pdf" && (isInline || !!previewFile);
 
-  // Esc 关闭：看资料时手一直在键盘上，找不到关闭按钮会很烦
+  /**
+   * 焦点管理（2026-12-17）：预览是个 aria-modal dialog，但此前打开后焦点还留在
+   * 背后的资料清单上，Tab 能走到背景、关闭也不归还 —— 键盘用户等于被扔在原地。
+   * 照搬站内 UsagePanel 的成熟做法：打开时焦点进弹层容器，Tab 锁在弹层内，
+   * 关闭时还给触发预览的那个按钮。
+   */
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const [opener] = useState<Element | null>(() =>
+    typeof document === "undefined" ? null : document.activeElement
+  );
+
+  useEffect(() => {
+    // 容器 tabIndex=-1，focus() 后才从弹层内第一个控件开始走 Tab
+    viewerRef.current?.focus();
+    return () => {
+      // 归还焦点；触发按钮可能已被重新渲染，先确认还在 DOM 里
+      if (opener instanceof HTMLElement && document.contains(opener)) opener.focus();
+    };
+  }, [opener]);
+
+  // Esc 关闭：看资料时手一直在键盘上，找不到关闭按钮会很烦；Tab 锁在弹层内
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !viewerRef.current) return;
+      const nodes = viewerRef.current.querySelectorAll<HTMLElement>(
+        'button, [href], input, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      if (nodes.length === 0) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === viewerRef.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
   }, [onClose]);
+
+  /**
+   * 预览打开期间锁住背景滚动（2026-12-17）：
+   *
+   * /library 是独立路由，不套工作台外壳，所以 html/body 是普通文档流、
+   * **可滚**（见 styles/base.css 的 :has(.console-scroll) 分叉）。而预览遮罩
+   * .lib-veil 只是 position:fixed 覆盖，背后文档照样能滚 —— 用滚轮或手指
+   * 读长正文/PDF 时，背后的资料清单跟着跑，关闭后原来的位置就没了。
+   *
+   * 站内 PrivacyDialog / 帖子详情页都锁 document.body.style.overflow，但这里
+   * 真正的滚动容器是 documentElement（独立路由），所以 html 和 body 两处都锁。
+   * cleanup 恢复原值 —— 不能写死 ""，否则若外层曾设过 overflow 会被抹掉。
+   *
+   * iOS 补充：单纯 overflow:hidden 在 Safari 上仍可能透过 fixed 遮罩滚动，
+   * 这里不碰 body 的 position/top（那会让页面跳一下、且和 sticky 顶栏打架），
+   * 以 overscroll-behavior:contain 兜底；遮罩自身 .lib-veil 已能滚内容。
+   */
+  useEffect(() => {
+    const html = document.documentElement;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    html.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+    };
+  }, []);
 
   useEffect(() => {
     if (showPdf) return;
@@ -546,14 +612,23 @@ function FileViewer({
 
   const src = api.officialKbFileUrl(kbId, previewFile || file.name, true);
   const { base } = splitName(file.name);
+  /**
+   * 文字版公式缺口（2026-12-17）：后端 rag_core 明确写明 Word 里的公式是
+   * MathType/公式编辑器对象（OLE，本质是 WMF 图片），抽文字只能给「〔公式〕」
+   * 占位，前端再怎么渲染也变不回公式。与其让学生白切一趟、以为复制丢了东西，
+   * 不如切之前就在按钮上说清，切过来后再指一条明路 —— 看公式回原版/下载原件。
+   */
+  const hasFormulaGap = !showPdf && text !== null && text.includes("〔公式〕");
 
   return (
     <div className="lib-veil" onClick={onClose} role="presentation">
       <div
+        ref={viewerRef}
         className="lib-viewer"
         role="dialog"
         aria-modal="true"
         aria-label={`预览 ${base}`}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="lib-viewer-h">
@@ -564,7 +639,11 @@ function FileViewer({
                 type="button"
                 className="lib-ghost"
                 onClick={() => setMode((m) => (m === "pdf" ? "text" : "pdf"))}
-                title={mode === "pdf" ? "看抽出来的纯文字（可复制）" : "回到原版排版"}
+                title={
+                  mode === "pdf"
+                    ? "看抽出来的纯文字（可复制；图片公式请看原版）"
+                    : "回到原版排版（公式、表格都在）"
+                }
               >
                 {mode === "pdf" ? "文字版" : "原版"}
               </button>
@@ -612,6 +691,12 @@ function FileViewer({
 
           {!showPdf && text !== null && (
             <>
+              {hasFormulaGap && (
+                <p className="lib-viewer-tip lib-viewer-formula-note">
+                  这份资料的公式是图片对象，文字版里显示为「〔公式〕」占位、表格排版也可能错位。
+                  {previewFile ? "要看公式和表格，请点上方「原版」。" : "要看公式和表格，请下载原件。"}
+                </p>
+              )}
               <pre className="lib-viewer-text">{text}</pre>
               {truncated && (
                 <p className="lib-viewer-tip">

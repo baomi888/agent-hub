@@ -14,6 +14,7 @@ import Link from "next/link";
 
 import { useAuth } from "@/lib/hooks/useAuth";
 import { api } from "@/lib/api";
+import { SkeletonLines } from "@/components/Skeleton";
 import UserAvatar from "@/components/settings/UserAvatar";
 import UserBadge from "@/components/UserBadge";
 
@@ -62,7 +63,7 @@ export default function RankPage() {
       </div>
 
       {loading ? (
-        <div className="me-empty">正在加载…</div>
+        <SkeletonLines widths={["54%", "84%", "68%"]} label="正在加载排行榜" />
       ) : err ? (
         <div className="me-empty">{err}</div>
       ) : rows.length === 0 ? (

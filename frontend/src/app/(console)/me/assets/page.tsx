@@ -17,6 +17,7 @@ import Link from "next/link";
 
 import BadgeCard, { BADGE_CARDS, badgeCard } from "@/components/BadgeCard";
 import CardReceive from "@/components/CardReceive";
+import { SkeletonLines } from "@/components/Skeleton";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { api } from "@/lib/api";
 
@@ -129,7 +130,14 @@ export default function MeAssetsPage() {
     }
   }
 
-  if (loading) return <div className="me-loading">正在加载…</div>;
+  // 骨架而不是「正在加载…」：首帧就摆出卡片形状，数据到了只换颜色不跳布局。
+  // 这一页主体是「我的排名 + 身份牌」，所以用 4 条宽窄不同的灰条铺出卡片位。
+  if (loading)
+    return (
+      <div className="me-page">
+        <SkeletonLines widths={["62%", "88%", "74%", "80%"]} label="正在加载我的卡片" />
+      </div>
+    );
   if (!data) return <div className="me-loading">{msg || "加载失败"}</div>;
 
   const owned = new Set(data.badges.map((b) => b.code));

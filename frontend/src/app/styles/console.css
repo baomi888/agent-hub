@@ -4103,6 +4103,30 @@ textarea.input {
 .rem-quickchip button:hover {
   background: var(--fill-2);
 }
+/* 快速添加设了时间后的后果提示：与「要不要提醒」的决定同处，不再只靠页顶那条。
+   用 warning 语义色但只做左侧文字，不做整块大色底 —— 这是紧贴输入区的辅助句，
+   不是要盖过输入的第二主角。 */
+.rem-quickchip-wrap {
+  margin-top: var(--space-8);
+}
+.rem-quickchip-wrap .rem-quickchip {
+  margin-top: var(--space-6);
+}
+.rem-quickchip-warn {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  padding: var(--space-8) var(--space-10);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--warning-ink);
+  border-radius: var(--radius-sm);
+  color: var(--warning-ink);
+  font-size: var(--fs-sm);
+}
+.rem-quickchip-warn > button {
+  min-height: 44px;
+}
 
 /* ---------- 待办行 ----------
    与提醒卡共用 .rem-card 的骨架（同底色 / 同圆角 / 同 hover），

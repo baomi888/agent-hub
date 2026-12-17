@@ -57,6 +57,7 @@ import CalendarView from "@/components/reminders/CalendarView";
 import { Callout, Field, Seg, SkeletonLines, Switch, ToastHost } from "@/components/console/ui";
 import { haptic } from "@/lib/haptics";
 import { api } from "@/lib/api";
+import { enablePush, findMyDevice, notificationPermission, pushSupport } from "@/lib/push";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useToast } from "@/lib/hooks/useToast";
 import { MARK_PICKS } from "@/lib/taskIcons";
@@ -1858,6 +1859,15 @@ export default function RemindersPage() {
     title: string;
     dueAt: number;
   }>(null);
+  /**
+   * 快速添加设了时间后，这台设备**此刻**能不能在到点时通知。
+   * 与页顶 PushHealth 不同：那条是账号级、且离「设时间」这个动作很远；
+   * 这里要在 chip 出现的同一刻把后果说清。null = 还在探测，先不显示结论。
+   * ★ 必须认本机（findMyDevice），不能拿账号级 subscribed 冒充 —— 手机开了
+   *   电脑上也会响的说法是错的：提醒发到手机，这台电脑上设的提醒你听不到。
+   */
+  const [quickPushReady, setQuickPushReady] = useState<boolean | null>(null);
+  const [quickPushBusy, setQuickPushBusy] = useState(false);
   const { toasts, showToast } = useToast();
   // 「现在」只在这一层取一次，时间轴、卡片、倒计时都读它 ——
   // 两处各起一个定时器会各走各的，遇到跨零界点还会互相差一分钟。
@@ -2610,6 +2620,51 @@ export default function RemindersPage() {
     }
   }, [quick, reload, showToast]);
 
+  // chip 一出现就探测本机能不能通知。浏览器能力探测 + 设备指纹都是异步的，
+  // 放在 effect 里；探测期间 quickPushReady=null，chip 先只显示三个选择，
+  // 结论到了再补一句后果 —— 不让用户为一次探测多等。
+  useEffect(() => {
+    if (!quickParse) {
+      setQuickPushReady(null);
+      return;
+    }
+    let alive = true;
+    void (async () => {
+      const support = pushSupport();
+      if (support !== "ready" || notificationPermission() === "denied") {
+        if (alive) setQuickPushReady(false);
+        return;
+      }
+      const push = data?.push ?? (await api.push.status());
+      const mine = await findMyDevice(push?.device_list || []);
+      if (alive) setQuickPushReady(!!mine);
+    })();
+    return () => {
+      alive = false;
+    };
+    // data?.push 在 chip 存活期间基本不变；依赖 quickParse 即可，
+    // 避免每次 reload 都重新摸一遍 service worker（会卡顿）。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quickParse]);
+
+  /** chip 里就地开权限：必须在用户手势里调 enablePush（否则 Chrome 直接拒绝）。 */
+  const enableQuickPush = useCallback(async () => {
+    setQuickPushBusy(true);
+    const res = await enablePush();
+    setQuickPushBusy(false);
+    if (res.ok) {
+      setQuickPushReady(true);
+      showToast("success", "已开启到点提醒");
+      await reload();
+      return;
+    }
+    if (res.reason === "denied") {
+      showToast("error", "通知被浏览器拒绝，去地址栏锁图标里允许后再试");
+      return;
+    }
+    showToast("error", "这台设备暂时开不了通知，换台设备或稍后再试");
+  }, [reload, showToast]);
+
   const applyQuickRemind = useCallback(
     async (offsetMin: number | null) => {
       if (!quickParse) return;
@@ -2817,17 +2872,35 @@ export default function RemindersPage() {
           </button>
         </form>
         {quickParse ? (
-          <div className="rem-quickchip" role="group" aria-label="要不要设提醒">
-            <span>「{quickParse.title}」要提前提醒吗？</span>
-            <button type="button" onClick={() => void applyQuickRemind(60)}>
-              提前 1 小时
-            </button>
-            <button type="button" onClick={() => void applyQuickRemind(0)}>
-              到时间提醒
-            </button>
-            <button type="button" onClick={() => void applyQuickRemind(null)}>
-              不提醒
-            </button>
+          <div className="rem-quickchip-wrap">
+            {/* ★ 后果放在决定这一刻：设了时间若本机到点不会响，就在这里说清，
+                并给一键开启入口。不再只靠页顶那条离得很远的 PushHealth。 */}
+            {quickPushReady === false ? (
+              <div className="rem-quickchip-warn" role="status">
+                <CornIcon name="warn" className="h-4 w-4" />
+                <span>这台设备到点不会通知你，先打开提醒才收得到。</span>
+                <button
+                  type="button"
+                  className="inline-link"
+                  onClick={() => void enableQuickPush()}
+                  disabled={quickPushBusy}
+                >
+                  {quickPushBusy ? "开启中…" : "打开提醒"}
+                </button>
+              </div>
+            ) : null}
+            <div className="rem-quickchip" role="group" aria-label="要不要设提醒">
+              <span>「{quickParse.title}」要提前提醒吗？</span>
+              <button type="button" onClick={() => void applyQuickRemind(60)}>
+                提前 1 小时
+              </button>
+              <button type="button" onClick={() => void applyQuickRemind(0)}>
+                到时间提醒
+              </button>
+              <button type="button" onClick={() => void applyQuickRemind(null)}>
+                不提醒
+              </button>
+            </div>
           </div>
         ) : null}
       </div>

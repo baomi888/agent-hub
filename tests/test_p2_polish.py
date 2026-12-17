@@ -3,7 +3,7 @@
 这六项的共同点是：**改坏了也不会编译报错**，只会让手感变差或让用户在某个
 边缘路径上掉坑。所以每条至少钉一件事，并且都做过反证（改回旧写法 → 变红）。
 
-  1. 骨架屏：五处文字加载态换成占位块；「正在加载…」不许再以 <p> 形式出现；
+  1. 骨架屏：七处文字加载态换成占位块；「正在加载…」不许再以 <p> 形式出现；
   2. 更多面板：奇数项时末项跨满整行（管理员 7 项的"右下缺角"）；
   3. 返回键：打开面板压一条历史、popstate 关面板；换页时**不许**再退一次；
   4. 转场：一级 tab 只淡入、二级页 8px 推入；位移上限 8px（放大就会扯坏 fixed 浮层）；
@@ -31,13 +31,17 @@ APP_SHELL = MOBILE / "App.tsx"
 MOBILE_PKG = MOBILE / "package.json"
 SETTINGS = SRC / "app" / "(console)" / "settings" / "page.tsx"
 
-# 五处加载态：文件 → 该页应该出现的骨架组件
+# 七处加载态：文件 → 该页应该出现的骨架组件
+# 2026-12-17 补 me/assets 与 me/rank：这两页此前仍是「正在加载…」文字态，
+# 与同批已换骨架的页不一致 —— 切页时会先闪一行小字再跳成内容。
 LOADING_SITES = {
     SRC / "app" / "(console)" / "cet" / "page.tsx": "SkeletonLines",
     SRC / "app" / "(console)" / "flow" / "page.tsx": "SkeletonLines",
     SRC / "app" / "forum" / "page.tsx": "SkeletonCards",
     SRC / "app" / "forum" / "[postId]" / "page.tsx": "SkeletonLines",
     SRC / "components" / "library" / "KbBoard.tsx": "SkeletonCards",
+    SRC / "app" / "(console)" / "me" / "assets" / "page.tsx": "SkeletonLines",
+    SRC / "app" / "(console)" / "me" / "rank" / "page.tsx": "SkeletonLines",
 }
 
 
@@ -61,7 +65,7 @@ def _strip_comments(src: str) -> str:
 
 
 def test_text_loading_state_is_gone():
-    """五处文字加载态都换成了骨架组件。
+    """七处文字加载态都换成了骨架组件。
 
     断言的是「该文件里既不再有那句文字、又确实用了骨架」——
     只查后者会被"两个都留着"骗过去（骨架写在旁边，文字仍然先闪一下）。
@@ -82,8 +86,8 @@ def test_text_loading_state_is_gone():
             for phrase in phrases:
                 assert phrase not in inner, f"{path.name} 里还留着文字态「{phrase}」"
         hits += 1
-    # 扫描下限：五个文件都得真的被读到，防止路径写错导致"零个也通过"
-    assert hits == 5, f"只检查到 {hits} 处加载态"
+    # 扫描下限：七个文件都得真的被读到，防止路径写错导致"零个也通过"
+    assert hits == 7, f"只检查到 {hits} 处加载态"
 
 
 def test_skeleton_has_screen_reader_label():

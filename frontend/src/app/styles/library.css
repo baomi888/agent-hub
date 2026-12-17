@@ -776,6 +776,17 @@
   .lib-hero h2 {
     font-size: var(--fs-lg);
   }
+  /* 2026-12-17：手机首屏引导卡吃掉近 300px，第一门课要滚到 y=528 才出现。
+     这段"官方库/同学库都能挂进对话"的说明是点进去就明白的自证文案
+     （同论坛公告条、onboarding 的处理）——标题+主按钮已经说清这是什么、
+     能做什么。真机量过：引导卡 208px、整块首屏占位到 y=284。
+     收成单行省略，详情含义桌面端仍完整可见，不改一字文案。 */
+  .lib-hero p {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
   .lib-share {
     justify-content: center;
   }
@@ -1232,6 +1243,21 @@
   color: var(--text-3);
   font-size: var(--fs-sm);
   text-align: center;
+}
+
+/* 文字版公式缺口提示：覆盖 .lib-viewer-tip 的空态大留白，做成正文顶部的
+   紧凑提示块。用 --warning 而非 --red —— 不是报错，是"这里看不到，走那边"。 */
+.lib-viewer-formula-note.lib-viewer-tip {
+  display: block;
+  padding: 10px 14px;
+  margin-bottom: var(--space-12);
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+  border-radius: var(--r-ctl);
+  background: color-mix(in srgb, var(--warning) 8%, var(--card-bg));
+  color: var(--warning-ink);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  text-align: left;
 }
 
 @media (max-width: 560px) {

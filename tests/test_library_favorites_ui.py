@@ -185,3 +185,87 @@ def test_start_reply_does_not_block_own_posts():
     code = "\n".join(ln for ln in seg.splitlines() if not ln.lstrip().startswith("//"))
     assert ".mine" not in code, "startReply 又把「自己的留言」挡掉了，点了没反应"
     assert "setReplyTo(" in code, "startReply 没有真的设置回复对象"
+
+
+def test_preview_locks_background_scroll():
+    """预览弹层打开时必须锁住背景滚动（真机复现 2026-12-17）。
+
+    /library 是独立路由，html/body 为普通文档流可滚。CDP 实测：弹层打开后
+    body/html 的 overflow 仍是 visible，滚轮/ scrollTo 能把背后的资料清单
+    滚走，关闭后位置丢失。这里钉住 FileViewer 里的滚动锁 effect。
+
+    必须两处都锁：真正的滚动容器是 documentElement，只锁 body 在独立路由
+    上拦不住。cleanup 要恢复原值而非写死 ""。
+    """
+    s = _read(DETAIL)
+    # 取 FileViewer 组件段落（Esc effect 之后的滚动锁）
+    assert "document.documentElement" in s, "没有锁 html —— 独立路由上背景照样能滚"
+    assert "html.style.overflow" in s, "没有设置 html 的 overflow"
+    assert 'html.style.overflow = "hidden"' in s, "html 没被锁成 hidden"
+    assert 'document.body.style.overflow = "hidden"' in s, "body 没被锁成 hidden"
+    # cleanup 必须恢复 prev，不能写死空串抹掉外层设置
+    assert "prevHtmlOverflow" in s and "prevBodyOverflow" in s, "没有保存原 overflow 值"
+    assert "html.style.overflow = prevHtmlOverflow" in s, "cleanup 没恢复 html 原值"
+    assert "document.body.style.overflow = prevBodyOverflow" in s, "cleanup 没恢复 body 原值"
+
+
+def test_mobile_hero_intro_is_clamped():
+    """手机首屏引导卡的长说明必须压成单行（真机复现 2026-12-17）。
+
+    390x844 实测引导卡占 y=76~284（208px），第一门课要到 y=528 才出现。
+    这段"官方库/同学库/挂进对话"的说明是自证文案，标题+主按钮已说清，
+    手机端收成单行省略，桌面完整可见。钉住 ≤640 断点里的 line-clamp。
+    """
+    css = _read(LIB_CSS)
+    # 定位 640 断点块
+    block_start = css.index("@media (max-width: 640px)")
+    block = css[block_start : css.index("@media", block_start + 6)]
+    assert ".lib-hero p" in block, "640 断点里没有对引导卡说明做处理"
+    hero_p = block[block.index(".lib-hero p") :]
+    hero_p = hero_p[: hero_p.index("}")]
+    assert "-webkit-line-clamp: 1" in hero_p, "引导卡说明没收成单行，首屏还被吃掉近 300px"
+
+
+def test_text_mode_explains_formula_gap():
+    """文字版所含图片公式只能出占位，必须在切之前/看的时候说明白。
+
+    后端 rag_core 明确写 Word 公式是 OLE/WMF 图片对象，抽文字只有〔公式〕占位，
+    前端渲染救不回来。所以不硬造渲染，而是：切换按钮 title 预先告知 +
+    正文检测到占位后给出「回原版/下载原件」的明确指引。
+    """
+    s = _read(DETAIL)
+    # 检测占位符，命中才提示（没公式的资料不该看到这条）
+    assert 'text.includes("〔公式〕")' in s, "没有检测公式占位符，无公式的资料也会误报"
+    assert "hasFormulaGap" in s, "没有把检测结果收成状态变量"
+    # 切换按钮预先告知
+    assert "图片公式请看原版" in s, "切文字版之前没在按钮上说清公式看不了"
+    # 正文指引：两条出口都要有（有原版切原版，没有就下载）
+    assert "显示为「〔公式〕」占位" in s, "正文没解释占位是什么意思"
+    assert "请点上方「原版」" in s, "有原版时没指引切回原版"
+    assert "请下载原件" in s, "没原版时没指引下载原件"
+    # 样式存在（紧凑提示块，不是空态 40px 大留白）
+    css = _read(LIB_CSS)
+    assert ".lib-viewer-formula-note.lib-viewer-tip" in css, "公式提示缺专用样式"
+    assert "color-mix(in srgb, var(--warning)" in css, "提示没用 warning 色系"
+
+
+def test_preview_manages_focus_like_usage_panel():
+    """预览 dialog 打开后焦点必须进弹层、Tab 锁在内、关闭归还触发按钮。
+
+    此前只有 aria-modal=true 和 Esc，焦点还留在背景清单，Tab 能走到背后，
+    关闭也不归还 —— 键盘用户被扔在原地。照搬 UsagePanel 的成熟做法。
+    """
+    s = _read(DETAIL)
+    # useRef 已导入
+    assert "useRef" in s.split("\n")[23], "没有导入 useRef"
+    # 记住触发元素
+    assert "document.activeElement" in s, "没有记录打开预览前的焦点元素"
+    # 打开时把焦点移进弹层容器
+    assert "viewerRef.current?.focus()" in s, "打开预览后没有把焦点移进弹层"
+    # 关闭归还
+    assert "opener instanceof HTMLElement" in s and "opener.focus()" in s, "关闭后没有归还焦点"
+    # Tab 锁定：查询可聚焦元素 + 首尾循环
+    assert "querySelectorAll<HTMLElement>" in s, "没有枚举弹层内可聚焦元素"
+    assert "e.shiftKey" in s and "last.focus()" in s and "first.focus()" in s, "Tab 没有在弹层内循环"
+    # 容器可程序化聚焦且不会被 Tab 命中
+    assert "tabIndex={-1}" in s, "弹层容器不可程序化聚焦"
