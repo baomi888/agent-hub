@@ -1142,7 +1142,8 @@ def _image_text(file_path: str) -> str:
     except Exception:  # noqa: BLE001 —— 转写模块本身出问题也不影响入库
         body = None
     if body:
-        return f"【图片】{os.path.basename(file_path)}（{max(1, (os.path.getsize(file_path) + 1023) // 1024)} KB）\n{body}"
+        size_kb = max(1, (os.path.getsize(file_path) + 1023) // 1024)
+        return f"【图片】{os.path.basename(file_path)}（{size_kb} KB）\n{body}"
 
     # ---- 以下为视觉转写不可用时的原有卡片逻辑 ----
     name = os.path.basename(file_path)

@@ -94,6 +94,10 @@
   color: #ffb066;
 }
 
+.ub-vip {
+  background: linear-gradient(150deg, #946624, #62400f);
+}
+
 /* 深色主题：底色本来就是深的，这里只把描边和阴影提亮一点，
    保持和浅色下「同样醒目」的观感 */
 .dark .ub {

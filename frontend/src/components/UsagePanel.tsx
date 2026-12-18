@@ -7,10 +7,14 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/lib/api";
-import type { UsageSummary, UsageDay } from "@/lib/types";
+import { updateAccountQuota } from "@/lib/authStore";
+import { PAY_STORE_URL } from "@/lib/nav";
+import type { QuotaInfo, UsageSummary, UsageDay } from "@/lib/types";
 import CornIcon from "./CornIcon";
+import UserBadge from "./UserBadge";
 
 interface Props {
+  userId: string;
   onClose: () => void;
 }
 
@@ -24,7 +28,52 @@ const subscribe = () => () => {};
 const mountedSnapshot = () => true;
 const serverSnapshot = () => false;
 
-const fmtLimit = (n: number) => (n === 0 ? "∞" : String(n));
+function QuotaRow({ label, hint, quota }: { label: string; hint: string; quota: QuotaInfo }) {
+  const pct = quota.limit && !quota.unlimited
+    ? Math.min(100, Math.round((quota.used / quota.limit) * 100)) : 0;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-fs-sm text-ink">{label}</span>
+        <span className="text-fs-sm tabular-nums text-muted">
+          {quota.unlimited ? "不限次数" : (
+            <>
+              {quota.used}
+              <span className="text-faint"> / </span>
+              {quota.limit === 0 ? "∞" : quota.limit}
+            </>
+          )}
+        </span>
+      </div>
+      <div className="up-bar mt-1.5" aria-hidden="true">
+        <span className={pct >= 90 ? "up-bar-fill danger" : "up-bar-fill"} style={{ width: `${pct}%` }} />
+      </div>
+      <p className="mt-1 text-fs-xs text-faint">{hint}</p>
+    </div>
+  );
+}
+
+function AskQuotaCard({ quota }: { quota: QuotaInfo }) {
+  const active = quota.vip_active === true;
+  return (
+    <div className={`up-ask-card${active ? " is-vip" : ""}`}>
+      {active && <span className="up-vip-ribbon">已生效</span>}
+      <QuotaRow label="今日问答次数" hint="每轮对话消耗 1 次" quota={quota} />
+      <div className="up-membership">
+        <div>
+          <p className="up-membership-title">
+            <strong>会员权益</strong>
+            {active ? <UserBadge code="vip" /> : (
+              <span className="up-membership-status">{quota.vip_active === false ? "未生效" : "暂无法确认"}</span>
+            )}
+          </p>
+          <p className="mt-1 text-fs-xs text-muted">VIP 每天总共 120 次问答。</p>
+        </div>
+        <a href={PAY_STORE_URL} target="_blank" rel="noopener noreferrer" className="up-shop-link">知穗商城</a>
+      </div>
+    </div>
+  );
+}
 
 /** 把 "2026-10-11" 压成 "10/11"，窄屏也放得下 */
 function shortDay(d: string): string {
@@ -40,10 +89,11 @@ function ago(ts: number): string {
   return `${Math.floor(s / 86400)} 天前`;
 }
 
-export default function UsagePanel({ onClose }: Props) {
+export default function UsagePanel({ userId, onClose }: Props) {
   const [state, setState] = useState<State>({ status: "loading" });
   const mounted = useSyncExternalStore(subscribe, mountedSnapshot, serverSnapshot);
   const cardRef = useRef<HTMLDivElement>(null);
+  const requestId = useRef(0);
   const [opener] = useState<Element | null>(() =>
     typeof document === "undefined" ? null : document.activeElement
   );
@@ -55,23 +105,33 @@ export default function UsagePanel({ onClose }: Props) {
     [opener]
   );
 
-  const load = useCallback(() => {
-    setState({ status: "loading" });
-    let alive = true;
-    api.usageSummary().then(
-      (data) => alive && setState({ status: "ok", data }),
-      (e) =>
-        alive &&
-        setState({ status: "err", error: e instanceof Error ? e.message : "读取失败" })
+  const load = useCallback((background = false) => {
+    const id = ++requestId.current;
+    if (!background) setState({ status: "loading" });
+    void api.usageSummary().then(
+      (data) => {
+        if (id !== requestId.current) return;
+        setState({ status: "ok", data });
+        updateAccountQuota(userId, data.quota);
+      },
+      (e) => {
+        if (id !== requestId.current) return;
+        setState({ status: "err", error: e instanceof Error ? e.message : "读取失败" });
+      },
     );
-    return () => {
-      alive = false;
-    };
-  }, []);
+  }, [userId]);
 
   // 同 /cet：load 首行同步置 loading，拉接口在 await 之后。有意为之。
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => load(), [load]);
+  useEffect(() => {
+    load();
+    const refresh = () => load(true);
+    window.addEventListener("focus", refresh);
+    return () => {
+      requestId.current++;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [load]);
 
   // Esc 关闭 + Tab 锁在弹层内
   useEffect(() => {
@@ -162,49 +222,13 @@ export default function UsagePanel({ onClose }: Props) {
                   <span className="eyebrow">今日额度</span>
                   <span className="rule" />
                 </div>
-                {Object.values(data.quota).some((q) => q.unlimited) ? (
-                  <p className="mt-3 rounded-md border border-line bg-fill-3 px-3 py-2.5 text-fs-sm text-muted">
-                    管理员账号：问答与建库均不限额度。限流防爆破仍在生效。
-                  </p>
-                ) : (
-                  <div className="mt-3 flex flex-col gap-3">
-                    {(
-                      [
-                        ["ask", "今日问答", "每轮对话消耗 1 次"],
-                        ["embed", "资料建库", "上传或建库按片段计费"],
-                      ] as const
-                    ).map(([kind, label, hint]) => {
-                      const q = data.quota[kind];
-                      if (!q) return null;
-                      const pct = q.limit ? Math.min(100, Math.round((q.used / q.limit) * 100)) : 0;
-                      const danger = pct >= 90;
-                      return (
-                        <div key={kind}>
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-fs-sm text-ink">{label}</span>
-                            <span className="text-fs-sm tabular-nums text-muted">
-                              {q.used}
-                              <span className="text-faint"> / </span>
-                              {fmtLimit(q.limit)}
-                            </span>
-                          </div>
-                          <div className="up-bar mt-1.5">
-                            <span
-                              className={danger ? "up-bar-fill danger" : "up-bar-fill"}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                          <p className="mt-1 text-fs-xs text-faint">{hint}</p>
-                        </div>
-                      );
-                    })}
-                    {data.rate_per_minute > 0 && (
-                      <p className="text-fs-xs text-faint">
-                        另有限流：每分钟最多 {data.rate_per_minute} 次请求。
-                      </p>
-                    )}
-                  </div>
-                )}
+                <div className="mt-3 flex flex-col gap-3">
+                  {data.quota.ask && <AskQuotaCard quota={data.quota.ask} />}
+                  {data.quota.embed && <QuotaRow label="资料建库" hint="上传或建库按片段计费" quota={data.quota.embed} />}
+                  {data.rate_per_minute > 0 && (
+                    <p className="text-fs-xs text-faint">每分钟最多 {data.rate_per_minute} 次请求。</p>
+                  )}
+                </div>
               </section>
 
               {/* 二、近 7 天趋势 */}

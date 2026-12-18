@@ -13,7 +13,6 @@
    这是预期的：测试先行，实现去满足它们。
 """
 import os
-import sqlite3
 import sys
 import time
 

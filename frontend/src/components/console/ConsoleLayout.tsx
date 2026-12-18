@@ -289,6 +289,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
   const closeSidebar = useCallback(() => setSidebarPref(false), []);
   const openSidebar = useCallback(() => setSidebarPref(true), []);
   const openUsage = useCallback(() => setUsageOpen(true), []);
+  const closeUsage = useCallback(() => setUsageOpen(false), []);
   const onLogout = useCallback(() => {
     void auth.logout();
   }, [auth]);
@@ -423,7 +424,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
               找不回来"的后果放在那里讲，比在首屏弹更贴近后果发生的时刻。 */}
         </div>
 
-        {usageOpen && <UsagePanel onClose={() => setUsageOpen(false)} />}
+        {usageOpen && <UsagePanel userId={auth.me.user.id} onClose={closeUsage} />}
       </ShellCtx.Provider>
     </UserCtx.Provider>
   );

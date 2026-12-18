@@ -24,9 +24,9 @@ if ROOT not in sys.path:
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     """独立 app + 独立库 + 伪造登录态。"""
+    from api import me_assets
     from core import event_assets
     from core.auth import get_current_user
-    from api import me_assets
 
     p = tmp_path / "api.db"
     monkeypatch.setattr(event_assets, "_db_path", lambda: str(p))

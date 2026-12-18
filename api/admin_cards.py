@@ -19,9 +19,9 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from core.auth import get_current_user
 from core import event_assets
 from core import quota as quota_mod
+from core.auth import get_current_user
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 

@@ -293,6 +293,8 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
                   key={it.href}
                   href={it.href}
                   className="tab-sheet-item"
+                  target={it.newTab ? "_blank" : undefined}
+                  rel={it.newTab ? "noopener noreferrer" : undefined}
                   aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
                   scroll={false}
                   onClick={() => haptic("select")}

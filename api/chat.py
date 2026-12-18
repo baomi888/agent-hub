@@ -58,11 +58,13 @@ from api.practice import PracticeReviewRef
 from api.sse_protocol import sse as _sse
 from core import (
     approval_store,
+    chat_credits,
     config,
     data_boundary,
     doc_extract,
     llm_gate,
     metrics,
+    mindmap_marker,
     prompt_security,
     quota,
     tag_taxonomy,
@@ -73,7 +75,6 @@ from core import (
 from core import context_compress as ctxcompress
 from core import kb_images as kb_images_mod
 from core import mindmap as mindmap_mod
-from core import mindmap_marker
 from core import router as route_engine
 from core import scenarios as scenarios_mod
 from core import session as store
@@ -1697,7 +1698,10 @@ async def _chat_stream_impl(
     if not conv:
         raise HTTPException(status_code=404, detail=f"会话不存在：{req.sid}")
 
-    await asyncio.to_thread(quota.consume, uid, "ask")
+    try:
+        more_chat_available = await asyncio.to_thread(quota.consume_chat, uid)
+    except chat_credits.Unavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     kb_id = req.kb_id_override or conv.get("kb_id")
     # ★ 导图由提问自动判定（req.mindmap 只是显式强制的后门，前端不发）。
@@ -2028,6 +2032,7 @@ async def _chat_stream_impl(
                     "refs": refs_md,
                     "title": gen_title,
                     "mode": "vision",
+                    "chat_exhausted": not more_chat_available,
                     "message_id": msg_id,
                     "blocks": draft.trailing_blocks,
                     # 用户那条消息自己的 id（见 979 行处的说明）
@@ -2752,6 +2757,7 @@ async def _chat_stream_impl(
                 "refs": refs_md,
                 "title": gen_title,
                 "mode": mode,
+                "chat_exhausted": not more_chat_available,
                 "message_id": msg_id,
                 # ★ 2026-11-23：被剥出来的资料块。前端放进「思考过程」折叠区，
                 #   用户仍能展开看检索到了什么，但它不再把正文挤到几屏之外。
