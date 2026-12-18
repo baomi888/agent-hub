@@ -198,7 +198,8 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
     setOpening(k.kb_id);
     try {
       const conv = await api.createSession(`关于「${k.name}」的提问`, k.kb_id);
-      router.push(`/?sid=${encodeURIComponent(conv.id)}`);
+      // 带库名让新对话顶部显示一次性「已挂上 XX」确认（详见详情页 openInChat 注释）。
+      router.push(`/?sid=${encodeURIComponent(conv.id)}&kbname=${encodeURIComponent(k.name)}`);
     } catch (e) {
       showToast("error", e instanceof Error ? e.message : "打开对话失败，请稍后重试");
       setOpening(null);
@@ -249,20 +250,26 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
 
       {/* 独立路由用 <main>；嵌进资料库页时外层已经是 <main>，再套一层是非法的 */}
       <div className="lib-main">
-        <section className="lib-hero">
-          <div>
-            <h2>官方课程资料，和同学分享的资料库</h2>
-            <p>
-              <strong>官方库</strong>是学校课程的配套资料，可以点进去看文件、下载原件；
-              <strong>同学分享的库</strong>也能点进去看清单和预览，能不能下载由分享的同学决定。
-              两者都能挂进你的对话做检索。
-            </p>
-          </div>
-          <button type="button" className="lib-share" onClick={() => setShareOpen(true)}>
-            <CornIcon name="upload" className="h-4 w-4" />
-            分享我的资料库
-          </button>
-        </section>
+        {/* 内嵌态（资料库页的「公开资料库」tab）只做"快速找并挂用"一件事：
+            hero 那段自证型说明和「分享我的资料库」按钮都已在外壳/我的库里出现过，
+            套在 tab 里就成了「标题套标题、页头套页头」。分享仍可从「我的资料库」进入，
+            所以这里裁掉不丢功能。独立广场（embedded=false）保留完整引导。 */}
+        {!embedded && (
+          <section className="lib-hero">
+            <div>
+              <h2>官方课程资料，和同学分享的资料库</h2>
+              <p>
+                <strong>官方库</strong>是学校课程的配套资料，可以点进去看文件、下载原件；
+                <strong>同学分享的库</strong>也能点进去看清单和预览，能不能下载由分享的同学决定。
+                两者都能挂进你的对话做检索。
+              </p>
+            </div>
+            <button type="button" className="lib-share" onClick={() => setShareOpen(true)}>
+              <CornIcon name="upload" className="h-4 w-4" />
+              分享我的资料库
+            </button>
+          </section>
+        )}
 
         {official.length > 0 && (
           <section className="lib-sec lib-official">
@@ -278,9 +285,11 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
               <span className="rule" />
               <span className="lib-count">{official.length} 门课程</span>
             </div>
-            <p className="lib-sec-lead">
-              每门课一个库，收录该课程的官方资料。点进去可以逐份在线看，也可以下载到本地。
-            </p>
+            {!embedded && (
+              <p className="lib-sec-lead">
+                每门课一个库，收录该课程的官方资料。点进去可以逐份在线看，也可以下载到本地。
+              </p>
+            )}
             <ul className="lib-courses">
               {official.map((k) => (
                 <li key={k.kb_id} className="lib-course-wrap">
@@ -449,10 +458,12 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
             <span className="eyebrow">同学分享的</span>
             <span className="rule" />
           </div>
-          <p className="lib-sec-lead">
-            挑一个挂进自己的对话，它就会拿里面的内容回答你；也能点进去看资料清单。
-            标着「仅观看」的库可以预览，但下载按钮是关着的 —— 那是分享的同学自己选的。
-          </p>
+          {!embedded && (
+            <p className="lib-sec-lead">
+              挑一个挂进自己的对话，它就会拿里面的内容回答你；也能点进去看资料清单。
+              标着「仅观看」的库可以预览，但下载按钮是关着的 —— 那是分享的同学自己选的。
+            </p>
+          )}
         </section>
 
         <div className="lib-tools">

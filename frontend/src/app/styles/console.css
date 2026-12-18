@@ -9193,6 +9193,78 @@ img.fbim-face {
   color: var(--accent-ink);
 }
 
+/* 收起进度/刷新回来后的「后台还在整理 · 查看结果」固定入口（2026-12-18）。
+   低调的横条，不做浮层、不打断翻页；三端都用 flex-wrap，窄屏自动换行。 */
+.kb-pending {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 12px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--fill-3, rgba(61, 47, 26, 0.035));
+  font-size: var(--fs-xs);
+  color: var(--text-2, #5a4c33);
+}
+.kb-pending-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft, rgba(200, 137, 42, 0.1));
+}
+.kb-pending-text {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kb-pending-check {
+  flex: none;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--accent-line, rgba(200, 137, 42, 0.25));
+  border-radius: var(--r-pill);
+  background: var(--accent-soft, rgba(200, 137, 42, 0.1));
+  color: var(--accent-ink, #7a510d);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.kb-pending-check:hover {
+  border-color: var(--accent);
+}
+.kb-pending-check:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.kb-pending-x {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-3, #8b7f6a);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+@media (max-width: 560px) {
+  .kb-pending {
+    margin: 8px 10px 0;
+    gap: 8px;
+  }
+  .kb-pending-text {
+    white-space: normal;
+  }
+  .kb-pending-check {
+    min-height: 38px;
+  }
+}
+
 /* ==================== 待办：≤375 窄档的间距修正（2026-12-12） ====================
    实测 360 宽下范围筛选条右端到 333.9，而内容区右边界是 329 ——
    「已完成 0」被切掉小半截，320 更糟（切到「已完」）。原来靠 overflow-x: auto

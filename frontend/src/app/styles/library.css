@@ -793,6 +793,49 @@
   .lib-grid {
     grid-template-columns: 1fr;
   }
+  /* 2026-12-18：真机量过 390 宽下卡片统计挤成乱行（「0 份资料」被拆两行、
+     「3 人看过」断开）。这里只留最重要的「份数 + 权限」，其余次要统计在
+     手机端收起 —— 它们仍能在详情页看到，不在列表里抢地方。 */
+  .lib-card-m {
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+  .lib-card-m > span:nth-child(2),   /* 圆点分隔符 */
+  .lib-card-m > span:nth-child(3),   /* N 段 */
+  .lib-card-m > span:nth-child(4),   /* 圆点分隔符 */
+  .lib-card-m > span:nth-child(5),   /* N 人看过 */
+  .lib-card-m > span:nth-child(6) {  /* N 人收藏 */
+    display: none;
+  }
+  .lib-card-m .lib-owner {
+    font-size: var(--fs-xs);
+  }
+  /* 主操作升为深墨实底并独占一行，拇指够得着；查看/留言降到下方次操作 */
+  .lib-card-f {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .lib-card-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .lib-card-acts .lib-open {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: center;
+    min-height: 44px;
+    background: var(--ink);
+    color: var(--step-2);
+    border-color: var(--ink);
+  }
+  .lib-card-acts .lib-open:hover,
+  .lib-card-acts .lib-open:active {
+    background: var(--accent);
+    color: #2A2113;
+    border-color: var(--accent);
+  }
   /* 小屏上"我分享的"那行挤四个元素会换行，简介让位给库名与状态 */
   .lib-mine-desc {
     display: none;

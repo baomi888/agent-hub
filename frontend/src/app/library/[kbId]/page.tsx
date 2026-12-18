@@ -152,7 +152,10 @@ export default function CourseLibraryPage() {
     setOpening(true);
     try {
       const conv = await api.createSession(`关于「${data.name}」的提问`, data.kb_id);
-      router.push(`/?sid=${encodeURIComponent(conv.id)}`);
+      // 带上库名，让新对话顶部给一条「已挂上 XX」的确认。
+      // 对话页原本只有一个金色小图标标识绑库、库名藏在 title 里，用户从广场
+      // 跳过来只看到图标、不知道挂的是哪个库 —— 这条一次性确认补上「办成了」的可见反馈。
+      router.push(`/?sid=${encodeURIComponent(conv.id)}&kbname=${encodeURIComponent(data.name)}`);
     } catch (e) {
       showToast("error", e instanceof Error ? e.message : "打开对话失败，请稍后重试");
       setOpening(false);
@@ -341,10 +344,20 @@ export default function CourseLibraryPage() {
                 <div className="lib-fork">
                   <div className="lib-fork-text">
                     <b>想在这个库的基础上加自己的资料？</b>
-                    <span>
-                      复制一份到你名下（{fmtNum(data.files.length)} 份资料一起带过去），
-                      之后你往里加的东西只有你看得见，原库不受影响。
-                    </span>
+                    {data.files.length === 0 ? (
+                      /* 0 资料的库按钮是禁用的（下方 disabled），文案却许诺
+                         「0 份资料一起带过去」——承诺和状态自相矛盾，学生白困惑。
+                         这里讲真话：为什么不能复制、什么时候能、现在能做什么。 */
+                      <span>
+                        这个库还没有资料，暂时不能复制。等分享者放入资料后就能复制一份到你名下，
+                        之后你加的东西只有你看得见，原库不受影响。现在可以直接「挂到我的对话」看看它。
+                      </span>
+                    ) : (
+                      <span>
+                        复制一份到你名下（{fmtNum(data.files.length)} 份资料一起带过去），
+                        之后你往里加的东西只有你看得见，原库不受影响。
+                      </span>
+                    )}
                   </div>
                   <button
                     type="button"

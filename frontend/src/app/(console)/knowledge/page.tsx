@@ -72,6 +72,15 @@ export default function KnowledgePage() {
   const [build, setBuild] = useState<{ percent: number; stage: string; elapsed: number } | null>(null);
   /** 取消建库等待用的中断信号（只停前端轮询，后端任务照跑） */
   const buildAbort = useRef<AbortController | null>(null);
+  /**
+   * 收起进度后仍需在后台跑完的任务（2026-12-18）。
+   * 存 job_id + 库名到 localStorage：后端 job 是持久化在 worker 的，收起/刷新
+   * 都不影响它继续；前端记住它，回来才有「去哪看结果」的固定入口，而不是
+   * 让用户靠数文件猜好了没。逐文件失败后端没有明细接口，所以结果按整体给
+   * （含 warnings），不画"只重试某一份"这种做不到的假入口。
+   */
+  const [pendingJob, setPendingJob] = useState<{ jobId: string; kbName: string } | null>(null);
+  const [checkingJob, setCheckingJob] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   /**
    * 手机上现在是"哪一屏"（2026-11-16 P1：资料库改 push）。
@@ -181,6 +190,59 @@ export default function KnowledgePage() {
       });
   }, [authedId, refresh]);
 
+  /** 清掉"后台收集中"的记录（成功或明确失败时调用） */
+  const clearPendingUpload = useCallback(() => {
+    setPendingJob(null);
+    try {
+      window.localStorage.removeItem("kb_pending_upload");
+    } catch {
+      /* 隐私模式忽略 */
+    }
+  }, []);
+
+  // 回到页面时把上次收起的后台任务读出来，提供固定的「查看结果」入口
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("kb_pending_upload");
+      if (!raw) return;
+      const p = JSON.parse(raw) as { jobId?: string; kbName?: string };
+      if (p.jobId) setPendingJob({ jobId: p.jobId, kbName: p.kbName || "资料库" });
+    } catch {
+      /* 读不到就不显示，不影响主流程 */
+    }
+  }, []);
+
+  /**
+   * 「查看结果」：重新挂到那个 job 上等到终态。
+   * 后端 job 持久化在 worker，收起/刷新都不影响它继续跑，所以这里能拿到真实结果；
+   * 逐文件失败后端没有明细，warnings 按整体展示，不硬造单份重试。
+   */
+  const checkPendingJob = useCallback(async () => {
+    if (!pendingJob || checkingJob) return;
+    setCheckingJob(true);
+    try {
+      const job = await api.uploadJob(pendingJob.jobId);
+      // job 仍在跑：告诉用户再等等，保留入口
+      if (job.status === "processing") {
+        showToast("info", `「${pendingJob.kbName}」还在后台整理，稍后再点「查看结果」`);
+        return;
+      }
+      if (job.status === "done") {
+        const chunks = Number(job.chunks ?? 0);
+        clearPendingUpload();
+        await refresh();
+        showToast("success", `「${pendingJob.kbName}」已收进 ${fmtNum(chunks)} 段，去列表里看`);
+      } else if (job.status === "error") {
+        clearPendingUpload();
+        showToast("error", job.error || "后台整理失败，请重新上传");
+      }
+    } catch (e) {
+      showToast("error", errMsg(e, "暂时查不到结果，请稍后重试"));
+    } finally {
+      setCheckingJob(false);
+    }
+  }, [pendingJob, checkingJob, clearPendingUpload, refresh, showToast]);
+
   /**
    * 窄屏从"把详情滚进视野"改成"推进去"（2026-11-16 P1：资料库改 push）。
    *
@@ -244,6 +306,16 @@ export default function KnowledgePage() {
       // P2 异步上传：提交即返回，建库在 worker 后台做；这里轮询到终态。
       // 失败原因由 job.error 带回，用户能看到具体原因而不是泛化文案。
       const submitted = await api.startUpload(active.kb_id, arr, size, overlap);
+      // 记住这次 job：收起/刷新后仍能查结果
+      try {
+        window.localStorage.setItem(
+          "kb_pending_upload",
+          JSON.stringify({ jobId: submitted.job_id, kbName: active.name }),
+        );
+        setPendingJob({ jobId: submitted.job_id, kbName: active.name });
+      } catch {
+        /* 隐私模式写不了 localStorage：本次仍可在内存里查 */
+      }
       const ac = new AbortController();
       buildAbort.current = ac;
       const result = await api.pollUploadJob(
@@ -252,15 +324,17 @@ export default function KnowledgePage() {
         ac.signal,
       );
       if (result.error) throw new Error(result.error);
+      clearPendingUpload();
       await refresh(active.kb_id);
       showToast("success", `收进 ${fmtNum(result.chunks)} 段`);
       // 扫描版 PDF 这类「只转写了少量图、内容可能不全」的提示：留够阅读时间
       for (const w of result.warnings) showToast("info", w, 9000);
     } catch (e) {
-      // 用户点了取消：不是错误，告诉他后台还在跑就够了
+      // 用户点了取消：不是错误，告诉他后台还在跑，并留下"查看结果"入口
       if (e instanceof DOMException && e.name === "AbortError") {
-        showToast("info", "已收起进度。资料还在后台收，稍后到列表里看结果");
+        showToast("info", "已收起进度。资料还在后台收，去资料库顶部点「查看结果」就知道好了没");
       } else {
+        clearPendingUpload();
         showToast("error", errMsg(e, "上传失败，请稍后重试"));
       }
     } finally {
@@ -487,6 +561,34 @@ export default function KnowledgePage() {
           elapsed={build.elapsed}
           onCancel={() => buildAbort.current?.abort()}
         />
+      )}
+
+      {/* 收起进度或刷新回来后，后台任务仍可能在跑。留一个固定的「查看结果」入口，
+          不用靠数文件猜好了没（真机反馈：收起后回来只看到旧段数，以为没传成功）。 */}
+      {!build && pendingJob && (
+        <div className="kb-pending" role="status">
+          <span className="kb-pending-dot" aria-hidden="true" />
+          <span className="kb-pending-text">
+            「{pendingJob.kbName}」可能还在后台整理
+          </span>
+          <button
+            type="button"
+            className="kb-pending-check"
+            onClick={() => void checkPendingJob()}
+            disabled={checkingJob}
+          >
+            {checkingJob ? "查询中…" : "查看结果"}
+          </button>
+          <button
+            type="button"
+            className="kb-pending-x"
+            onClick={clearPendingUpload}
+            aria-label="不再提示这个后台任务"
+            title="不计较结果，关闭这条提示"
+          >
+            ×
+          </button>
+        </div>
       )}
 
       {loading ? (
