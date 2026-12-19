@@ -192,9 +192,9 @@ export default function TimerFace({
               className="campus-btn is-primary"
               onClick={onStart}
               disabled={!canStart}
-              title={canStart ? "开始专注" : "先在上面选一个任务"}
+              title={canStart ? "开始专注" : "先在下方「我的任务」里新建或选择一个任务"}
             >
-              开始
+              {canStart ? "开始" : "先选择任务"}
             </button>
           )}
           {running && (

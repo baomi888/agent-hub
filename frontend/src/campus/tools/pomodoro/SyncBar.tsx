@@ -40,9 +40,9 @@ export default function SyncBar({ status, message, lastSyncedAt, onSync }: SyncB
       <div className="campus-sync-text">
         {status === "guest" ? (
           <>
-            <b>仅本机</b>
+            <b>默认仅本机</b>
             <span>
-              {message}
+              登录后可跨设备同步。
               <Link className="campus-sync-link" href="/">
                 去登录
               </Link>
@@ -74,7 +74,7 @@ export default function SyncBar({ status, message, lastSyncedAt, onSync }: SyncB
         onClick={onSync}
         disabled={busy}
       >
-        {busy ? "稍等" : status === "guest" ? "刷新" : "立即同步"}
+        {busy ? "稍等" : status === "guest" ? "重新检查" : "立即同步"}
       </button>
     </div>
   );

@@ -10,7 +10,7 @@
  * 以后新增工具：在 ToolNav 的 TOOL_LIST 里加一条、在下面的 PANELS 里加一行即可。
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ComponentType } from "react";
 import GpaTool from "../tools/gpa/GpaTool";
 import PomodoroTool from "../tools/pomodoro/PomodoroTool";
@@ -19,7 +19,7 @@ import WordsTool from "../tools/words/WordsTool";
 import DeadlineTool from "../tools/deadline/DeadlineTool";
 import DrawTool from "../tools/draw/DrawTool";
 import EventsTool from "../tools/events/EventsTool";
-import ToolNav from "./ToolNav";
+import ToolNav, { TOOL_LIST } from "./ToolNav";
 import type { ToolId } from "../types";
 
 const PANELS: Record<ToolId, ComponentType> = {
@@ -32,9 +32,49 @@ const PANELS: Record<ToolId, ComponentType> = {
   events: EventsTool,
 };
 
+const DEFAULT_TOOL: ToolId = "gpa";
+const VALID_TOOLS = new Set<ToolId>(TOOL_LIST.map((tool) => tool.id));
+
+/** 从当前地址读工具 id；缺失或非法都返回 null，由调用方回退到默认工具 */
+function toolFromLocation(): ToolId | null {
+  const raw = new URLSearchParams(window.location.search).get("tool");
+  return raw !== null && VALID_TOOLS.has(raw as ToolId) ? (raw as ToolId) : null;
+}
+
+/** 用查询参数保存当前工具，保留 theme 等其他参数；push 用于用户切换，replace 用于首屏补齐 */
+function writeToolToLocation(tool: ToolId, mode: "push" | "replace"): void {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("tool") === tool) return;
+  url.searchParams.set("tool", tool);
+  if (mode === "push") window.history.pushState({ tool }, "", url);
+  else window.history.replaceState({ tool }, "", url);
+}
+
 export default function CampusToolsHub() {
-  const [active, setActive] = useState<ToolId>("gpa");
+  const [active, setActive] = useState<ToolId>(DEFAULT_TOOL);
   const Panel = PANELS[active] ?? GpaTool;
+
+  // 首屏同步地址栏；之后只监听 popstate，不在 popstate 回调里重复写历史。
+  useEffect(() => {
+    const apply = () => {
+      const fromUrl = toolFromLocation();
+      if (fromUrl === null) {
+        setActive(DEFAULT_TOOL);
+        writeToolToLocation(DEFAULT_TOOL, "replace");
+      } else {
+        setActive(fromUrl);
+      }
+    };
+    apply();
+    window.addEventListener("popstate", apply);
+    return () => window.removeEventListener("popstate", apply);
+  }, []);
+
+  function handleToolChange(id: ToolId) {
+    if (id === active) return;
+    setActive(id);
+    writeToolToLocation(id, "push");
+  }
 
   return (
     /*
@@ -48,11 +88,11 @@ export default function CampusToolsHub() {
         <header className="campus-head">
           <h1 className="campus-title">校园工具集</h1>
           <p className="campus-sub">
-            不用登录、不连教务，打开就能用。所有数据只存在这台设备的浏览器里。
+            不用登录、不连教务，打开就能用。数据默认只存在这台设备的浏览器里。
           </p>
         </header>
 
-        <ToolNav active={active} onChange={setActive} />
+        <ToolNav active={active} onChange={handleToolChange} />
 
         <Panel />
       </main>

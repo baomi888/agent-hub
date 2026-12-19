@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
+import UndoToast from "../../components/UndoToast";
 import {
   daysLeft,
   migrateLegacyDeadline,
@@ -44,6 +45,7 @@ export default function DeadlineTool() {
   const [editDate, setEditDate] = useState("");
 
   const [message, setMessage] = useState("");
+  const [deleted, setDeleted] = useState<DeadlineItem | null>(null);
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
@@ -88,9 +90,21 @@ export default function DeadlineTool() {
   }
 
   function removeItem(index: number) {
-    setItems((prev) => prev.filter((_, i) => i !== index));
+    const target = ordered[index];
+    if (!target) return;
+    setDeleted(target);
+    setItems((prev) => {
+      const pos = prev.indexOf(target);
+      return pos >= 0 ? prev.filter((_, i) => i !== pos) : prev.filter((item) => item !== target);
+    });
     // 删掉的行如果正在编辑，编辑态要一起退掉，否则下标指向别的行
     setEditing(null);
+  }
+
+  function undoDelete() {
+    if (!deleted) return;
+    setItems((prev) => sortByDate([...prev, deleted]));
+    setDeleted(null);
   }
 
   function beginEdit(index: number) {
@@ -118,7 +132,7 @@ export default function DeadlineTool() {
   }
 
   return (
-    <div id="campus-panel-deadline" role="tabpanel" aria-label="倒计时">
+    <div id="campus-panel-deadline" role="tabpanel" aria-labelledby="campus-tab-deadline">
       <div className="campus-card">
         <div className="campus-card-head">
           <h2 className="campus-card-title">还有什么没交</h2>
@@ -219,25 +233,29 @@ export default function DeadlineTool() {
                   key={`${item.name}-${item.date}-${index}`}
                   className={`campus-dl-item is-${status}`}
                 >
-                  <span className="campus-dl-name">{item.name}</span>
-                  <span className="campus-dl-date">{toDateInput(item.date)}</span>
+                  <span className="campus-dl-info">
+                    <span className="campus-dl-name">{item.name}</span>
+                    <span className="campus-dl-date">{toDateInput(item.date)}</span>
+                  </span>
                   <span className="campus-dl-days">{statusText(days)}</span>
-                  <button
-                    type="button"
-                    className="campus-btn"
-                    aria-label={`编辑「${item.name}」`}
-                    onClick={() => beginEdit(index)}
-                  >
-                    改
-                  </button>
-                  <button
-                    type="button"
-                    className="campus-btn is-danger"
-                    aria-label={`删除「${item.name}」`}
-                    onClick={() => removeItem(index)}
-                  >
-                    删
-                  </button>
+                  <span className="campus-dl-actions">
+                    <button
+                      type="button"
+                      className="campus-btn campus-dl-btn"
+                      aria-label={`编辑「${item.name}」`}
+                      onClick={() => beginEdit(index)}
+                    >
+                      改
+                    </button>
+                    <button
+                      type="button"
+                      className="campus-btn is-danger campus-dl-btn"
+                      aria-label={`删除「${item.name}」`}
+                      onClick={() => removeItem(index)}
+                    >
+                      删
+                    </button>
+                  </span>
                 </li>
               );
             })}
@@ -248,6 +266,14 @@ export default function DeadlineTool() {
           剩余 7 天内的会标红，过期的显示「已逾期」。数据保存在这台设备上，下次打开还在。
         </p>
       </div>
+
+      {deleted && (
+        <UndoToast
+          message={`已删除「${deleted.name}」`}
+          onUndo={undoDelete}
+          onDismiss={() => setDeleted(null)}
+        />
+      )}
     </div>
   );
 }

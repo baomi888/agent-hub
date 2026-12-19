@@ -8595,3 +8595,718 @@ body.campus-modal-open .campus-scroll {
 .dark .campus-ev-windowband-item i {
   filter: brightness(1.28) saturate(1.1);
 }
+
+
+/* ===== 2026-12-19 UI/UX 审查返修 =====
+   目标：移动端 390px 可用、切工具不跳/不丢状态、键盘与触控热区达标的局部覆盖层。
+   保留原纸张视觉、身份色与卡片语言；以下规则均放在文件末尾，便于审核与回滚。 */
+
+/* 1) 外壳定宽：页头与工具导航切页不横向伸缩；各工具内容各自限宽居中 */
+.campus-shell,
+.campus-shell:has(#campus-panel-words),
+.campus-shell:has(#campus-panel-events) {
+  --campus-max: 1080px;
+}
+
+#campus-panel-gpa,
+#campus-panel-pomodoro,
+#campus-panel-schedule,
+#campus-panel-deadline,
+#campus-panel-draw {
+  width: 100%;
+  max-width: 880px;
+  margin-inline: auto;
+}
+
+#campus-panel-words {
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+}
+
+#campus-panel-events {
+  width: 100%;
+  max-width: 1000px;
+  margin-inline: auto;
+}
+
+/* 2) 工具导航：桌面横排，窄屏 4 列网格（7 个工具全部可见，不再横滑藏入口） */
+.campus-tab {
+  position: relative;
+  min-height: 36px;
+}
+
+.campus-tab-live {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+  animation: campus-tab-pulse 1.8s ease-in-out infinite;
+}
+
+.campus-tab-live.is-paused {
+  opacity: 0.45;
+  box-shadow: none;
+  animation: none;
+}
+
+@keyframes campus-tab-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.86); }
+}
+
+@media (max-width: 720px) {
+  .campus-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 6px;
+    overflow: visible;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .campus-tab {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 7px 4px;
+    justify-content: center;
+    white-space: normal;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  .campus-tab-ico {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .campus-tab-live { animation: none; }
+}
+
+/* 3) 通用：弹窗关闭按钮、撤销提示条、示例徽标 */
+.campus-modal-close {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--text-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.campus-modal-close:hover {
+  color: var(--ink);
+  background: var(--fill-3);
+  border-color: var(--line);
+}
+
+.campus-undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 90;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px 10px 14px;
+  font-size: var(--fs-md);
+  color: var(--ink);
+  background: var(--card-bg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-2);
+  transform: translateX(-50%);
+}
+
+.campus-undo-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.campus-undo-btn {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+
+.campus-undo-close {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-3);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.campus-undo-close:hover {
+  color: var(--ink);
+  background: var(--fill-3);
+}
+
+.campus-title-with-badge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.campus-data-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 9px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--accent-ink);
+  white-space: nowrap;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+}
+
+/* 4) GPA：390px 下成绩单按「课程名整行 + 学分/成绩/绩点/删除」两行卡片排布 */
+.campus-gpa-head {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.campus-gpa-head .campus-head-actions {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  #campus-panel-gpa .campus-table {
+    display: block;
+  }
+
+  #campus-panel-gpa .campus-table thead {
+    display: none;
+  }
+
+  #campus-panel-gpa .campus-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  #campus-panel-gpa .campus-table tr {
+    display: grid;
+    grid-template-areas:
+      "name name name name"
+      "credit score point action";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 48px 44px;
+    gap: 6px;
+    padding: 10px;
+    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+
+  #campus-panel-gpa .campus-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  #campus-panel-gpa .campus-table td:nth-child(1) { grid-area: name; }
+  #campus-panel-gpa .campus-table td:nth-child(2) { grid-area: credit; }
+  #campus-panel-gpa .campus-table td:nth-child(3) { grid-area: score; }
+  #campus-panel-gpa .campus-table td:nth-child(4) { grid-area: point; align-self: end; padding-bottom: 11px; text-align: left; }
+  #campus-panel-gpa .campus-table td:nth-child(5) { grid-area: action; align-self: end; }
+
+  #campus-panel-gpa .campus-table td::before {
+    display: block;
+    margin-bottom: 4px;
+    font-size: var(--fs-xs);
+    line-height: 1.4;
+    color: var(--text-3);
+    content: attr(data-label);
+  }
+
+  #campus-panel-gpa .campus-table td:nth-child(1)::before,
+  #campus-panel-gpa .campus-table td:nth-child(5)::before {
+    display: none;
+  }
+
+  #campus-panel-gpa .campus-table td input {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  #campus-panel-gpa .campus-gpa-del {
+    width: 100%;
+    min-height: 42px;
+    padding: 0;
+  }
+
+  #campus-panel-gpa .campus-gpa-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #campus-panel-gpa .campus-gpa-head .campus-head-actions {
+    width: 100%;
+  }
+
+  #campus-panel-gpa .campus-gpa-head .campus-head-actions .campus-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 40px;
+  }
+}
+
+/* GPA 三项读数在窄屏保持一行三列，重要指标不被推到首屏之外 */
+@media (max-width: 560px) {
+  .campus-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .campus-stat {
+    min-width: 0;
+    padding: 10px;
+  }
+
+  .campus-stat-label {
+    font-size: var(--fs-xs);
+  }
+
+  .campus-stat-value {
+    font-size: clamp(20px, 6.2vw, 26px);
+  }
+}
+
+/* 5) 倒计时：卡片信息分层 + 紧迫度胶囊；窄屏操作收至第二行右侧 */
+.campus-dl-item {
+  gap: 10px 12px;
+}
+
+.campus-dl-info {
+  display: flex;
+  flex: 1 1 220px;
+  gap: 10px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.campus-dl-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.campus-dl-date {
+  flex: 0 0 auto;
+}
+
+.campus-dl-days {
+  flex: 0 0 auto;
+  min-width: auto;
+  padding: 2px 9px;
+  line-height: 1.6;
+  white-space: nowrap;
+  text-align: center;
+  background: var(--fill-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.campus-dl-item.is-urgent .campus-dl-days,
+.campus-dl-item.is-today .campus-dl-days {
+  color: var(--red-ink);
+  background: color-mix(in srgb, var(--red) 10%, transparent);
+  border-color: color-mix(in srgb, var(--red) 26%, transparent);
+}
+
+.campus-dl-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.campus-dl-btn {
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.campus-dl-item.is-editing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media (max-width: 560px) {
+  .campus-dl-item {
+    display: grid;
+    grid-template-areas:
+      "info days"
+      "actions actions";
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 10px;
+    align-items: start;
+    padding: 11px 12px;
+  }
+
+  .campus-dl-item.is-editing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+
+  .campus-dl-info {
+    grid-area: info;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+
+  .campus-dl-name {
+    flex: none;
+  }
+
+  .campus-dl-days {
+    grid-area: days;
+    align-self: start;
+  }
+
+  .campus-dl-actions {
+    grid-area: actions;
+    justify-content: flex-end;
+  }
+
+  .campus-dl-btn {
+    min-width: 52px;
+    min-height: 40px;
+    padding: 0 14px;
+  }
+
+  .campus-add-row .campus-input {
+    min-height: 42px;
+  }
+
+  .campus-add-row .campus-btn {
+    min-height: 42px;
+    padding-inline: 16px;
+  }
+}
+
+/* 6) 群抽签：份数步进器、玩法按钮与签条角标达到触控尺寸 */
+.campus-draw-stepper {
+  height: 38px;
+}
+
+.campus-draw-stepper button {
+  width: 38px;
+}
+
+.campus-draw-stepper b {
+  min-width: 38px;
+}
+
+.campus-draw-stage-btn {
+  min-height: 38px;
+}
+
+.campus-draw-chip-count {
+  min-width: 28px;
+  height: 24px;
+  font-size: 12px;
+}
+
+.campus-draw-chip-count.is-multi {
+  min-width: 30px;
+}
+
+.campus-draw-chip-input {
+  width: 46px;
+  height: 24px;
+  font-size: 12px;
+}
+
+.campus-draw-chip-del {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+}
+
+.campus-draw-count-stepper {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 38px;
+  overflow: hidden;
+  background: var(--bg-canvas);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
+.campus-draw-count-stepper:focus-within {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+
+.campus-draw-count-stepper > button {
+  width: 36px;
+  height: 100%;
+  padding: 0;
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-2);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.campus-draw-count-stepper > button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--fill-3);
+}
+
+.campus-draw-count-stepper > button:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.campus-draw-count-stepper .campus-draw-count {
+  height: 100%;
+  padding: 0 2px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.campus-draw-count-stepper .campus-draw-count:focus-within {
+  outline: none;
+}
+
+.campus-draw-count-stepper .campus-draw-count input {
+  width: 32px;
+}
+
+@media (max-width: 560px) {
+  .campus-draw-stepper,
+  .campus-draw-count-stepper {
+    height: 44px;
+  }
+
+  .campus-draw-stepper button,
+  .campus-draw-count-stepper > button {
+    width: 44px;
+  }
+
+  .campus-draw-stepper b {
+    min-width: 44px;
+  }
+
+  .campus-draw-stage-btn {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+}
+
+/* 7) 单词卡：12px 辅助字号 + 关闭/翻组按钮热区 */
+.campus-chip small {
+  font-size: 12px;
+}
+
+#campus-panel-words .campus-wk-btn {
+  width: 40px;
+  height: 40px;
+}
+
+#campus-panel-words .campus-words-guide-close {
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+}
+
+#campus-panel-words .campus-words-guide-ok {
+  min-height: 44px;
+}
+
+#campus-panel-words .campus-rb-mark {
+  font-size: 12px;
+}
+
+@media (max-width: 560px) {
+  #campus-panel-words .campus-wk-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  #campus-panel-words .campus-words-guide {
+    padding: 9px 11px;
+  }
+
+  #campus-panel-words .campus-words-guide-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  #campus-panel-words .campus-words-guide-steps {
+    gap: 2px;
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+}
+
+/* 8) 年历表：翻月/视图/说明热区、筛选横滑提示、字号下限 */
+.campus-ev-nav {
+  width: 36px;
+  height: 36px;
+  font-size: 17px;
+}
+
+.campus-ev-seg-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+}
+
+.campus-ev-help {
+  min-height: 36px;
+  padding: 4px 12px;
+}
+
+.campus-ev-row-skip.is-compact {
+  width: 32px;
+  height: 32px;
+}
+
+.campus-ev-cell-item,
+.campus-ev-cell-more {
+  font-size: 12px;
+}
+
+@media (max-width: 559px) {
+  .campus-ev-nav {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+
+  .campus-ev-seg-btn {
+    min-height: 40px;
+  }
+
+  .campus-ev-help {
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+
+  .campus-ev-row-skip.is-compact {
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+  }
+
+  .campus-ev-filters {
+    padding-right: 26px;
+    scroll-snap-type: x proximity;
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+
+  .campus-ev-filters .campus-chip {
+    flex: 0 0 auto;
+    min-height: 38px;
+    scroll-snap-align: start;
+  }
+
+  .campus-modal-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .campus-undo-btn {
+    min-height: 44px;
+  }
+
+  .campus-undo-close {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+
+/* 9) 二次收口：移动端主操作统一 44px；删除按钮保留清楚边界而非裸字 */
+@media (max-width: 560px) {
+  #campus-panel-pomodoro .campus-sync-btn,
+  #campus-panel-pomodoro .campus-task-add,
+  #campus-panel-pomodoro .campus-task-act {
+    min-height: 40px;
+  }
+
+  #campus-panel-words .campus-chip {
+    min-height: 36px;
+  }
+
+  #campus-panel-words .campus-flip-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .campus-gpa-del,
+  .campus-dl-btn.is-danger {
+    color: var(--red-ink);
+    background: color-mix(in srgb, var(--red) 8%, transparent) !important;
+    border: 1px solid color-mix(in srgb, var(--red) 24%, transparent) !important;
+    border-radius: var(--radius-xs);
+  }
+
+  .campus-gpa-del {
+    min-height: 42px;
+    width: 100%;
+  }
+
+  .campus-draw-add .campus-btn,
+  .campus-draw-clear {
+    min-height: 44px;
+  }
+
+  .campus-draw-count-stepper .campus-draw-count input {
+    width: 44px;
+    height: 44px;
+  }
+
+  .campus-draw-remember {
+    min-height: 44px;
+    align-items: center;
+  }
+}

@@ -6,13 +6,14 @@
  * 迁移原则：**行为与旧版一致，结构比旧版干净**。
  *  - 计算口径逐条对齐 logic/gpa.ts 的注释（含空成绩不计学分这条）；
  *  - 存储走 campus/storage 统一封装，自动兼容旧键 baomi_tools_gpa_v1；
- *  - 首次打开铺示例数据，和旧版「没有存档就载入示例」的行为一致。
+ *  - 首次打开铺示例数据，但明确标出「示例数据」，避免误当成自己的存档。
  *
  * 这是板块的样板件：后续工具照这个结构写（state → 恢复 → 写回 → 渲染），
  * 不要在组件里直接碰 localStorage。
  */
 
 import { useEffect, useMemo, useState } from "react";
+import UndoToast from "../../components/UndoToast";
 import { computeGpa, parseLegacyGpa, SAMPLE_ROWS } from "../../logic/gpa";
 import { CAMPUS_KEYS, LEGACY_KEYS } from "../../storage/keys";
 import { readWithMigration, writeJson } from "../../storage";
@@ -40,11 +41,21 @@ const ALGO_OPTIONS: ReadonlyArray<{ value: GpaAlgo; label: string; desc: string 
 interface GpaSnapshot {
   algo: GpaAlgo;
   rows: GpaRow[];
+  /** 是否仍是首次进入时的示例成绩；旧存档没有该字段时按「用户数据」处理 */
+  sample?: boolean;
+}
+
+interface DeletedRow {
+  row: GpaRow;
+  index: number;
+  wasSample: boolean;
 }
 
 export default function GpaTool() {
   const [rows, setRows] = useState<GpaRow[]>([]);
   const [algo, setAlgo] = useState<GpaAlgo>("std4");
+  const [isSample, setIsSample] = useState(false);
+  const [deleted, setDeleted] = useState<DeletedRow | null>(null);
   /** 恢复完成前不写回，避免用空数组把用户的存档覆盖掉 */
   const [ready, setReady] = useState(false);
 
@@ -66,8 +77,10 @@ export default function GpaTool() {
     if (restored && restored.rows.length > 0) {
       setRows(restored.rows);
       setAlgo(restored.algo);
+      setIsSample(restored.sample === true);
     } else {
       setRows(SAMPLE_ROWS);
+      setIsSample(true);
     }
     setReady(true);
   }, []);
@@ -76,22 +89,52 @@ export default function GpaTool() {
   // 变更即存。ready 为 false 时跳过，防止首帧空数组覆盖存档
   useEffect(() => {
     if (!ready) return;
-    writeJson(CAMPUS_KEYS.gpa, { algo, rows });
-  }, [algo, rows, ready]);
+    writeJson(CAMPUS_KEYS.gpa, { algo, rows, sample: isSample });
+  }, [algo, rows, isSample, ready]);
 
   const summary = useMemo(() => computeGpa(rows, algo), [rows, algo]);
   const activeAlgo = ALGO_OPTIONS.find((item) => item.value === algo) ?? ALGO_OPTIONS[0];
 
   function updateRow(index: number, patch: Partial<GpaRow>) {
+    setIsSample(false);
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   }
 
   function addRow() {
+    setIsSample(false);
+    setDeleted(null);
     setRows((prev) => [...prev, { name: "", credit: 0, score: null }]);
   }
 
+  function loadSample() {
+    setIsSample(true);
+    setDeleted(null);
+    setRows(SAMPLE_ROWS);
+  }
+
+  function clearSample() {
+    setIsSample(false);
+    setDeleted(null);
+    setRows([]);
+  }
+
   function removeRow(index: number) {
+    const target = rows[index];
+    if (!target) return;
+    setDeleted({ row: target, index, wasSample: isSample });
+    setIsSample(false);
     setRows((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function undoDelete() {
+    if (!deleted) return;
+    setRows((prev) => {
+      const next = [...prev];
+      next.splice(Math.min(deleted.index, next.length), 0, deleted.row);
+      return next;
+    });
+    setIsSample(deleted.wasSample);
+    setDeleted(null);
   }
 
   /** 数字输入：空串一律落到 null / 0，避免把 NaN 写进存储 */
@@ -102,7 +145,7 @@ export default function GpaTool() {
   }
 
   return (
-    <div id="campus-panel-gpa" role="tabpanel" aria-label="GPA 分析">
+    <div id="campus-panel-gpa" role="tabpanel" aria-labelledby="campus-tab-gpa">
       {/* 读数 */}
       <div className="campus-stats" style={{ marginBottom: 12 }}>
         <div className="campus-stat">
@@ -154,12 +197,21 @@ export default function GpaTool() {
 
       {/* 成绩单 */}
       <div className="campus-card">
-        <div className="campus-card-head">
-          <h2 className="campus-card-title">我的成绩单</h2>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" className="campus-btn" onClick={() => setRows(SAMPLE_ROWS)}>
-              载入示例
-            </button>
+        <div className="campus-card-head campus-gpa-head">
+          <div className="campus-title-with-badge">
+            <h2 className="campus-card-title">我的成绩单</h2>
+            {isSample && <span className="campus-data-badge">示例数据</span>}
+          </div>
+          <div className="campus-head-actions">
+            {isSample ? (
+              <button type="button" className="campus-btn" onClick={clearSample}>
+                清空示例
+              </button>
+            ) : (
+              <button type="button" className="campus-btn" onClick={loadSample}>
+                载入示例
+              </button>
+            )}
             <button type="button" className="campus-btn is-primary" onClick={addRow}>
               添加课程
             </button>
@@ -171,7 +223,7 @@ export default function GpaTool() {
             还没有课程。点「添加课程」手动录入，或「载入示例」先看看效果。
           </p>
         ) : (
-          <table className="campus-table">
+          <table className="campus-table" aria-label="我的成绩单">
             <thead>
               <tr>
                 <th scope="col">课程</th>
@@ -194,7 +246,7 @@ export default function GpaTool() {
                 const detail = summary.rows[index];
                 return (
                   <tr key={index}>
-                    <td>
+                    <td data-label="课程">
                       <input
                         className="campus-input"
                         type="text"
@@ -204,7 +256,7 @@ export default function GpaTool() {
                         onChange={(event) => updateRow(index, { name: event.target.value })}
                       />
                     </td>
-                    <td>
+                    <td data-label="学分">
                       <input
                         className="campus-input"
                         type="number"
@@ -218,7 +270,7 @@ export default function GpaTool() {
                         }
                       />
                     </td>
-                    <td>
+                    <td data-label="成绩">
                       <input
                         className="campus-input"
                         type="number"
@@ -231,13 +283,13 @@ export default function GpaTool() {
                         onChange={(event) => updateRow(index, { score: toNumber(event.target.value) })}
                       />
                     </td>
-                    <td className="is-num">
+                    <td className="is-num" data-label="绩点">
                       {detail?.point == null ? "—" : detail.point.toFixed(1)}
                     </td>
-                    <td>
+                    <td data-label="操作">
                       <button
                         type="button"
-                        className="campus-btn is-danger"
+                        className="campus-btn is-danger campus-gpa-del"
                         aria-label={`删除第 ${index + 1} 门课程`}
                         title="删除该行"
                         onClick={() => removeRow(index)}
@@ -253,9 +305,19 @@ export default function GpaTool() {
         )}
 
         <p className="campus-card-note" style={{ marginTop: 12 }}>
-          数据只存在这台设备的浏览器里，不上传、不需要登录。清理浏览器数据会一并清掉。
+          {isSample
+            ? "当前是示例成绩：改动任意一格，或点「清空示例」，即可开始录入你自己的成绩。"
+            : "数据只存在这台设备的浏览器里，不上传、不需要登录。清理浏览器数据会一并清掉。"}
         </p>
       </div>
+
+      {deleted && (
+        <UndoToast
+          message={`已删除「${deleted.row.name || "未命名课程"}」`}
+          onUndo={undoDelete}
+          onDismiss={() => setDeleted(null)}
+        />
+      )}
     </div>
   );
 }

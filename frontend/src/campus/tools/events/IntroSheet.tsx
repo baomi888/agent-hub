@@ -11,8 +11,7 @@
  * 最后才是两个动作（不感兴趣 / 置顶）。顺序反了，用户会先看到按钮却不知道该点点什么。
  */
 
-import { useEffect } from "react";
-import { lockPageScroll } from "../../logic/scrollLock";
+import { useDialogFocus } from "../../components/useDialogFocus";
 
 interface IntroSheetProps {
   onClose: () => void;
@@ -38,17 +37,7 @@ const STEPS: { title: string; body: string }[] = [
 ];
 
 export default function IntroSheet({ onClose }: IntroSheetProps) {
-  useEffect(() => {
-    const release = lockPageScroll();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      release();
-    };
-  }, [onClose]);
+  const cardRef = useDialogFocus(onClose);
 
   return (
     <div
@@ -58,7 +47,7 @@ export default function IntroSheet({ onClose }: IntroSheetProps) {
       aria-labelledby="campus-ev-intro-title"
     >
       <button type="button" className="campus-modal-mask" aria-label="关闭使用说明" onClick={onClose} />
-      <div className="campus-modal-card campus-ev-intro">
+      <div ref={cardRef} tabIndex={-1} className="campus-modal-card campus-ev-intro">
         <div className="campus-modal-head">
           <div>
             <p className="campus-ev-intro-kicker">第一次用 · 30 秒看完</p>

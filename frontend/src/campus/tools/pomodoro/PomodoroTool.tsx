@@ -57,7 +57,15 @@ import {
 import { dayKey, makeSessionId, mergeSessions, rangeOf, sortSessions, summarize, trimSessions } from "../../logic/focus";
 import { activeTasks, addTask, archiveTask, findTask, makeTask, makeTaskId, mergeTasks, renameTask, restoreTask, touchTask } from "../../logic/focusTask";
 import { syncAll, type SyncStatus } from "../../logic/focusSync";
-import { loadSessions, loadTasks, saveSessions, saveTasks } from "../../logic/focusStore";
+import {
+  clearFocusTimer,
+  loadFocusTimer,
+  loadSessions,
+  loadTasks,
+  saveFocusTimer,
+  saveSessions,
+  saveTasks,
+} from "../../logic/focusStore";
 import { lockPageScroll } from "../../logic/scrollLock";
 import type { FocusDirection, FocusEndReason, FocusSession, FocusTask, SoundPrefs } from "../../types";
 
@@ -231,14 +239,44 @@ export default function PomodoroTool() {
     setSessions(storedSessions);
     setSound(loadSoundPrefs());
 
-    // 默认选中最近用过的任务，省掉每天开机多点一次
-    const first = activeTasks(storedTasks)[0];
-    if (first) setActiveId(first.id);
+    // 切去别的工具或刷新后，把上一轮仍在走/暂停中的计时接回来。
+    // 快照里只存绝对时间点，恢复后仍用同一套 elapsedOf/displaySeconds 计算。
+    const storedTimer = loadFocusTimer();
+    const timerTask = storedTimer ? findTask(storedTasks, storedTimer.activeTaskId) : null;
+    if (storedTimer && timerTask) {
+      setTimer(storedTimer.timer);
+      setActiveId(storedTimer.activeTaskId);
+      setMinutes(storedTimer.minutes);
+      setDirection(storedTimer.timer.direction);
+      setNotice({
+        text:
+          storedTimer.timer.segmentStartAt === null
+            ? `已恢复暂停中的「${timerTask.name}」，点继续接着计时。`
+            : `已恢复上次的专注计时「${timerTask.name}」，切去别的工具也不会丢。`,
+        done: false,
+      });
+    } else {
+      if (storedTimer) clearFocusTimer();
+      // 默认选中最近用过的任务，省掉每天开机多点一次
+      const first = activeTasks(storedTasks)[0];
+      if (first) setActiveId(first.id);
+    }
     setReady(true);
 
     // 先让界面用本地数据跑起来，再后台问云端 —— 网络慢不该让页面白等
     void runSync();
   }, [runSync]);
+
+  // 任何一次开始/暂停/继续/重置/切换任务都会重写快照；卸载时不清理，
+  // 这样切去别的工具后回来才能接上。到点结算后 timer=null，这里同步清掉快照。
+  useEffect(() => {
+    if (!ready) return;
+    if (timer && activeId && findTask(tasks, activeId)) {
+      saveFocusTimer({ timer, activeTaskId: activeId, minutes });
+    } else {
+      clearFocusTimer();
+    }
+  }, [timer, activeId, minutes, tasks, ready]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   /**
@@ -693,7 +731,7 @@ export default function PomodoroTool() {
 
 
   return (
-    <div id="campus-panel-pomodoro" role="tabpanel" aria-label="番茄钟">
+    <div id="campus-panel-pomodoro" role="tabpanel" aria-labelledby="campus-tab-pomodoro">
       <SyncBar
         status={sync.status}
         message={sync.message}

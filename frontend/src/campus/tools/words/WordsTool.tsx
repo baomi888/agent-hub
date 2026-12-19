@@ -478,7 +478,7 @@ export default function WordsTool() {
       id="campus-panel-words"
       className={introOpen ? "is-intro" : undefined}
       role="tabpanel"
-      aria-label="单词卡"
+      aria-labelledby="campus-tab-words"
     >
       {/*
        * 新手引导：规则只在第一次讲一遍。

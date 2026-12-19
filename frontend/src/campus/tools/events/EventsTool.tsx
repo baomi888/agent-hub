@@ -40,6 +40,7 @@ import TimelineView from "./TimelineView";
 import MineView from "./MineView";
 import EventDetail from "./EventDetail";
 import IntroSheet from "./IntroSheet";
+import { useDialogFocus } from "../../components/useDialogFocus";
 import { loadNotices, type NoticeBundle } from "./notices";
 
 /** 每分钟对一次表：跨过零点时「今天」的标记要跟着走 */
@@ -244,7 +245,7 @@ export default function EventsTool() {
 
   if (!ready || today === null) {
     return (
-      <div id="campus-panel-events" role="tabpanel" aria-label="大学年历表">
+      <div id="campus-panel-events" role="tabpanel" aria-labelledby="campus-tab-events">
         <div className="campus-card">
           <p className="campus-empty">正在读取本地记录…</p>
         </div>
@@ -261,7 +262,7 @@ export default function EventsTool() {
   const showPins = state.view !== "mine" && pins.length > 0;
 
   return (
-    <div id="campus-panel-events" role="tabpanel" aria-label="大学年历表">
+    <div id="campus-panel-events" role="tabpanel" aria-labelledby="campus-tab-events">
       {/* ---------- 控制区 ---------- */}
       <div className="campus-card">
         <div className="campus-card-head">
@@ -536,14 +537,7 @@ function DaySheet({
   onSkipItem: (id: string) => void;
 }) {
   const onDay = monthOccurrences(items, year, month).filter((occ) => occ.precise && occ.day === day);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const cardRef = useDialogFocus(onClose);
 
   return (
     <div
@@ -553,7 +547,7 @@ function DaySheet({
       aria-label={`${year} 年 ${month} 月 ${day} 日`}
     >
       <button type="button" className="campus-modal-mask" aria-label="关闭" onClick={onClose} />
-      <div className="campus-modal-card campus-ev-daysheet">
+      <div ref={cardRef} tabIndex={-1} className="campus-modal-card campus-ev-daysheet">
         <div className="campus-modal-head">
           <h2 className="campus-ev-detail-title">
             {year} 年 {month} 月 {day} 日
