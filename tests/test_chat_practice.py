@@ -187,12 +187,30 @@ def test_review_completion_replay_before_gate_or_quota(setup, monkeypatch):
 def test_reference_and_attachment_validation(setup):
     client, repository, sid, calls, review = setup
     for extra in (
-        {"practice": True, "attachments": [{"path": "x"}]},
         {"practice": True, "practice_review": {"artifact_id": "a", "attempt_id": "b"}},
         {"practice_review": {"artifact_id": "a", "attempt_id": "b", "rubric": "fake"}},
+        # 评阅已有答案时仍不接受附件：它读的是冻结的答案卡，塞文件只会污染上下文
+        {
+            "practice_review": {"artifact_id": "a", "attempt_id": "b"},
+            "attachments": [{"path": "x"}],
+        },
     ):
         assert client.post("/api/chat/stream", json={"sid": sid, "question": "练习", **extra}).status_code == 422
     assert calls["ask"] == 0
+
+    # ★ 2026-12-21：带文件出题已放行（此前是 422）。附件 path 故意不存在，
+    #   顺带验证"坏附件降级为空、不把整次出题打挂"。
+    ok = client.post(
+        "/api/chat/stream",
+        json={
+            "sid": sid,
+            "question": "用这份题库出题",
+            "practice": True,
+            "attachments": [{"name": "q.txt", "path": "x", "type": "text/plain"}],
+        },
+    )
+    assert ok.status_code == 200, ok.text
+    assert calls["generate"] == 1
 
 
 def test_receipt_is_owned_and_read_only(setup):

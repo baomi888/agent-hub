@@ -401,3 +401,64 @@ def format_text_for_prompt(result: ExtractResult) -> str:
 def extract_images(result: ExtractResult) -> list[str]:
     """整批附件抽出的图片 data URL（已受总数上限约束）。"""
     return [url for fc in result.files for url in fc.images]
+
+
+# ---------- 聊天上传目录的安全边界（聊天 / 出题共用）----------
+
+
+def chat_upload_root() -> str:
+    """聊天附件目录的默认位置（出题侧用；聊天侧仍用模块级 CHAT_UPLOAD_DIR）。"""
+    from core import config
+
+    return os.path.join(config.DATA_DIR, "chat_uploads")
+
+
+def safe_upload_path(path: str, root: str) -> str | None:
+    """只允许读取 `root` 内的文件。
+
+    `attachments[].path` 完全由客户端提供，直接 open() 等于开放任意本地文件读取
+    （甚至可以把 .env / sessions.db 喂给模型）。realpath 前缀校验挡住目录穿越。
+
+    出题与聊天共用这一条实现，但**目录由调用方传**：聊天侧传模块级
+    CHAT_UPLOAD_DIR（测试会替换它），出题侧传 chat_upload_root()。
+    校验逻辑只有一份，目录来源各自保留，避免任何一边被绕过去。
+    """
+    try:
+        base = os.path.realpath(root)
+        real = os.path.realpath(path)
+        if real == base or real.startswith(base + os.sep):
+            return real
+    except (TypeError, ValueError, OSError):
+        return None
+    return None
+
+
+def safe_chat_upload_path(path: str) -> str | None:
+    """出题侧专用：用默认聊天上传目录校验路径。"""
+    return safe_upload_path(path, chat_upload_root())
+
+
+def attachments_for_store(attachments: list[dict]) -> list[dict]:
+    """把请求里的附件收敛成可安全落库的元数据列表。
+
+    从 api/chat.py 搬到这里，是为了让出题分支也能把本轮文件写进消息历史 ——
+    下一轮要凭历史里的 path 重新抽取正文，不能只靠当轮请求。
+    ★ 不存 data_url / 正文：一张图几百 KB，写进消息表会把库撑爆；
+      正文留在 uploads 目录，需要时重新抽。
+    """
+    out: list[dict] = []
+    for a in attachments or []:
+        if not isinstance(a, dict):
+            continue
+        item = {k: a.get(k) for k in ("name", "type", "size", "path", "index") if a.get(k) is not None}
+        if not item.get("name"):
+            alt = a.get("filename") or a.get("file_name")
+            if alt:
+                item["name"] = alt
+        t = str(item.get("type") or "").lower()
+        if not (t.startswith("image/") or t.startswith("application/") or t.startswith("text/")):
+            continue
+        if not item.get("name"):
+            continue
+        out.append(item)
+    return out

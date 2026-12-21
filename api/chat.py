@@ -99,7 +99,7 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
 log = logging.getLogger(__name__)
 
 # 聊天附件上传目录（多模态理解用）
-CHAT_UPLOAD_DIR = os.path.join(config.DATA_DIR, "chat_uploads")
+CHAT_UPLOAD_DIR = doc_extract.chat_upload_root()
 # 单文件 100MB，与资料库口径一致（api/kb.py MAX_UPLOAD_MB）；份数只对普通用户生效，管理员不受限。
 MAX_CHAT_UPLOAD_MB = 100
 MAX_CHAT_FILES = 9
@@ -422,8 +422,13 @@ class ChatRequest(BaseModel):
     def practice_fields(self):
         if self.practice and self.practice_review is not None:
             raise ValueError("practice 与 practice_review 不能同时启用")
-        if self.attachments and (self.practice or self.practice_review is not None):
-            raise ValueError("请先让聊天理解附件，再根据对话生成练习")
+        # ★ 2026-12-21 放开「带文件出题」：此前这里禁止附件 + practice，
+        #   用户连发几份题库再点出题，AI 却说"没收到题目文件"。出题现在会
+        #   从消息历史的 attachment path 重新抽正文（见 service/practice.py）。
+        #   practice_review（评阅已有答案）仍不接受附件 —— 它读的是冻结的答案卡，
+        #   塞文件进来只会污染评阅上下文。
+        if self.attachments and self.practice_review is not None:
+            raise ValueError("评阅练习答案时不能携带附件")
         if self.approval_token and (self.practice or self.practice_review is not None):
             raise ValueError("练习请求不能携带工具审批令牌")
         return self
@@ -828,41 +833,14 @@ def _has_attachments(attachments: list[dict]) -> bool:
     return bool(attachments)
 
 
-# 存进 messages.attachments 的字段白名单。
-# ★ 为什么不全存：请求里的附件可能带 data_url（base64 正文，一张图几百 KB）。
-#   把它写进消息表，40M 的库会迅速膨胀，而且前端渲染也用不到 —— 它只需要
-#   "叫什么、什么类型、多大、从哪取"。正文文件本来就在 uploads 目录里。
-_ATTACH_KEEP = ("name", "type", "size", "path", "index")
-
-
 def _attachments_for_store(attachments: list[dict]) -> list[dict]:
     """把请求里的附件收敛成可安全落库的元数据列表。
 
     2026-12-02：修「退出再进 / 换设备 后图片消失」。根因是没有地方存它——
     图片只在请求时被看一遍，之后永远取不回来。
+    实现收口在 core.doc_extract，出题分支写历史时用同一份白名单。
     """
-    out: list[dict] = []
-    for a in attachments or []:
-        if not isinstance(a, dict):
-            continue
-        item = {k: a.get(k) for k in _ATTACH_KEEP if a.get(k) is not None}
-        # ★ 2026-12-04 用户实测：退出重进后图片全没了，库里 attachments 是 []。
-        #   根因是**字段名两边对不上**：前端 SSE 发的是 filename，
-        #   这里只认 name —— item.get("name") 恒空，整条被 continue 丢掉，
-        #   于是每张图都存不进去（附件入库这条路等于没接上）。
-        #   两个键都认，并统一归一成 name 再落库。
-        if not item.get("name"):
-            alt = a.get("filename") or a.get("file_name")
-            if alt:
-                item["name"] = alt
-        # 只留图片和文档，其它（录音等）没有可视化形态，存了也没处显示
-        t = str(item.get("type") or "").lower()
-        if not (t.startswith("image/") or t.startswith("application/") or t.startswith("text/")):
-            continue
-        if not item.get("name"):
-            continue
-        out.append(item)
-    return out
+    return doc_extract.attachments_for_store(attachments)
 
 
 def _any_image_usable(attachments: list[dict]) -> bool:
@@ -889,18 +867,11 @@ def _any_image_usable(attachments: list[dict]) -> bool:
 def _resolve_upload_path(path: str) -> str | None:
     """只允许读取聊天上传目录内的文件。
 
-    attachments[].path 完全由客户端提供，直接 open() 等于开放任意本地文件读取
-    （甚至可以把 .env / sessions.db 喂给第三方视觉模型）。上传时返回的 path
-    都在 CHAT_UPLOAD_DIR 下，realpath 前缀校验足以挡住目录穿越。
+    校验实现收口在 core.doc_extract.safe_upload_path；目录传模块级常量，
+    测试替换 CHAT_UPLOAD_DIR 后仍生效。出题侧传的是 chat_upload_root()，
+    两边共用同一条 realpath 边界。
     """
-    try:
-        root = os.path.realpath(CHAT_UPLOAD_DIR)
-        real = os.path.realpath(path)
-        if real == root or real.startswith(root + os.sep):
-            return real
-    except (TypeError, ValueError, OSError):
-        return None
-    return None
+    return doc_extract.safe_upload_path(path, CHAT_UPLOAD_DIR)
 
 
 def _image_to_data_url(path: str) -> str:
@@ -1597,8 +1568,11 @@ async def chat_stream(
     # 为什么现在敢开：parts 回填在 api/practice_review.py 里是完整的
     # （120/245/253 行），前端 PracticeCard + practice.css 也已部署。
     _PRACTICE_AUTO_ROUTE = True
+    # ★ 2026-12-21：去掉 `not req.attachments`。此前带文件发「用这份题库出题」
+    #   会被自动路由挡回普通聊天，用户以为出题模块不认识他发的文件。
+    #   出题侧已能从当轮附件和历史附件的 path 重抽正文，无需先聊一轮。
     wants_practice = req.practice or (
-        _PRACTICE_AUTO_ROUTE and not req.attachments and detect_practice_intent(req.question)
+        _PRACTICE_AUTO_ROUTE and detect_practice_intent(req.question)
     )
     if req.practice_review is not None or wants_practice:
         from api.practice_review import stream_practice

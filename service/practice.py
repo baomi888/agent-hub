@@ -128,13 +128,55 @@ def detect_practice_intent(question: str) -> bool:
     return False
 
 
-def freeze_source_snapshot(history: list[dict], limit: int = 16000) -> str:
-    """Keep the nearest user/assistant text in chronological order, bounded in total."""
+def _attachment_source_text(attachments: list[dict] | None) -> str:
+    """把历史附件从 uploads 目录重新抽成出题可用的文本。
+
+    2026-12-21 修「发过的文件换一轮出题就不识别」。此前 messages 只存了文件名，
+    正文从未落库；出题快照只读 content，于是历史里只剩「我发过文件」这句话。
+
+    这里**不存正文**（会把消息表撑爆），而是凭已存的 path 现抽：
+      · 同一条安全边界 `safe_chat_upload_path`，挡住目录穿越；
+      · 只取抽出文字的文档。截图类附件出题模型读不了，硬塞只会稀释题目原文；
+      · 抽取失败一律降级为空串，绝不让一份坏文件把整次出题打挂。
+    """
+    if not attachments:
+        return ""
+    try:
+        from core import doc_extract
+
+        result = doc_extract.extract_attachments(
+            attachments, resolver=doc_extract.safe_chat_upload_path
+        )
+    except Exception:  # noqa: BLE001 - 附件是辅助来源，失败不能挡住出题
+        return ""
+    blocks: list[str] = []
+    for fc in result.files:
+        text = (fc.text or "").strip()
+        if not text:
+            continue
+        note = "\n（该文件内容有截断，只看到前面部分）" if fc.truncated else ""
+        blocks.append(f"【文件：{fc.filename}】\n{text}{note}\n【文件结束】")
+    return "\n\n".join(blocks)
+
+
+def freeze_source_snapshot(
+    history: list[dict],
+    limit: int = 16000,
+    extra_attachments: list[dict] | None = None,
+) -> str:
+    """Keep the nearest user/assistant text in chronological order, bounded in total.
+
+    ★ 带文件的那条 user 消息：文件正文拼在 **content 前面**，并从头截取。
+      题目几乎都写在文件开头，沿用普通长消息的"从尾部截取"会把题干整段丢掉。
+      没有附件的消息保持原口径（保留最近的尾部结论），不动既有行为。
+    """
     if limit <= 0:
         return ""
+    extra = _attachment_source_text(extra_attachments)
+    entries = history + ([{"role": "user", "content": "【本轮上传的文件】\n" + extra}] if extra else [])
     recent: list[str] = []
     remaining = limit
-    for message in reversed(history):
+    for message in reversed(entries):
         role, content = message.get("role"), message.get("content")
         if role not in ("user", "assistant") or not isinstance(content, str) or not content.strip():
             continue
@@ -143,7 +185,12 @@ def freeze_source_snapshot(history: list[dict], limit: int = 16000) -> str:
         room = remaining - separator
         if room <= len(prefix):
             break
-        entry = prefix + content[-(room - len(prefix)) :]
+        if role == "user":
+            attached = _attachment_source_text(message.get("attachments"))
+            body = (attached + "\n" + content) if attached else content
+            entry = prefix + body[: room - len(prefix)]
+        else:
+            entry = prefix + content[-(room - len(prefix)) :]
         recent.append(entry)
         remaining -= len(entry) + separator
         if remaining <= 0:
@@ -156,8 +203,18 @@ class PracticeService:
         self.generator = generator
         self.store = store
 
-    async def generate(self, owner: str, sid: str, message_id: int, question: str, history: list[dict]) -> dict:
-        source = freeze_source_snapshot(history)
+    async def generate(
+        self,
+        owner: str,
+        sid: str,
+        message_id: int,
+        question: str,
+        history: list[dict],
+        extra_attachments: list[dict] | None = None,
+    ) -> dict:
+        # extra_attachments = 本轮请求带的附件：此时 user 消息还没写进库，
+        # 只靠 history 会漏掉"带着文件直接说出题"这一种情况。
+        source = freeze_source_snapshot(history, extra_attachments=extra_attachments)
         draft = validate_draft(await self.generator.generate(question, source))
         # Once started, SQLite commit must finish before cancellation cleanup reads
         # the message. Keep the event loop free while the synchronous repository writes.

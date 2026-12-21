@@ -897,6 +897,12 @@ button.kb-chip-unbound:hover {
     border: 0;
     vertical-align: top;
   }
+  /* 值必须收进**一个** flex item：inlineOf() 产出的是 span / strong / 角标等多个
+     节点，直接铺在 td 上会被 gap 拆成一串横向小块（带加粗的解析格错列）。 */
+  .md-table td .md-cell {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
   .md-table td + td {
     border-left: none;
   }

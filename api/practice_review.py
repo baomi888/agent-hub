@@ -11,7 +11,7 @@ from starlette.background import BackgroundTask
 
 from api.practice import http_error
 from api.sse_protocol import heartbeat_frames, sse
-from core import llm_gate, quota
+from core import doc_extract, llm_gate, quota
 from core import session as sessions
 from core.practice_store import PracticeConflict, PracticeNotFound
 from service.practice_dependencies import get_practice_service, get_practice_store, get_review_service
@@ -34,9 +34,13 @@ class _PracticeResponse(StreamingResponse):
             await self._cleanup()
 
 
-async def durable_call(function, *args, on_result=None):
-    """Await committed writes even when cancellation races the request."""
-    task = asyncio.create_task(asyncio.to_thread(function, *args))
+async def durable_call(function, *args, on_result=None, **kwargs):
+    """Await committed writes even when cancellation races the request.
+
+    `**kwargs` 供 `sessions.add_message(attachments=...)` 这类具名可选参数使用；
+    原有只传位置参数的调用方行为完全不变。
+    """
+    task = asyncio.create_task(asyncio.to_thread(function, *args, **kwargs))
     try:
         result = await asyncio.shield(task)
     except asyncio.CancelledError:
@@ -92,6 +96,9 @@ async def stream_practice(req, request, uid: str, *, review: bool = False):
     state = {"message_id": 0, "user_message_id": 0, "claim": None}
     ticket = None
     cleanup_task = None
+    # 「带着文件直接说出题」这一轮：user 消息还没进 history，附件要同时
+    # ①写进消息历史（供下一轮 cross-turn 识别）②当轮直接喂给出题快照。
+    store_attachments = doc_extract.attachments_for_store(getattr(req, "attachments", None) or [])
 
     async def cleanup_body():
         try:
@@ -184,6 +191,7 @@ async def stream_practice(req, request, uid: str, *, review: bool = False):
             req.sid,
             "user",
             req.question,
+            attachments=store_attachments,
             on_result=lambda value: state.update(user_message_id=value),
         )
         await durable_call(
@@ -241,7 +249,17 @@ async def stream_practice(req, request, uid: str, *, review: bool = False):
                 )
                 parts = []
             else:
-                part = await service.generate(uid, req.sid, state["message_id"], req.question, history)
+                # 只在真带附件时传新参数：注入的 service 替身可能仍是旧签名，
+                # 没附件时不应被迫跟着改（也确实没有附件要喂）。
+                gen_kwargs = {"extra_attachments": store_attachments} if store_attachments else {}
+                part = await service.generate(
+                    uid,
+                    req.sid,
+                    state["message_id"],
+                    req.question,
+                    history,
+                    **gen_kwargs,
+                )
                 content, parts = part["introduction"], [part]
                 yield sse("practice_ready", {"message_id": state["message_id"], "part": part})
             yield sse(

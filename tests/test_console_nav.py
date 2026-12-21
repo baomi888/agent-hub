@@ -392,8 +392,11 @@ def test_tabbar_reuses_the_shared_nav_list():
     # ★ 2026-11-14 改：旧断言要求 `TAB_PRIMARY_COUNT` 出现在 TabBar 里（那是"切片"模型的
     #   证据）。现在模型换成按 `mobileTab` 筛选、按 `desktopOnly` 排除，两个筛选函数
     #   都必须来自 lib/nav —— 否则"手机上怎么找不到 X"会从字符串层面重新长出来。
-    assert "mobileTabNav(" in tab and "mobileMoreNav(" in tab, (
-        "底部 tab 没有从共享清单按 mobileTab / desktopOnly 筛选"
+    # ★ 2026-12-21：中间两格可自定义后，TabBar 走 resolveMobileTabNav /
+    #   resolveMobileMoreNav 这一层（它们内部仍调 mobileTabNav / mobileMoreNav）。
+    #   断言跟着解析层走，但"必须来自共享清单"这条判据不变。
+    assert "resolveMobileTabNav(" in tab and "resolveMobileMoreNav(" in tab, (
+        "底部 tab 没有从共享清单解析（含 mobileTab / desktopOnly 与用户覆盖）"
     )
     assert "@/lib/nav" in tab
 

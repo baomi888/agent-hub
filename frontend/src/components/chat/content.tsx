@@ -738,7 +738,12 @@ export function renderMarkdown(
               {rows.map((r, ri) => (
                 <tr key={ri}>
                   {r.map((c, ci) => (
-                    <td key={ci} data-label={labels[ci] ?? ""}>{inlineOf(c, `${ri}-${ci}`)}</td>
+                    <td key={ci} data-label={labels[ci] ?? ""}>
+                      {/* 手机端 td 是 flex（标签::before + 值），而 inlineOf() 返回的是
+                          span / strong / 角标等多个节点 —— 不包一层，它们会各自成为
+                          flex item 被 gap 横向拉开，带 **加粗** 的解析格就会错列。 */}
+                      <span className="md-cell">{inlineOf(c, `${ri}-${ci}`)}</span>
+                    </td>
                   ))}
                 </tr>
               ))}

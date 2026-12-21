@@ -43,6 +43,7 @@ from api.kb import router as kb_router
 from api.kb_proposals import router as kb_proposals_router
 from api.mail import router as mail_router
 from api.metrics import router as metrics_router
+from api.nav_prefs import router as nav_prefs_router
 from api.password_reset import router as password_reset_router
 from api.path import router as path_router
 from api.practice import router as practice_router
@@ -309,6 +310,8 @@ app.include_router(profile_router, prefix="/api/profile", tags=["用户画像"])
 app.include_router(query_router, prefix="/api/query", tags=["检索词增强"])
 # 用户偏好（板块 D）：自动沉淀 / 检索无库时提示建库。两个开关，一读一写
 app.include_router(prefs_router, prefix="/api/prefs", tags=["用户偏好"])
+# 手机底部导航中间两格（账号级，跨设备同步）。未登录不落库，前端本机兜底
+app.include_router(nav_prefs_router, prefix="/api/nav-prefs", tags=["底部导航偏好"])
 # 校园工具集 · 番茄钟专注记录同步（B6）：会话幂等追加 + 任务后写胜。
 # 只存「学什么、多久」，不存任何对话内容
 app.include_router(focus_router, prefix="/api/campus/focus", tags=["校园工具集"])

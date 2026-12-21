@@ -32,7 +32,15 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import NavTile from "../NavTile";
 import { haptic } from "@/lib/haptics";
-import { isCurrentNav, mobileMoreNav, mobileTabNav } from "@/lib/nav";
+import {
+  DEFAULT_NAV_SLOTS,
+  isCurrentNav,
+  mobileTabCandidates,
+  resolveMobileMoreNav,
+  resolveMobileTabNav,
+  type NavSlots,
+} from "@/lib/nav";
+import { fetchNavSlots, readLocalSlots, saveNavSlots } from "@/lib/navSlots";
 
 type Props = {
   isAdmin?: boolean;
@@ -64,10 +72,19 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
      放 state + <html data-tabbar-live>：布局要立刻跟着变，不能等 React。 */
   const [live, setLive] = useState(false);
 
-  const primaryNav = mobileTabNav(isAdmin);
-  const moreNav = mobileMoreNav(isAdmin);
+  /* 中间两格自定义（2026-12-21）：第 1 格「对话」、末格「更多」恒定。
+     偏好从账号读（未登录退回本机），解析与去重都在 lib/nav，这里只渲染。 */
+  const [slots, setSlots] = useState<NavSlots>({ ...DEFAULT_NAV_SLOTS });
+  const [editing, setEditing] = useState<0 | 1 | 2 | null>(null);
+  const [synced, setSynced] = useState(true);
+  const tabs = resolveMobileTabNav(isAdmin, slots);
+  const moreNav = resolveMobileMoreNav(
+    isAdmin,
+    tabs.map((it) => it.href),
+  );
+  const candidates = mobileTabCandidates(isAdmin);
   const moreActive = moreNav.some((it) => isCurrentNav(it.href, here));
-  const current = [...primaryNav, ...moreNav].find((it) => isCurrentNav(it.href, here));
+  const current = [...tabs, ...moreNav].find((it) => isCurrentNav(it.href, here));
   /* 折叠只对首页那条（dock）成立；别的页维持原样 —— 用户 2026-11-30 明确要求。 */
   const dockCollapsed = variant === "dock" && collapsed && !live;
 
@@ -85,6 +102,63 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
   /* 引导条上的上滑手势：按下记起点，抬起时位移超过 18px 就展开。
      用 pointer 事件而不是 touch：桌面端鼠标拖也能用，且不额外引依赖。 */
   const dragStart = useRef<number | null>(null);
+
+  /* 账号偏好异步加载。首帧先用默认（老用户看到的样子不变），拿到再覆盖；
+     服务端不可用时退回本机值，绝不阻塞底栏渲染。 */
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const remote = await fetchNavSlots();
+      if (!alive) return;
+      setSlots(remote ?? readLocalSlots());
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // 面板任何一条关闭路径都退出编辑态，下次打开才是正常的「更多」
+  useEffect(() => {
+    if (!moreOpen) setEditing(null);
+  }, [moreOpen]);
+
+  const applySlots = async (next: NavSlots) => {
+    setSlots(next);
+    setSynced(await saveNavSlots(next));
+  };
+
+  const pickSlot = (slot: 1 | 2, href: string) => {
+    const key = slot === 1 ? "slot2" : "slot3";
+    const other = slot === 1 ? "slot3" : "slot2";
+    const next: NavSlots = { ...slots, [key]: href };
+    // 两格撞车时把另一格让回默认里不同的那个，底栏永不出现两个一样的格子
+    if (next[other] === href) {
+      const fallback = tabs.find((it) => it.href !== "/" && it.href !== href);
+      next[other] = fallback?.href ?? null;
+    }
+    void applySlots(next);
+  };
+
+  /* 长按中间两格 500ms 直接进编辑态。pointer 事件触屏/鼠标都成立；
+     pressFired 让随后到来的 click 不再当成"真的要跳这一格"。 */
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressFired = useRef(false);
+  const startLongPress = (slot: 1 | 2) => {
+    pressFired.current = false;
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = setTimeout(() => {
+      pressTimer.current = null;
+      pressFired.current = true;
+      setEditing(slot);
+      setMoreOpen(true);
+      haptic("select");
+    }, 500);
+  };
+  const stopLongPress = () => {
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+  };
+  useEffect(() => () => stopLongPress(), []);
 
   // 换页就把面板收起来：从面板里点「设置」跳过去后，面板还盖在新页面上，
   // 用户会以为没跳成功。
@@ -202,16 +276,27 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
             onClick={collapse}
           />
         ) : null}
-        {primaryNav.map((it) => (
+        {tabs.map((it, idx) => (
           <Link
             key={it.href}
             href={it.href}
-            className="tabbar-item"
+            className={editing === idx ? "tabbar-item is-editing" : "tabbar-item"}
             aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
+            // 长按进入自定义：编辑态的 hint 交给 aria-label，读屏也知道这格可改
+            aria-label={idx > 0 ? `长按自定义第 ${idx + 1} 格，当前${it.label}` : undefined}
             scroll={false}
+            onPointerDown={idx > 0 ? () => startLongPress(idx === 1 ? 1 : 2) : undefined}
+            onPointerUp={stopLongPress}
+            onPointerLeave={stopLongPress}
+            onPointerCancel={stopLongPress}
             // 触觉：只在**真的换页**时给一次。点当前这一格不给 ——
             // 原生 App 里点已选中的 tab 也不给反馈，给了反而像"操作成功了"
-            onClick={() => {
+            onClick={(e) => {
+              if (pressFired.current) {
+                pressFired.current = false;
+                e.preventDefault();
+                return;
+              }
               if (!isCurrentNav(it.href, here)) haptic("select");
             }}
           >
@@ -273,45 +358,107 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
             className="tab-sheet"
             role="dialog"
             aria-modal="true"
-            aria-label="更多入口"
+            aria-label={editing ? "自定义底部导航" : "更多入口"}
             tabIndex={-1}
             ref={sheetRef}
           >
             <div className="tab-sheet-grab" aria-hidden="true" />
             <div className="tab-sheet-head">
-              <b>{dockCollapsed ? "导航" : "更多"}</b>
+              <b>{editing ? "自定义底部导航" : dockCollapsed ? "导航" : "更多"}</b>
               <button type="button" className="icon-btn" onClick={() => setMoreOpen(false)}>
                 关闭
               </button>
             </div>
-            <div className="tab-sheet-grid">
-              {/* 折叠态下这条弹层要承担**全部**入口：底栏已经不在屏幕上，
-                  只列「更多」的话，对话/论坛/打卡三个一级入口就没地方去了。
-                  顺序保持「一级 → 更多」，和底栏的阅读顺序一致。 */}
-              {(dockCollapsed ? [...primaryNav, ...moreNav] : moreNav).map((it) => (
-                <Link
-                  key={it.href}
-                  href={it.href}
-                  className="tab-sheet-item"
-                  aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
-                  scroll={false}
-                  onClick={() => haptic("select")}
+
+            {editing ? (
+              <div className="tab-custom">
+                <p className="tab-custom-lead">
+                  中间两格换成你常用的入口，「对话」和「更多」不动。
+                  {synced ? "" : " 当前只保存在本机。"}
+                </p>
+                {([1, 2] as const).map((slot) => {
+                  const active = slot === 1 ? tabs[1]?.href : tabs[2]?.href;
+                  return (
+                    <div key={slot} className="tab-custom-row">
+                      <div className="tab-custom-row-head">
+                        <b>第 {slot + 1} 格</b>
+                        <span>{tabs[slot]?.label}</span>
+                      </div>
+                      <div className="tab-custom-picks">
+                        {candidates.map((it) => (
+                          <button
+                            type="button"
+                            key={it.href}
+                            className={it.href === active ? "tab-custom-pick is-on" : "tab-custom-pick"}
+                            aria-pressed={it.href === active}
+                            onClick={() => pickSlot(slot, it.href)}
+                          >
+                            <NavTile name={it.icon} />
+                            <span>{it.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="tab-custom-foot">
+                  <button
+                    type="button"
+                    className="tab-sheet-pin"
+                    onClick={() => void applySlots({ ...DEFAULT_NAV_SLOTS })}
+                  >
+                    恢复默认
+                  </button>
+                  <button type="button" className="tab-sheet-pin is-primary" onClick={() => setMoreOpen(false)}>
+                    完成
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="tab-sheet-grid">
+                  {/* 折叠态下这条弹层要承担**全部**入口：底栏已经不在屏幕上，
+                      只列「更多」的话，对话/论坛/打卡三个一级入口就没地方去了。
+                      顺序保持「一级 → 更多」，和底栏的阅读顺序一致。 */}
+                  {(dockCollapsed ? [...tabs, ...moreNav] : moreNav).map((it) => (
+                    <Link
+                      key={it.href}
+                      href={it.href}
+                      className="tab-sheet-item"
+                      aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
+                      scroll={false}
+                      onClick={() => haptic("select")}
+                    >
+                      <NavTile name={it.icon} />
+                      {/* 名称 + 一句用途。hint 是可选的：没写 hint 的项只显示名称，
+                          靠 .tab-sheet-item 的 align-items 保持图标与文字仍然对齐。
+                          不用 title 属性兜底 —— 手机上没有 hover，写了也看不到。 */}
+                      <span className="tab-sheet-tx">
+                        <b>{it.label}</b>
+                        {it.hint ? <em>{it.hint}</em> : null}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+                {/* 自定义入口之一：更多面板。之二：长按底部中间两格。
+                    两条路都进同一个编辑态，任何一条被找不到都还有另一条。 */}
+                <button
+                  type="button"
+                  className="tab-sheet-pin"
+                  onClick={() => {
+                    setEditing(1);
+                    haptic("select");
+                  }}
                 >
-                  <NavTile name={it.icon} />
-                  {/* 名称 + 一句用途。hint 是可选的：没写 hint 的项只显示名称，
-                      靠 .tab-sheet-item 的 align-items 保持图标与文字仍然对齐。
-                      不用 title 属性兜底 —— 手机上没有 hover，写了也看不到。 */}
-                  <span className="tab-sheet-tx">
-                    <b>{it.label}</b>
-                    {it.hint ? <em>{it.hint}</em> : null}
-                  </span>
-                </Link>
-              ))}
-            </div>
+                  自定义底部导航
+                </button>
+              </>
+            )}
+
             {/* 折叠 / 固定 的出口。没有它，用户一旦收起就再也回不到
                 完整底栏，只能清缓存 —— 这类"单向门"是移动端最容易招骂的设计。
                 只在首页给：别的页本来就没收起来，写了反而会让人以为能收。 */}
-            {variant === "dock" ? (
+            {variant === "dock" && !editing ? (
               <button type="button" className="tab-sheet-pin" onClick={togglePin}>
                 {/* 文案必须和 togglePin 的动作一致：它按 data-tabbar 判断，
                     折叠（含临时展开）时是「固定」，已固定时才是「收起」。

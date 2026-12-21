@@ -2202,6 +2202,81 @@ textarea.input {
     background: var(--fill-1);
   }
 
+  /* ---------- 底部导航自定义（2026-12-21）----------
+     编辑态复用「更多」面板这一层浮层，不新开页面、不新做一套遮罩：
+     默认两格来自 NAV，用户改的是覆盖值，随时能恢复。 */
+  .tabbar-item.is-editing {
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+  }
+  .tab-sheet-pin.is-primary {
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  .tab-custom {
+    /* 10 个候选分两行 × 两格 = 4 行，短屏要能滚，但不能滚动底下的页面 */
+    max-height: min(62vh, 480px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .tab-custom-lead {
+    margin: 0 0 var(--space-12);
+    font-size: var(--fs-xs);
+    line-height: 1.6;
+    color: var(--text-3);
+  }
+  .tab-custom-row + .tab-custom-row {
+    margin-top: var(--space-12);
+  }
+  .tab-custom-row-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-8);
+    margin-bottom: var(--space-8);
+  }
+  .tab-custom-row-head b {
+    font-family: var(--font-serif);
+    font-size: var(--fs-sm);
+  }
+  .tab-custom-row-head span {
+    font-size: var(--fs-xs);
+    color: var(--text-3);
+  }
+  .tab-custom-picks {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-8);
+  }
+  .tab-custom-pick {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 52px;
+    padding: 6px 2px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-ctl);
+    background: none;
+    font: inherit;
+    font-size: 0.75rem;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .tab-custom-pick.is-on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  .tab-custom-foot {
+    display: flex;
+    gap: var(--space-8);
+  }
+  .tab-custom-foot .tab-sheet-pin {
+    flex: 1;
+  }
+
   /* ---------- 「更多」面板 ---------- */
   .tab-sheet-scrim {
     display: block;

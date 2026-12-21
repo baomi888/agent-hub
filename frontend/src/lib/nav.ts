@@ -222,6 +222,58 @@ export function mobileMoreNav(isAdmin: boolean | undefined): NavItem[] {
   );
 }
 
+/* ---------- 底部导航自定义（2026-12-21）----------
+ * 用户可换掉中间两格，第 1 格「对话」与第 4 格「更多」恒定。
+ * ★ 默认值仍只有一处：NAV 里的 mobileTab: 2 / 3。这里从它派生，
+ *   不再写第二份 "/forum" "/checkin" 常量 —— 改默认只需改 NAV。
+ * ★ 只在**渲染层**覆盖，不改 NAV 数据：TAB_PRIMARY_COUNT、CSS 列数、
+ *   test_console_nav 的 mobileTab 连续性断言都不受影响。
+ */
+
+export interface NavSlots {
+  /** null = 恢复默认（NAV 里 mobileTab: 2 的那一项） */
+  slot2: string | null;
+  slot3: string | null;
+}
+
+export const DEFAULT_NAV_SLOTS: NavSlots = { slot2: null, slot3: null };
+
+/** 可放进中间两格的入口：移动端可见、且不是固定的「对话」。含当前 tab 项。 */
+export function mobileTabCandidates(isAdmin: boolean | undefined): NavItem[] {
+  return visibleNav(isAdmin).filter((it) => it.href !== "/" && !it.desktopOnly);
+}
+
+/** 解析后的底栏三项：第 1 格永不变，中间两格按偏好覆盖，非法值回退默认。 */
+export function resolveMobileTabNav(
+  isAdmin: boolean | undefined,
+  slots: NavSlots | null | undefined,
+): NavItem[] {
+  const base = mobileTabNav(isAdmin);
+  const candidates = mobileTabCandidates(isAdmin);
+  const byHref = (href: string | null | undefined) =>
+    href ? candidates.find((it) => it.href === href) : undefined;
+
+  const second = byHref(slots?.slot2) ?? base[1] ?? candidates[0];
+  // 两格撞车时让第 3 格回退到默认里另一个不同的入口；默认自己撞车时（未来改 NAV
+  // 只标了两格）再从候选里找第一个不同的，保证底栏永远不出现两个一样的格子。
+  let third = byHref(slots?.slot3);
+  if (!third || third.href === second?.href) {
+    third =
+      base.find((it) => it.href !== "/" && it.href !== second?.href) ??
+      candidates.find((it) => it.href !== second?.href);
+  }
+  return [base[0], second, third].filter((it): it is NavItem => Boolean(it));
+}
+
+/** 「更多」要剔除已被用户放到底栏的项，否则同一个入口在两处各出现一次。 */
+export function resolveMobileMoreNav(
+  isAdmin: boolean | undefined,
+  tabHrefs: string[],
+): NavItem[] {
+  const used = new Set(tabHrefs);
+  return mobileMoreNav(isAdmin).filter((it) => !used.has(it.href));
+}
+
 /**
  * 对话页左栏的模块入口（桌面轨道与手机抽屉共用同一份）。
  *
