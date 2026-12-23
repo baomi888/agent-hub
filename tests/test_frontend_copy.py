@@ -11,7 +11,7 @@
 注释写的是「占 18px 却不提供任何行动线索」。
 
 所以现在的不变量是：
-  · 眉题只允许出现在 admin 那两个调试面（dashboard / flow），值必须标"管理 · 内部"；
+  · 眉题全站已无页面使用（2026-12-24 起 dashboard / flow 的「管理 · 内部」也已移除）；
     其余页面出现任何 eyebrow= 都算回潮 —— 加页面时照着旧页抄是最容易的复发路径
   · 眉题仍不许写开发期编号 P# 和内部路由 /xxx
   · 说明句（sub）是**句子**，字面量写法不超过 60 字；写成小目录（"账号、外观、
@@ -46,8 +46,9 @@ _DEV_TICKET = re.compile(r"(^|[^A-Za-z0-9])P\d{1,2}(?![A-Za-z0-9])")
 _INTERNAL_ROUTE = re.compile(r"(^|\s)/[a-z]")
 _CJK = re.compile(r"[\u4e00-\u9fff]")
 
-# 唯一允许有眉题的页面（都是管理员调试面，布局表达不出"这是内部工具"）。
-ADMIN_EYEBROW_PAGES = {"dashboard", "flow"}
+# 2026-12-24：用户要求去掉数据看板顶部的「管理 · 内部」眉题，让管理员与
+# 普通用户的页头体验一致；flow 同样是管理页，一并移除。现在全站没有页面再传眉题。
+ADMIN_EYEBROW_PAGES: set[str] = set()
 # 说明句的长度**兜底**上限：现在最长的一句 43 字（装到桌面那页）。
 # ★ 长度不是判据 —— 2026-11-14 删掉的四句都在 40 字以内，靠长度一个都拦不住。
 # 它只用来挡住"写成一整段话"，真正的判据在句形（见下方那条测试）。
@@ -105,7 +106,7 @@ def test_eyebrow_is_chinese_phrase():
 
 
 def test_eyebrow_is_the_exception_not_the_default():
-    """眉题只留给 admin 调试面，且必须标「管理 · 内部」。
+    """全站不再有页面传眉题（admin 的「管理 · 内部」也已在 2026-12-24 移除）。
 
     2026-11-14 全站删掉 11 条眉题（「校园生活」「你的偏好」「每日总结」「把今天记下来」
     …），它们都在替侧栏高亮和标题重说一遍。这条断言的作用不是"删干净了就完事"，
@@ -121,18 +122,10 @@ def test_eyebrow_is_the_exception_not_the_default():
             offenders.append(f"{_rel(f)} —— 页面「{page}」不该有眉题")
 
     assert not offenders, (
-        "眉题只在 admin 调试面（dashboard / flow）保留，用来标「管理 · 内部」。"
-        "其余页面的定位由侧栏高亮和标题负责，再加一行小字等于把「你在哪」说第三遍。"
-        "真觉得缺信息，先问：这句话布局说得出来吗？\n  " + "\n  ".join(offenders)
+        "页面定位由侧栏高亮和标题负责，再加一行小字等于把「你在哪」说第三遍；"
+        "管理员页面也不加「管理 · 内部」这类说明（2026-12-24 起全站无眉题）。\n  "
+        + "\n  ".join(offenders)
     )
-
-    # 白名单里的也不能写空话 —— 它的全部价值就是"这是内部工具"。
-    for path, text in _eyebrows():
-        page = Path(path).parent.name
-        if page in ADMIN_EYEBROW_PAGES:
-            assert "管理" in text or "内部" in text, (
-                f'{path}: 眉题 "{text}" 已经不再说明"这是内部工具"，那它就只是装饰，去掉'
-            )
 
 
 def test_page_shell_treats_eyebrow_and_sub_as_optional():

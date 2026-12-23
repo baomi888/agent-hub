@@ -181,7 +181,6 @@ export default function FlowPage() {
 
   return (
     <PageShell
-      eyebrow="管理 · 内部"
       title="工作流与切换规则"
       actions={
         <div className="flow-tabs">

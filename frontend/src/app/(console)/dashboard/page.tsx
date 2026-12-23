@@ -380,7 +380,6 @@ export default function DashboardPage() {
 
   return (
     <PageShell
-      eyebrow="管理 · 内部"
       title="数据看板"
       actions={
         <>
