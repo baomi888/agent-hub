@@ -159,7 +159,12 @@ def test_every_nav_page_has_a_glyph_name():
     names = set(re.findall(r'icon:\s*"([a-z-]+)"', nav))
     assert len(names) >= 10, f"导航里的图标名只有 {len(names)} 个，像是被改坏了"
     icons = _read(SRC / "components" / "NavIcon.tsx")
-    declared = set(re.findall(r"^\s{2}([a-z-]+):\s*[A-Z]", icons, re.M))
+    declared = set(re.findall(r'"([a-z-]+)"', icons.split("] as const", 1)[0]))
+    assets = SRC.parent / "public/nav/a1"
+    assert declared == {file.stem for file in assets.glob("*.svg")}
+    for name in declared:
+        svg = _read(assets / f"{name}.svg")
+        assert "scale(0.88)" in svg and "<script" not in svg, name
     missing = names - declared
     assert not missing, f"这些图标名在 NavIcon 里没有对应图形：{sorted(missing)}"
 

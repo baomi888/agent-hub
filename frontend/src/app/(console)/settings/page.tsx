@@ -24,6 +24,7 @@
 //   ② 本地偏好 —— 字号、深色、检索条数（真实生效，只存浏览器）
 //   ③ 接口待上线 —— 工具表、调度进程（队友分支的端点，当前后端 404）
 // 第 ③ 档绝不假装可用：明说 + 挂演示数据标记。
+import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -529,7 +530,7 @@ export default function SettingsPage() {
                   />
                   {/* 切片档位是按库记的，得在库详情里设定 */}
                   <Link className="btn btn-ghost btn-sm" href="/knowledge" style={{ marginTop: 12 }}>
-                    <CornIcon name="book" />
+                    <NavIcon name="book" size={18} />
                     按库设定切片方式
                   </Link>
                 </div>

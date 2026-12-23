@@ -13,6 +13,7 @@
  * 引导靠图标与版式承担，不靠成段说明文字。
  */
 
+import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -181,7 +182,7 @@ export default function MyFeedbackPage() {
     <div className={`mfx${twoPane ? " is-two" : ""}`}>
       <header className="mfx-head">
         <div className="mfx-head-l">
-          <h1>我的反馈</h1>
+          <h1><NavIcon name="feedback" className="nav-heading" />我的反馈</h1>
           {count > 0 && (
             <p className="meta">
               一共 {count} 条{openN > 0 ? ` · ${openN} 条还在办` : ""}

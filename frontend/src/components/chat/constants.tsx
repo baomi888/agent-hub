@@ -136,3 +136,7 @@ export const toolLabel = (name: string) => TOOL_META[name]?.label ?? name;
 // 它和顶栏「能力」弹层是同一份数据，两者一起下架。用户要什么能力，
 // 现在由输入区上方的两枚开关直接回答（检索 / 智能联网），
 // 天气与算术这类具体工具交给模型在会话里自己调。
+
+/** 相册、相机与通用附件选择器共用的格式。 */
+export const IMAGE_ACCEPT = "image/*";
+export const CHAT_ACCEPT = IMAGE_ACCEPT + ",.pdf,.doc,.docx,.md,.txt,.csv,.json,.jsonl,.xls,.xlsx,.ppt,.pptx,.rtf";

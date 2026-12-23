@@ -10,6 +10,7 @@
  *   （改了这边忘了那边，正是"侧栏换了头像没变"那类 bug 的来源）。
  */
 
+import NavIcon from "@/components/NavIcon";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -64,7 +65,7 @@ export default function MyFeedbackLink({
   if (variant === "nav") {
     return (
       <Link href="/my-feedback" className="nav-item">
-        <NavIconInline />
+        <NavIcon name="feedback" size={22} />
         我的反馈
         {badge}
       </Link>
@@ -73,29 +74,9 @@ export default function MyFeedbackLink({
 
   return (
     <Link href="/my-feedback" className="sb-myfb mt-2" title="我提过的反馈和处理进度">
-      <NavIconInline />
+      <NavIcon name="feedback" size={22} />
       <span>我的反馈</span>
       {badge}
     </Link>
-  );
-}
-
-/** 内联小图标：不引 NavIcon 的完整映射表（那边没有"我的反馈"这一项，
- *  为一个图标往共享映射里加名字会牵动其它页面） */
-function NavIconInline() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="side-entry-ico"
-      aria-hidden="true"
-    >
-      <path d="M21 11.5a8.5 8.5 0 0 1-12.2 7.6L3 21l1.9-5.8A8.5 8.5 0 1 1 21 11.5z" />
-      <path d="M8.5 10.5h7M8.5 14h4" />
-    </svg>
   );
 }

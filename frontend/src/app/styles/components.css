@@ -337,46 +337,31 @@
 .session::before {
   content: "";
   position: absolute;
-  left: 6px;
-  top: 9px;
-  bottom: 9px;
-  width: 2px;
-  border-radius: var(--radius-xs);
-  background: var(--text-3);
+  left: 7px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
   opacity: 0;
   transform: scaleY(0.4);
   transform-origin: center;
   transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
 }
-.session::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: rgba(255, 253, 246, 0.5);
-  opacity: 0;
-  transition: opacity 0.25s ease;
-  z-index: -1;
-}
-.session:hover::after {
-  opacity: 1;
-}
+/* ★ 2026-12-23 用户反馈「左边列表配色全统一了，看不清每个对话那一栏」；
+   同日二次反馈「想要每行原始那个底色，跟列表背景有点不同，起码有个渐变，要能
+   看到阴影」：行=抬起纸卡（step-2 → step-1 纵向渐变，比侧栏 step-0 亮一档，
+   渐变与阴影画在外层 .session-swipe-wrap 上，见下方）；hover 走 --fill-2；
+   选中行 = 金色渐变卡 + 左侧 3px 金条 + 金色标题 + 金调投影/描边。 */
+.session:hover { background: var(--fill-2); }
 .session.active {
-  box-shadow: inset 3px 0 9px -5px rgba(61, 47, 26, 0.28);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 10%, var(--step-2)) 0%, color-mix(in srgb, var(--accent) 17%, var(--step-1)) 100%);
+  border-bottom-color: transparent;
+  color: var(--accent-ink);
 }
 .session.active::before {
   opacity: 1;
   transform: scaleY(1);
-}
-.session.active::after {
-  opacity: 1;
-  background: rgba(255, 253, 246, 0.62);
-}
-.dark .session::after {
-  background: rgba(68, 55, 40, 0.4);
-}
-.dark .session.active::after {
-  background: rgba(68, 55, 40, 0.6);
 }
 .session-name {
   font-size: var(--fs-lg);
@@ -399,6 +384,7 @@
 .session.active .session-name {
   font-family: var(--font-serif);
   font-weight: 700;
+  color: var(--accent-ink);
 }
 .session-kb {
   font-size: var(--fs-xs);
@@ -408,6 +394,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   animation: sessionKbFadeIn 0.3s ease-out;
+}
+.session.active .session-kb {
+  color: var(--accent-ink);
+  opacity: .72;
 }
 @keyframes sessionKbFadeIn {
   from {
@@ -936,16 +926,41 @@ button.kb-chip-unbound:hover {
      现在按钮压在标题右半上，开头几个字始终可读。 */
 .session-swipe-wrap {
   position: relative;
-  border-radius: var(--radius-sm);
+  border-radius: var(--r-card);
   overflow: hidden;
   touch-action: pan-y;
+  /* 抬起的纸卡：step-2 → step-1 渐变 + 双层暖色投影；阴影必须落在 wrap 上，
+     内层 .session 的阴影会被 overflow:hidden 裁掉。 */
+  background: linear-gradient(180deg, var(--step-2) 0%, color-mix(in srgb, var(--accent) 7%, var(--step-1)) 100%);
+  border: 1px solid rgba(61, 47, 26, 0.06);
+  box-shadow: 0 1px 2px rgba(61, 47, 26, 0.06), 0 3px 8px rgba(61, 47, 26, 0.08);
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
 }
+.session-swipe-wrap:hover {
+  box-shadow: 0 2px 4px rgba(61, 47, 26, 0.07), 0 6px 14px rgba(61, 47, 26, 0.12);
+}
+.session-swipe-wrap:has(.session.active) {
+  border-color: var(--accent-line);
+  box-shadow: 0 1px 2px rgba(61, 47, 26, 0.05), 0 4px 12px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.dark .session-swipe-wrap {
+  border-color: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+.dark .session-swipe-wrap:hover { box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), 0 6px 14px rgba(0, 0, 0, 0.4); }
 .session-swipe-wrap .session {
-  background: var(--panel);
+  background: transparent;
+  border-bottom: 0;
+  border-radius: 0;
+  padding: 9px 10px 9px 24px;
   transition: var(--t-color);
   margin: 0; /* 原来的上下 margin 移到 wrap 上，避免露底 */
 }
-.session-swipe-wrap + .session-swipe-wrap { margin-top: 2px; }
+.session-swipe-wrap .session:hover { background: var(--fill-2); }
+.session-swipe-wrap .session.active {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 10%, var(--step-2)) 0%, color-mix(in srgb, var(--accent) 17%, var(--step-1)) 100%);
+}
+.session-swipe-wrap + .session-swipe-wrap { margin-top: 8px; }
 /* ★ 展开时给标题留出操作区的位置（2026-11-26 用户截图反馈）。
    操作区 z-index:1 盖在文字层右侧 144px 上，文字层若不主动收窄，
    标题会钻到按钮底下 —— 用户看到的是「整个会话列表被遮住」。

@@ -6,21 +6,20 @@
 // 2026-09 重构：消息类型/常量/正文渲染/计划卡片/Bubble/Field 拆到 ./chat/*，
 // 本文件只保留主组件（顶栏 + 欢迎页 + 消息区 + 输入区）。
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ShareConversation from "./forum/ShareConversation";
 import { pickedConversationArticle } from "@/lib/forumArticle";
 import { browserDraftIdentity, createDraft, saveDraft } from "@/lib/forumDraft";
 import { useAuth } from "@/lib/hooks/useAuth";
-import MascotLogo from "./chat/MascotLogo";
+import StudyBuddy from "./chat/StudyBuddy";
+import StudyHome from "./chat/StudyHome";
+import InputToolsMenu from "./chat/InputToolsMenu";
+import VoiceInputBar from "./chat/VoiceInputBar";
 import CornIcon from "./CornIcon";
 import NavIcon from "./NavIcon";
 import { api } from "@/lib/api";
 import type { IssuedApproval, KbInfo, PracticeAttempt, ToolApprovalRequest } from "@/lib/types";
-import { HOME_GROUPS, TOOLS_URL } from "./chat/constants";
-import TodayStrip from "./chat/TodayStrip";
-import PushNudge from "./chat/PushNudge";
-import ResumeStrip from "./chat/ResumeStrip";
+import { TOOLS_URL, CHAT_ACCEPT, IMAGE_ACCEPT } from "./chat/constants";
 import { isPlanRequest } from "./chat/plan";
 import { clearDraft, useDraft } from "@/lib/hooks/useDraft";
 import CapToggles, { type CapValue } from "./chat/CapToggles";
@@ -176,20 +175,13 @@ interface Props {
   /** 检索条数变化。资料怎么切片是「建库时」的事，在右侧资料库面板按库设置 */
   onTopKChange: (v: number) => void;
   sessionTitle?: string | null;
-  /**
-   * 首屏「继续上次」要显示的那一次对话。传 null / 不传 = 整块不渲染。
-   *
-   * 由页面层从会话列表里挑（最近的、且标题不为空的），不在本组件里取数：
-   * 本组件是纯展示，会话列表归 useSessions 管 —— 在这里再拉一次列表，
-   * 首屏就会多一个请求，而它和外壳的加载时序还不同步（闪烁的来源）。
-   */
-  resumeSession?: { id: string; title: string; updated_at: number } | null;
   onResumeSession?: (sid: string) => void;
   boundKb?: string | null;
   /** 该用户拥有的资料库总数：>0 且当前未绑定时，顶栏给「未绑定」引导提示 */
   kbCount?: number;  kbNameMap?: Record<string, string>;
   onUnbindKb?: () => void;
   kbPanelOpen?: boolean;
+  onPickLibrary?: () => void;
   onToggleKbPanel?: () => void;
   /** 窄屏下打开会话列表抽屉 */
   onOpenSidebar?: () => void;
@@ -287,6 +279,7 @@ export default function ChatArea({
   kbNameMap,
   onUnbindKb,
   kbPanelOpen,
+  onPickLibrary,
   onToggleKbPanel,
   onOpenSidebar,
   prefill,
@@ -309,7 +302,6 @@ export default function ChatArea({
   sessionId = null,
   userId = null,
   maxAttachments,
-  resumeSession = null,
   onResumeSession,
 }: Props) {
   const [input, setInput] = useState("");
@@ -457,9 +449,7 @@ export default function ChatArea({
   const [previewFile, setPreviewFile] = useState<string | null>(null);
   /** 待发送 / 已发消息里的附件：点开走本地图片放大或后端临时抽正文 */
   const [previewAttachment, setPreviewAttachment] = useState<ChatAttachment | null>(null);
-  // 今天条到底有没有出现（由 TodayStrip 回填）。推送入口靠它决定要不要渲染 ——
-  // 详见 chat/PushNudge.tsx 顶部：两个东西的人群是同一批，位置也就该在一起。
-  const [todayHasAny, setTodayHasAny] = useState(false);
+
   // 顶栏「反馈」弹窗。**必须是 useCallback**：FeedbackModal 的 Esc / 焦点 effect
   // 依赖 onClose，每次渲染都换引用会让 effect 反复重跑、把焦点从文本框里抢回来。
   const [fbOpen, setFbOpen] = useState(false);
@@ -482,7 +472,7 @@ export default function ChatArea({
 
   // 进来就能打字：省掉"先点一下输入框"这一步
   useEffect(() => {
-    inputRef.current?.focus();
+    if (window.matchMedia("(pointer:fine)").matches) inputRef.current?.focus({preventScroll:true});
   }, []);
 
   // 预填建议问题后把焦点送进输入框（仅副作用，不在此 setState）
@@ -573,13 +563,7 @@ export default function ChatArea({
   // "这一轮会怎么答"的说明，所以两枚开关的四种组合都要说清楚。
   // 每句都控制在 9 字以内：这行右侧还钉着「Enter 发送 · ↑ 上一条 · Esc 清空」，
   // 390px 下超了就被截成「…」（第一版「先翻你的资料库，不够再上网」就被截）
-  const capHint = capValue.kb
-    ? capValue.web
-      ? "先查资料，再联网"
-      : "只查你的资料库"
-    : capValue.web
-      ? "会联网查最新信息"
-      : "都不勾＝纯对话";
+
 
   // 程序滚动：同一帧里多次触发只落一次，且把目标值记下来供 onScroll 认领
   //
@@ -1572,389 +1556,253 @@ export default function ChatArea({
     return () => io.disconnect();
   }, [hasMore, loadingEarlier]);
 
-  return (
-    <section className="book-spine flex h-full min-w-0 flex-1 flex-col">
-      {/* 顶栏。
-          ★ 2026-11-14 第七批：左右内边距改走 --chat-px，和下面消息区、输入区
-            同一条竖线。三处原来各自写 px-5 / px-6 / px-6，手机上标题比正文
-            还靠外 1px，看着像两套栅格。
-          ★ 2026-12-12：顶栏补上 chat-measure —— 上面只统一了内边距，漏了版心。
-            实测 1440 下顶栏横跨整个中间栏（940px、x=240），而消息区/输入区
-            都是 736px 居中（x=342）：标题左缘 264、正文左缘 366，差 102px，
-            底边那条 border-b 也横贯出纸面一截。手机/平板是满宽看不出来，
-            只有桌面档露馅。三处容器现在共用同一个 .chat-measure 版心。 */}
-      <div className="chat-measure chat-px chat-topbar mx-auto flex items-center gap-2 border-b border-line">
-        {onOpenSidebar && (
-          <button
-            onClick={onOpenSidebar}
-            title="打开会话列表"
-            aria-label="打开会话列表"
-            className="icon-btn hamburger -ml-1 shrink-0"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 6h18M3 12h18M3 18h18" />
-            </svg>
-          </button>
-        )}
-        {/* 标题：图标 + 会话名（2026-11-18）。
-            图标与「底栏 · 对话」和功能页页头是同一个图案（NavIcon 的 chat），
-            合并外壳之后，从对话点到打卡再回来，左边那一竖列（图标位）
-            不会忽有忽无。会话名本身可长可短，所以用 truncate 而不是放大字号 ——
-            它替代不了功能页那种 28px 的版块标题，那是"这是哪一页"，
-            这里回答的是"这是哪一段对话"。 */}
-        {/* ★ 2026-12-02：标题改成 flex-1 吃满剩余宽度。
-            原来标题是自然宽度、后面跟一个空的 flex-1 占位，
-            手机上一排六个元素时，空占位和标题抢空间，标题只剩 60px
-            → 渲染成「P...」。现在空占位删掉，标题自己撑开。 */}
-        <span className="chat-title chat-title--fill min-w-0">
-          <NavIcon name="chat" className="chat-title-ic" />
-          <span className="chat-title-text">{sessionTitle ?? "新对话"}</span>
-        </span>
-        {boundKb ? (
-          /* ★ 2026-12-02：手机上这排被 6 个元素挤满，标题只剩 60px，
-             渲染成「P...」（用户截图）。改成图标 + 状态点：
-               · 已绑定 = 金色描边 + 实心点 + 书签形图标，不给文字也看得出来
-               · 完整库名放 title / aria-label，点开或长按可见
-             按钮本身就是"解绑"入口，和原来的 × 一个功能，只是不再多占一截宽度。 */
-          <button
-            type="button"
-            className="kb-chip kb-chip--on"
-            title={`已绑定资料库：${kbNameMap?.[boundKb] ?? boundKb}${onUnbindKb ? "（点此解绑）" : ""}`}
-            aria-label={`已绑定资料库：${kbNameMap?.[boundKb] ?? boundKb}，点此解绑`}
-            onClick={onUnbindKb}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true" className="kb-chip-ic">
-              <path d="M6 4h9l3 3v13H6z" />
-              <path d="M9 9h6M9 13h6" />
-            </svg>
-            <span className="dot" />
-          </button>
-        ) : (kbCount ?? 0) > 0 && onToggleKbPanel ? (
-          // P3：手上有资料库却没绑到本会话 —— 必须说出来，否则用户以为资料"丢了"
-          // （线上复现：传过资料的库还在，模型却说当前会话没绑定）。
-          // 一个库都没有时不提示：没东西可绑，提示只会变成噪音。
-          <button
-            type="button"
-            onClick={onToggleKbPanel}
-            className="kb-chip kb-chip-unbound min-w-0 max-w-[38vw] sm:max-w-[44vw]"
-            title="当前会话未绑定资料库，点此从右侧选择"
-            aria-label="当前会话未绑定资料库，点此选择"
-          >
-            <span className="kb-chip-name min-w-0 truncate">
-              未绑定资料库 · 点此选择
-            </span>
-          </button>
-        ) : null}
-        {/* 这里原本有个空的 <div className="flex-1" /> 把标题往左挤。
-            2026-12-02 删掉：空间要留给标题，右侧按钮自己排就行。 */}
-        {/* 多选删除入口（内测反馈③）。
-            位置在顶栏右侧、资料库开关左边：它和"管理这个会话"是同一类动作，
-            丢进消息菜单或设置页都找不到。只在有可删消息且上层接了删除能力时出现。 */}
-        {onDeleteTurns && selectable.length > 0 && (
-          <button
-            type="button"
-            onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
-            className={`ms-toggle${selectMode ? " is-on" : ""}`}
-            title={selectMode ? "退出多选" : "多选删除对话记录"}
-            aria-pressed={selectMode}
-          >
-            {selectMode ? "完成" : "管理"}
-          </button>
-        )}
-        <ShareConversation title={sessionTitle} messages={messages} busy={sending || playing} />
-        {/* ★ 2026-11-18：「今天还能问 N 次」从对话区搬进设置页。
-            用户的原话是「不应出现在对话框内，建议移至系统设置中」，
-            而且它确实带来一处滑动干扰：额度是个会变的数字，胶囊宽度跟着变，
-            顶栏右侧那几个按钮每刷新一次就平移一次。
-            现在它住在 设置 → 今日额度（components/settings/QuotaCard.tsx），
-            要看就去看，不在聊天时飘在眼前。 */}
-        {/* 顶栏「能力」快捷弹层与它的触发按钮已在 2026-10-31 批 B 删除：
-            它提供的是「切模式 + 预填示例」，而模式条已下架、能力由两枚开关表达。
-            留着它等于教用户点一个已经不存在的概念（还带着"算数"这种已删工具）。 */}
-        {onToggleKbPanel && (
-          <button
-            onClick={onToggleKbPanel}
-            title={kbPanelOpen ? "收起资料库" : "展开资料库"}
-            aria-label={kbPanelOpen ? "收起资料库" : "展开资料库"}
-            aria-expanded={!!kbPanelOpen}
-            className="icon-btn"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              {kbPanelOpen ? (
-                <>
-                  <path d="M9 18V5l12-2v13" />
-                  <circle cx="6" cy="18" r="3" />
-                  <circle cx="18" cy="16" r="3" />
-                </>
-              ) : (
-                <>
-                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-                </>
-              )}
-            </svg>
-          </button>
-        )}
-      </div>
-
-      {/* 消息区 */}
-      <div className="relative min-h-0 flex-1">
-        {/* overflow-x-hidden 是兜底：一长串不可断的字符（文件名、URL、表格）
-            只要把子元素顶宽，移动端整页就能横向拖动、观感像“画幅歪了”。
-            宁可在这里裁掉，也不许把文档撑宽。
-
-            [overflow-anchor:none] 关掉浏览器的「滚动锚定」：流式时内容每帧都在长，
-            浏览器会自作主张微调 scrollTop 来保持可见位置，和我们自己的平滑滚动互相拉扯，
-            也是手机端抖动的来源之一。 */}
-        <div
-          ref={scrollRef}
-          onScroll={onScroll}
-          onWheel={takeOver}
-          onPointerDown={(e) => {
-            // 点气泡里的按钮不是"接管视野"：复制 / 重试 / 赞踩都会发 pointerdown。
-            if (!(e.target as HTMLElement).closest("button,a,input,textarea,summary")) takeOver();
-          }}
-          className="chat-scroll h-full overflow-y-auto overflow-x-hidden [overflow-anchor:none]"
-        >
-          <div className="chat-measure chat-px chat-msgpad mx-auto flex min-h-full flex-col">
-          {messages.length === 0 ? (
-            // 欢迎页：主路径是「直接问」，首屏摆两块——
-            // ① 功能入口（持续陪伴三卡 + 一次性动作小胶囊）② 三句示例
-            // （场景快选已撤出主界面：场景化入口统一走模板广场，10-14 晚）
-            <div className="welcome">
-              {/* 首屏吉祥物：尺寸由 --hero-mark 决定（宽档 / 矮窗档各一档），
-                  不再在这里写死 h-[52px] —— 写死了就和 welcome.css 的
-                  两个高度档打架，改一处忘一处。 */}
-              <MascotLogo
-                className="hero-logo mx-auto mb-2"
-                mood={messages.some((m) => m.streaming) ? "thinking" : "idle"}
-                tiltKey={`${capValue.kb ? 1 : 0}${capValue.web ? 1 : 0}`}
-              />
-              <div className="eyebrow mb-1.5">苞米地 · 智能体工作台</div>
-              <h1 className="hero-title font-serif font-bold leading-snug text-ink">
-                {greeting}，我是<span className="hero-name">知穗</span>
-              </h1>
-              {/* 25 字在 390 宽下会折成两行、第二行只剩一个「你。」——
-                  收到 14 字就单行放下了（390 - 48 padding = 342px，14×15=210px）。 */}
-              <p className="welcome-sub mt-1.5 max-w-[30rem] text-msg leading-relaxed text-muted">
-                一句话就行，我来判断怎么帮你
-              </p>
-
-              {/* 原来的「第一次来？三步就能用起来」引导条（OnboardBar）已删除：
-                  它和首次进入的上手说明弹窗（GuideModal）讲的是同一件事，
-                  新用户先看弹窗、关掉又看到一张三步卡，属于重复告知；
-                  而老用户早就不需要它。删掉后 390×844 上首页不再需要滚动，
-                  三张主线卡和输入框能同屏。 */}
-
-              {/* 「今天」条：打卡 / 六级 / 委托收成一条，放在日更大卡上面。
-                  没数据时组件自己返回 null（不占位）—— 所以从没建过计划的人
-                  看到的首屏和改动前完全一致，不会多一条空卡。 */}
-              <TodayStrip enabled={!!userId} onData={setTodayHasAny} />
-
-              {/* 「每天提醒」的入口紧跟在今天条下面：今天条只在有事要做时出现，
-                  而那正好就是推送有意义的人群（没任务可做的人，提醒内容是空的）。
-                  今天条不出现时它也不出现，所以新用户首屏仍然干净。 */}
-              {todayHasAny && <PushNudge enabled={!!userId} />}
-
-              {/* ② 主操作区：两组、六项，全部是「真去一个地方」的入口。
-                  ★ 2026-11-15 重排（用户要求）：撤掉原来那行四个小胶囊和三张示例卡，
-                    主线从 3 项扩到 6 项，补上论坛 / 公开知识库 / 待办。
-                  两组各 3 项是**排版前提**：三端都正好 3 列 × 2 行，没有空格子。
-                  组二用 .is-soft 降一档（无投影、图标底衬换成中性色）——
-                    「知穗替你做」和「你自己去翻」不该一样重。 */}
-              {HOME_GROUPS.map((g, gi) => (
-                <div
-                  key={g.key}
-                  className={`welcome-daily w-full ${gi === 0 ? "mt-4" : "mt-3.5 is-soft"}`}
-                >
-                  <div className="welcome-section-head">
-                    <span className="eyebrow">{g.title}</span>
-                    <span className="rule" />
-                  </div>
-                  <div className="mt-2 grid w-full grid-cols-3 gap-2">
-                    {g.items.map((e) => (
-                      <Link
-                        key={e.href}
-                        href={e.href}
-                        className="entry-card"
-                        aria-label={`${e.label}：${e.hint}`}
-                      >
-                        <span className="ec-icon">
-                          <CornIcon name={e.icon} className="h-6 w-6" title={e.label} />
-                        </span>
-                        {/* 横排：图标在左、文字在右。label 与 hint 必须包成一列，
-                            否则三个 span 会并排站成三栏（横排改造时踩过）。
-                            ★ 手机（≤639）这一格改成竖排且隐去 hint —— 见 welcome.css 对应档。 */}
-                        <span className="ec-text">
-                          <span className="ec-label">{e.label}</span>
-                          <span className="ec-hint">{e.hint}</span>
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              ))}
-
-              {/* ③ 继续上次：把「刚才做到哪儿了」放回首屏。
-                  为什么在六格之后 —— 见 ResumeStrip 顶部注释（含 118px 的实测账）。
-                  只在有历史对话时渲染，新用户看到的首屏与改动前一致。
-
-                  ★ 有「今天」条时**不渲染**（2026-11-16 线上实测后加的闸）。
-                    原因是算错了一次空间：本地测试号没有今天条，欢迎页 529px、
-                    可用 537px，看着还有 118px 空白可以填；但真实老用户的欢迎页
-                    有「今天」条（54）+ 提醒条（40）= 577px，本来就超出 40px ——
-                    再加这 71px 会让它整块被输入区压住 34px（1388 线上实测：
-                    visible:false / gapToDock:-34），要滑 52px 才看得见。
-                    也就是说"空白"只对没今天条的人存在；对有今天条的人，
-                    这块只会让页面多滑一截。填空白就该只填真的空着的地方。 */}
-              {!todayHasAny && (
-                <ResumeStrip
-                  session={resumeSession}
-                  onResume={(sid) => onResumeSession?.(sid)}
-                />
-              )}
-
-              <p className="welcome-foot">问完的每一句，都能翻回原文。</p>
-            </div>
-          ) : (
-            <div className="chat-msgs">
-              {/* 「加载更早」：会话只回最近 30 轮，更早的要自己往前翻。
-                  放在列表最上方而不是顶栏 —— 它跟在历史断点的位置上，
-                  用户想知道"上面还有没有"时，眼睛本来就在扫这一处。
-                  ★ 滚到顶会自动续一页（见下面的 IntersectionObserver），
-                    这颗按钮留着当显式入口：自动加载被浏览器省电模式掐掉、
-                    或者用户就是想自己点的时候，它还在。 */}
-              {onLoadEarlier && hasMore && (
-                <div className="chat-earlier-sentinel" ref={earlierSentinelRef} aria-hidden="true" />
-              )}
-              {onLoadEarlier && hasMore && (
-                <div className="chat-earlier">
-                  <button
-                    type="button"
-                    className="chat-earlier-btn"
-                    onClick={() => void handleLoadEarlier()}
-                    disabled={loadingEarlier}
-                  >
-                    {loadingEarlier ? "加载中…" : "加载更早的对话"}
-                  </button>
-                </div>
-              )}
-              {messages.map((m, idx) => {
-                let userQ: string | undefined;
-                if (m.role === "assistant") {
-                  for (let i = idx - 1; i >= 0; i--) {
-                    if (messages[i].role === "user") {
-                      userQ = messages[i].content;
-                      break;
-                    }
-                  }
+  const home = messages.length === 0 && !sending;
+  const expanded = pending.length > 0 || showParams;
+  const voiceBar = <VoiceInputBar phase={voice.phase} seconds={voice.seconds} level={voice.level}
+    text={voiceLive} stop={() => void voice.stop()} cancel={() => { voice.cancel(); setVoiceLive(""); }}/>;
+  const voiceControl = voiceOn ? <button className="zs-voice-control" aria-label={voice.phase === "recording" ? "停止录音" : "语音输入"}
+    title="语音输入" disabled={voice.phase === "finishing" || voice.phase === "transcribing"}
+    onClick={() => {
+      if (voice.phase === "recording") { void voice.stop(); return; }
+      inputRef.current?.blur(); setVoiceLive(""); void voice.start();
+    }}>
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/>
+    </svg>
+  </button> : null;
+  const fields = <>
+          <input
+            ref={attachRef}
+            type="file"
+            multiple
+            // 与后端 api/chat.py 的支持格式对齐：图片 + 常见文档。
+            // 内容由后端抽取文字/图片后交给 DeepSeek 视觉模型分析。
+            accept={CHAT_ACCEPT}
+            className="hidden"
+            onChange={(e) => {
+              const fs = e.target.files;
+              if (fs && fs.length > 0) addFiles(fs);
+              if (attachRef.current) attachRef.current.value = "";
+            }}
+          />
+          <input
+            ref={galleryRef}
+            type="file"
+            accept={IMAGE_ACCEPT}
+            multiple
+            aria-hidden="true"
+            tabIndex={-1}
+            className="hidden"
+            onChange={(e) => {
+              const fs = e.target.files;
+              if (fs && fs.length > 0) addFiles(fs);
+              if (galleryRef.current) galleryRef.current.value = "";
+            }}
+          />
+          <input
+            ref={cameraPickerRef}
+            type="file"
+            accept={IMAGE_ACCEPT}
+            capture="environment"
+            aria-hidden="true"
+            tabIndex={-1}
+            className="hidden"
+            onChange={(e) => {
+              const fs = e.target.files;
+              if (fs && fs.length > 0) addFiles(fs);
+              if (cameraPickerRef.current) cameraPickerRef.current.value = "";
+            }}
+          />
+          <textarea
+            ref={inputRef}
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value);
+              // 用户一动键盘就撤掉上一次的本地提示，别让它一直挂着
+              if (notice) setNotice(null);
+            }}
+            onPaste={(e) => {
+              const items = e.clipboardData?.items;
+              if (!items) return;
+              const files: File[] = [];
+              for (const it of Array.from(items)) {
+                if (it.kind === "file") {
+                  const f = it.getAsFile();
+                  if (f) files.push(f);
                 }
-                const canPick = selectMode && typeof m.dbId === "number";
-                const picked = canPick && selected.has(m.dbId as number);
-                return (
-                  // 错误边界：一条坏消息渲染抛错时只降级这一条，不白屏整个会话
-                  // data-mid：滚动锚定要按 id 找到这条气泡的顶边，没有它只能贴底
-                  // ms-row-pick：多选态下整行可点（点的不是气泡本身，是"选中这一轮"）
-                  <div
-                    key={m.id}
-                    data-mid={m.id}
-                    className={
-                      "min-w-0" +
-                      (selectMode ? " ms-row ms-row-pick" : "") +
-                      (picked ? " is-selected" : "")
-                    }
-                    onClick={
-                      canPick
-                        ? (e) => {
-                            // 行内的链接/按钮（复制、存进资料库、定位跳转）仍然是它们自己的
-                            // 行为：点"复制"却把这一行选上，是这次改动最容易造的误伤
-                            const el = e.target as HTMLElement | null;
-                            if (el?.closest("a,button,input,textarea,select,[role='button']")) return;
-                            toggleSelect(m.dbId as number);
-                          }
-                        : undefined
-                    }
-                  >
-                    {canPick && (
-                      // label 不再包 input：点勾选框会冒泡成两次 toggle（一次 input、一次行）
-                      <span className="ms-check" aria-hidden="true">
-                        <input
-                          type="checkbox"
-                          className="ms-check-box"
-                          checked={picked}
-                          onChange={() => toggleSelect(m.dbId as number)}
-                          tabIndex={-1}
-                        />
-                      </span>
-                    )}
-                    <BubbleErrorBoundary>
-                      <Bubble
-                        m={m}
-                        userQuestion={userQ}
-                        onForward={handleForward}
-                        onCopyFail={handleCopyFail}
-                        onFeedback={handleFeedback}
-                        onRetry={onRetry}
-                        onPreviewFile={boundKb ? openPreviewFile : undefined}
-                        onPreviewAttachment={setPreviewAttachment}
-                        onDeleteTurn={onDeleteTurn}
-                        onSediment={onSediment}
-                        onKbSaved={onKbSaved}
-                        onProposalSettle={onProposalSettle}
-                        onApproveTool={onApproveTool}
-                        // 折叠只作用于历史长文：最后一条消息正在被用户盯着看，
-                        // 哪怕它是长回答也不能自己缩起来（含流式中的那条）。
-                        isLast={idx === messages.length - 1}
-                        practice={sessionId && onPracticeAttempt && onPracticeReview ? {
-                          sessionId, kbs: practiceKbs ?? [], disabled: sending || playing,
-                          onAttempt: onPracticeAttempt, onReview: onPracticeReview,
-                          // ★ 2026-12-04 用户实测：「点『再来一组』没有反应」。
-                          //   根因是 PracticeCard 里 onAgain 是可选 props，
-                          //   而这里从来没传过 —— 按钮渲染出来了，onClick 却是 undefined。
-                          //   现在接上：按**上一组的题材**再出一组（用户要的是"同类变式"，
-                          //   不是随机新题）。用输入框同一条发送链路，落进对话历史，
-                          //   这样"再来一组"本身也变成一条可回看的消息。
-                          onAgain: () => {
-                            if (sending || playing) return;
-                            // 走和输入框同一条发送链路：既出题，也把"再来一组"
-                            // 本身留成一条可回看的消息（用户能顺着历史再练）
-                            onSend("再来一组同类的练习题");
-                          },
-                        } : undefined}
-                      />
-                    </BubbleErrorBoundary>
-                  </div>
-                );
-              })}
-              {/* 尾部留白：高度 = 一屏 − 本条回答高度，只在流式且不足一屏时给。
-                  没有它，回答不足一屏就没有滚动余量，只能贴在视口最下方 ——
-                  用户看到的就是"回答一直在屏幕最下面长出来"。 */}
-              <div className="chat-tail" ref={tailRef} aria-hidden="true" />
-            </div>
-          )}
+              }
+              if (files.length > 0) {
+                e.preventDefault();
+                addFiles(files);
+              }
+            }}
+            onKeyDown={(e) => {
+              // 输入法组合期间的按键是"选候选词"，一律不拦
+              if ((e.nativeEvent as KeyboardEvent).isComposing) return;
+              const el = e.currentTarget;
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+                return;
+              }
+              if (e.key === "Escape") {
+                if (input) {
+                  e.preventDefault();
+                  histIdxRef.current = -1;
+                  setInput("");
+                  // Esc 是"我不要这段字了"，草稿也跟着清 —— 留着它下次又冒出来
+                  clearDraft(sessionId);
+                } else if (pending.length > 0) {
+                  e.preventDefault();
+                  pendingRef.current.forEach((a) => URL.revokeObjectURL(a.url));
+                  applyPending([]);
+                }
+                return;
+              }
+              if (e.key === "ArrowUp" && !e.shiftKey) {
+                // 光标在开头（或输入框是空的）才取历史，否则交给 textarea 正常移动光标
+                if (input === "" || (el.selectionStart === 0 && el.selectionEnd === 0)) {
+                  e.preventDefault();
+                  recallHistory(-1);
+                }
+                return;
+              }
+              if (e.key === "ArrowDown" && !e.shiftKey) {
+                if (el.selectionStart === input.length && el.selectionEnd === input.length) {
+                  e.preventDefault();
+                  recallHistory(1);
+                }
+              }
+            }}
+            rows={1}
+            placeholder={home ? "问问知穗…" : "随便问点什么…"}
+            aria-label="输入问题"
+            className="composer-input max-h-40 flex-1 resize-none bg-transparent text-msg leading-relaxed text-text outline-none placeholder:text-faint"
+          />
+  </>;
+  const inputTools = <>
+        <button onClick={() => setShowParams(true)}>检索参数设置</button>
+        {voiceOn && <button onClick={() => { inputRef.current?.blur(); setVoiceLive(""); void voice.start(); }}>语音输入</button>}
+        {onToggleGeo && <button disabled={geoPending} onClick={onToggleGeo}>{geoPending ? "正在获取定位…" : geoEnabled ? "关闭定位" : "开启定位"}</button>}
+        <a href={TOOLS_URL} target="_blank" rel="noopener noreferrer"><NavIcon name="tools" size={18} className="nav-inline" />工具集 ↗</a>
+        <button onClick={() => setFbOpen(true)}><NavIcon name="feedback" size={18} className="nav-inline" />提交反馈</button>
+        {boundKb && onUnbindKb && <button onClick={onUnbindKb}>解绑资料库</button>}
+      </>;
+  // 首页输入框只保留「检索 / 智能联网 / 工具集」三颗胶囊，工具集直接作胶囊放在能力开关旁边。
+  const toolsChip = (
+    <a
+      href={TOOLS_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="cap-chip cap-chip-tools"
+      aria-label="工具集：GPA 计算、番茄钟、课程表（免登录，独立页，新开标签）"
+      title="工具集：GPA 计算 · 番茄钟 · 课表……（免登录，独立页）"
+    >
+      <span className="cap-ico">
+        <NavIcon name="tools" />
+      </span>
+      <span className="cap-txt">工具集</span>
+    </a>
+  );
+  const composerTools = <div className="composer-bar chat-bar-gap flex flex-wrap items-center gap-2">
+          {/* 2026-10-31 批 B：四档模式条下架，两枚能力开关常驻。
+              原因：模式条把「检索 / 联网 / 走流程」混在一个字段里，用户选「检索」
+              其实还想不想联网、允不允许调工具都说不清；后端新契约只有两个开关，
+              与其做四档→两开关的翻译，不如直接让用户回答这两个问题。 */}
+          <CapToggles value={capValue} onChange={onCapChange ?? (() => {})} />
+          {/* ★ 2026-12-02：这里原有「根据对话生成练习」按钮，已下架。
+              两个原因，都要记下：
+              ① 它点下去必然失败 —— 走的是 service/practice_deepseek.py 那条
+                 练习链路，MODEL 硬编码成 deepseekv4.1flash-1017（DeepSeek 没有
+                 这个模型），后端直接抛「练习模型必须配置为…」→ 422。
+                 功能没做完，按用户要求不放在页面上。
+              ② 它在窄屏上是个**视觉灾难**：360px 时被 flex 压到 39px 宽，
+                 中文整句竖排成一根 170px 高的柱子，横在消息正文上面
+                 （用户截图里那串一字一行的字就是它，不是输入框）。
+                 之前误判成"输入框被挤窄"，改了 .composer-input 的 min-width，
+                 那是另一个真问题，但没碰到这根柱子。
+              `onGeneratePractice` 这个 prop 先保留但不渲染，等练习链路真正修好
+              （模型名对上、能跑通）再按设计重新放回来，届时要连窄屏折行一起验。 */}
+          {/* 「反馈」和「工具集」编成一组（.composer-acts）：两颗都是"发消息前后
+              顺手要做的一件事"，所以并排。工具集 11-07 从独占的那一行挪过来 ——
+              之前它右对齐浮在一行空白上，跟下面这排按钮没有关系，看着像个孤儿标签。
+              ★ 成组还有第二个原因：窄屏放不下时两颗**一起**折行，
+              不会出现"反馈留在第一行、工具集掉到第二行"的散架样子。 */}
+          <div className="composer-acts flex items-center gap-2">
+            {/* 反馈：紧贴能力开关右侧，不塞回顶栏那排灰图标里。
+                理由：想说话的那一刻人正在输入框这儿（刚被答错、刚发现按钮不好用），
+                顶栏右上的小图标太不显眼，内测第一批人的意见最容易在这里丢掉。
+                内容和设置页共用 FeedbackCard，只是装在弹窗里。 */}
+            {/* ★ 2026-12-04 按用户要求**去掉「快速练习」按钮**。
+                用户原话：「把一开始的快速出题的这个按钮给去掉，变成是用户触发这个
+                功能才会出题，而且是根据用户的描述来出题」。
+                也就是说出题不再是"点一下就按当前对话猜一组"，而是：
+                用户在输入框里说清楚要什么（哪一科、第几章、什么题型），后端
+                识别出意图后按他说的出。
+                识别逻辑在 service/practice.py 的 detect_practice_intent，
+                已经支持「给我出几道」「帮我出题」「考考我」等说法。 */}
+            {false && onGeneratePractice && (
+              <button
+                type="button"
+                onClick={onGeneratePractice}
+                disabled={sending}
+                title="按当前对话出一组练习题"
+                aria-label="快速练习：按当前对话出一组练习题"
+                className="fb-mode-cta"
+              >
+                <NavIcon name="feedback" size={18} />
+                <span className="fb-mode-text">快速练习</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setFbOpen(true)}
+              title="每条意见开发者都会看"
+              aria-label="提交反馈"
+              aria-haspopup="dialog"
+              className="fb-mode-cta"
+            >
+              <NavIcon name="feedback" size={18} />
+              {/* 只写「反馈」：原来 30px 宽的「内测反馈」在窄屏要缩成另一份文案，
+                  现在两个宽度都放得下，就不必再留一份 .fb-mode-text-sm 的影子副本。 */}
+              <span className="fb-mode-text">反馈</span>
+            </button>
+            {/* 工具集：GPA / 番茄钟 / 课程表 / 单词卡 / 倒计时 / 抽签，独立单页且免登录。
+                title 里保留全名 —— 胶囊上只写「工具集」（和左边导航同一个名字），
+                完整的「校园工具集」留给落地页和那一页自己的标题。
+                ★ 图标和文字各包一层 span：360px 上四颗药丸并排放不下，要单独摘掉图标
+                  （见 chat.css 的 ≤380 一档）。直接对 svg 写 display:none 不管用 ——
+                  CornIcon 的 svg 自带内联 style="display:block"，内联样式优先于样式表，
+                  这个坑 10-31 在「只留圆点」那版上踩过一次。 */}
+            <a
+              href={TOOLS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="tools-link"
+              aria-label="工具集：GPA 计算、番茄钟、课程表（免登录，独立页，新开标签）"
+              title="工具集：GPA 计算 · 番茄钟 · 课表……（免登录，独立页）"
+            >
+              <span className="tools-ico">
+                <NavIcon name="tools" size={18} />
+              </span>
+              <span className="tools-txt">工具集</span>
+            </a>
           </div>
-        </div>
-        {/* 对话目录：桌面走右侧页边刻度，手机走右下胶囊 + 半屏目录。
-            放在滚动容器外面 —— 它要贴住视口，不能跟着内容滚走 */}
-        <TurnOutline turns={turns} scrollRef={scrollRef} onJump={jumpToTurn} layoutKey={outlineKey} />
-        {!atBottom && (
           <button
-            type="button"
-            onClick={scrollToBottom}
-            className={messages.some((m) => m.streaming) ? "scroll-down is-live" : "scroll-down"}
-            aria-label="回到最新消息"
+            onClick={() => setShowParams((s) => !s)}
+            title="检索参数设置"
+            aria-label="检索参数设置"
+            aria-expanded={showParams}
+            className={`gear ml-auto ${showParams ? "text-accent" : ""}`}
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 5v14" />
-              <path d="M19 12l-7 7-7-7" />
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 1v6M12 17v6M4.2 4.2l4.3 4.3M15.5 15.5l4.3 4.3M1 12h6M17 12h6M4.2 19.8l4.3-4.3M15.5 8.5l4.3-4.3" />
             </svg>
-            {/* 还在生成时先说"正在生成"：用户上滚之后就冻结了，不告诉他有新内容
-                长在下面，他会以为卡住了 */}
-            <span>{messages.some((m) => m.streaming) ? "正在生成" : "回到最新"}</span>
           </button>
-        )}
-      </div>
 
+        </div>;
+  const dock = <>
       {/* 检索设置：只留「参考几段资料」。
           切片参数是建库时的事，已经移到右侧资料库面板按库单独设置 */}
       {showParams && (
@@ -2104,103 +1952,10 @@ export default function ChatArea({
             {notice}
           </p>
         )}
-        <div className="composer-bar chat-bar-gap flex flex-wrap items-center gap-2">
-          {/* 2026-10-31 批 B：四档模式条下架，两枚能力开关常驻。
-              原因：模式条把「检索 / 联网 / 走流程」混在一个字段里，用户选「检索」
-              其实还想不想联网、允不允许调工具都说不清；后端新契约只有两个开关，
-              与其做四档→两开关的翻译，不如直接让用户回答这两个问题。 */}
-          <CapToggles value={capValue} onChange={onCapChange ?? (() => {})} />
-          {/* ★ 2026-12-02：这里原有「根据对话生成练习」按钮，已下架。
-              两个原因，都要记下：
-              ① 它点下去必然失败 —— 走的是 service/practice_deepseek.py 那条
-                 练习链路，MODEL 硬编码成 deepseekv4.1flash-1017（DeepSeek 没有
-                 这个模型），后端直接抛「练习模型必须配置为…」→ 422。
-                 功能没做完，按用户要求不放在页面上。
-              ② 它在窄屏上是个**视觉灾难**：360px 时被 flex 压到 39px 宽，
-                 中文整句竖排成一根 170px 高的柱子，横在消息正文上面
-                 （用户截图里那串一字一行的字就是它，不是输入框）。
-                 之前误判成"输入框被挤窄"，改了 .composer-input 的 min-width，
-                 那是另一个真问题，但没碰到这根柱子。
-              `onGeneratePractice` 这个 prop 先保留但不渲染，等练习链路真正修好
-              （模型名对上、能跑通）再按设计重新放回来，届时要连窄屏折行一起验。 */}
-          {/* 「反馈」和「工具集」编成一组（.composer-acts）：两颗都是"发消息前后
-              顺手要做的一件事"，所以并排。工具集 11-07 从独占的那一行挪过来 ——
-              之前它右对齐浮在一行空白上，跟下面这排按钮没有关系，看着像个孤儿标签。
-              ★ 成组还有第二个原因：窄屏放不下时两颗**一起**折行，
-              不会出现"反馈留在第一行、工具集掉到第二行"的散架样子。 */}
-          <div className="composer-acts flex items-center gap-2">
-            {/* 反馈：紧贴能力开关右侧，不塞回顶栏那排灰图标里。
-                理由：想说话的那一刻人正在输入框这儿（刚被答错、刚发现按钮不好用），
-                顶栏右上的小图标太不显眼，内测第一批人的意见最容易在这里丢掉。
-                内容和设置页共用 FeedbackCard，只是装在弹窗里。 */}
-            {/* ★ 2026-12-04 按用户要求**去掉「快速练习」按钮**。
-                用户原话：「把一开始的快速出题的这个按钮给去掉，变成是用户触发这个
-                功能才会出题，而且是根据用户的描述来出题」。
-                也就是说出题不再是"点一下就按当前对话猜一组"，而是：
-                用户在输入框里说清楚要什么（哪一科、第几章、什么题型），后端
-                识别出意图后按他说的出。
-                识别逻辑在 service/practice.py 的 detect_practice_intent，
-                已经支持「给我出几道」「帮我出题」「考考我」等说法。 */}
-            {false && onGeneratePractice && (
-              <button
-                type="button"
-                onClick={onGeneratePractice}
-                disabled={sending}
-                title="按当前对话出一组练习题"
-                aria-label="快速练习：按当前对话出一组练习题"
-                className="fb-mode-cta"
-              >
-                <span className="fb-mode-dot" aria-hidden="true" />
-                <span className="fb-mode-text">快速练习</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setFbOpen(true)}
-              title="每条意见开发者都会看"
-              aria-label="提交反馈"
-              aria-haspopup="dialog"
-              className="fb-mode-cta"
-            >
-              <span className="fb-mode-dot" aria-hidden="true" />
-              {/* 只写「反馈」：原来 30px 宽的「内测反馈」在窄屏要缩成另一份文案，
-                  现在两个宽度都放得下，就不必再留一份 .fb-mode-text-sm 的影子副本。 */}
-              <span className="fb-mode-text">反馈</span>
-            </button>
-            {/* 工具集：GPA / 番茄钟 / 课程表 / 单词卡 / 倒计时 / 抽签，独立单页且免登录。
-                title 里保留全名 —— 胶囊上只写「工具集」（和左边导航同一个名字），
-                完整的「校园工具集」留给落地页和那一页自己的标题。
-                ★ 图标和文字各包一层 span：360px 上四颗药丸并排放不下，要单独摘掉图标
-                  （见 chat.css 的 ≤380 一档）。直接对 svg 写 display:none 不管用 ——
-                  CornIcon 的 svg 自带内联 style="display:block"，内联样式优先于样式表，
-                  这个坑 10-31 在「只留圆点」那版上踩过一次。 */}
-            <a
-              href={TOOLS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="tools-link"
-              aria-label="工具集：GPA 计算、番茄钟、课程表（免登录，独立页，新开标签）"
-              title="工具集：GPA 计算 · 番茄钟 · 课表……（免登录，独立页）"
-            >
-              <span className="tools-ico">
-                <CornIcon name="tools" className="h-[15px] w-[15px]" />
-              </span>
-              <span className="tools-txt">工具集</span>
-            </a>
-          </div>
-          <button
-            onClick={() => setShowParams((s) => !s)}
-            title="检索参数设置"
-            aria-label="检索参数设置"
-            aria-expanded={showParams}
-            className={`gear ml-auto ${showParams ? "text-accent" : ""}`}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M12 1v6M12 17v6M4.2 4.2l4.3 4.3M15.5 15.5l4.3 4.3M1 12h6M17 12h6M4.2 19.8l4.3-4.3M15.5 8.5l4.3-4.3" />
-            </svg>
-          </button>
-        </div>
+        {onOpenSidebar && <div className="zs-mobile-capabilities">
+          <CapToggles value={capValue} onChange={onCapChange ?? (() => {})}/>
+          <InputToolsMenu>{inputTools}</InputToolsMenu>
+        </div>}
 
         {pending.length > 0 && (
           <div className="attach-strip">
@@ -2328,23 +2083,10 @@ export default function ChatArea({
           </div>
         )}
 
-        {(voice.phase !== "idle" || voiceLive) && (
-          <div className="voice-live-strip" role="status" aria-live="polite">
-            <span className="voice-live-dot" aria-hidden="true" />
-            <span className="voice-live-text">
-              {voiceLive
-                ? voiceLive
-                : voice.phase === "recording"
-                  ? `正在听… ${voice.seconds} 秒，说完点旁边的方块`
-                  : voice.phase === "finishing"
-                    ? "正在收尾…"
-                    : "正在转成文字…"}
-            </span>
-          </div>
-        )}
+        {voiceBar}
 
         <div className="input-row">
-          <button
+          {!onOpenSidebar && <button
             onClick={onToggleGeo}
             disabled={geoPending}
             title={
@@ -2364,7 +2106,7 @@ export default function ChatArea({
               <path d="M12 21s7-6.4 7-11a7 7 0 1 0-14 0c0 4.6 7 11 7 11z" />
               <circle cx="12" cy="10" r="2.6" />
             </svg>
-          </button>
+          </button>}
           <div className="attach-anchor" ref={desktopAttachRef}>
             <button
               ref={attachButtonRef}
@@ -2437,114 +2179,13 @@ export default function ChatArea({
               </div>
             )}
           </div>
-          <input
-            ref={attachRef}
-            type="file"
-            multiple
-            // 与后端 api/chat.py 的支持格式对齐：图片 + 常见文档。
-            // 内容由后端抽取文字/图片后交给 DeepSeek 视觉模型分析。
-            accept="image/*,.pdf,.doc,.docx,.md,.txt,.csv,.json,.jsonl,.xls,.xlsx,.ppt,.pptx,.rtf"
-            className="hidden"
-            onChange={(e) => {
-              const fs = e.target.files;
-              if (fs && fs.length > 0) addFiles(fs);
-              if (attachRef.current) attachRef.current.value = "";
-            }}
-          />
-          <input
-            ref={galleryRef}
-            type="file"
-            accept="image/*"
-            multiple
-            aria-hidden="true"
-            tabIndex={-1}
-            className="hidden"
-            onChange={(e) => {
-              const fs = e.target.files;
-              if (fs && fs.length > 0) addFiles(fs);
-              if (galleryRef.current) galleryRef.current.value = "";
-            }}
-          />
-          <input
-            ref={cameraPickerRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            aria-hidden="true"
-            tabIndex={-1}
-            className="hidden"
-            onChange={(e) => {
-              const fs = e.target.files;
-              if (fs && fs.length > 0) addFiles(fs);
-              if (cameraPickerRef.current) cameraPickerRef.current.value = "";
-            }}
-          />
-          <textarea
-            ref={inputRef}
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              // 用户一动键盘就撤掉上一次的本地提示，别让它一直挂着
-              if (notice) setNotice(null);
-            }}
-            onPaste={(e) => {
-              const items = e.clipboardData?.items;
-              if (!items) return;
-              const files: File[] = [];
-              for (const it of Array.from(items)) {
-                if (it.kind === "file") {
-                  const f = it.getAsFile();
-                  if (f) files.push(f);
-                }
-              }
-              if (files.length > 0) {
-                e.preventDefault();
-                addFiles(files);
-              }
-            }}
-            onKeyDown={(e) => {
-              // 输入法组合期间的按键是"选候选词"，一律不拦
-              if ((e.nativeEvent as KeyboardEvent).isComposing) return;
-              const el = e.currentTarget;
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                submit();
-                return;
-              }
-              if (e.key === "Escape") {
-                if (input) {
-                  e.preventDefault();
-                  histIdxRef.current = -1;
-                  setInput("");
-                  // Esc 是"我不要这段字了"，草稿也跟着清 —— 留着它下次又冒出来
-                  clearDraft(sessionId);
-                } else if (pending.length > 0) {
-                  e.preventDefault();
-                  pendingRef.current.forEach((a) => URL.revokeObjectURL(a.url));
-                  applyPending([]);
-                }
-                return;
-              }
-              if (e.key === "ArrowUp" && !e.shiftKey) {
-                // 光标在开头（或输入框是空的）才取历史，否则交给 textarea 正常移动光标
-                if (input === "" || (el.selectionStart === 0 && el.selectionEnd === 0)) {
-                  e.preventDefault();
-                  recallHistory(-1);
-                }
-                return;
-              }
-              if (e.key === "ArrowDown" && !e.shiftKey) {
-                if (el.selectionStart === input.length && el.selectionEnd === input.length) {
-                  e.preventDefault();
-                  recallHistory(1);
-                }
-              }
-            }}
-            rows={1}
-            placeholder="随便问点什么…"
-            aria-label="输入问题"
-            className="composer-input max-h-40 flex-1 resize-none bg-transparent text-msg leading-relaxed text-text outline-none placeholder:text-faint"
-          />
+          {fields}
+          {!onOpenSidebar && composerTools}
+          {!!lastMsg && <StudyBuddy key={userId} owner={userId ?? "guest"}
+            reading={sending && !!lastMsg.streaming && !!lastMsg.readingKb && !lastMsg.content && !lastMsg.sources?.length} />}
+          {onOpenSidebar && <button type="button" className="zs-chat-camera" title="拍照提问" aria-label="拍照提问" onClick={() => chooseAttachments(cameraPickerRef)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v14H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          </button>}
           {voiceOn ? (
             <button
               type="button"
@@ -2619,19 +2260,355 @@ export default function ChatArea({
         </div>
 
         {/* 键盘提示从 placeholder 里挪出来：placeholder 要短，才像"随便问点什么" */}
-        <div className="input-hint">
-          <span className="truncate">{capHint}</span>
-          {/* 生成中把快捷键提示换成截断提示：停止键只有生成/播放时才出现，
-              不写一句"点右侧按钮截断"，用户很容易把它当成另一个发送键。 */}
-          <span className="ml-1 shrink-0 whitespace-nowrap">
-            {sending
-              ? "生成中 · 点右侧按钮截断输出"
-              : playing
-                ? "仍在逐字显示 · 点右侧按钮立刻全显"
-                : "Enter 发送 · ↑ 上一条 · Esc 清空"}
-          </span>
-        </div>
+
       </div>
+
+  </>;
+  return (<>
+    {home ? (
+    <StudyHome greeting={greeting} names={kbNameMap ?? {}}
+      scope={boundKb ? (kbNameMap?.[boundKb] || "已关联") + (capValue.kb ? "" : " · 未检索") : "选择资料库"}
+      voiceControl={voiceControl} voiceBar={voiceBar}
+      capabilities={<CapToggles value={capValue} onChange={onCapChange ?? (() => {})} />} ready={!!input.trim()} notice={notice}
+      pickLibrary={onPickLibrary} openMenu={onOpenSidebar} onKb={onToggleKbPanel} kbOpen={kbPanelOpen}
+      expanded={expanded} canCollapse={!pending.length}
+      collapse={() => { setShowParams(false); }}
+      unbind={boundKb ? onUnbindKb : undefined}
+      send={submit}
+      toolsChip={toolsChip}
+      attach={() => chooseAttachments(attachRef)} camera={() => chooseAttachments(cameraPickerRef)}
+      draft={text => {setInput(prev => prev.trim() ? text + prev : text); inputRef.current?.focus();}}
+      resume={onResumeSession}>
+      {expanded ? dock : fields}
+    </StudyHome>
+    ) : (
+    <section className="zs-conversation book-spine flex h-full min-w-0 flex-1 flex-col">
+      {/* 顶栏。
+          ★ 2026-11-14 第七批：左右内边距改走 --chat-px，和下面消息区、输入区
+            同一条竖线。三处原来各自写 px-5 / px-6 / px-6，手机上标题比正文
+            还靠外 1px，看着像两套栅格。
+          ★ 2026-12-12：顶栏补上 chat-measure —— 上面只统一了内边距，漏了版心。
+            实测 1440 下顶栏横跨整个中间栏（940px、x=240），而消息区/输入区
+            都是 736px 居中（x=342）：标题左缘 264、正文左缘 366，差 102px，
+            底边那条 border-b 也横贯出纸面一截。手机/平板是满宽看不出来，
+            只有桌面档露馅。三处容器现在共用同一个 .chat-measure 版心。 */}
+      <div className="chat-measure chat-px chat-topbar mx-auto flex items-center gap-2 border-b border-line">
+        {onOpenSidebar && (
+          <button
+            onClick={onOpenSidebar}
+            title="打开会话列表"
+            aria-label="打开会话列表"
+            className="icon-btn hamburger -ml-1 shrink-0"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+        )}
+        {/* 标题：图标 + 会话名（2026-11-18）。
+            图标与「底栏 · 对话」和功能页页头是同一个图案（NavIcon 的 chat），
+            合并外壳之后，从对话点到打卡再回来，左边那一竖列（图标位）
+            不会忽有忽无。会话名本身可长可短，所以用 truncate 而不是放大字号 ——
+            它替代不了功能页那种 28px 的版块标题，那是"这是哪一页"，
+            这里回答的是"这是哪一段对话"。 */}
+        {/* ★ 2026-12-02：标题改成 flex-1 吃满剩余宽度。
+            原来标题是自然宽度、后面跟一个空的 flex-1 占位，
+            手机上一排六个元素时，空占位和标题抢空间，标题只剩 60px
+            → 渲染成「P...」。现在空占位删掉，标题自己撑开。 */}
+        <span className="chat-title chat-title--fill min-w-0">
+          <NavIcon name="chat" className="chat-title-ic" />
+          <span className="chat-title-copy"><span className="chat-title-text">{sessionTitle ?? "新对话"}</span>
+            {onOpenSidebar && boundKb && <button className="zs-chat-subtitle zs-bound-context" onClick={onToggleKbPanel} title="切换资料库">{kbNameMap?.[boundKb] ?? "已关联资料库"}<span aria-hidden="true">⌄</span></button>}
+          </span>
+        </span>
+        {onOpenSidebar ? <InputToolsMenu label="对话选项">        {boundKb ? (
+          /* ★ 2026-12-02：手机上这排被 6 个元素挤满，标题只剩 60px，
+             渲染成「P...」（用户截图）。改成图标 + 状态点：
+               · 已绑定 = 金色描边 + 实心点 + 书签形图标，不给文字也看得出来
+               · 完整库名放 title / aria-label，点开或长按可见
+             按钮本身就是"解绑"入口，和原来的 × 一个功能，只是不再多占一截宽度。 */
+          <button
+            type="button"
+            className="kb-chip kb-chip--on"
+            title={`已绑定资料库：${kbNameMap?.[boundKb] ?? boundKb}（点击切换）`}
+            aria-label={`当前资料库：${kbNameMap?.[boundKb] ?? boundKb}，点击切换`}
+            onClick={onToggleKbPanel}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="kb-chip-ic">
+              <path d="M6 4h9l3 3v13H6z" />
+              <path d="M9 9h6M9 13h6" />
+            </svg>
+            <span className="dot" /><span>切换资料库</span>
+          </button>
+        ) : (kbCount ?? 0) > 0 && onToggleKbPanel ? (
+          // P3：手上有资料库却没绑到本会话 —— 必须说出来，否则用户以为资料"丢了"
+          // （线上复现：传过资料的库还在，模型却说当前会话没绑定）。
+          // 一个库都没有时不提示：没东西可绑，提示只会变成噪音。
+          <button
+            type="button"
+            onClick={onToggleKbPanel}
+            className="kb-chip kb-chip-unbound min-w-0 max-w-[38vw] sm:max-w-[44vw]"
+            title="当前会话未绑定资料库，点此从右侧选择"
+            aria-label="当前会话未绑定资料库，点此选择"
+          >
+            <span className="kb-chip-name min-w-0 truncate">
+              未绑定资料库 · 点此选择
+            </span>
+          </button>
+        ) : null}
+        {/* 这里原本有个空的 <div className="flex-1" /> 把标题往左挤。
+            2026-12-02 删掉：空间要留给标题，右侧按钮自己排就行。 */}
+        {/* 多选删除入口（内测反馈③）。
+            位置在顶栏右侧、资料库开关左边：它和"管理这个会话"是同一类动作，
+            丢进消息菜单或设置页都找不到。只在有可删消息且上层接了删除能力时出现。 */}
+        {onDeleteTurns && selectable.length > 0 && (
+          <button
+            type="button"
+            onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
+            className={`ms-toggle${selectMode ? " is-on" : ""}`}
+            title={selectMode ? "退出多选" : "多选删除对话记录"}
+            aria-pressed={selectMode}
+          >
+            {selectMode ? "完成" : "管理"}
+          </button>
+        )}
+
+</InputToolsMenu> : <>        {boundKb ? (
+          /* ★ 2026-12-02：手机上这排被 6 个元素挤满，标题只剩 60px，
+             渲染成「P...」（用户截图）。改成图标 + 状态点：
+               · 已绑定 = 金色描边 + 实心点 + 书签形图标，不给文字也看得出来
+               · 完整库名放 title / aria-label，点开或长按可见
+             按钮本身就是"解绑"入口，和原来的 × 一个功能，只是不再多占一截宽度。 */
+          <button
+            type="button"
+            className="kb-chip kb-chip--on"
+            title={`已绑定资料库：${kbNameMap?.[boundKb] ?? boundKb}（点击切换）`}
+            aria-label={`当前资料库：${kbNameMap?.[boundKb] ?? boundKb}，点击切换`}
+            onClick={onToggleKbPanel}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="kb-chip-ic">
+              <path d="M6 4h9l3 3v13H6z" />
+              <path d="M9 9h6M9 13h6" />
+            </svg>
+            <span className="dot" /><span className="zs-bound-name">{kbNameMap?.[boundKb] ?? "当前资料库"}</span>
+          </button>
+        ) : (kbCount ?? 0) > 0 && onToggleKbPanel ? (
+          // P3：手上有资料库却没绑到本会话 —— 必须说出来，否则用户以为资料"丢了"
+          // （线上复现：传过资料的库还在，模型却说当前会话没绑定）。
+          // 一个库都没有时不提示：没东西可绑，提示只会变成噪音。
+          <button
+            type="button"
+            onClick={onToggleKbPanel}
+            className="kb-chip kb-chip-unbound min-w-0 max-w-[38vw] sm:max-w-[44vw]"
+            title="当前会话未绑定资料库，点此从右侧选择"
+            aria-label="当前会话未绑定资料库，点此选择"
+          >
+            <span className="kb-chip-name min-w-0 truncate">
+              未绑定资料库 · 点此选择
+            </span>
+          </button>
+        ) : null}
+        {/* 这里原本有个空的 <div className="flex-1" /> 把标题往左挤。
+            2026-12-02 删掉：空间要留给标题，右侧按钮自己排就行。 */}
+        {/* 多选删除入口（内测反馈③）。
+            位置在顶栏右侧、资料库开关左边：它和"管理这个会话"是同一类动作，
+            丢进消息菜单或设置页都找不到。只在有可删消息且上层接了删除能力时出现。 */}
+        {onDeleteTurns && selectable.length > 0 && (
+          <button
+            type="button"
+            onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
+            className={`ms-toggle${selectMode ? " is-on" : ""}`}
+            title={selectMode ? "退出多选" : "多选删除对话记录"}
+            aria-pressed={selectMode}
+          >
+            {selectMode ? "完成" : "管理"}
+          </button>
+        )}
+
+</>}
+        <ShareConversation title={sessionTitle} messages={messages} busy={sending || playing} />
+        {/* ★ 2026-11-18：「今天还能问 N 次」从对话区搬进设置页。
+            用户的原话是「不应出现在对话框内，建议移至系统设置中」，
+            而且它确实带来一处滑动干扰：额度是个会变的数字，胶囊宽度跟着变，
+            顶栏右侧那几个按钮每刷新一次就平移一次。
+            现在它住在 设置 → 今日额度（components/settings/QuotaCard.tsx），
+            要看就去看，不在聊天时飘在眼前。 */}
+        {/* 顶栏「能力」快捷弹层与它的触发按钮已在 2026-10-31 批 B 删除：
+            它提供的是「切模式 + 预填示例」，而模式条已下架、能力由两枚开关表达。
+            留着它等于教用户点一个已经不存在的概念（还带着"算数"这种已删工具）。 */}
+        {onToggleKbPanel && (
+          <button
+            onClick={onToggleKbPanel}
+            title={kbPanelOpen ? "收起资料库" : "展开资料库"}
+            aria-label={kbPanelOpen ? "收起资料库" : "展开资料库"}
+            aria-expanded={!!kbPanelOpen}
+            className="icon-btn"
+          >
+            <NavIcon name="book" size={20} />
+          </button>
+        )}
+      </div>
+
+      {/* 消息区 */}
+      <div className="relative min-h-0 flex-1">
+        {/* overflow-x-hidden 是兜底：一长串不可断的字符（文件名、URL、表格）
+            只要把子元素顶宽，移动端整页就能横向拖动、观感像“画幅歪了”。
+            宁可在这里裁掉，也不许把文档撑宽。
+
+            [overflow-anchor:none] 关掉浏览器的「滚动锚定」：流式时内容每帧都在长，
+            浏览器会自作主张微调 scrollTop 来保持可见位置，和我们自己的平滑滚动互相拉扯，
+            也是手机端抖动的来源之一。 */}
+        <div
+          ref={scrollRef}
+          onScroll={onScroll}
+          onWheel={takeOver}
+          onPointerDown={(e) => {
+            // 点气泡里的按钮不是"接管视野"：复制 / 重试 / 赞踩都会发 pointerdown。
+            if (!(e.target as HTMLElement).closest("button,a,input,textarea,summary")) takeOver();
+          }}
+          className="chat-scroll h-full overflow-y-auto overflow-x-hidden [overflow-anchor:none]"
+        >
+          <div className="chat-measure chat-px chat-msgpad mx-auto flex min-h-full flex-col">
+            <div className="chat-msgs">
+              {/* 「加载更早」：会话只回最近 30 轮，更早的要自己往前翻。
+                  放在列表最上方而不是顶栏 —— 它跟在历史断点的位置上，
+                  用户想知道"上面还有没有"时，眼睛本来就在扫这一处。
+                  ★ 滚到顶会自动续一页（见下面的 IntersectionObserver），
+                    这颗按钮留着当显式入口：自动加载被浏览器省电模式掐掉、
+                    或者用户就是想自己点的时候，它还在。 */}
+              {onLoadEarlier && hasMore && (
+                <div className="chat-earlier-sentinel" ref={earlierSentinelRef} aria-hidden="true" />
+              )}
+              {onLoadEarlier && hasMore && (
+                <div className="chat-earlier">
+                  <button
+                    type="button"
+                    className="chat-earlier-btn"
+                    onClick={() => void handleLoadEarlier()}
+                    disabled={loadingEarlier}
+                  >
+                    {loadingEarlier ? "加载中…" : "加载更早的对话"}
+                  </button>
+                </div>
+              )}
+              {messages.map((m, idx) => {
+                let userQ: string | undefined;
+                if (m.role === "assistant") {
+                  for (let i = idx - 1; i >= 0; i--) {
+                    if (messages[i].role === "user") {
+                      userQ = messages[i].content;
+                      break;
+                    }
+                  }
+                }
+                const canPick = selectMode && typeof m.dbId === "number";
+                const picked = canPick && selected.has(m.dbId as number);
+                return (
+                  // 错误边界：一条坏消息渲染抛错时只降级这一条，不白屏整个会话
+                  // data-mid：滚动锚定要按 id 找到这条气泡的顶边，没有它只能贴底
+                  // ms-row-pick：多选态下整行可点（点的不是气泡本身，是"选中这一轮"）
+                  <div
+                    key={m.id}
+                    data-mid={m.id}
+                    className={
+                      "min-w-0" +
+                      (selectMode ? " ms-row ms-row-pick" : "") +
+                      (picked ? " is-selected" : "")
+                    }
+                    onClick={
+                      canPick
+                        ? (e) => {
+                            // 行内的链接/按钮（复制、存进资料库、定位跳转）仍然是它们自己的
+                            // 行为：点"复制"却把这一行选上，是这次改动最容易造的误伤
+                            const el = e.target as HTMLElement | null;
+                            if (el?.closest("a,button,input,textarea,select,[role='button']")) return;
+                            toggleSelect(m.dbId as number);
+                          }
+                        : undefined
+                    }
+                  >
+                    {canPick && (
+                      // label 不再包 input：点勾选框会冒泡成两次 toggle（一次 input、一次行）
+                      <span className="ms-check" aria-hidden="true">
+                        <input
+                          type="checkbox"
+                          className="ms-check-box"
+                          checked={picked}
+                          onChange={() => toggleSelect(m.dbId as number)}
+                          tabIndex={-1}
+                        />
+                      </span>
+                    )}
+                    <BubbleErrorBoundary>
+                      <Bubble
+                        m={m}
+                        userQuestion={userQ}
+                        onForward={handleForward}
+                        onCopyFail={handleCopyFail}
+                        onFeedback={handleFeedback}
+                        onRetry={onRetry}
+                        onPreviewFile={boundKb ? openPreviewFile : undefined}
+                        onPreviewAttachment={setPreviewAttachment}
+                        onDeleteTurn={onDeleteTurn}
+                        onSediment={onSediment}
+                        onKbSaved={onKbSaved}
+                        onProposalSettle={onProposalSettle}
+                        onApproveTool={onApproveTool}
+                        // 折叠只作用于历史长文：最后一条消息正在被用户盯着看，
+                        // 哪怕它是长回答也不能自己缩起来（含流式中的那条）。
+                        isLast={idx === messages.length - 1}
+                        practice={sessionId && onPracticeAttempt && onPracticeReview ? {
+                          sessionId, kbs: practiceKbs ?? [], disabled: sending || playing,
+                          onAttempt: onPracticeAttempt, onReview: onPracticeReview,
+                          // ★ 2026-12-04 用户实测：「点『再来一组』没有反应」。
+                          //   根因是 PracticeCard 里 onAgain 是可选 props，
+                          //   而这里从来没传过 —— 按钮渲染出来了，onClick 却是 undefined。
+                          //   现在接上：按**上一组的题材**再出一组（用户要的是"同类变式"，
+                          //   不是随机新题）。用输入框同一条发送链路，落进对话历史，
+                          //   这样"再来一组"本身也变成一条可回看的消息。
+                          onAgain: () => {
+                            if (sending || playing) return;
+                            // 走和输入框同一条发送链路：既出题，也把"再来一组"
+                            // 本身留成一条可回看的消息（用户能顺着历史再练）
+                            onSend("再来一组同类的练习题");
+                          },
+                        } : undefined}
+                      />
+                    </BubbleErrorBoundary>
+                  </div>
+                );
+              })}
+              {/* 尾部留白：高度 = 一屏 − 本条回答高度，只在流式且不足一屏时给。
+                  没有它，回答不足一屏就没有滚动余量，只能贴在视口最下方 ——
+                  用户看到的就是"回答一直在屏幕最下面长出来"。 */}
+              <div className="chat-tail" ref={tailRef} aria-hidden="true" />
+            </div>
+          </div>
+        </div>
+        {/* 对话目录：桌面走右侧页边刻度，手机走右下胶囊 + 半屏目录。
+            放在滚动容器外面 —— 它要贴住视口，不能跟着内容滚走 */}
+        <TurnOutline turns={turns} scrollRef={scrollRef} onJump={jumpToTurn} layoutKey={outlineKey} />
+        {!atBottom && (
+          <button
+            type="button"
+            onClick={scrollToBottom}
+            className={messages.some((m) => m.streaming) ? "scroll-down is-live" : "scroll-down"}
+            aria-label="回到最新消息"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 5v14" />
+              <path d="M19 12l-7 7-7-7" />
+            </svg>
+            {/* 还在生成时先说"正在生成"：用户上滚之后就冻结了，不告诉他有新内容
+                长在下面，他会以为卡住了 */}
+            <span>{messages.some((m) => m.streaming) ? "正在生成" : "回到最新"}</span>
+          </button>
+        )}
+      </div>
+
+      {dock}
+    </section>
+    )}
 
       {attachMenuOpen && (
         <>
@@ -2820,6 +2797,7 @@ export default function ChatArea({
       {previewFile && boundKb && (
         <FilePreviewModal
           kbId={boundKb}
+          fromChat
           name={previewFile}
           onClose={() => setPreviewFile(null)}
         />
@@ -2841,6 +2819,6 @@ export default function ChatArea({
       {/* 顶栏「反馈」打开的弹窗：内容与设置页是同一个 FeedbackCard，
           区别只是这里没有外层卡片（chrome=false） */}
       <FeedbackModal open={fbOpen} onClose={closeFeedback} page="/" />
-    </section>
+    </>
   );
 }

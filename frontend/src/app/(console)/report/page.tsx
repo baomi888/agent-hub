@@ -22,10 +22,10 @@ import Link from "next/link";
 import PageShell from "@/components/console/PageShell";
 import CornIcon from "@/components/CornIcon";
 import MascotLogo from "@/components/chat/MascotLogo";
-import { Callout, NotReady, SkeletonLines, ToastHost } from "@/components/console/ui";
+import { Callout, SkeletonLines, ToastHost } from "@/components/console/ui";
 import { BusinessNotFoundError, api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
-import { DEMO_REPORT } from "@/lib/consoleDemo";
+
 import { errProbe, toProbe, type ProbeState } from "@/lib/probe";
 import { fmtDate, fmtNum, fmtWhen } from "@/lib/time";
 import { useToast } from "@/lib/hooks/useToast";
@@ -172,8 +172,8 @@ export default function ReportPage() {
     }
   };
 
-  const isDemo = res.state === "absent";
-  const report = res.state === "ready" ? res.data : isDemo ? DEMO_REPORT : null;
+
+  const report = res.state === "ready" ? res.data : null;
   const stats: ReportStats | null = report?.stats ?? null;
 
   /** 生成中：后端先落 generating 再落 ready，前端用骨架兜住这 20–40 秒 */
@@ -186,7 +186,7 @@ export default function ReportPage() {
    * 用户会以为点错了）。一条小结有几处出处就一次全带上，省得并排两个一样的按钮。
    */
   const copyRef = async (text: string, ids: number[]) => {
-    const refs = ids.length > 0 ? `（出自第 ${ids.join("、")} 句对话）` : "";
+    const refs = ids.length > 0 ? `（来源消息编号 ${ids.join("、")}）` : "";
     const ok = await copy(`[今日总结 · ${date}] ${text}${refs}`);
     showToast(ok ? "success" : "error", ok ? "已复制这条小结和它的出处" : "复制失败，请长按选择");
   };
@@ -265,22 +265,85 @@ export default function ReportPage() {
       )}
 
       <div style={{ marginTop: 14 }}>
-        {isDemo && (
-          <div style={{ marginBottom: 12 }}>
-            <NotReady
-              what="每日总结接口（/api/report，3 个端点）"
-              note="下面是设计稿里的示例内容，「整理」按钮不会真的调用模型。"
-            />
-          </div>
-        )}
-
-        {res.state === "loading" ? (
+        {res.state === "absent" ? (
+          <p role="status">暂时读不到总结，请稍后刷新。</p>
+        ) : res.state === "loading" ? (
           <div className="card card-pad">
             <SkeletonLines widths={["100%", "72%", "88%", "46%"]} />
           </div>
         ) : (
           <>
-            {/* ---- 概览：一句话 + 三个数字 ---- */}
+            {/* ---- 小结 ---- */}
+            {/* 小节标题前挂图标（2026-11-18）：页头说明删掉以后，这一页只剩
+                「概览 / 小结 / 出处」三层，全靠一行 12px 的金色小字分层。
+                加一枚同色描边图标，眼睛不用读字也能认出换了一层。 */}
+            <p className="rp-sec">
+              <CornIcon name="notes" className="rp-ic" />
+              {prettyDate(date)}的小结
+              {hasNotes && <span className="rp-sec-n">{notes.length} 条</span>}
+            </p>
+
+            {generating ? (
+              <div className="card card-pad">
+                <SkeletonLines widths={["82%", "94%", "58%", "40%"]} />
+                <p className="hint" style={{ color: "var(--accent-ink)" }}>
+                  正在整理当天的对话…
+                </p>
+              </div>
+            ) : hasNotes ? (
+              <div>
+                {notes.map((c: ReportConclusion, i) => (
+                  <article className="rp-note" key={i}>
+                    <span className="rp-no">{String(i + 1).padStart(2, "0")}</span>
+                    <div className="rp-note-body">
+                      <p>
+                        <RichText text={c.text} />
+                      </p>
+                      {c.source_refs.length > 0 && (
+                        <button
+                          type="button"
+                          className="rp-src"
+                          title={`复制这条小结与来源消息编号 ${c.source_refs.join("、")}`}
+                          onClick={() => void copyRef(c.text, c.source_refs)}
+                        >
+                          <CornIcon name="link" />
+                          复制小结和来源编号
+                          {c.source_refs.length > 1 && (
+                            <i className="rp-src-n">{c.source_refs.length}</i>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="card rp-empty">
+                <MascotLogo className="rp-empty-logo" />
+                <b>{isEmpty ? "这天没聊过天" : "还没有这一天的小结"}</b>
+                <p>
+                  {isEmpty
+                    ? "没有对话就没有可整理的东西 —— 这天也不会消耗额度。随便问两句，明天再来就有得看了。"
+                    : "整理当天的对话，生成带来源编号的学习小结。"}
+                </p>
+                {isEmpty ? (
+                  <Link href="/" className="btn btn-ghost btn-sm" style={{ marginTop: 2 }}>
+                    去聊两句
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={busy}
+                    onClick={() => void generate()}
+                  >
+                    整理这一天
+                  </button>
+                )}
+              </div>
+            )}
+
+            {stats && (
             <section className="card rp-hero">
               <p className="rp-hero-kicker">{prettyDate(date) || "今天"}</p>
               <h3 className="rp-hero-line">{leadLine(stats)}</h3>
@@ -297,8 +360,8 @@ export default function ReportPage() {
                       <span>个问题</span>
                     </div>
                     <div className="rp-fig">
-                      <b>{fmtNum(stats?.tool_call_count ?? 0)}</b>
-                      <span>次查资料</span>
+                      <b>{fmtNum(stats?.assistant_msg_count ?? 0)}</b>
+                      <span>条回复</span>
                     </div>
                   </div>
 
@@ -316,76 +379,7 @@ export default function ReportPage() {
               )}
             </section>
 
-            {/* ---- 小结 ---- */}
-            {/* 小节标题前挂图标（2026-11-18）：页头说明删掉以后，这一页只剩
-                「概览 / 小结 / 出处」三层，全靠一行 12px 的金色小字分层。
-                加一枚同色描边图标，眼睛不用读字也能认出换了一层。 */}
-            <p className="rp-sec">
-              <CornIcon name="notes" className="rp-ic" />
-              今天的小结
-              {hasNotes && <span className="rp-sec-n">{notes.length} 条</span>}
-            </p>
-
-            {generating ? (
-              <div className="card card-pad">
-                <SkeletonLines widths={["82%", "94%", "58%", "40%"]} />
-                <p className="hint" style={{ color: "var(--accent-ink)" }}>
-                  正在翻一遍今天的对话，大概半分钟…
-                </p>
-              </div>
-            ) : hasNotes ? (
-              <div>
-                {notes.map((c: ReportConclusion, i) => (
-                  <article className="rp-note" key={i}>
-                    <span className="rp-no">{String(i + 1).padStart(2, "0")}</span>
-                    <div className="rp-note-body">
-                      <p>
-                        <RichText text={c.text} />
-                      </p>
-                      {c.source_refs.length > 0 && (
-                        <button
-                          type="button"
-                          className="rp-src"
-                          title={`把这条小结和它出自的第 ${c.source_refs.join("、")} 句对话一起复制`}
-                          onClick={() => void copyRef(c.text, c.source_refs)}
-                        >
-                          <CornIcon name="link" />
-                          连出处一起复制
-                          {c.source_refs.length > 1 && (
-                            <i className="rp-src-n">{c.source_refs.length}</i>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="card rp-empty">
-                <MascotLogo className="rp-empty-logo" />
-                <b>{isEmpty ? "这天没聊过天" : "还没有这一天的小结"}</b>
-                <p>
-                  {isEmpty
-                    ? "没有对话就没有可整理的东西 —— 这天也不会消耗额度。随便问两句，明天再来就有得看了。"
-                    : "点下面的按钮，我把这一天问过的问题压成几条，顺手标好出处。"}
-                </p>
-                {isEmpty ? (
-                  <Link href="/" className="btn btn-ghost btn-sm" style={{ marginTop: 2 }}>
-                    去聊两句
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={busy}
-                    onClick={() => void generate()}
-                  >
-                    现在就整理
-                  </button>
-                )}
-              </div>
             )}
-
             {/* 出处说明收进折叠 —— 它回答的是"凭什么信"，不是每天都要读的东西 */}
             <details className="rp-foot">
               <summary>
@@ -417,12 +411,12 @@ function leadLine(stats: ReportStats | null): string {
   // 前端手上一个计数都没有。此时只能老实说"还没整理" —— 原来这里直接说
   // 「今天还没开始」，用户明明聊了一整天，打开总结页却被判定成没动静。
   if (!stats) return "今天还没整理。";
-  if (stats.message_count === 0) return "今天还没开始，聊两句就有东西可记了";
+  if (stats.message_count === 0) return "这一天没有对话记录";
   const q = stats.user_msg_count;
   const c = stats.conversation_count;
-  const t = stats.tool_call_count;
-  const head = c > 1 ? `换了 ${c} 段对话，问了 ${q} 个问题` : `一口气问了 ${q} 个问题`;
-  if (t > 0) return `${head}，顺手查了 ${t} 次资料`;
+
+  const head = c > 1 ? `换了 ${c} 段对话，问了 ${q} 个问题` : `问了 ${q} 个问题`;
+
   return head;
 }
 
@@ -437,7 +431,7 @@ function HoursChart({ stats }: { stats: ReportStats | null }) {
     .sort((a, b) => a - b);
 
   if (keys.length === 0) {
-    return <p className="hint">今天还没有记录</p>;
+    return <p className="hint">当天还没有记录</p>;
   }
 
   const from = keys[0];

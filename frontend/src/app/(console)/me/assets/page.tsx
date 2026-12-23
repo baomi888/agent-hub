@@ -12,6 +12,7 @@
 //   我的 = 看自己有什么（身份牌 / 会员 / 重置卡 / 排名）
 // 权益是"资产"不是"配置"，混进设置会让人以为要改什么。
 
+import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -169,7 +170,7 @@ export default function MeAssetsPage() {
 
   return (
     <div className="me-page">
-      <h1 className="me-title">我的</h1>
+      <h1 className="me-title"><NavIcon name="profile" className="nav-heading" />我的</h1>
 
       {msg && <div className="me-toast">{msg}</div>}
 

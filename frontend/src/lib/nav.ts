@@ -271,7 +271,7 @@ export function resolveMobileMoreNav(
   tabHrefs: string[],
 ): NavItem[] {
   const used = new Set(tabHrefs);
-  return mobileMoreNav(isAdmin).filter((it) => !used.has(it.href));
+  return mobileTabCandidates(isAdmin).filter((it) => !used.has(it.href));
 }
 
 /**

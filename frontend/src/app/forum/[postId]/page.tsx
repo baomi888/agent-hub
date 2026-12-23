@@ -15,6 +15,7 @@
  *      点进来是 404 比"已下架"伤害更大。作者能看到原因并申诉，别人只看到下架。
  *
  */
+import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import ArticleContent from "@/components/forum/ArticleContent";
@@ -457,7 +458,7 @@ export default function ForumTopicPage() {
               不需要像列表页那样再补一段文字；补个悬停说明即可。 */}
           <Link href="/forum" className="tb-logo" title="返回论坛列表" aria-label="返回论坛">
             <span className="tb-logo-mark">
-              <CornIcon name="task" className="h-4 w-4" />
+              <NavIcon name="forum" size={28} />
             </span>
             <span className="tb-logo-t">知穗论坛</span>
           </Link>

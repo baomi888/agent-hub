@@ -105,5 +105,7 @@
 /* 触控热区（≤900 把可点元素补到 44pt，视觉不变）。必须排在最后：
    它给 .btn / .tb-bar / .acct-* 这些**已经存在**的类加伪元素，
    排在前面会被后加载的一方按同优先级覆盖掉。 */
+@import "./styles/workspace.css";
+@import "./styles/study-library.css";
 @import "./styles/touch.css";
 @import "./styles/selection.css";

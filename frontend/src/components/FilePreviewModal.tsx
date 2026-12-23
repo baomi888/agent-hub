@@ -6,10 +6,13 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/hooks/useAuth";
 import type { FilePreview } from "@/lib/types";
 import { copyText } from "@/lib/useCopy";
 
 interface Props {
+  fromChat?: boolean;
+  initialData?: FilePreview;
   kbId: string;
   /** 后端记录里的原始文件名（老库可能是完整临时路径，展示时只取文件名） */
   name: string;
@@ -35,12 +38,14 @@ const subscribe = () => () => {};
 const mountedSnapshot = () => true;
 const serverSnapshot = () => false;
 
-export default function FilePreviewModal({ kbId, name, chunks, onClose }: Props) {
-  const reqKey = `${kbId}::${name}`;
+export default function FilePreviewModal({ kbId, name, chunks, onClose, fromChat = false, initialData }: Props) {
+  const authedId = useAuth().me?.user.id;
+  const [expanded, setExpanded] = useState(false);
+  const reqKey = `${authedId ?? ""}::${kbId}::${name}`;
   // 请求结果跟「请求哪个文件」绑在一起存：换文件时在 render 阶段直接重置，
   // 不用在 effect 里同步 setState（会触发 react-hooks/set-state-in-effect）
-  const [state, setState] = useState<PreviewState>({ key: reqKey, status: "loading" });
-  if (state.key !== reqKey) setState({ key: reqKey, status: "loading" });
+  const [state, setState] = useState<PreviewState>(initialData ? { key: reqKey, status: "ok", data: initialData } : { key: reqKey, status: "loading" });
+  if (state.key !== reqKey) setState(initialData ? { key: reqKey, status: "ok", data: initialData } : { key: reqKey, status: "loading" });
 
   const [copied, setCopied] = useState(false);
   // 复制失败单独存，不覆盖正文：正文还在就照常显示
@@ -62,6 +67,7 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose }: Props)
   );
 
   useEffect(() => {
+    if (!authedId || initialData) return;
     let alive = true;
     api.getFileContent(kbId, name).then(
       (data) => alive && setState({ key: reqKey, status: "ok", data }),
@@ -76,7 +82,7 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose }: Props)
     return () => {
       alive = false;
     };
-  }, [kbId, name, reqKey]);
+  }, [kbId, name, reqKey, authedId, initialData]);
 
   // Esc 关闭 + Tab 锁在弹层内
   useEffect(() => {
@@ -128,7 +134,7 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose }: Props)
 
   return createPortal(
     <div
-      className="pv-mask"
+      className="pv-mask zs-document-mask"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -136,15 +142,16 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose }: Props)
     >
       <div
         ref={cardRef}
-        className="pv-card"
+        className={"pv-card zs-document-modal" + (expanded ? " is-expanded" : "")}
         role="dialog"
         aria-modal="true"
         aria-label={`预览文件：${title}`}
       >
-        <header className="pv-head">
+        <div className="zs-sheet-handle" aria-hidden="true"/>
+        <header className="pv-head zs-document-head">
           <div className="min-w-0">
             <h2 className="pv-title" title={name}>
-              {title}
+              {fromChat ? "课件原文" : "文件原文"}
             </h2>
             <p className="pv-meta">
               <span className="pv-badge">
@@ -154,6 +161,9 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose }: Props)
               {data && <span>{data.content.length.toLocaleString()} 字</span>}
             </p>
           </div>
+          <button className="pv-close" aria-label={expanded ? "还原预览大小" : "展开预览"} aria-pressed={expanded} onClick={() => setExpanded(v => !v)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={expanded ? "M8 3v5H3m13-5v5h5M8 21v-5H3m13 5v-5h5" : "M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5"}/></svg>
+          </button>
           <button
             autoFocus
             onClick={onClose}
@@ -167,12 +177,14 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose }: Props)
           </button>
         </header>
 
+        <div className="zs-document-info"><span className="zs-document-kind">{isPdf ? "PDF" : "文"}</span><div><strong>{title}</strong><p>{data?.origin === "chunks" ? "由已入库的片段整理" : "文件正文"}</p></div></div>
         {error ? (
           <div className="pv-body">
             <p className="pv-error">{error}</p>
           </div>
         ) : !data ? (
           <div className="pv-body" aria-busy="true">
+            <p role="status">正在读取文件正文…</p>
             <span className="skel-line" />
             <span className="skel-line" />
             <span className="skel-line short" />
@@ -191,7 +203,8 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose }: Props)
                 {data.origin === "archive" && isPdf && (
                   <p className="pv-note">PDF 预览显示的是文字层内容，不含版式与图片。</p>
                 )}
-                <pre className="pv-text">{data.content}</pre>
+                {data.origin === "archive" && !isPdf && <p className="pv-note">这里展示提取的正文，不包含原文件的版式与图片。</p>}
+                <article className="zs-document-paper"><div className="zs-paper-title">{title}</div><pre className="pv-text">{data.content}</pre></article>
                 {data.truncated && (
                   <p className="pv-note">
                     内容较长，预览只截取前 {data.content.length.toLocaleString()} 字。
@@ -204,7 +217,7 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose }: Props)
           </div>
         )}
 
-        <footer className="pv-foot">
+        <footer className="pv-foot zs-document-foot">
           <button
             onClick={doCopy}
             disabled={!data || !data.content}
@@ -214,7 +227,7 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose }: Props)
             {copied ? "已复制" : "复制正文"}
           </button>
           <button onClick={onClose} className="pv-btn primary">
-            关闭
+            {fromChat ? "返回回答" : "关闭预览"}
           </button>
         </footer>
       </div>

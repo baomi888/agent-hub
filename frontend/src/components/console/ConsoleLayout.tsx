@@ -364,7 +364,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
             height 用 dvh（移动端地址栏收起/展开时视口高度会变，vh 会算错）。 */}
         <div
           className={
-            "console-scroll" + (isChat ? " console-scroll--chat" : "") + (tabOpen ? " is-locked" : "")
+            "console-scroll" + (isChat ? " console-scroll--chat" : "") + (narrow && tabOpen ? " is-locked" : "")
           }
           ref={scrollRef}
         >
@@ -402,17 +402,19 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 
           {/* 手机底部 tab + 「更多」面板。固定在视口底部而不是贴在卡片里：
               贴在卡片里会跟着内容滚走，滚到第二屏就没有导航了。
-              组件默认 display:none，≤900 才出现（CSS 控制，首屏不会抖）。
+              仅手机挂载底栏，避免折叠按钮占用桌面首页空间。
               对话页给 dock 变体：它的输入区紧贴在底栏上方。 */}
           {/* 浏览器底栏遮挡补偿：把 Safari 浮动底栏压掉的高度写进 --vv-occlusion，
               底栏与内容留白跟着它抬。PWA 里恒为 0（那里没有浏览器栏）。 */}
           <ViewportOcclusion />
 
-          <ConsoleTabBar
-            isAdmin={auth.me?.is_admin}
-            onOpenChange={setTabOpen}
-            variant={isChat ? "dock" : undefined}
-          />
+          {narrow && (
+            <ConsoleTabBar
+              isAdmin={auth.me?.is_admin}
+              onOpenChange={setTabOpen}
+              variant={isChat ? "dock" : undefined}
+            />
+          )}
 
           {/* 首次进平台的上手说明也挂在这里：用户可能登录后直接落在 /path、/delegate，
               不一定先看到首页。 */}

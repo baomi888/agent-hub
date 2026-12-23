@@ -2,6 +2,7 @@
 
 // 会话域：会话列表 CRUD、当前会话消息加载、整轮删除、首屏加载/重试
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAuth } from "./useAuth";
 import { api } from "@/lib/api";
 import { uid } from "@/lib/id";
 import { stripPlanHint } from "@/components/ChatArea";
@@ -159,41 +160,19 @@ export function useSessions(showToast: ShowToast) {
     }
   }, [showToast]);
 
-  // 初始化：拉会话列表（与知识库/defaults 的请求由各自 hook 并发发起）
+  // 首次进入只加载列表。用户明确选中历史记录或带 sid 的链接时才加载消息。
+  const authedId = useAuth().me?.user.id;
   useEffect(() => {
+    if (!authedId) return;
     let alive = true;
-    (async () => {
-      const s = await api.listSessions().catch(() => null);
+    void api.listSessions().catch(() => null).then(result => {
       if (!alive) return;
-      if (s) setSessions(s.sessions);
-      setLoadError(s ? null : "会话列表加载失败");
+      if (result) setSessions(result.sessions);
+      setLoadError(result ? null : "会话列表加载失败");
       setLoading(false);
-      // 自动落进最近一个会话。少了这一步 activeSid 会一直是 null，
-      // 而「绑定资料库」这类按会话生效的操作会静默失败——点了没反应，
-      // 用户只会以为那个勾选框是坏的（10-04 实测：不点会话直接勾，一个请求都不发）。
-      const recent = s?.sessions?.[0];
-      if (!recent) return;
-      setActiveSid(recent.id);
-      try {
-        const detail = await api.getSession(recent.id);
-        if (!alive) return;
-        const base = toUiList(detail.messages);
-        setMessages(base);
-        setHasMore(Boolean(detail.has_more));
-        // 建议卡要等消息落地之后才知道挂哪条，所以先显示消息、再补挂
-        void attachProposal(recent.id, base).then((next) => {
-          if (!alive || next === base) return;
-          setMessages((prev) => (prev === base ? next : prev));
-        });
-      } catch (e) {
-        console.error(e);
-        if (alive) showToast("error", "会话历史加载失败，请稍后重试");
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [showToast]);
+    });
+    return () => { alive = false; };
+  }, [authedId]);
 
   // 新建会话
   const createSession = async () => {
@@ -376,19 +355,6 @@ export function useSessions(showToast: ShowToast) {
       setLoadingEarlier(false);
     }
   }, [showToast]);
-
-  // 列表有内容但还没选中任何会话时，自动落进最近一个。
-  // 覆盖的是 init effect 管不到的场景：登录门后面请求被 401 挡掉，
-  // 登录成功后补拉的列表如果不选一个，activeSid 就一直是 null，
-  // 「绑定知识库」这类按会话生效的操作又会变成"点了没反应"（10-04 的老坑）。
-  useEffect(() => {
-    if (activeSid || !sessions.length) return;
-    // 推迟到下一个宏任务：effect 体里同步 setState 会被判成级联渲染
-    const t = window.setTimeout(() => void selectSession(sessions[0].id), 0);
-    return () => window.clearTimeout(t);
-    // selectSession 每次渲染都是新引用，进 deps 会让这个 effect 反复触发
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessions, activeSid]);
 
   // 首屏加载失败后手动重试：清掉错误态并重新拉一次
   const reloadSessions = useCallback(async () => {

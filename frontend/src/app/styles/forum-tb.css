@@ -128,6 +128,10 @@
 .tb-logo:hover .tb-home-t {
   color: var(--ink);
 }
+.tb-logo-mark:has(.navtile) {
+  background: transparent;
+  box-shadow: none;
+}
 .tb-logo:hover .tb-logo-mark {
   filter: brightness(0.93);
 }

@@ -30,7 +30,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import NavTile from "../NavTile";
+import NavIcon from "../NavIcon";
+
 import { haptic } from "@/lib/haptics";
 import {
   DEFAULT_NAV_SLOTS,
@@ -300,7 +301,7 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
               if (!isCurrentNav(it.href, here)) haptic("select");
             }}
           >
-            <NavTile name={it.icon} />
+            <NavIcon name={it.icon} />
             <span>{it.label}</span>
           </Link>
         ))}
@@ -318,7 +319,7 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
           // 用户会以为自己不在任何页面里
           data-active={moreActive ? "1" : undefined}
         >
-          <NavTile name="more" />
+          <NavIcon name="more" />
           <span>更多</span>
         </button>
       </nav>
@@ -326,11 +327,12 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
       {/* 折叠态：在**原来 tab 的位置**留一条引导条（抓手 + 当前页 + 上箭头）。
           点一下或往上滑就展开完整底栏；展开后条上有一道抓手，下拉可再收起。
           ★ 不做右下角悬浮钮 —— 用户 2026-11-30 明确否掉了那个形态。 */}
-      {variant === "dock" ? (
+      {dockCollapsed ? (
         <button
           type="button"
           className="tab-handle"
           aria-label={current ? `显示底部导航，当前在${current.label}` : "显示底部导航"}
+          onClick={expand}
           onPointerDown={(e) => {
             dragStart.current = e.clientY;
           }}
@@ -339,12 +341,13 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
             dragStart.current = null;
             // 上滑超过 18px 也展开：手指已经在往上带了，不该要求必须点中
             if (from !== null && from - e.clientY > 18) expand();
-            else expand();
+
           }}
           onPointerCancel={() => {
             dragStart.current = null;
           }}
         >
+          <span>导航</span>
           <svg className="tab-handle-chev" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 15l7-7 7 7" />
           </svg>
@@ -393,7 +396,7 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
                             aria-pressed={it.href === active}
                             onClick={() => pickSlot(slot, it.href)}
                           >
-                            <NavTile name={it.icon} />
+                            <NavIcon name={it.icon} />
                             <span>{it.label}</span>
                           </button>
                         ))}
@@ -429,7 +432,7 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
                       scroll={false}
                       onClick={() => haptic("select")}
                     >
-                      <NavTile name={it.icon} />
+                      <NavIcon name={it.icon} />
                       {/* 名称 + 一句用途。hint 是可选的：没写 hint 的项只显示名称，
                           靠 .tab-sheet-item 的 align-items 保持图标与文字仍然对齐。
                           不用 title 属性兜底 —— 手机上没有 hover，写了也看不到。 */}

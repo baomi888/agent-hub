@@ -86,7 +86,7 @@
 .fw-loading,.fw-editor-loading { padding: 70px 32px; text-align: center; font-size: 14px; color: var(--muted); }
 .fw-lightbox { position: fixed; inset: 0; z-index: 100; background: #19130ee8; display: flex; align-items: center; justify-content: center; padding: 30px; cursor: zoom-out; }
 .fw-lightbox > img { max-width: 100%; max-height: 90dvh; object-fit: contain; }.fw-lightbox > button { position: absolute; top: 18px; right: 25px; color: white; font-size: 30px; cursor: pointer; }
-.fw-share-wrap { position: relative; flex-shrink: 0; }.fw-share-chat { font-size: 11px; padding: 5px 9px; color: var(--accent); border: 1px solid var(--line); border-radius: var(--r-ctl); cursor: pointer; white-space: nowrap; }.fw-share-chat:hover { background: var(--fill-2); }.fw-share-chat:disabled { opacity: .5; cursor: default; }
+.fw-share-wrap { position: relative; flex-shrink: 0; }.fw-share-chat { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 15px; font-size: 14px; font-weight: 600; line-height: 1; color: var(--accent-ink); background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: var(--r-pill); cursor: pointer; white-space: nowrap; transition: var(--t-color); }.fw-share-chat:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }.fw-share-chat:disabled { opacity: .5; cursor: default; }.fw-share-chat:disabled:hover { background: var(--accent-soft); }
 .fw-share-error { position: absolute; z-index: 50; top: calc(100% + 10px); right: 0; width: min(300px, 80vw); padding: 12px; border: 1px solid var(--line); background: var(--bg-canvas); border-radius: var(--r-card); box-shadow: 0 5px 20px #32200c1a; color: #a64b27; font-size: 12px; }
 @media (max-width: 1023px) { .fw-save-state { display: none; }.fw-header-inner { gap: 18px; padding-inline: 22px; }.fw-workspace { width: min(100% - 40px, 900px); } }
 @media (max-width: 640px) {
@@ -120,15 +120,17 @@
 }
 
 /* ★ 2026-12-02：分享按钮在手机收成图标（顶栏宽度让给对话名）。
-   桌面 ≥900px 照旧显示文字，两边都不丢功能。 */
+   桌面 ≥900px 照旧显示文字，两边都不丢功能。
+   ★ 2026-12-23：用户反馈「分享到论坛按钮小了一圈、文字也小」——尺寸收到
+   与顶栏其它控件同一档：32px 高 / 13px 字 / 15px 图标 / 药丸圆角 / 金墨字。 */
 .fw-share-chat {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 .fw-share-ic {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   flex: none;
   fill: none;
   stroke: currentColor;
@@ -138,5 +140,5 @@
 }
 @media (max-width: 639px) {
   .fw-share-label { display: none; }
-  .fw-share-chat { padding: 6px; }
+  .fw-share-chat { padding: 0 9px; }
 }

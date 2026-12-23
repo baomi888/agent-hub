@@ -13,7 +13,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import MascotLogo from "./chat/MascotLogo";
 import CornIcon from "./CornIcon";
-import NavTile from "./NavTile";
+import NavIcon from "./NavIcon";
 import UserAvatar from "./settings/UserAvatar";
 import { railPrimary, railMore, NAV, isCurrentNav } from "@/lib/nav";
 import MyFeedbackLink from "./MyFeedbackLink";
@@ -410,14 +410,8 @@ export default function Sidebar({
         <MascotLogo className="rail-logo h-9 w-9 shrink-0 object-contain" />
         <div className="rail-brand-text min-w-0 flex-1">
           <h1 className="truncate font-serif text-fs-xl font-bold leading-tight text-ink">
-            知穗Agent
+            知穗
           </h1>
-          {/* 2026-11-13：原来写「知识库 · 多对话 · 智能体」，在桌面就截成
-              「知识库 · 多对话 · 智能…」。三个词里有两个是功能罗列，
-              对第一次进来的人没有信息量；换成一句它替谁做什么。
-              ★ 长度按 190px 侧栏量过：这行最多 9 个汉字，多一个字就会被
-              `.truncate` 切掉尾巴（上一版写 12 个字，照样断）。 */}
-          <p className="brand-sub truncate">课件笔记，一问就答</p>
         </div>
         {onToggleCollapsed && (
           <button
@@ -471,7 +465,7 @@ export default function Sidebar({
             // 窄屏抽屉里点模块入口，跳转后抽屉要让位（宽屏下是空操作）
             onClick={() => onNavigate?.()}
           >
-            <NavTile name={it.icon} />
+            <NavIcon name={it.icon} />
             <span className="rail-label">{it.label}</span>
           </Link>
         ))}
@@ -484,9 +478,7 @@ export default function Sidebar({
           aria-expanded={moreOpen}
           title="更多"
         >
-          {/* 2026-12-11：三点图标并入 NavTile，和其余导航入口同一套彩色底座。
-              旧的手绘 svg 少了尺寸类会变成空底衬（11-23 的坑），统一后由组件管尺寸。 */}
-          <NavTile name="more" />
+          <NavIcon name="more" />
           <span className="rail-label">更多</span>
           <svg className="rail-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M9 6l6 6-6 6" />
@@ -522,7 +514,7 @@ export default function Sidebar({
                     onNavigate?.();
                   }}
                 >
-                  <NavTile name={it.icon} />
+                  <NavIcon name={it.icon} />
                   <span>{it.label}</span>
                 </Link>
               ))}
@@ -798,7 +790,7 @@ export default function Sidebar({
                       </div>
                       {c.kb_id && (
                         <div className="session-kb">
-                          资料库 · {kbNameMap?.[c.kb_id] ?? c.kb_id}
+                          资料库 · {kbNameMap?.[c.kb_id] ?? "已关联"}
                         </div>
                       )}
                       {confirmDelId === c.id && (
@@ -945,7 +937,7 @@ export default function Sidebar({
                   onNavigate?.();
                 }}
               >
-                <NavTile name="settings" />
+                <NavIcon name="settings" />
                 <span>打开设置</span>
               </Link>
               {onOpenUsage && (
@@ -958,7 +950,7 @@ export default function Sidebar({
                     onOpenUsage();
                   }}
                 >
-                  <NavTile name="feedback" />
+                  <NavIcon name="feedback" />
                   <span>用量与反馈</span>
                 </button>
               )}

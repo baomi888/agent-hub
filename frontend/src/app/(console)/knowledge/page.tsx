@@ -10,16 +10,26 @@
 // 版式参考 ima 的知识库：左侧库列表，右侧当前库的文件卡片网格。
 // 数据直接走后端已有的 /api/kb 一组接口（与首页资料库面板同一套），
 // 不新增后端端点 —— 这里的"新"只是**摆放方式**新，能力与首页面板一致。
+import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import BuildProgress from "@/components/console/BuildProgress";
 import PageShell from "@/components/console/PageShell";
 import CornIcon from "@/components/CornIcon";
+import FilePreviewModal from "@/components/FilePreviewModal";
+import LibraryPicker from "@/components/knowledge/LibraryPicker";
+import UploadFilesDialog from "@/components/knowledge/UploadFilesDialog";
+import TemplatePickerDialog from "@/components/knowledge/TemplatePickerDialog";
+import KbCover from "@/components/knowledge/KbCover";
+import { findCourseTemplate } from "@/lib/kbCover";
+import InputToolsMenu from "@/components/chat/InputToolsMenu";
 import SedimentModal from "@/components/chat/SedimentModal";
 import PlazaPane from "@/components/library/PlazaPane";
 import { SkeletonLines, ToastHost } from "@/components/console/ui";
-import { MQ } from "@/lib/breakpoints";
+
 import { api } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { useChatStore } from "@/components/shell/ChatProvider";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useToast } from "@/lib/hooks/useToast";
 import { fmtNum, fmtWhen } from "@/lib/time";
@@ -29,8 +39,9 @@ import { UPLOAD_ACCEPT, validateUpload } from "@/lib/uploadLimits";
 import type { AccessMode, Defaults, FavoriteKbInfo, FilePreview, KbFile, KbInfo } from "@/lib/types";
 
 /** 文件类型标：只区分"读得出来的三类 + 其它"，不追求完整 MIME */
-function kindOf(name: string): "pdf" | "doc" | "text" | "other" {
+function kindOf(name: string): "pdf" | "doc" | "slides" | "text" | "other" {
   const ext = (name.split(".").pop() ?? "").toLowerCase();
+  if (ext === "ppt" || ext === "pptx") return "slides";
   if (ext === "pdf") return "pdf";
   if (ext === "doc" || ext === "docx") return "doc";
   if (ext === "md" || ext === "markdown" || ext === "txt") return "text";
@@ -39,13 +50,20 @@ function kindOf(name: string): "pdf" | "doc" | "text" | "other" {
 
 function extOf(name: string): string {
   const ext = (name.split(".").pop() ?? "").toLowerCase();
-  return ext && ext !== name.toLowerCase() ? ext.slice(0, 4) : "FILE";
+  return ext && ext !== name.toLowerCase() ? ext.slice(0, 4).toUpperCase() : "FILE";
+}
+
+function libraryUpdate(files: KbFile[]) {
+  const latest = files.reduce((max, f) => Math.max(max, f.added_at ?? 0), 0);
+  return latest ? fmtWhen(latest) + " 更新" : "";
 }
 
 const errMsg = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 export default function KnowledgePage() {
   const auth = useAuth();
+  const router = useRouter();
+  const { setSessions, sending } = useChatStore();
   const authedId = auth.me?.user.id ?? null;
   const { toasts, showToast } = useToast();
   /**
@@ -57,6 +75,9 @@ export default function KnowledgePage() {
    */
   const [tab, setTab] = useState<"mine" | "public">("mine");
 
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [fileQuery, setFileQuery] = useState("");
+  const [fileOrder, setFileOrder] = useState("recent");
   const [kbs, setKbs] = useState<KbInfo[]>([]);
   /**
    * 我收藏的公开库。
@@ -94,8 +115,8 @@ export default function KnowledgePage() {
   const [defaults, setDefaults] = useState<Defaults | null>(null);
   /** 正在进行的操作：upload / rebuild / import / create / delete */
   const [busy, setBusy] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [newName, setNewName] = useState("");
+  /** 新建资料库弹层（课程模板 + 自定义命名） */
+  const [tplOpen, setTplOpen] = useState(false);
   /** 删库的二次确认（库 id）；删文件用下面那个 */
   const [confirmDelKb, setConfirmDelKb] = useState<string | null>(null);
   const [confirmDelFile, setConfirmDelFile] = useState<string | null>(null);
@@ -108,7 +129,7 @@ export default function KnowledgePage() {
   const [pubDesc, setPubDesc] = useState("");
   /** 公开期间别人能做什么：仅观看 / 可下载（2026-11-13） */
   const [pubAccess, setPubAccess] = useState<AccessMode>("preview");
-  const [dragging, setDragging] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
   /** 每个库上次用的切法（kb_id → 参数）。后端不记这件事，存在本地，
       和首页资料库面板共用同一份 baomi.kbChunk.v1 —— 两个入口改的是同一件事，
       不能各存一套。 */
@@ -121,9 +142,7 @@ export default function KnowledgePage() {
       卡片上要能立刻显示"在读"，而弹层只在拿到正文后才出现（避免空壳闪一下） */
   const [preview, setPreview] = useState<FilePreview | null>(null);
   const [previewBusy, setPreviewBusy] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement | null>(null);
   const detailRef = useRef<HTMLDivElement | null>(null);
-  const previewCloseRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const t = window.setTimeout(() => setChunkMap(loadKbChunks()), 0);
@@ -148,7 +167,6 @@ export default function KnowledgePage() {
   const activeParams = (active && chunkMap[active.kb_id]) || fallbackParams;
   const size = activeParams.size;
   const overlap = activeParams.overlap;
-  const modeId = nearestProfileId(size, overlap);
 
   const refresh = useCallback(
     async (select?: string) => {
@@ -200,17 +218,30 @@ export default function KnowledgePage() {
     }
   }, []);
 
-  // 回到页面时把上次收起的后台任务读出来，提供固定的「查看结果」入口
+  // 已完成的任务无需重复显示“可能还在整理”，先向现有接口确认状态。
   useEffect(() => {
+    if (!authedId) return;
+    let alive = true;
     try {
       const raw = window.localStorage.getItem("kb_pending_upload");
-      if (!raw) return;
-      const p = JSON.parse(raw) as { jobId?: string; kbName?: string };
-      if (p.jobId) setPendingJob({ jobId: p.jobId, kbName: p.kbName || "资料库" });
-    } catch {
-      /* 读不到就不显示，不影响主流程 */
-    }
-  }, []);
+      const saved = raw ? JSON.parse(raw) as {jobId?:string; kbName?:string} : null;
+      if (!saved?.jobId) return;
+      const pending = {jobId:saved.jobId, kbName:saved.kbName || "资料库"};
+      void api.uploadJob(pending.jobId).then(job => {
+        if (!alive) return;
+        if (job.status === "done") {
+          window.localStorage.removeItem("kb_pending_upload");
+          return;
+        }
+        setPendingJob(pending);
+      }).catch(error => {
+        if (!alive) return;
+        if ((error as {status?:number}).status === 404) window.localStorage.removeItem("kb_pending_upload");
+        else setPendingJob(pending);
+      });
+    } catch { /* 本地记录损坏时不影响资料管理。 */ }
+    return () => {alive = false;};
+  }, [authedId]);
 
   /**
    * 「查看结果」：重新挂到那个 job 上等到终态。
@@ -253,30 +284,47 @@ export default function KnowledgePage() {
    */
   const pickKb = (id: string) => {
     setActiveId(id);
+    setFileQuery("");
     setConfirmDelKb(null);
     setConfirmDelFile(null);
-    if (window.matchMedia(MQ.phone).matches) setMobilePane("detail");
+    if (window.matchMedia("(max-width: 900px)").matches) setMobilePane("detail");
   };
 
-  const create = async () => {
-    const name = newName.trim();
-    if (!name || busy) return;
+  /** 用给定名字建库：模板课名或自定义库名都走这里，封面按库名自动生成 */
+  const createNamed = async (raw: string): Promise<boolean> => {
+    const name = raw.trim();
+    if (!name || busy) return false;
     setBusy("create");
     try {
       const r = await api.createKb(name);
-      setNewName("");
-      setCreating(false);
       await refresh(r.kb_id);
       showToast("success", `建好了「${r.name}」，往里放点资料吧`);
+      return true;
     } catch (e) {
       showToast("error", errMsg(e, "建库失败，请稍后重试"));
+      return false;
     } finally {
       setBusy(null);
     }
   };
 
-  const upload = async (files: FileList | File[] | null) => {
-    if (!active || !files) return;
+  /** 新建关联此库的对话：详情头按钮与手机底部「选资料提问」共用 */
+  const askWithActive = async () => {
+    if (!active) return;
+    setBusy("ask");
+    try {
+      const conv = await api.createSession("新对话", active.kb_id);
+      setSessions(prev => [conv, ...prev.filter(item => item.id !== conv.id)]);
+      router.push("/?sid=" + encodeURIComponent(conv.id) + "&fromKb=1&kbname=" + encodeURIComponent(active.name));
+    } catch (e) {
+      setBusy(null);
+      showToast("error", errMsg(e, "暂时无法打开对话，请重试"));
+    }
+  };
+
+  const upload = async (files: FileList | File[] | null, targetId = active?.kb_id) => {
+    const target = kbs.find((library) => library.kb_id === targetId);
+    if (!target || !files) return;
     const arr = Array.from(files);
     if (arr.length === 0) return;
     // ★ 2026-12-03：库可能已经被删了，但页面还停在旧快照上
@@ -285,7 +333,7 @@ export default function KnowledgePage() {
     //   这里先确认库还在，不在就提示刷新，而不是把后端的原始异常甩给用户。
     try {
       const fresh = await api.listKbs();
-      if (!fresh.kbs.some((k) => k.kb_id === active.kb_id)) {
+      if (!fresh.kbs.some((k) => k.kb_id === target.kb_id)) {
         showToast("error", "这个资料库已经不存在了，已为你刷新列表，请重新选择要上传的库");
         await refresh();
         return;
@@ -298,21 +346,21 @@ export default function KnowledgePage() {
     const invalid = validateUpload(arr);
     if (invalid) {
       showToast("error", invalid);
-      if (fileInput.current) fileInput.current.value = "";
       return;
     }
+    const targetParams = chunkMap[target.kb_id] || fallbackParams;
     setBusy("upload");
     try {
       // P2 异步上传：提交即返回，建库在 worker 后台做；这里轮询到终态。
       // 失败原因由 job.error 带回，用户能看到具体原因而不是泛化文案。
-      const submitted = await api.startUpload(active.kb_id, arr, size, overlap);
+      const submitted = await api.startUpload(target.kb_id, arr, targetParams.size, targetParams.overlap);
       // 记住这次 job：收起/刷新后仍能查结果
       try {
         window.localStorage.setItem(
           "kb_pending_upload",
-          JSON.stringify({ jobId: submitted.job_id, kbName: active.name }),
+          JSON.stringify({ jobId: submitted.job_id, kbName: target.name }),
         );
-        setPendingJob({ jobId: submitted.job_id, kbName: active.name });
+        setPendingJob({ jobId: submitted.job_id, kbName: target.name });
       } catch {
         /* 隐私模式写不了 localStorage：本次仍可在内存里查 */
       }
@@ -325,7 +373,7 @@ export default function KnowledgePage() {
       );
       if (result.error) throw new Error(result.error);
       clearPendingUpload();
-      await refresh(active.kb_id);
+      await refresh(target.kb_id);
       showToast("success", `收进 ${fmtNum(result.chunks)} 段`);
       // 扫描版 PDF 这类「只转写了少量图、内容可能不全」的提示：留够阅读时间
       for (const w of result.warnings) showToast("info", w, 9000);
@@ -341,7 +389,6 @@ export default function KnowledgePage() {
       buildAbort.current = null;
       setBusy(null);
       setBuild(null);
-      if (fileInput.current) fileInput.current.value = "";
     }
   };
 
@@ -391,10 +438,10 @@ export default function KnowledgePage() {
 
   /** 换切法只记下来，不自动重切：重切要重算向量，几秒到几十秒，
    *  用户只是想先选好再动手时不该被卡住。文件卡片下面那行提示会说清这件事。 */
-  const pickMode = (id: ChunkProfileId) => {
-    if (!active) return;
+  const pickMode = (id: ChunkProfileId, libraryId = active?.kb_id) => {
+    if (!libraryId) return;
     const p = profileParams(id);
-    const next: KbChunkMap = { ...chunkMap, [active.kb_id]: p };
+    const next: KbChunkMap = { ...chunkMap, [libraryId]: p };
     setChunkMap(next);
     saveKbChunks(next);
   };
@@ -472,24 +519,19 @@ export default function KnowledgePage() {
     }
   };
 
-  // 预览弹层：Esc 关闭 + 打开时把焦点交给关闭键（键盘用户不至于被关在里面）
-  useEffect(() => {
-    if (!preview) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPreview(null);
-    };
-    window.addEventListener("keydown", onKey);
-    previewCloseRef.current?.focus();
-    return () => window.removeEventListener("keydown", onKey);
-  }, [preview]);
+
 
   const files: KbFile[] = active?.files ?? [];
-  // 后端接口给出权威白名单；接口暂不可用时用 UPLOAD_ACCEPT 兜底。
-  // ★ 2026-11-23：这里原来手写了一份 ['pdf','md','txt','docx',...] 的副本，没有图片，
-  //   而且和后端白名单脱钩。改成复用 lib/uploadLimits 的同一份常量 ——
-  //   「后端权威 / 接口挂了用本地兜底」仍然是两层，但两层不再各写一份会漂移的清单。
-  const exts = defaults?.supported_extensions ?? [...UPLOAD_ACCEPT];
-
+  // 保持前三个库的位置稳定，从全部库选中其他库时替换第三张。
+  const featured = kbs.slice(0, 3);
+  if (active && !featured.includes(active)) featured[2] = active;
+  /** 最近添加：跨库取最新 3 份资料（手机资料库列表下方） */
+  const recentFiles = kbs
+    .flatMap((k) => k.files.map((f) => ({ ...f, kb_id: k.kb_id, kb_name: k.name })))
+    .sort((a, b) => (b.added_at ?? 0) - (a.added_at ?? 0))
+    .slice(0, 3);
+  const shownFiles = files.filter(f => f.name.toLocaleLowerCase().includes(fileQuery.trim().toLocaleLowerCase())).slice()
+    .sort((a,b) => fileOrder === "name" ? a.name.localeCompare(b.name,"zh-CN") : (b.added_at ?? 0) - (a.added_at ?? 0));
   return (
     <PageShell
       title="资料库"
@@ -501,17 +543,12 @@ export default function KnowledgePage() {
       actions={
         tab === "mine" ? (
           <>
-            {/* 页头只放"对当前这个库的主操作"。原来这里还有一个「+ 新建」，
-                和左栏标题栏那个「新建」是同一件事 —— 同屏两个同级按钮，用户
-                第一反应是"这俩有什么区别"，所以库管理统一收进左栏。 */}
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!active || busy !== null}
-              onClick={() => fileInput.current?.click()}
-            >
-              <CornIcon name="upload" />
-              {busy === "upload" ? "收集中…" : "上传文件"}
+            {/* 手机页头：搜索资料库 + 新建（对齐设计稿的两个圆形图标钮） */}
+            <button type="button" className="lib-head-ico" aria-label="搜索资料库" title="选择资料库" onClick={() => setPickerOpen(true)}>
+              <CornIcon name="search" />
+            </button>
+            <button type="button" className="lib-head-ico lib-head-add" aria-label="新建资料库" title="从课程模板新建资料库" onClick={() => setTplOpen(true)}>
+              <CornIcon name="plus" />
             </button>
           </>
         ) : undefined
@@ -520,6 +557,7 @@ export default function KnowledgePage() {
       {/* 两个 tab 是同一个页面的平级分类（2026-11-23）。
           数据不合并：一边是自己的库（可上传、可删、可分享），一边是别人的只读库。
           切换只换内容区，不换路由 —— 所以不存在"点 tab 像跳了页"。 */}
+      <div className="library-bar">
       <div className="lib-tabs" role="tablist" aria-label="资料库分类">
         <button
           type="button"
@@ -540,18 +578,17 @@ export default function KnowledgePage() {
           公开资料库
         </button>
       </div>
+        {tab === "mine" && kbs.length > 0 && <div className="library-actions">
+          <button type="button" className="zs-all-libraries" aria-haspopup="dialog" onClick={() => setPickerOpen(true)}>
+            <CornIcon name="search"/>全部资料库 · {kbs.length}
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => setTplOpen(true)}><CornIcon name="plus"/>新建资料库</button>
+        </div>}
+      </div>
+
 
       {tab === "mine" ? (
         <>
-      <input
-        ref={fileInput}
-        type="file"
-        multiple
-        accept={exts.join(",")}
-        style={{ display: "none" }}
-        onChange={(e) => void upload(e.target.files)}
-      />
-
       {/* 建库进度：常驻右下角小卡。不做全屏遮罩 —— 建库是后台任务，
           用户可以一边等一边翻页，满屏灰反而更像卡死。 */}
       {build && (
@@ -597,101 +634,66 @@ export default function KnowledgePage() {
         </div>
       ) : kbs.length === 0 ? (
         <div className="card kbp-empty">
-          <CornIcon name="book" className="h-10 w-10" />
+          <NavIcon name="book" size={40} />
           <b>还没有资料库</b>
           <p>
             建一个库，把这一门课的课件、笔记、往年题放进去 ——
             之后问的时候，回答会先从这里找依据，再补自己的话。
           </p>
-          {/* 空态下的新建**必须在这里就地长出输入框**：左侧栏这时根本没渲染
-              （kbs.length === 0 走的是这个分支），把 creating 只挂在左栏上，
-              用户点「建第一个资料库」会看到毫无反应。 */}
-          {creating ? (
-            <div className="kbp-newrow" style={{ width: "100%", maxWidth: 380 }}>
-              <input
-                autoFocus
-                value={newName}
-                placeholder="给它起个名字，比如「数据结构」"
-                onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") void create();
-                  if (e.key === "Escape") {
-                    setCreating(false);
-                    setNewName("");
-                  }
-                }}
-              />
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={!newName.trim() || busy === "create"}
-                onClick={() => void create()}
-              >
-                建
-              </button>
-            </div>
-          ) : (
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>
-              建第一个资料库
-            </button>
-          )}
+          {/* 空态下的新建直接打开课程模板弹层（68 个课程模板 + 自定义命名） */}
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setTplOpen(true)}>
+            从课程模板建第一个资料库
+          </button>
         </div>
       ) : (
-        <div className={mobilePane === "detail" ? "kbp kbp--detail" : "kbp"}>
+        <div className={mobilePane === "detail" ? "kbp zs-library-layout kbp--detail" : "kbp zs-library-layout"}>
           {/* ---------- 左：库列表 ---------- */}
           <aside className="card kbp-side">
-            <div className="kbp-side-head">
-              <span className="t">全部资料库</span>
-              <button type="button" className="kbp-new" onClick={() => setCreating((v) => !v)}>
-                <CornIcon name="plus" />
-                新建
-              </button>
+            <div className="kbp-side-label">我的资料
+              <button type="button" aria-haspopup="dialog" onClick={() => setPickerOpen(true)}>全部资料库 · {kbs.length} ›</button>
+            </div>
+            <div className="kbp-list">
+              {featured.map((k) => (
+                <button
+                  key={k.kb_id}
+                  type="button"
+                  className="kbp-item zs-course"
+                  aria-current={k.kb_id === activeId ? "true" : undefined}
+                  onClick={() => pickKb(k.kb_id)}
+                >
+                  <KbCover name={k.name} className="kbp-cover" />
+                  <span className="nm">
+                    <b title={k.name}>{k.name}</b>
+                    <span>
+                      {k.files.length} 份资料
+                      {k.public && <em className="kbp-pub">公开</em>}
+                    </span>
+                  </span>
+                  <small className="library-updated">{libraryUpdate(k.files)}</small>
+                  <svg className="kbp-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                </button>
+              ))}
+
             </div>
 
-            {creating && (
-              <div className="kbp-newrow">
-                <input
-                  autoFocus
-                  value={newName}
-                  placeholder="给它起个名字，比如「数据结构」"
-                  onChange={(e) => setNewName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") void create();
-                    if (e.key === "Escape") {
-                      setCreating(false);
-                      setNewName("");
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={!newName.trim() || busy === "create"}
-                  onClick={() => void create()}
-                >
-                  建
-                </button>
+            {/* 手机资料库列表下方：最近添加（跨库最新 3 份） */}
+            {recentFiles.length > 0 && (
+              <div className="kbp-recent">
+                <div className="kbp-recent-head">
+                  <h3>最近添加</h3>
+                  <span>{recentFiles.length} 份最新资料</span>
+                </div>
+                {recentFiles.map((f) => (
+                  <button key={`${f.kb_id}:${f.name}`} type="button" className="kbp-recent-row" onClick={() => pickKb(f.kb_id)}>
+                    <i className="kbp-recent-ext" data-kind={kindOf(f.name)}>{extOf(f.name)}</i>
+                    <span>
+                      <b title={f.name}>{f.name}</b>
+                      <small>{f.kb_name} · {f.added_at ? fmtWhen(f.added_at) : "时间未记录"}</small>
+                    </span>
+                  </button>
+                ))}
               </div>
             )}
-
-            {kbs.map((k) => (
-              <button
-                key={k.kb_id}
-                type="button"
-                className="kbp-item"
-                aria-current={k.kb_id === activeId ? "true" : undefined}
-                onClick={() => pickKb(k.kb_id)}
-              >
-                <CornIcon name="book" className="ico" />
-                <span className="nm">
-                  <b title={k.name}>{k.name}</b>
-                  <span>
-                    {k.files.length} 份资料 · {fmtNum(k.chunks)} 段
-                    {k.public && <em className="kbp-pub">公开</em>}
-                  </span>
-                </span>
-              </button>
-            ))}
 
             {/* 收藏的公开库：不是自己的库，所以只能"去查看"，不能在这里编辑。
                 单独一组而不是混进上面的列表 —— 上面的每一行都能传文件、能删，
@@ -739,13 +741,24 @@ export default function KnowledgePage() {
                   全部资料库
                 </button>
                 <div className="kbp-main-head">
-                  <div style={{ minWidth: 0 }}>
-                    <h3 className="kbp-title">{active.name}</h3>
-                    <p className="kbp-sub">
-                      {files.length} 份资料 · 切成 {fmtNum(active.chunks)} 段
-                    </p>
+                  <div className="kbp-main-id">
+                    <KbCover name={active.name} className="kbp-main-cover" />
+                    <div style={{ minWidth: 0 }}>
+                      <h3 className="kbp-title">{active.name}</h3>
+                      <p className="kbp-sub">
+                        {files.length} 份资料
+                        {findCourseTemplate(active.name) ? ` · 套用「${active.name}」课程模板` : ""}
+                      </p>
+                    </div>
                   </div>
                   <div className="kbp-acts">
+                    <button type="button" className="btn btn-sm lib-head-upload" disabled={busy !== null}
+                      onClick={() => setUploadOpen(true)}><CornIcon name="upload"/>上传文件</button>
+                    <button className="btn btn-primary btn-sm" type="button"
+                      disabled={busy !== null || sending || !active.chunks}
+                      title={sending ? "请等本轮回答结束" : !active.chunks ? "请先添加可检索的资料" : "新建关联此库的对话"}
+                      onClick={() => void askWithActive()}>基于资料提问</button>
+                    <InputToolsMenu label="资料库操作">
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
@@ -803,6 +816,7 @@ export default function KnowledgePage() {
                       <CornIcon name="trash" />
                       删除
                     </button>
+                    </InputToolsMenu>
                   </div>
                 </div>
 
@@ -880,185 +894,85 @@ export default function KnowledgePage() {
                   </div>
                 )}
 
-                {/* 上传区：可点可拖。限制写在下面一行，并给出出路 */}
-                {/* 这份资料怎么切。原先这个选项只在首页右栏的小面板里有，
-                    用户从「知识库」进来就找不到了 —— 而设置页恰好写着"在资料库里给每个库单独选"。
-                    三档用的是同一套 lib/chunkProfiles，改的是同一个本地映射。 */}
-                <div className="kbp-read">
-                  <span className="kbp-read-l">怎么切</span>
-                  <div className="kbp-read-seg" role="group" aria-label="这份资料怎么切">
-                    {CHUNK_PROFILES.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        aria-pressed={modeId === p.id}
-                        title={`${p.examples} — ${p.benefit}`}
-                        onClick={() => pickMode(p.id)}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-                  <span className="kbp-read-n">每段约 {size} 字</span>
-                  {files.length > 0 && (
-                    <span className="kbp-read-tip">换了记得点「重新整理」</span>
-                  )}
-                </div>
-
-                <label
-                  className={`kbp-drop${dragging ? " drag" : ""}`}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setDragging(false);
-                    void upload(e.dataTransfer.files);
-                  }}
-                >
-                  <CornIcon name="upload" />
-                  <span>
-                    {busy === "upload" ? "正在上传并整理…" : "上传文件，或把文件拖到这里"}
-                    <small>
-                      {busy === "upload"
-                        ? "正在解析文档、生成向量，这一步较慢，请勿重复点击或关闭页面"
-                        : `支持 ${exts.join(" / ")}；Word、PPT 和图片里的字读不出来 —— 先把它们另存为 PDF 再放进来。`}
-                    </small>
-                  </span>
-                  <input
-                    type="file"
-                    multiple
-                    accept={exts.join(",")}
-                    style={{ display: "none" }}
-                    disabled={busy !== null}
-                    onChange={(e) => void upload(e.target.files)}
-                  />
-                </label>
-
-                {/* 网址入库：走的是同一个库的 import-url，不影响本地上传 */}
-                <div style={{ marginTop: 10 }}>
-                  {urlOpen ? (
-                    <div className="kbp-newrow" style={{ padding: 0 }}>
-                      <input
-                        autoFocus
-                        value={url}
-                        placeholder="粘贴一个网页地址，比如某篇博客或文档页"
-                        onChange={(e) => setUrl(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") void importUrl();
-                          if (e.key === "Escape") setUrlOpen(false);
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        disabled={!url.trim() || busy === "import"}
-                        onClick={() => void importUrl()}
-                      >
-                        {busy === "import" ? "抓取中…" : "收进来"}
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className="kbp-url"
-                      onClick={() => setUrlOpen(true)}
-                    >
-                      <CornIcon name="link" />
-                      或者从一个网址收进来
+                {urlOpen && (
+                  <div className="kbp-newrow zs-url-import">
+                    <input
+                      autoFocus
+                      aria-label="网页地址"
+                      type="url"
+                      value={url}
+                      placeholder="网页地址"
+                      onChange={(e) => setUrl(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void importUrl();
+                        if (e.key === "Escape") setUrlOpen(false);
+                      }}
+                    />
+                    <button type="button" className="btn btn-primary btn-sm" disabled={!url.trim() || busy === "import"} onClick={() => void importUrl()}>
+                      {busy === "import" ? "导入中…" : "导入"}
                     </button>
-                  )}
-                  {/* 第二个入料口：从对话里挑几条。跟上面那条并列而不是另起一块，
-                      因为用户在这一片的心智就是「往这个库再放点东西」。
-                      display:flex 是因为 .kbp-url 本身是 inline-flex，
-                      两个 inline 元素会挤在同一行。 */}
-                  <button
-                    type="button"
-                    className="kbp-url"
-                    style={{ display: "flex" }}
-                    onClick={() => setSedimentOpen(true)}
-                  >
-                    <CornIcon name="plus" />
-                    或者从对话里收几条
-                  </button>
-                </div>
-
-                {files.length === 0 ? (
-                  <p className="kbp-hint">
-                    这个库还是空的 —— 放一份课件或笔记进来，里面第一段话就能被问到。
-                  </p>
-                ) : (
-                  <div className="kbp-files">
-                    {files.map((f) => {
-                      const fromDialogue = f.origin === "dialogue";
-                      return (
-                        <div
-                          className="kbp-file"
-                          key={f.name}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={`查看 ${f.name}`}
-                          onClick={() => void openPreview(f.name)}
-                          onKeyDown={(e) => {
-                            if (e.key !== "Enter" && e.key !== " ") return;
-                            e.preventDefault();
-                            void openPreview(f.name);
-                          }}
-                        >
-                          <span
-                            className="kbp-ext"
-                            data-kind={fromDialogue ? "dialogue" : kindOf(f.name)}
-                          >
-                            {fromDialogue ? "对话" : extOf(f.name)}
-                          </span>
-                          <div className="fn" title={f.name}>
-                            {f.name}
-                          </div>
-                          <div className="fm">
-                            {previewBusy === f.name
-                              ? "正在读…"
-                              : f.chunks != null
-                                ? `${fmtNum(f.chunks)} 段`
-                                : "已入库"}
-                            {f.added_at ? ` · ${fmtWhen(f.added_at)}` : ""}
-                            {f.origin === "web" ? " · 来自网页" : ""}
-                            {fromDialogue ? " · 来自对话" : ""}
-                          </div>
-                          {confirmDelFile === f.name ? (
-                            <button
-                              type="button"
-                              className="btn btn-danger btn-sm"
-                              style={{ marginTop: 8 }}
-                              disabled={busy === "delete"}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void removeFile(f.name);
-                              }}
-                            >
-                              确认删掉
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="x"
-                              aria-label={`删除 ${f.name}`}
-                              title={`删除 ${f.name}`}
-                              onClick={(e) => {
-                                // 卡片本身是"看正文"，删除不能连带触发它
-                                e.stopPropagation();
-                                setConfirmDelFile(f.name);
-                              }}
-                            >
-                              <CornIcon name="close" />
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setUrlOpen(false)}>取消</button>
                   </div>
                 )}
+                <UploadFilesDialog
+                  open={uploadOpen}
+                  libraries={kbs}
+                  initialLibraryId={active?.kb_id ?? null}
+                  accept={(defaults?.supported_extensions ?? [...UPLOAD_ACCEPT]).join(",")}
+                  busy={busy !== null}
+                  onClose={() => setUploadOpen(false)}
+                  onUpload={(selectedFiles, targetId) => {
+                    const invalid = validateUpload(selectedFiles);
+                    if (invalid) {
+                      showToast("error", invalid);
+                      return;
+                    }
+                    setUploadOpen(false);
+                    void upload(selectedFiles, targetId);
+                  }}
+                  onImportUrl={(targetId) => { setActiveId(targetId); setUploadOpen(false); setUrlOpen(true); }}
+                  onImportConversation={(targetId) => { setActiveId(targetId); setUploadOpen(false); setSedimentOpen(true); }}
+                  organize={(targetId) => {
+                    const targetParams = chunkMap[targetId] || fallbackParams;
+                    const targetMode = nearestProfileId(targetParams.size, targetParams.overlap);
+                    const targetHasFiles = kbs.find((library) => library.kb_id === targetId)?.files.length ?? 0;
+                    return (
+                      <details className="zs-upload-organize" open>
+                        <summary>整理方式 <span>每段约 {targetParams.size} 字</span></summary>
+                        <div className="kbp-read-seg" role="group" aria-label="资料整理方式">
+                          {CHUNK_PROFILES.map((profile) => (
+                            <button key={profile.id} type="button" aria-pressed={targetMode === profile.id} onClick={() => pickMode(profile.id, targetId)}>
+                              {profile.label}
+                            </button>
+                          ))}
+                        </div>
+                        {targetHasFiles > 0 && <small>更改后可在资料库操作中重新整理</small>}
+                      </details>
+                    );
+                  }}
+                />
+                <div className="zs-file-toolbar">
+                  <label><CornIcon name="search"/><input type="search" aria-label="搜索库内文件" placeholder="搜索库内文件" value={fileQuery} onChange={e => setFileQuery(e.target.value)}/></label>
+                  <label className="zs-file-sort">排序<select aria-label="文件排序" value={fileOrder} onChange={e => setFileOrder(e.target.value)}><option value="recent">最近添加</option><option value="name">文件名称</option></select></label>
+                </div>
+                {files.length === 0 ? <p className="kbp-hint">这个资料库还没有文件，上传课件或笔记后即可开始学习。</p> :
+                  <div className="zs-file-table-wrap"><table className="zs-file-table">
+                    <thead><tr><th>文件名</th><th>文件类型</th><th>状态</th><th>添加时间</th><th><span className="sr-only">文件操作</span></th></tr></thead>
+                    <tbody>{shownFiles.map(f => <tr key={f.name}>
+                      <td><button className="zs-file-name" disabled={previewBusy === f.name} onClick={() => void openPreview(f.name)} title={f.name}>
+                        <i className="zs-file-icon" data-kind={kindOf(f.name)}>{f.origin === "dialogue" ? "对话" : extOf(f.name)}</i>
+                        <span>{f.name}<small className="zs-file-origin">{f.origin === "web" ? "来自网页" : f.origin === "dialogue" ? "来自对话" : "上传文件"}</small><small className="zs-file-mobile-meta">{f.origin === "web" ? "网页" : f.origin === "dialogue" ? "对话" : extOf(f.name)}{f.added_at ? ` · ${fmtWhen(f.added_at)}` : ""}</small></span>
+                      </button></td>
+                      <td className="zs-file-type">{f.origin === "web" ? "网页" : f.origin === "dialogue" ? "对话" : ({doc:"Word 文档",slides:"演示文稿",pdf:"PDF 文档",text:"文本",other:extOf(f.name)})[kindOf(f.name)]}</td>
+                      <td className="zs-file-state" data-ready={f.chunks !== 0 && previewBusy !== f.name}>{previewBusy === f.name ? "正在读取…" : f.chunks === 0 ? "未识别到正文" : "已收录"}</td>
+                      <td className="zs-file-date">{f.added_at ? fmtWhen(f.added_at) : "时间未记录"}</td>
+                      <td className="zs-file-actions">{confirmDelFile === f.name ? <div>
+                        <button className="btn btn-danger btn-sm" disabled={busy === "delete"} onClick={() => void removeFile(f.name)}>确认删除</button>
+                        <button className="btn btn-ghost btn-sm" onClick={() => setConfirmDelFile(null)}>取消</button>
+                      </div> : <details><summary aria-label={`文件操作：${f.name}`}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></summary><button onClick={() => setConfirmDelFile(f.name)}>删除文件</button></details>}</td>
+                    </tr>)}</tbody>
+                  </table>{!shownFiles.length && <p className="zs-file-empty">没有找到“{fileQuery}”，换个文件名试试。</p>}
+                  <p className="zs-file-count">{fileQuery ? `找到 ${shownFiles.length} / ${files.length} 份资料` : `共 ${files.length} 份资料`}</p></div>}
               </>
             ) : (
               <div className="kbp-empty">
@@ -1067,6 +981,18 @@ export default function KnowledgePage() {
               </div>
             )}
           </section>
+        </div>
+      )}
+
+      {/* 手机资料库底部主操作条（桌面隐藏）：上传文件 / 选资料提问 */}
+      {kbs.length > 0 && (
+        <div className={"kbp-mobile-actions" + (mobilePane === "detail" ? " is-hidden" : "")} aria-label="资料库快捷操作">
+          <button type="button" className="kbp-m-act kbp-m-upload" disabled={!active || busy !== null} onClick={() => setUploadOpen(true)}>
+            <CornIcon name="upload" />上传文件
+          </button>
+          <button type="button" className="kbp-m-act kbp-m-ask" disabled={!active || busy !== null || sending || !active.chunks} onClick={() => void askWithActive()}>
+            {busy === "ask" ? "正在打开…" : "选资料提问"}
+          </button>
         </div>
       )}
 
@@ -1084,42 +1010,21 @@ export default function KnowledgePage() {
         />
       )}
 
-      {preview && (
-        <div className="kbp-prev-mask" onClick={() => setPreview(null)}>
-          <div
-            className="kbp-prev"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${preview.name} 正文`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="kbp-prev-head">
-              <div>
-                <div className="kbp-prev-t">{preview.name}</div>
-                <div className="kbp-prev-m">
-                  {preview.origin === "chunks" ? "从库里的片段拼回来的正文" : "库内留档的原文"}
-                  {preview.truncated ? " · 只显示前 3 万字" : ""}
-                </div>
-              </div>
-              <button
-                type="button"
-                ref={previewCloseRef}
-                className="kbp-prev-x"
-                aria-label="关闭预览"
-                onClick={() => setPreview(null)}
-              >
-                <CornIcon name="close" />
-              </button>
-            </div>
-            <div className="kbp-prev-body">{preview.content}</div>
-          </div>
-        </div>
-      )}
+      {preview && active && <FilePreviewModal kbId={active.kb_id} name={preview.name}
+        initialData={preview} onClose={() => setPreview(null)}/>}
         </>
       ) : (
         <PlazaPane embedded />
       )}
 
+      <TemplatePickerDialog
+        open={tplOpen}
+        busy={busy === "create"}
+        existingNames={kbs.map((k) => k.name)}
+        onClose={() => setTplOpen(false)}
+        onCreate={createNamed}
+      />
+      {pickerOpen && <LibraryPicker libraries={kbs} selected={activeId} onPick={pickKb} onClose={() => setPickerOpen(false)}/>}
       <ToastHost toasts={toasts} />
     </PageShell>
   );

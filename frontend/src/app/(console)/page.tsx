@@ -5,6 +5,7 @@
 // 本文件只保留：断点与主题、抽屉管理、聊天流（SSE）、联网建库编排、布局
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import ChatArea, { type ChatAttachment } from "@/components/ChatArea";
+import LibraryPicker from "@/components/knowledge/LibraryPicker";
 import KnowledgePanel from "@/components/KnowledgePanel";
 import SedimentModal from "@/components/chat/SedimentModal";
 import { useChatStore } from "@/components/shell/ChatProvider";
@@ -206,16 +207,10 @@ export default function Home() {
   const applyRef = useRef<{ sid: string; q: string | null } | null>(null);
   // 从广场/详情页「挂到对话」跳过来时带 ?kbname=XX：给一条一次性的可见确认。
   // 对话页原本只有金色小图标表示绑了库、库名藏在 title 里，用户跳过来分不清挂的是哪个库。
-  // kbname 是"刚挂库跳来"的信号，也是库名的兜底显示：真实流程里它由前端
-  // encodeURIComponent 写入、就是刚点的库名；显示时优先用会话实际绑定的
-  // kbNameMap[boundKb]（最真），拿不到才回退它，最后才是 id —— 避免显示一串 id。
-  const [justAttached, setJustAttached] = useState<string | null>(null);
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
     const sid = sp.get("sid");
     if (sid) applyRef.current = { sid, q: sp.get("q") };
-    const kbname = sp.get("kbname");
-    if (kbname) setJustAttached(kbname);
     // 只跑一次：读 query 是幂等的，无需进 deps
   }, []);
   useEffect(() => {
@@ -223,13 +218,14 @@ export default function Home() {
     if (!a) return;
     if (sessions.length === 0) return; // 列表还没回来
     if (!sessions.some((s) => s.id === a.sid)) return; // 这个会话还没进列表
+    if (new URLSearchParams(window.location.search).get("fromKb") === "1" && sessions.some(s => s.id === a.sid && s.kb_id)) setUseKb(true);
     if (a.q) setPrefill({ text: a.q, ts: Date.now() });
     if (activeSid !== a.sid) void selectSession(a.sid);
     void refreshKbs();
     applyRef.current = null;
     // 清掉 query，避免刷新又跳一次
     window.history.replaceState({}, "", "/");
-  }, [sessions, activeSid, selectSession, refreshKbs, setPrefill]);
+  }, [sessions, activeSid, selectSession, refreshKbs, setPrefill, setUseKb]);
   // 抽屉容器：打开时把焦点送进去，关闭后还给触发按钮
   // ★ 2026-11-22：左栏（Sidebar）连同它的抽屉状态搬到了外壳，见 ConsoleLayout / useShell()。
   const kbRef = useRef<HTMLElement | null>(null);
@@ -250,9 +246,20 @@ export default function Home() {
     /** 这条消息是谁说的：用户的短句原样存，助手的回答分节存 */
     role: "user" | "assistant";
   } | null>(null);
-  const kbPanelOpen = kbPanelPref ?? viewport === "wide";
-
-  const setKbPanelOpen = useCallback((v: boolean) => setKbPanelPref(v), [setKbPanelPref]);
+  const [pickLibrary, setPickLibrary] = useState(false);
+  const [homePanel, setHomePanel] = useState(true);
+  const [homeDrawer, setHomeDrawer] = useState(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("kb") === "1"
+  );
+  // 桌面常驻栏和窄屏遮罩抽屉独立，缩放窗口时不把展开的侧栏变成遮罩。
+  const kbPanelOpen = messages.length
+    ? (kbPanelPref ?? viewport === "wide")
+    : viewport === "wide" ? homePanel : homeDrawer;
+  const setKbPanelOpen = useCallback((v: boolean) => {
+    if (messages.length) setKbPanelPref(v);
+    else if (viewport === "wide") setHomePanel(v);
+    else setHomeDrawer(v);
+  }, [messages.length, setKbPanelPref, viewport]);
 
   // 字号档位不再在这里同步：它是 html 上的行内 --fs-scale，由
   // consolePrefs.applyFontScale() 在设置页写、layout.tsx 的内联脚本在首屏前读。
@@ -264,9 +271,9 @@ export default function Home() {
   // 只在挂载时读一次并立刻清掉 query，避免用户手动关掉抽屉后又被刷新拉回来。
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("kb") !== "1") return;
-    setKbPanelOpen(true);
+    setKbPanelPref(true);
     window.history.replaceState(null, "", window.location.pathname);
-  }, [setKbPanelOpen]);
+  }, [setKbPanelPref]);
 
   // 初始化 defaults：本地存过的参数优先，没存过才用后端默认值
   // （sessions/kbs 列表由各自 hook 的 effect 并发拉取）
@@ -286,20 +293,6 @@ export default function Home() {
   }, [savedRef, setTopK, setChunkSize, setChunkOverlap]);
 
   const boundKb = sessions.find((s) => s.id === activeSid)?.kb_id ?? null;
-
-  // 首屏「继续上次」：会话列表后端已按 updated_at DESC 排好，取第一条**有真标题**的。
-  // 占位名要一起排掉 —— 后端建会话时 title 默认就是「新对话」（api/sessions.py:26），
-  // 不是空串，所以只判 trim() 会把刚点开的新会话当成"上次聊的"，
-  // 显示成「继续上次 · 新对话 · 刚刚」，等于什么都没说。
-  // 这三个占位名与 core/sediment_store.py:369 同一套口径，别各写一份。
-  const resumeSession = (() => {
-    const PLACEHOLDER = ["新对话", "未命名会话", "untitled"];
-    const s = sessions.find((c) => {
-      const t = (c.title || "").trim();
-      return t && !PLACEHOLDER.includes(t);
-    });
-    return s ? { id: s.id, title: s.title, updated_at: s.updated_at } : null;
-  })();
 
   // 发送消息（SSE 流式）；attachments 先走 /api/chat/upload 上传，图片由视觉模型消费，
   // 非图片格式后端暂不解析。
@@ -511,10 +504,12 @@ export default function Home() {
           case "status": {
             // 检索/规划阶段的进度：带资料库时首帧要等 14 秒，
             // 这期间最少要让人知道"它在干什么"。技术黑话在这里被翻译掉。
-            const say = humanizeStatus(String(ev.data.text ?? ""));
+            const status = String(ev.data.text ?? "");
+            const readingKb = /RAG 模式.*检索知识库/.test(status);
+            const say = humanizeStatus(status);
             if (!say) break;
             setMessages((prev) =>
-              prev.map((m) => (m.id === asstId ? { ...m, status: say } : m))
+              prev.map((m) => (m.id === asstId ? { ...m, status: say, readingKb } : m))
             );
             break;
           }
@@ -1128,50 +1123,6 @@ export default function Home() {
             ★ 放在 ChatArea **上方**而不是浮层：它是"顺便告知"，
               不能打断正在进行的对话（浮层要人点掉才能继续，代价太大）。 */}
         <FeedbackNotice authedId={auth.me?.user.id ?? null} />
-        {/* 挂库确认条：从广场/详情页挂库跳来时一次性显示，让用户看见"办成了"。
-            放在 ChatArea 上方、可关闭，不打断对话。库名来自 URL，但必须等会话
-            真正绑上库（boundKb）才显示 —— 否则手动拼 URL/分享链接会显示
-            「已挂上」却没绑库，成了假确认。            库名优先取实际绑定的 kbNameMap，缺失时回退 URL 的库名，最后才是 id。 */}
-        {justAttached && boundKb && (
-          <div
-            className="kb-attached-notice"
-            role="status"
-            style={{
-              display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
-              margin: "8px 12px 0", padding: "9px 12px",
-              border: "1px solid var(--accent-line, rgba(200,137,42,.25))",
-              borderRadius: "var(--r-ctl)",
-              background: "var(--accent-soft, rgba(200,137,42,.10))",
-              color: "var(--accent-ink, #7A510D)", fontSize: "var(--fs-xs, .8125rem)",
-            }}
-          >
-            <span aria-hidden="true" style={{ fontWeight: 700 }}>✓</span>
-            <span style={{ flex: "1 1 auto", minWidth: 0 }}>
-              已挂上「{kbNameMap?.[boundKb] || justAttached || boundKb}」，下面的提问会优先查它
-            </span>
-            <button
-              type="button"
-              onClick={() => setKbPanelOpen(true)}
-              style={{
-                border: 0, background: "transparent", color: "inherit",
-                fontWeight: 600, cursor: "pointer", padding: "4px 8px", textDecoration: "underline",
-              }}
-            >
-              换个库
-            </button>
-            <button
-              type="button"
-              onClick={() => setJustAttached(null)}
-              aria-label="关闭确认"
-              style={{
-                border: 0, background: "transparent", color: "inherit",
-                cursor: "pointer", fontSize: 18, lineHeight: 1, padding: "0 4px",
-              }}
-            >
-              ×
-            </button>
-          </div>
-        )}
         <ChatArea
           messages={messages}
           sending={sending}
@@ -1206,12 +1157,12 @@ export default function Home() {
           topK={topK}
           onTopKChange={setTopK}
           sessionTitle={sessions.find((s) => s.id === activeSid)?.title ?? null}
-          resumeSession={resumeSession}
           onResumeSession={(sid) => void selectSession(sid)}
           boundKb={boundKb}
           kbCount={kbs.length}
           kbNameMap={kbNameMap}
           onUnbindKb={() => bindKb(null)}
+          onPickLibrary={() => kbs.length ? setPickLibrary(true) : setKbPanelOpen(true)}
           onToggleKbPanel={() => setKbPanelOpen(!kbPanelOpen)}
           kbPanelOpen={kbPanelOpen}
           onOpenSidebar={shell.narrow ? shell.openSidebar : undefined}
@@ -1254,7 +1205,11 @@ export default function Home() {
         />
       </div>
 
+      {pickLibrary && <LibraryPicker libraries={kbs} selected={boundKb}
+        onPick={id => { if (id !== boundKb) void bindKb(id); }}
+        onClose={() => setPickLibrary(false)} hint="选择后用于当前对话" />}
       <KnowledgePanel
+        home={!messages.length}
         kbs={kbs}
         publicKbs={publicKbs}
         favKbs={favKbs}

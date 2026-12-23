@@ -3190,11 +3190,14 @@ export default function RemindersPage() {
       {!loading && tab === "list" ? (
         <>
           {quickAddBar}
-          {isEmpty ? (
+          {isEmpty && view === "list" ? (
             <Callout icon="bulb">
               <b>还没有待办</b>
               <br />
-              在上面那行写「明天 9 点交高数作业」，回车就能记一条。
+              在上面那行输入要做的事和时间，按回车或点「添加」。
+              <div style={{marginTop:12}}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTab("settings")}>检查提醒设置</button>
+              </div>
             </Callout>
           ) : (
             listView

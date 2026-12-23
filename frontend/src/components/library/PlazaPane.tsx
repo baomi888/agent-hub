@@ -22,6 +22,7 @@
  *   2. 自己的库主动公开才会出现在这里，随时可以收回；
  *   3. 简介是唯一由库主写的展示信息 —— 不写就不编，卡片上直说"还没写简介"。
  */
+import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -236,7 +237,7 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
           <div className="lib-top-in">
             <MascotLogo className="lib-logo" />
             <div className="lib-head-text">
-              <h1>公开知识库</h1>
+              <h1><NavIcon name="store" className="nav-heading" />公开知识库</h1>
               <p>官方课程资料与同学分享的资料库，点开就能看</p>
             </div>
             {/* 按钮文案跟导航对齐：左侧导航里这一项叫「对话」，写「工作台」用户找不到（反馈②） */}
@@ -792,7 +793,7 @@ function ShareSheet({
                 : "空库分享出去别人也检索不到东西，先传几份资料吧。"}
             </p>
             <Link href="/knowledge" className="lib-share">
-              <CornIcon name="book" className="h-4 w-4" />
+              <NavIcon name="book" size={18} />
               去资料库
             </Link>
           </div>

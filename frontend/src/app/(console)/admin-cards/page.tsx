@@ -15,6 +15,7 @@
  *       橙子牌（orange）**故意不在可发范围**，只能走命令行。
  */
 
+import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
@@ -143,7 +144,7 @@ export default function AdminCardsPage() {
   return (
     <div className="ac-page">
       <header className="ac-head">
-        <h1 className="ac-title">发卡后台</h1>
+        <h1 className="ac-title"><NavIcon name="cards" className="nav-heading" />发卡后台</h1>
         <p className="ac-sub">S1 芒种计划 · 身份牌 / VIP 卡 / 重置卡</p>
       </header>
 

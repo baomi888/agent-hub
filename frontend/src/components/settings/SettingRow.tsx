@@ -14,6 +14,7 @@
 //      键盘 Tab 要能到，读屏要报「按钮」。
 //   3. **分隔线从文字左边缘起**（left: 57px = 14 padding + 29 图标 + 14 间距），
 //      不是通栏。通栏会让整列看起来被切成一块块。
+import NavIcon from "@/components/NavIcon";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import BrandIcon, { type Brand } from "./BrandIcon";
@@ -65,6 +66,9 @@ export function IconBase({
       </i>
     );
   }
+  if (glyph === "library") return <NavIcon name="book" size={29} />;
+  if (glyph === "msg") return <NavIcon name="feedback" size={29} />;
+  if (glyph === "user") return <NavIcon name="profile" size={29} />;
   const g = glyph ? GLYPHS[glyph] : null;
   // 没给图标就**什么都不画**。原来这里照样渲染一个空底座，退出登录那行
   // 左边就挂着一个 29×29 的灰方块 —— 它不指向任何东西，读起来像图没加载出来。

@@ -19,6 +19,7 @@
  * 视觉在 styles/forum-tb.css（前缀 tb-）。旧的 fm-* 那套已于 2026-11-14 删除 ——
  * 列表页第 17 轮换掉、详情页随后也换掉，之后再没有任何 fm-* 类名上屏。
  */
+import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -716,7 +717,7 @@ export default function ForumPage() {
               href={`/library/${encodeURIComponent(t.kb.id)}`}
               title={`来自资料库：${t.kb.name}`}
             >
-              <CornIcon name="book" className="h-3.5 w-3.5" />
+              <NavIcon name="book" size={16} />
               <span>{t.kb.name}</span>
             </Link>
           )}
@@ -751,7 +752,7 @@ export default function ForumPage() {
           <Link href="/" className="tb-logo" title="返回对话" aria-label="返回对话">
             <span className="tb-logo-mark">
               <span className="tb-mark-brand">
-                <CornIcon name="task" className="h-4 w-4" />
+                <NavIcon name="forum" size={28} />
               </span>
               <span className="tb-mark-back">
                 <BackMark />

@@ -18,6 +18,7 @@ import ApprovalCard from "./ApprovalCard";
 import type { IssuedApproval, ToolApprovalRequest, WebSource } from "@/lib/types";
 import { useCopy } from "@/lib/useCopy";
 import HubMark from "./HubMark";
+import SourcePreview from "./SourcePreview";
 import { BlocksTrace } from "./BlocksTrace";
 import MindMapView, { type MapNode } from "./MindMapView";
 import MapAspectAsk from "./MapAspectAsk";
@@ -149,7 +150,7 @@ const Bubble = memo(function Bubble({
 
   if (m.role === "user") {
     return (
-      <div className="flex justify-end">
+      <div className="zs-user-message flex justify-end">
         {/* 手机上放到 85%：390 宽下 75% 只有 243px，一句 20 字的话要折两行，
             而同一屏的 AI 正文每行能放 19 字 —— 提问反而比回答更挤，看着错位。 */}
         <div className="max-w-[85%] sm:max-w-[75%]">
@@ -344,12 +345,13 @@ const Bubble = memo(function Bubble({
   const bodyCollapsed = foldable && !bodyOpen;
 
   return (
-    <div className="ai-msg flex gap-3">
+    <div className="ai-msg zs-answer flex gap-3">
       {/* 尺寸由 .ai-mark 的 --ai-mark 决定：桌面 44（能看清眨眼 / 腮红 /
           思考时嘴变○），平板 32，手机 26 —— 手机上 44px 头像会把正文挤到
           每行 16.8 字（390×844 实测），这是"能看到的字太少"的主因之一。 */}
       <HubMark className="ai-mark" thinking={m.streaming} />
-      <div className="min-w-0 flex-1 pt-0.5">
+      <div className="zs-answer-content min-w-0 flex-1 pt-0.5">
+        <div className="zs-answer-heading"><strong>知穗</strong>{m.streaming && <span>正在回答</span>}</div>
         {/* 工具调用条：进行中显形（转圈 + 已用工具），结束后收成可展开记录 */}
         {m.toolCalls && m.toolCalls.length > 0 && (
           m.streaming ? (
@@ -473,6 +475,7 @@ const Bubble = memo(function Bubble({
                   他还会把模型编的解释（「要 DeepSeek 最新模型 1017」）
                   当成结论。后端 describe_api_error 给的都是可操作的中文提示
                   （401/404/429/网络…），本来就该当正文读。 */}
+              {m.error.includes("Agent token 预算耗尽") && <p className="mt-2">本次任务已达到处理上限，可以缩小问题范围后重试。</p>}
               <div className="message-body mt-1.5 text-xs opacity-90">
                 {renderContent(m.error)}
               </div>
@@ -605,7 +608,7 @@ const Bubble = memo(function Bubble({
             一闪 + 上下跳"。统一到 !m.streaming 后，流式中只有正文在长，来源在
             结束后一次性出现，配合顶边锚定，开头始终稳定可见。 */}
         {!m.streaming && ((m.refs && refItems.length > 0) || (m.sources?.length ?? 0) > 0) ? (
-          <div className="ref-block">
+          <div className="ref-block zs-source-card">
             <div className="ref-head">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -613,7 +616,7 @@ const Bubble = memo(function Bubble({
               </svg>
               <span>参考资料 · {refItems.length || m.sources?.length} 条</span>
               <span className="ref-head-hint">
-                {onPreviewFile ? "「查看原文」核对依据，「查看全文」读整篇" : "点「查看原文」核对模型到底依据了什么"}
+                {m.sources?.some(s => s.text) ? "可查看引用片段" : "历史引用摘要"}
               </span>
             </div>
             <div className="ref-list">
@@ -689,7 +692,7 @@ const Bubble = memo(function Bubble({
                               title={`打开「${fileSource}」全文预览`}
                               onClick={() => onPreviewFile(fileSource)}
                             >
-                              查看全文
+                              {full ? "查看全文" : "查看原文"}
                               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                 <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                                 <polyline points="15 3 21 3 21 9" />
@@ -700,10 +703,9 @@ const Bubble = memo(function Bubble({
                         </div>
                       )}
                       {full && open && (
-                        <div id={`ref-full-${m.id}-${r.idx}`} className="ref-full">
-                          {full}
-                          {full.length >= 1500 && <span className="ref-more-note">（片段较长，已截断显示）</span>}
-                        </div>
+                        <SourcePreview id={`ref-full-${m.id}-${r.idx}`} source={fileSource} page={srcMap.get(idxNum)?.page}
+                          text={full} onClose={() => setOpenSrc(null)}
+                          onFull={onPreviewFile && fileSource ? () => {setOpenSrc(null);onPreviewFile(fileSource);} : undefined}/>
                       )}
                     </div>
                   </div>
@@ -715,7 +717,7 @@ const Bubble = memo(function Bubble({
 
         {/* 兜底：refs 存在但格式不认识时按原文展示（同样等回答写完） */}
         {!m.streaming && m.refs && refItems.length === 0 && (m.sources?.length ?? 0) === 0 && (
-          <div className="ref-block">
+          <div className="ref-block zs-source-card">
             <div className="message-body text-xs leading-relaxed text-muted">{renderContent(m.refs)}</div>
           </div>
         )}

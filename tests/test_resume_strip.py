@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # 2026-11-18 合并外壳：对话页搬进 (console) 路由组，URL 仍是 /
 PAGE = ROOT / "frontend/src/app/(console)/page.tsx"
 AREA = ROOT / "frontend/src/components/ChatArea.tsx"
-STRIP = ROOT / "frontend/src/components/chat/ResumeStrip.tsx"
+STRIP = ROOT / "frontend/src/components/chat/StudyHome.tsx"
 SEDIMENT = ROOT / "core/sediment_store.py"
 
 
@@ -30,9 +30,9 @@ def _py_placeholders() -> set[str]:
 
 def _ts_placeholders() -> set[str]:
     """首页里那份常量数组"""
-    src = PAGE.read_text(encoding="utf-8")
+    src = STRIP.read_text(encoding="utf-8")
     m = re.search(r"const PLACEHOLDER = \[([^\]]+)\]", src)
-    assert m, "page.tsx 里找不到 PLACEHOLDER 常量"
+    assert m, "StudyHome.tsx 里找不到 PLACEHOLDER 常量"
     return set(re.findall(r'"([^"]+)"', m.group(1)))
 
 
@@ -49,49 +49,27 @@ def test_placeholder_titles_match_between_frontend_and_backend():
     assert "新对话" in py
 
 
-def test_resume_strip_renders_nothing_without_session():
-    """没有会话时不能留下一个空标题行。
-
-    头部标题（「继续上次」+ 分隔线）在 JSX 里，只要组件返回 null，
-    整块 section 就不会挂载 —— 所以判据是"先 return null 再 return JSX"。
-    """
-    src = STRIP.read_text(encoding="utf-8")
-    # 第一个 return 必须是 null（守卫在渲染之前）
-    first_return = src.split("return", 1)[1][:40]
-    assert "null" in first_return, "ResumeStrip 的第一条 return 不是 null —— 空态会渲染出标题"
-    assert "welcome-section-head" in src, "标题结构不在，说明这块被改写成别的形态了"
+def test_empty_home_does_not_offer_placeholder_sessions():
+    home = STRIP.read_text(encoding="utf-8")
+    assert "!PLACEHOLDER.includes(s.title.trim())" in home
+    assert 'recent.length ? "继续学习" : "开始学习"' in home
+    assert "confirmed?.ids.includes(s.id)" in home and 'm.role === "user"' in home
+    assert "!recent.length&&" in home and "从第一份课件开始" in home
 
 
-def test_home_passes_resume_props_into_chat_area():
-    """首页必须把两者都传给 ChatArea。
-
-    漏传不会有编译错误（两个 prop 都是可选的），只会让整块永远不出现
-    —— 这种"功能消失但没有测试变红"的形态最难发现。
-    """
+def test_home_resumes_the_selected_conversation():
     page = PAGE.read_text(encoding="utf-8")
-    assert "resumeSession={resumeSession}" in page
-    assert "onResumeSession=" in page
-    # 组件必须真的把它转给 ResumeStrip，否则只是把数据搬了个地方
     area = AREA.read_text(encoding="utf-8")
-    assert "<ResumeStrip" in area and "session={resumeSession}" in area
+    home = STRIP.read_text(encoding="utf-8")
+    assert "onResumeSession={(sid) => void selectSession(sid)}" in page
+    assert "<StudyHome" in area and "resume={onResumeSession}" in area
+    assert "p.resume?.(s.id)" in home
+    assert "selectSession(sessions[0].id)" not in (ROOT / "frontend/src/lib/hooks/useSessions.ts").read_text(encoding="utf-8")
 
 
-def test_resume_strip_only_renders_when_today_strip_is_absent():
-    """有「今天」条时整块不能挂 —— 那 118px 空白根本不存在。
-
-    线上实测（2026-11-16，393×852 有安全区）：
-      · 无今天条：欢迎页 529，可用 537 → 有空可以填
-      · 有今天条 + 提醒条：577，**本来就超出 40px**
-    加了这 71px 之后，那块被输入区压住 34px（visible:false / gapToDock:-34），
-    要滑 52px 才看得见 —— 对最活跃的那批人等于白加一屏滚动。
-
-    这个闸写在 JSX 的条件里，编译不会报错、样式也不会坏，只能源码断言。
-    """
+def test_tools_and_attachments_stay_inside_study_home():
     area = AREA.read_text(encoding="utf-8")
-    # 找 <ResumeStrip 之前最近的 40 字，必须带 todayHasAny 条件
-    idx = area.find("<ResumeStrip")
-    assert idx > 0, "ChatArea 里找不到 <ResumeStrip"
-    before = area[max(0, idx - 200) : idx]
-    assert "todayHasAny" in before, (
-        "ResumeStrip 没有受 todayHasAny 控制 —— 有今天条的用户会多出一屏滚动"
-    )
+    assert 'className="welcome"' not in area
+    assert "expanded ? dock : fields" in area
+    home = STRIP.read_text(encoding="utf-8")
+    assert "{p.capabilities}" in home and "zs-recent" in home and "<Agenda" in home

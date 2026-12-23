@@ -2,6 +2,8 @@
 
 // 右侧资料库面板：标题 + 导入按钮 + 知识库列表
 // 视觉：暖米黄书本风格 · 大圆角 · 柔阴影 · 金色点缀
+import NavIcon from "@/components/NavIcon";
+import KbCover from "./knowledge/KbCover";
 import { useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import type { KbInfo, PublicKbInfo, SearchResult, FavoriteKbInfo } from "@/lib/types";
@@ -138,6 +140,7 @@ function ReadModePicker({
 }
 
 interface Props {
+  home?: boolean;
   kbs: KbInfo[];
   /** 全站公开库（别人的，只读检索源）。不传/为空就不渲染这个分组 */
   publicKbs?: PublicKbInfo[];
@@ -193,6 +196,7 @@ interface Props {
 }
 
 export default function KnowledgePanel({
+  home = false,
   kbs,
   publicKbs,
   favKbs,
@@ -229,6 +233,7 @@ export default function KnowledgePanel({
   // 删除资料库会连带丢掉它的全部片段，先确认再删
   const [confirmDelId, setConfirmDelId] = useState<string | null>(null);
   // 展开哪个库的文件清单
+  const [showLibraries, setShowLibraries] = useState(false);
   const [expandedKb, setExpandedKb] = useState<string | null>(null);
   /** 全站公开库那一组默认收起：铺开会把用户自己的库挤到看不见 */
   const [pubOpen, setPubOpen] = useState(false);
@@ -372,7 +377,7 @@ export default function KnowledgePanel({
       {/* 头部 */}
       <div className="flex items-center justify-between">
         <h2 className="flex items-baseline gap-2.5">
-          <span className="font-serif text-fs-xl font-bold text-ink">资料库</span>
+          <span className="font-serif text-fs-xl font-bold text-ink"><NavIcon name="book" className="nav-heading"/>资料库</span>
           <span className="h-px w-6 bg-line-strong" />
         </h2>
         <div className="flex items-center gap-1">
@@ -413,8 +418,8 @@ export default function KnowledgePanel({
           aria-expanded={feed === "upload"}
         >
           <span className="inline-flex items-center justify-center gap-1.5">
-            <CornIcon name="plus" className="h-3.5 w-3.5" />
-            我的文件
+            <CornIcon name="upload" className="h-4 w-4" />
+            上传文件
           </span>
         </button>
         <button
@@ -423,8 +428,8 @@ export default function KnowledgePanel({
           aria-expanded={feed === "web"}
         >
           <span className="inline-flex items-center justify-center gap-1.5">
-            <CornIcon name="plus" className="h-3.5 w-3.5" />
-            网上的资料
+            <CornIcon name="link" className="h-4 w-4" />
+            从网页导入
           </span>
         </button>
         {/* 第三个入料口：从对话里挑几句话。跟上面两个并列，因为用户在这一栏
@@ -438,8 +443,8 @@ export default function KnowledgePanel({
           aria-haspopup="dialog"
         >
           <span className="inline-flex items-center justify-center gap-1.5">
-            <CornIcon name="plus" className="h-3.5 w-3.5" />
-            对话里的内容
+            <CornIcon name="notes" className="h-4 w-4" />
+            从对话添加
           </span>
         </button>
       </div>
@@ -727,7 +732,7 @@ export default function KnowledgePanel({
             <div className="mt-4 space-y-2 text-left">
               <div className="flex items-start gap-2.5">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-tint)] text-fs-badge font-bold text-[var(--text-1)]">1</span>
-                <p className="text-xs text-muted">点上方「我的文件」或「网上的资料」开始建库</p>
+                <p className="text-xs text-muted">点上方「上传文件」或「从网页导入」开始建库</p>
               </div>
               <div className="flex items-start gap-2.5">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-tint)] text-fs-badge font-bold text-[var(--text-1)]">2</span>
@@ -741,7 +746,10 @@ export default function KnowledgePanel({
           </div>
         ) : (
           <div className="flex flex-col">
-            {kbs.map((k) => {
+            {home && kbs.length > 3 && <button type="button" className="kb-toggle-list" aria-expanded={showLibraries} onClick={() => setShowLibraries(v => !v)}>
+              {showLibraries ? "收起列表" : "全部资料库"} · {kbs.length} <span aria-hidden="true">{showLibraries ? "⌃" : "⌄"}</span>
+            </button>}
+            {kbs.filter((k,i) => !home || showLibraries || i < 3 || k.kb_id === boundKb || k.kb_id === expandedKb).map((k) => {
               const bound = boundKb === k.kb_id;
               const files = k.files ?? [];
               const expanded = expandedKb === k.kb_id;
@@ -765,7 +773,9 @@ export default function KnowledgePanel({
                     </svg>
                   </button>
                   <div className="min-w-0 flex-1">
-                    <div className="kb-name">{k.name || k.kb_id}</div>
+                    <button type="button" className="kb-name kb-select" onClick={() => setExpandedKb(expanded ? null : k.kb_id)} aria-expanded={expanded}>
+                      <KbCover name={k.name || k.kb_id} className="rail-cover"/><span>{k.name || k.kb_id}</span>
+                    </button>
                     <div className="kb-meta">
                       <span className="tag">{files.length} 文件</span>
                       <span className="tag">{k.chunks} 片段</span>

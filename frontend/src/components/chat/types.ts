@@ -39,6 +39,7 @@ export interface UiMessage {
    * 带资料库提问时首帧要等十几秒，这行字是那段时间里唯一的"它还活着"的证据。
    */
   status?: string;
+  readingKb?: boolean;
   /**
    * 建库建议（板块 D，来自 SSE `kb_proposal` 帧，发生在 done 之前）。
    *

@@ -17,10 +17,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import PageShell from "@/components/console/PageShell";
 import CornIcon from "@/components/CornIcon";
 import DialogShell from "@/components/settings/DialogShell";
-import { Callout, Field, NotReady, Seg, SkeletonLines, Switch, ToastHost } from "@/components/console/ui";
+import { Callout, Field, Seg, SkeletonLines, Switch, ToastHost } from "@/components/console/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
-import { DEMO_DELEGATES, DEMO_RUNS } from "@/lib/consoleDemo";
+
 import { errProbe, toProbe, type ProbeState } from "@/lib/probe";
 import { fmtDate, fmtDuration, fmtHM, fmtNum, fmtRemaining, fmtWhen, toMs } from "@/lib/time";
 import { useToast } from "@/lib/hooks/useToast";
@@ -78,15 +78,15 @@ const RUN_TAG: Record<DelegateRunStatus, [string, string]> = {
 type DelState = "ok" | "off" | "bad" | "wait";
 
 const DEL_STATE_LABEL: Record<DelState, string> = {
-  ok: "正常",
+  ok: "已排期",
   off: "已暂停",
-  bad: "出错",
-  wait: "待首次",
+  bad: "需处理",
+  wait: "等待排期",
 };
 
 function delState(d: Delegate): DelState {
-  if (!d.enabled) return "off";
   if (d.last_error) return "bad";
+  if (!d.enabled) return "off";
   if (!d.next_run_at) return "wait";
   return "ok";
 }
@@ -350,19 +350,19 @@ export default function DelegatePage() {
     };
   }, [preview]);
 
-  // 后端没上线时用演示数据顶住版面，但界面上会挂「演示数据」标记
-  const isDemo = list.state === "absent";
+  // 数据不可用时不展示虚构记录。
+  const unavailable = list.state === "absent";
   // useMemo 包住：条件分支会换数组引用，不包的话下面四个 useMemo 的依赖
   // 每次渲染都在变，缓存等于没有（lint: exhaustive-deps「conditional」警告）。
   const items = useMemo(
-    () => (list.state === "ready" ? list.data : isDemo ? DEMO_DELEGATES : []),
+    () => (list.state === "ready" ? list.data : []),
     // 依赖整个 state 对象（useState 持有、引用稳定）：ProbeState 是判别联合，
     // 在 deps 里无条件取 .data 过不了类型检查（data 只在 ready 分支存在）。
-    [list, isDemo]
+    [list]
   );
   const runItems = useMemo(
-    () => (runs.state === "ready" ? runs.data : isDemo ? DEMO_RUNS : []),
-    [runs, isDemo]
+    () => (runs.state === "ready" ? runs.data : []),
+    [runs]
   );
 
   const activeCount = useMemo(() => items.filter((d) => d.enabled).length, [items]);
@@ -498,27 +498,27 @@ export default function DelegatePage() {
     [items, form.id]
   );
 
-  /* ---- 列表分组 ----
-     原来是一张平铺的单子，用户看不出「哪些还在跑、哪些已经停了」——
-     而这一页的全部价值就是"它会自己来找我"，看不出在不在跑，等于看不出有没有用。
-     ★ 后端没有 status 字段，只有 enabled / next_run_at：委托是**周期性**的，
-       不存在"已完成"这种终态。所以只分「正在跑」「停下来了」两组，
-       不硬造一个永远为空的"已完成"组 —— 空的分类比没有分类更让人困惑。 */
+  // 先展示有错误的委托，避免被折叠的暂停组遮住。
   const [openPaused, setOpenPaused] = useState(false);
   const rows = useMemo(() => {
-    const running = items.filter((d) => d.enabled);
-    const paused = items.filter((d) => !d.enabled);
+    const attention = items.filter(d => !!d.last_error);
+    const running = items.filter((d) => d.enabled && !d.last_error);
+    const paused = items.filter((d) => !d.enabled && !d.last_error);
     // 组内排序：正在跑的按下次触发升序（最快来的在前，还没算出下次的垫底）；
     // 停下来的按创建时间倒序（刚停的最可能被找回来）
     const FAR = Number.MAX_SAFE_INTEGER;
     running.sort((a, b) => (a.next_run_at ?? FAR) - (b.next_run_at ?? FAR));
     paused.sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0));
     const out: DelRow[] = [];
+    if (attention.length) {
+      out.push({kind:"head",key:"g-error",title:"需要处理",note:"请检查上次执行结果",count:attention.length,collapsible:false,open:true});
+      attention.forEach((d,i) => out.push({kind:"item",key:d.id,d,i}));
+    }
     if (running.length) {
       out.push({
         kind: "head",
         key: "g-run",
-        title: "正在跑",
+        title: "已启用",
         note: "",
         count: running.length,
         collapsible: false,
@@ -530,7 +530,7 @@ export default function DelegatePage() {
       out.push({
         kind: "head",
         key: "g-pause",
-        title: "停下来了",
+        title: "已暂停",
         note: openPaused ? "不会再触发，直到你重新打开开关" : "不会再触发",
         count: paused.length,
         collapsible: true,
@@ -541,14 +541,14 @@ export default function DelegatePage() {
     return out;
   }, [items, openPaused]);
 
-  /** 演示模式下所有写操作都要明说没生效，不能假装成功 */
-  const demoGuard = useCallback(
+  /** 列表不可用时阻止提交。 */
+  const unavailableGuard = useCallback(
     (what: string): boolean => {
-      if (!isDemo) return false;
-      showToast("info", `接口待上线，${what}未提交。合入 feat/ai-module 分支后自动生效。`);
+      if (!unavailable) return false;
+      showToast("info", `暂时无法连接，${what}未提交，请稍后再试。`);
       return true;
     },
-    [isDemo, showToast],
+    [unavailable, showToast],
   );
 
   const patch = (p: Partial<FormState>) => setForm((f) => ({ ...f, ...p }));
@@ -566,7 +566,7 @@ export default function DelegatePage() {
       showToast("error", `启用中的委托最多 ${MAX_ACTIVE} 条，请先暂停一条`);
       return;
     }
-    if (demoGuard(form.id ? "保存" : "创建")) return;
+    if (unavailableGuard(form.id ? "保存" : "创建")) return;
 
     const body = {
       kind: form.kind,
@@ -612,7 +612,7 @@ export default function DelegatePage() {
       showToast("error", `启用中的委托最多 ${MAX_ACTIVE} 条，请先暂停一条`);
       return;
     }
-    if (demoGuard(next ? "启用" : "暂停")) return;
+    if (unavailableGuard(next ? "启用" : "暂停")) return;
     setBusy(`toggle-${d.id}`);
     try {
       await api.delegate.update(d.id, { enabled: next });
@@ -626,7 +626,7 @@ export default function DelegatePage() {
 
   const doRemove = async (d: Delegate) => {
     if (!window.confirm(`删除「${d.name}」？委托本身会被移除，但它的执行记录会保留，便于回看。`)) return;
-    if (demoGuard("删除")) return;
+    if (unavailableGuard("删除")) return;
     setBusy(`del-${d.id}`);
     try {
       await api.delegate.remove(d.id);
@@ -650,14 +650,7 @@ export default function DelegatePage() {
       // 预览压在弹窗底下。预览时先关表单弹窗，看完再点编辑继续改。
       setFormOpen(false);
     }
-    if (demoGuard(dryRun ? "预览" : "立即执行")) {
-      setPreview({
-        name: d.name,
-        text:
-          "（演示内容）今天的复盘：\n\n你今天把二叉树三种遍历的递归实现自己写出来了，中序遍历为什么能得到有序序列也说清楚了。\n\n最该补的是线索二叉树 —— 你知道它省了栈，但说不出哪种场景下比递归更划算。\n\n明天的一条动作：找一道需要频繁找前驱/后继的题，分别用递归和线索化各做一遍，对比代码量和栈深度。",
-      });
-      return;
-    }
+    if (unavailableGuard(dryRun ? "预览" : "立即执行")) return;
     setBusy(`run-${d.id}`);
     try {
       const r = await api.delegate.run(d.id, dryRun);
@@ -738,17 +731,9 @@ export default function DelegatePage() {
         </Callout>
       )}
 
-      {(list.state === "ready" || isDemo) && (
+      {unavailable && <p role="status">暂时无法读取委托，请稍后刷新。</p>}
+      {list.state === "ready" && (
         <>
-          {isDemo && (
-            <div style={{ marginBottom: 14 }}>
-              <NotReady
-                what="每日委托接口（/api/delegate，7 个端点）"
-                note="下面的列表与历史是设计稿的演示数据，按钮点了不会真的提交。"
-              />
-            </div>
-          )}
-
           {/* 2026-11-17：两栏收成一条纵列 —— 我的委托 → 新建委托 → 执行历史。
               手机上原来执行历史（最多 50 行）夹在中间，把新建表单推到了三四屏之外。 */}
           {/* 首屏主角：下一个时刻（2026-12-14 二版）。
@@ -828,15 +813,15 @@ export default function DelegatePage() {
           <div className="del-page">
             <div>
               <p className="sec-label del-sec">
-                我的委托{isDemo && <span className="ctag warn" style={{ marginLeft: 6 }}>演示数据</span>}
-                <span className="del-today">
-                  今天已跑 {todayStat.total} 次
+                我的委托
+                {items.length > 0 && runs.state === "ready" && <span className="del-today">
+                  今日执行 {todayStat.total} 次
                   {todayStat.total === 0
-                    ? " · 还没到点"
+                    ? ""
                     : todayStat.bad > 0
                       ? ` · 失败 ${todayStat.bad}`
                       : " · 全部成功"}
-                </span>
+                </span>}
               </p>
 
               <div className="card card-pad">
@@ -845,9 +830,9 @@ export default function DelegatePage() {
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                       <CornIcon name="clock" className="h-7 w-7" />
                       <div>
-                        <div className="card-title">让知穗每天主动找你一次</div>
+                        <div className="card-title">还没有委托</div>
                         <div className="meta" style={{ marginTop: 3 }}>
-                          比如每晚 21:00 把当天学过的东西复盘成一段话，存到你的复习记录里。
+                          选择对话和时间，让知穗定期整理学习内容。保存并启用后才会安排执行。
                         </div>
                       </div>
                     </div>
@@ -866,7 +851,7 @@ export default function DelegatePage() {
                       }
                     >
                       <CornIcon name="plus" />
-                      用这个示例填一份
+                      从复盘模板开始
                     </button>
                   </div>
                 ) : (
@@ -933,8 +918,8 @@ export default function DelegatePage() {
                             {/* 状态用一枚标签先说完（正常 / 已暂停 / 出错 / 待首次），
                                 后面才是细节：出错说原因、正常说下次、待首次说一句解释。
                                 原来这四种处境都是一行灰字，扫一眼分不出哪条出了问题。 */}
-                            {dState === "bad" && <span className="dele-bad">{d.last_error}</span>}
-                            {!isHero && dState === "ok" && d.next_run_at && (
+                            {dState === "bad" && <span className="dele-bad">{d.enabled ? "已启用" : "已停用"} · {d.last_error}</span>}
+                            {!isHero && d.enabled && d.next_run_at && (
                               <span className="next">
                                 下次 {fmtWhen(d.next_run_at)}
                                 {/* 相对时间（还有 5 小时）只有 24h 内才直观，

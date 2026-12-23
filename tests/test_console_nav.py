@@ -1130,7 +1130,7 @@ def test_nav_has_public_library_entry():
     assert 'icon: "store"' in entry, "/library 缺 store 图标"
     icon = _strip_comments(_read(SRC / "components" / "NavIcon.tsx"))
     assert '"store"' in icon, "NavIcon 没有 store 这个名字"
-    assert "StoreNav" in icon, "NavIcon 没有挂 store 的实现"
+    assert (SRC.parent / "public/nav/a1/store.svg").is_file(), "缺少公开知识库图标"
 
 
 def test_dock_chrome_does_not_double_count_safe_area():

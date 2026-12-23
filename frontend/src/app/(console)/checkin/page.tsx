@@ -16,9 +16,9 @@ import { useEffect, useState } from "react";
 import PageShell from "@/components/console/PageShell";
 import CornIcon from "@/components/CornIcon";
 import { SkeletonLines, ToastHost } from "@/components/console/ui";
-import { api } from "@/lib/api";
+import { api, BusinessNotFoundError } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
-import { DEMO_CHECKIN_HISTORY, DEMO_KNOWLEDGE_TREE } from "@/lib/consoleDemo";
+
 import { toProbe, type ProbeState } from "@/lib/probe";
 import { fmtDate } from "@/lib/time";
 import { useToast } from "@/lib/hooks/useToast";
@@ -129,7 +129,7 @@ export default function CheckinPage() {
   const [localDays, setLocalDays] = useState<DayMark[]>([]);
   const [report, setReport] = useState<ProbeState<DailyReport>>({ state: "loading" });
   const [busy, setBusy] = useState(false);
-  // 服务端打卡数据（null = 端点未部署，页面退回本地/演示）
+  // 服务端打卡数据（null = 端点未部署，页面退回本地）
   const [streakData, setStreakData] = useState<CheckinStreak | null>(null);
   const [historyData, setHistoryData] = useState<CheckinHistoryItem[] | null>(null);
   const [genBusy, setGenBusy] = useState(false);
@@ -148,8 +148,8 @@ export default function CheckinPage() {
       api.report
         .today()
         .then((r) => setReport(toProbe(r)))
-        .catch(() => setReport({ state: "error", message: "读取今日总结失败" }));
-      // 打卡：服务端优先，拿不到（端点未部署）则 null → 页面退回本地/演示
+        .catch(e => setReport(e instanceof BusinessNotFoundError ? { state: "absent" } : { state: "error", message: "读取今日总结失败" }));
+      // 打卡：服务端优先，拿不到（端点未部署）则 null → 页面退回本地
       api.checkin
         .streak()
         .then((s) => setStreakData(s))
@@ -162,24 +162,19 @@ export default function CheckinPage() {
     return () => window.clearTimeout(t);
   }, [authedId]);
 
-  // ---- 卡片内容：优先用真实结论，退到演示结构 ----
+  // ---- 卡片内容：只使用已生成的真实结论 ----
   const liveReport =
     report.state === "ready" && report.data.status === "ready" && report.data.content.length > 0
       ? report.data
       : null;
 
-  const usingDemoTree = !liveReport;
-  const root = liveReport ? "今日所学" : DEMO_KNOWLEDGE_TREE.root;
+  const root = "今日所学";
   const nodes: CardNode[] = liveReport
     ? liveReport.content.map((c, i) => ({
         name: `结论 ${i + 1}`,
         children: [c.text.replace(/\*\*/g, "")],
       }))
-    : DEMO_KNOWLEDGE_TREE.nodes.map((n) => ({
-        name: n.name,
-        level: n.level,
-        children: n.children,
-      }));
+    : [];
 
   const pointCount = nodes.reduce((s, n) => s + n.children.length, 0);
 
@@ -188,7 +183,7 @@ export default function CheckinPage() {
   // 否则同一张卡里会同时出现「历史：10-13 已分享、10-12 已分享」和「0 天连续、12 个空点」
   // 这种互相打脸的组合（2026-10-13 实机发现）。
   const hasLocal = localDays.length > 0;
-  // 服务端优先：两端都拿不到才退回本地记录 / 演示数据
+  // 服务端优先：两端都拿不到才退回本地记录
   const fromServer = streakData !== null || historyData !== null;
   const serverHist = historyData;
   const dayMarks: DayMark[] = fromServer
@@ -209,7 +204,7 @@ export default function CheckinPage() {
       : computeLongest(dates)
     : 0;
   const dots = todayStr ? buildDots(dates, todayStr, WINDOW_DAYS) : [];
-  const dataSource = fromServer ? "服务端" : hasLocal ? "本地记录" : "演示数据";
+  const dataSource = fromServer ? "已同步" : hasLocal ? "本地记录" : "未同步";
 
   /** 文字版：分享兜底的第一步，也是唯一在公网 http 下 100% 可用的导出方式 */
   const toText = () =>
@@ -220,7 +215,7 @@ export default function CheckinPage() {
       root,
       ...nodes.flatMap((n) => [`· ${n.name}`, ...n.children.map((c) => `   - ${c}`)]),
       "",
-      `共 ${pointCount} 个知识点${dataSource !== "演示数据" ? ` · 已连续 ${streak} 天` : ""}`,
+      `共 ${pointCount} 个知识点${fromServer || hasLocal ? ` · 已连续 ${streak} 天` : ""}`,
       "知穗 · 每天进步一点点",
     ].join("\n");
 
@@ -230,7 +225,7 @@ export default function CheckinPage() {
     if (!authedId) return;
     setGenBusy(true);
     try {
-      await api.checkin.generate();
+      const result = await api.checkin.generate();
       // 重拉：今日总结（知识结构）+ 连续/历史
       const r = await api.report.today().catch(() => null);
       if (r) setReport(toProbe(r));
@@ -238,7 +233,11 @@ export default function CheckinPage() {
       if (s) setStreakData(s);
       const h = await api.checkin.history().catch(() => null);
       if (h) setHistoryData(h);
-      showToast("success", "今日打卡已生成");
+      if (r?.status === "ready" && r.content.length) {
+        showToast("success", "今日学习卡已生成");
+      } else {
+        showToast("info", result.status === "empty" ? "今天还没有可整理的学习内容" : "暂时未取得学习卡，请稍后刷新查看");
+      }
     } catch (e) {
       showToast("error", e instanceof Error ? e.message : "生成失败");
     } finally {
@@ -349,7 +348,7 @@ export default function CheckinPage() {
     const boxY = statY + 14;
     const capY = boxY + QBOX + 22;
     const height = capY + 22;
-    const streakNote = dataSource !== "演示数据" ? ` · 已连续 ${streak} 天` : "";
+    const streakNote = fromServer || hasLocal ? ` · 已连续 ${streak} 天` : "";
 
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="520" height="${height}" viewBox="0 0 520 ${height}">
   <rect width="520" height="${height}" rx="16" fill="#FDFAF2" stroke="#D8CCB0"/>
@@ -444,7 +443,7 @@ export default function CheckinPage() {
     ? (serverHist ?? [])
     : hasLocal
       ? localDays.map((d) => ({ date: d.date, points: d.count, shared: false }))
-      : DEMO_CHECKIN_HISTORY;
+      : [];
 
   return (
     <PageShell
@@ -463,6 +462,7 @@ export default function CheckinPage() {
             <CornIcon name="check" />
             {genBusy ? "生成中…" : "生成今日打卡"}
           </button>
+          {liveReport && <>
           <button type="button" className="btn btn-ghost" onClick={() => void copyCard()}>
             <CornIcon name="link" />
             复制文字版
@@ -495,6 +495,7 @@ export default function CheckinPage() {
           >
             矢量图
           </button>
+          </>}
         </>
       }
     >
@@ -502,14 +503,14 @@ export default function CheckinPage() {
         {/* ============ 左：打卡卡 ============ */}
         <div>
           <p className="sec-label">
-            今日打卡卡
-            {usingDemoTree && (
-              <span className="ctag warn" style={{ marginLeft: 6 }}>
-                演示数据
-              </span>
-            )}
+            今日学习卡
           </p>
-
+          {!liveReport && report.state !== "loading" ? (
+            <div className="card card-pad" role="status">
+              <h2 className="card-title">{report.state === "error" ? "暂时读不到今日总结" : "今天还没有学习卡"}</h2>
+              <p className="hint">{report.state === "error" ? "请稍后刷新再试。" : "先和知穗讨论学习问题，再生成今日打卡。有了总结，就能复制或保存学习卡。"}</p>
+            </div>
+          ) : (
           <div className="share">
             <div className="share-top">
               <CornIcon name="corn" className="logo" title="知穗" />
@@ -565,6 +566,7 @@ export default function CheckinPage() {
             </div>
           </div>
 
+          )}
           {/* 这里原来还挂着两张说明卡：「分享前自动脱敏」（讲剥离了哪些字段）
               和「连续天数怎么算」。2026-11-17 双删 ——
               前者是脱敏机制的实现细节，用户要确认的只是"图里有没有我的名字"，看一眼就知道；
@@ -595,9 +597,8 @@ export default function CheckinPage() {
             </div>
             <p className="hint">
               {fromServer
-                ? `近 ${WINDOW_DAYS} 天。金色 = 已打卡，深金 + 描边 = 今天。数据来自服务端实时计算。`
-                : `演示数据 —— 这 ${WINDOW_DAYS} 天里有 ${dots.filter((d) => d.on).length} 天记录。生成一次「每日总结」，这里就开始记你自己的。`}
-              相邻判定只看<b>有没有生成那天的总结</b>，不看时长、不算分数。
+                ? `近 ${WINDOW_DAYS} 天，金色表示已打卡，描边标出今天。`
+                : hasLocal ? "当前仅显示这台设备保存的记录。" : "暂时没有可显示的记录。"}
             </p>
           </div>
 

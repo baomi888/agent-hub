@@ -21,6 +21,7 @@
  *   3. Word/表格/文本才走后端抽正文（浏览器打不开 docx），抽不出文字时
  *      （扫描件）明确提示"只能下载"，而不是给一个空白预览。
  */
+import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -255,7 +256,7 @@ export default function CourseLibraryPage() {
 
         {!loading && err && (
           <div className="lib-empty">
-            <CornIcon name="book" className="lib-empty-icon" />
+            <NavIcon name="store" className="lib-empty-icon" />
             <p className="lib-empty-t">{err}</p>
             <p className="lib-empty-d">可能是这个库还没公开、被收回了，或者链接不对。</p>
             <div className="lib-empty-acts">
@@ -396,7 +397,7 @@ export default function CourseLibraryPage() {
 
             {groups.length === 0 && (
               <div className="lib-empty">
-                <CornIcon name="book" className="lib-empty-icon" />
+                <NavIcon name="store" className="lib-empty-icon" />
                 <p className="lib-empty-t">
                   {fileQuery.trim() ? `没搜到「${fileQuery.trim()}」` : "这个库还没有资料"}
                 </p>
