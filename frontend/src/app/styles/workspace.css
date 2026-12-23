@@ -1208,13 +1208,12 @@ body:has(.zs-tpl-mask){overflow:hidden}
      · 页头到操作区、操作区到数据区两处留白各收一档，数据面板整体上移。 */
 @media(max-width:760px){
   .pg-wrap:has(.dash-page) .pg-head{gap:var(--space-10);padding-bottom:var(--space-10)}
-  .pg-wrap:has(.dash-page) .pg-actions{width:100%;min-width:0;justify-content:space-between;gap:var(--space-6)}
-  .pg-wrap:has(.dash-page) .pg-actions .seg button{padding:0 var(--space-10)}
-  .pg-wrap:has(.dash-page) .pg-actions .btn-sm{padding:7px 9px}
+  .pg-wrap:has(.dash-page) .pg-actions{width:100%;min-width:0;justify-content:space-between;gap:var(--space-4)}
+  .pg-wrap:has(.dash-page) .pg-actions .seg button{padding:0 var(--space-8)}
+  .pg-wrap:has(.dash-page) .pg-actions .btn-sm{padding:7px 8px}
   .pg-wrap:has(.dash-page) .pg-body{margin-top:var(--space-10)}
 }
 @media(max-width:380px){
-  .pg-wrap:has(.dash-page) .pg-actions{gap:var(--space-4)}
-  .pg-wrap:has(.dash-page) .pg-actions .seg button{padding:0 7px}
-  .pg-wrap:has(.dash-page) .pg-actions .btn-sm{padding:7px}
+  .pg-wrap:has(.dash-page) .pg-actions .seg button{padding:0 5px}
+  .pg-wrap:has(.dash-page) .pg-actions .btn-sm{padding:7px 6px}
 }
