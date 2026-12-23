@@ -1,0 +1,55 @@
+<svg class="pal" viewBox="0 0 160 150" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#50301a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" aria-label="知穗玉米伙伴">
+<g id="wave"/><g id="read"/><g id="peek"/>
+<style>.bookonly,.peekonly,.pose .normal,.pose .smile{display:none}
+.pose .bookonly{display:inline}
+.pose .head{transform:rotate(5deg);transform-origin:76px 88px}
+@media(prefers-reduced-motion:no-preference){
+.wave{transform-origin:109px 98px;animation:hello 5s ease-in-out infinite}
+.flip{transform-origin:77px 110px;animation:turn 1.8s ease-in-out infinite}
+.eyes{transform-origin:76px 68px;animation:blink 5s infinite}
+}
+@keyframes hello{0%,24%,100%{transform:rotate(0deg)}6%,18%{transform:rotate(19deg)}12%{transform:rotate(-16deg)}}
+@keyframes turn{50%{transform:scaleX(-1)}}
+@keyframes blink{0%,72%,76%,100%{transform:scaleY(1)}74%{transform:scaleY(.1)}}
+</style>
+<defs><clipPath id="edge"><rect x="-5" y="-10" width="171" height="105"/></clipPath>
+<radialGradient id="butter" cx=".38" cy=".32" r=".72"><stop stop-color="#fff08a"/><stop offset=".57" stop-color="#ffda54"/><stop offset=".88" stop-color="#ffb327"/><stop offset="1" stop-color="#e79818"/></radialGradient>
+<linearGradient id="sprout" x1="0" y1="0" x2="0.9" y2="1"><stop stop-color="#d5ea77"/><stop offset=".55" stop-color="#a0c451"/><stop offset="1" stop-color="#69933d"/></linearGradient>
+<linearGradient id="boots" x2="0" y2="1"><stop stop-color="#ffdf62"/><stop offset="1" stop-color="#efa02a"/></linearGradient>
+<linearGradient id="page" x2="0" y2="1"><stop stop-color="#fffef8"/><stop offset="1" stop-color="#fff2ce"/></linearGradient>
+</defs>
+<ellipse cx="78" cy="122" rx="50" ry="6" fill="#76400c" opacity=".13" stroke="none"/>
+<g class="pose">
+<g class="sway">
+<path d="M60 105C38 112 20 98 17 84Q40 81 60 105Z" fill="url(#sprout)"/>
+<path d="M56 104Q31 96 17 84" stroke="#68772c" stroke-width="2.2"/>
+<path fill="url(#sprout)" d="M93 107Q104 86 132 88Q115 115 93 107Z"/>
+<path d="M45 112Q42 86 76 85Q112 84 107 114Q104 125 77 125Q49 125 45 112Z" fill="url(#sprout)"/>
+<g class="head">
+<g stroke-width="5.4"><path d="M68 33Q59 17 68 12"/><path d="M76 31Q72 13 84 7"/><path d="M84 29Q87 15 99 16"/></g>
+<rect x="39" y="26" width="75" height="83" rx="35" fill="url(#butter)"/>
+<g stroke="#c47a12" opacity=".43" stroke-width="3"><path d="M47 39Q79 48 106 39M42 51Q80 60 111 51M61 31Q55 45 57 58M90 30Q96 40 95 56M77 27V53M46 91Q75 96 107 91M58 94 59 102M96 95 93 102"/></g>
+<path d="M49 48Q54 35 69 32" stroke="#fff9c7" stroke-width="5"/>
+<circle cx="47" cy="55" r="2.4" fill="#fff9c7" stroke="none"/>
+<g class="features">
+<g stroke="none" fill="#f68b51"><ellipse cx="51" cy="81" rx="7" ry="4.5"/><ellipse cx="101" cy="81" rx="7" ry="4.5"/></g>
+<g class="eyes" stroke="none" fill="#402514"><ellipse cx="61" cy="70" rx="7.3" ry="8.1"/><ellipse cx="91" cy="70" rx="7.3" ry="8.1"/><g fill="white"><circle cx="63" cy="67" r="2.8"/><circle cx="93" cy="67" r="2.8"/><circle cx="58" cy="73" r="1.3"/><circle cx="88" cy="73" r="1.3"/></g></g>
+<path class="smile" d="M68 81Q76 91 84 81" stroke-width="4.6"/>
+<g class="bookonly"><path d="M72 86q4-3 8 0" stroke-width="3.5"/><path d="M47 63h25v10a12 12 0 0 1-25 0zM80 63h25v10a12 12 0 0 1-25 0zM72 68Q76 66 80 68" stroke-width="3.6" fill="#fff" fill-opacity=".13"/></g>
+</g></g>
+<path d="M77 108Q66 96 43 96Q50 120 77 108Q103 118 111 96Q87 96 77 108Z" fill="url(#sprout)" stroke-width="4"/>
+<path d="M50 100q11 1 17 5m34-6-14 5" stroke="#e1f392" stroke-width="2.8"/>
+</g>
+<g fill="url(#boots)"><g class="footL"><path d="M67 119Q65 132 55 133Q43 132 48 124L53 115"/></g><g class="footR"><path d="M86 119Q88 134 99 134Q111 131 106 124L101 115"/></g></g>
+<g class="normal" fill="#fff4d4"><path d="M47 99Q29 99 33 113C37 122 48 115 49 108"/><g class="wave"><path d="M108 98q11 3 17-13" stroke-width="8"/><path d="M121 91q-10-6-5-12q3-2 6 1q-1-11 6-10q6-1 9 7q3 10-9 16z"/></g></g>
+<g class="normal sparkles" stroke-width="3.2" stroke="#d9921a"><path d="M126 42v14m-7-7h14m4-17v7m-3.5-3.5h7M23 61v10m-5-5h10"/></g>
+<g class="bookonly">
+<path d="M31 94Q52 88 77 101Q99 88 123 94L118 121Q98 118 77 128Q56 118 36 121Z" fill="#7f9f67"/>
+<path d="M36 90Q53 86 77 98Q98 86 118 90L114 115Q95 113 77 123Q62 114 40 115Z" fill="url(#page)" stroke-width="3"/>
+<path d="M77 98v24" stroke-width="2.8"/>
+<path d="M46 97l21 6M45 105l15 3m47-11-21 6m19 2-14 4" stroke="#c6924a" stroke-width="2.3"/>
+<path d="M77 120Q68 112 59 91Q69 89 77 98Z" class="flip" stroke-width="2.7" fill="#fffdf4"/>
+<path d="M37 101C24 99 24 117 36 115Q48 112 37 101M117 102C129 97 133 114 121 116Q109 116 117 102" fill="#fff4d4"/>
+</g></g>
+<g class="peekonly" fill="#fff4d4"><path d="M42 115q-10 1-9 10q1 10 10 9q9-1 8-12q-1-7-9-7ZM112 115q-10 1-9 10q1 10 10 9q9-1 8-12q-1-7-9-7Z"/></g>
+</svg>

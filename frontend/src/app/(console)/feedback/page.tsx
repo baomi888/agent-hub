@@ -544,7 +544,9 @@ export default function FeedbackPage() {
       title="用户反馈"
       actions={
         <>
-          <Seg ariaLabel="按状态筛选" options={filterOptions} value={fbStatus} onChange={setFbStatus} />
+          <span className="fbim-status">
+            <Seg ariaLabel="按状态筛选" options={filterOptions} value={fbStatus} onChange={setFbStatus} />
+          </span>
           <div className="fbim-export" role="group" aria-label="导出日期范围">
             <div className="fbim-export-range">
               <label className="fbim-date">

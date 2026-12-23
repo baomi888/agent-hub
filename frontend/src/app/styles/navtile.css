@@ -1,12 +1,26 @@
 /* A1 图标自带高光和边缘，不再叠加第二层底座。 */
 .navtile {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   vertical-align: middle;
   flex: none;
   width: 24px;
   height: 24px;
   border-radius: var(--r-ctl);
-  background: center / contain no-repeat;
+}
+/* 图标改走 <img> 加载原始 SVG：iOS Safari 对带滤镜的 CSS 背景 SVG
+   会按 1x 栅格化再放大，整排图标发糊。SVG 里的 feDropShadow 已移除，
+   <img> 直接按设备像素比渲染矢量，24/46/68px 下边缘都保持锐利。 */
+.navtile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 .cap-chip-tools .navtile {
   width: 100%;

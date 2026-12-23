@@ -20,7 +20,9 @@ export default function NavIcon({ name, className = "", size }: Props) {
       className={`navtile ${className}`.trim()}
       data-nav-icon={name}
       aria-hidden="true"
-      style={{ backgroundImage: `url("/nav/a1/${name}.svg")`, width: size, height: size }}
-    />
+      style={{ width: size, height: size }}
+    >
+      <img src={`/nav/a1/${name}.svg`} alt="" draggable={false} />
+    </i>
   );
 }

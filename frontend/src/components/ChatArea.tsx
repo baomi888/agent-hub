@@ -2182,7 +2182,7 @@ export default function ChatArea({
           {fields}
           {!onOpenSidebar && composerTools}
           {!!lastMsg && <StudyBuddy key={userId} owner={userId ?? "guest"}
-            reading={sending && !!lastMsg.streaming && !!lastMsg.readingKb && !lastMsg.content && !lastMsg.sources?.length} />}
+            reading={sending && !!lastMsg.streaming && !lastMsg.content} />}
           {onOpenSidebar && <button type="button" className="zs-chat-camera" title="拍照提问" aria-label="拍照提问" onClick={() => chooseAttachments(cameraPickerRef)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v14H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
           </button>}

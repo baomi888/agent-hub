@@ -130,7 +130,7 @@ html:not(.dark):not([data-skin]) {
 .zs-scroll>header strong,.zs-scroll>header time,.zs-field p,.zs-home .zs-shortcuts button:last-child,.zs-recent h2,.zs-courses button:not(:first-child),.zs-courses time,.zs-task svg:last-child{display:none}
 .zs-scroll>header .zs-library{margin-left:auto}
 .zs-center{width:100%;padding-bottom:105px}
-.zs-field{height:clamp(162px,45vw,225px);justify-content:start;padding:17px 20px;gap:6px}
+.zs-field{height:clamp(162px,45vw,225px);justify-content:start;padding:32px 20px 0;gap:6px}
 .zs-field:before{inset:0 0 -12px;background-size:133% auto;background-position:48% bottom}
 .zs-field h1{font-size:1.64rem;max-width:64%}
 .zs-field time{display:block;font-size:.82rem}
@@ -1169,4 +1169,32 @@ body:has(.zs-tpl-mask){overflow:hidden}
   .zs-tpl-custom{flex-direction:column}
   .zs-tpl-actions{flex-wrap:wrap}
   .zs-tpl-create{flex:1;margin-left:0}
+}
+
+
+/* ── 2026-12-24：手机输入框按主题配色微调底色 ─────────────────────────
+   用户反馈：淡金等浅色皮肤下背景很浅，输入框与纸面几乎融为一体。
+   用当前主题的 --accent 向 --step-1 混 8%：淡金偏暖米、薄荷偏浅绿、
+   雾蓝偏浅蓝、藕粉偏浅粉；深色下同样抬出一档暖金棕并保留区分度。
+   只改手机端（桌面首页另有定稿底色），文字/边框令牌都不动。 */
+@media(max-width:740px){
+  .zs-home .zs-ask{
+    background:color-mix(in srgb,var(--accent) 8%,var(--step-1));
+    border-color:color-mix(in srgb,var(--accent) 20%,var(--line));
+  }
+}
+
+/* ── 2026-12-24：用户反馈页手机端状态栏铺满整行 ───────────────────────
+   原来 .seg 按内容宽度右对齐（58→376），与下方日期/导出框（14→376）
+   左边差 44px。手机端改为整行 100%，五格等宽居中，文字字号不拉伸。 */
+.fbim-status{display:inline-flex;min-width:0}
+@media(max-width:760px){
+  .fbim-status{display:flex;width:100%}
+  .fbim-status .seg{display:flex;width:100%;flex-wrap:nowrap}
+  .fbim-status .seg button{flex:1 1 0;min-width:0;justify-content:center;padding:0 4px}
+}
+
+/* ── 2026-12-24：每日委托页手机端「启用中 n/5」落到标题下方左侧 ─────── */
+@media(max-width:560px){
+  .pg-head .pg-actions:has(> .ctag){width:100%;justify-content:space-between}
 }
