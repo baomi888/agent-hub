@@ -9,13 +9,8 @@
       settings/reminder  —— 安卓在国内收不到推送，不说明就只会干等
 
     这两页里，dashboard 的原文收进 ⓘ（InfoNote，按需挂载），reminder 只留一句。
-
-钉五件事（都是"编译不报错、样式也不坏"的那类）：
-  1. 该删的都删了 —— 黑名单逐个断言不在源码里（断的是剥过注释的代码）；
-  2. 只有允许的两页还有 sub；
-  3. 没有 sub 的页头走 pg-head--solo，且标题真的被放大（CSS 里查 --fs-page）；
-  4. detail 仍是按需挂载，不是 display:none；
-  5. ⓘ 的触控热区还在。
+  · 12-24：用户反馈看板顶部「数字跟随上方时间范围。ⓘ」占地方、要求去掉，
+    数据看板的页头说明整体移除（不走 InfoNote）；现在只剩 settings/reminder 一页。
 """
 
 from __future__ import annotations
@@ -31,9 +26,8 @@ CONSOLE_CSS = SRC / "app" / "styles" / "console.css"
 TOKENS = SRC / "app" / "styles" / "tokens.css"
 TOUCH = SRC / "app" / "styles" / "touch.css"
 
-# 页头还允许有说明文的两页（理由见文件头）。key = 页面目录名，value = 允许的最大字数。
+# 页头还允许有说明文的页面（理由见文件头）。key = 页面目录名，value = 允许的最大字数。
 ALLOWED_SUB = {
-    "dashboard": 12,
     # 这句讲的是"哪些机型根本收不到推送"，删了用户会一直等一条永远不会来的通知。
     # 28 字是它的实际长度，留一点余量。
     "settings/reminder": 30,
@@ -99,8 +93,8 @@ def _sub_of(path: Path) -> str | None:
     return hit.group(1) if hit else None
 
 
-def test_only_two_pages_keep_a_sub():
-    """说明文只允许留在两页：dashboard（口径）与 settings/reminder（平台限制）。"""
+def test_only_allowed_pages_keep_a_sub():
+    """说明文只允许留在 settings/reminder（平台限制）。"""
     kept: dict[str, str] = {}
     for name, path in _page_sources():
         val = _sub_of(path)

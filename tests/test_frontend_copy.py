@@ -58,8 +58,9 @@ SUB_MAX_CHARS = 80
 # ★ 2026-11-17 从 6 降到 2：全站清账删掉了 11 页的 sub（含最后一批 checkin /
 #   knowledge / tools / delegate / report / cet / path），现在只剩 dashboard 与
 #   settings/reminder 两页还传 sub —— 理由都是"漏了这句用户会做错决定"。
-#   降到 2 不是放宽，是跟着事实走：**这两页一页失守，这里就会红**。
-SUB_LITERAL_FLOOR = 2
+#   2026-12-24：用户要求去掉数据看板顶部的「数字跟随上方时间范围。ⓘ」，
+#   dashboard 不再传 sub，只剩 settings/reminder 这一页。
+SUB_LITERAL_FLOOR = 1
 
 
 def _page_files() -> list[Path]:
@@ -188,8 +189,7 @@ def test_sub_does_not_navigate_or_introduce_the_form():
 def test_sub_literals_are_still_checked():
     """字面量 sub 的数量下限 —— 防止有人把 sub 全改成表达式绕开上面那条检查。
 
-    2026-11-17 全站只剩两页传 sub（dashboard 的管理员口径、settings/reminder 的
-    推送限制），都是字面量写法，所以下限就是 2。表达式写法（eyebrow={...} /
+    2026-12-24 起只剩 settings/reminder 一页传 sub（推送限制），是字面量写法，表达式写法（eyebrow={...} /
     sub={...}）静态解析不了值，一旦占比过高，上面那些句形断言就变成了空转。
     """
     literals = sum(len(_SUB_STR.findall(f.read_text(encoding="utf-8"))) for f in _page_files())

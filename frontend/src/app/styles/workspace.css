@@ -399,7 +399,7 @@ body:has(.zs-source-dialog[open],.zs-document-mask){overflow:hidden}
  .zs-conversation .input-row .zs-buddy{right:48px;top:-42px}
  .zs-conversation .input-row .voice-mic,.zs-conversation .input-row .send,.zs-conversation .input-row .attach-toggle{width:38px;height:38px;flex:none}
  .zs-conversation .input-row .voice-mic{border-color:transparent}
- .zs-conversation .chat-dock{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+ .zs-conversation .chat-dock{padding-bottom:max(8px,calc(env(safe-area-inset-bottom,0px) - var(--app-edge-y) - var(--chat-dock-chrome,0px)))}
  .zs-conversation .ref-block{padding:12px;border:1px solid var(--line);background:var(--accent-soft)}
  .zs-conversation .ref-item{padding:10px 0}
  .zs-conversation .ref-head{flex-wrap:wrap;gap:6px}
@@ -1197,4 +1197,24 @@ body:has(.zs-tpl-mask){overflow:hidden}
 /* ── 2026-12-24：每日委托页手机端「启用中 n/5」落到标题下方左侧 ─────── */
 @media(max-width:560px){
   .pg-head .pg-actions:has(> .ctag){width:100%;justify-content:space-between}
+}
+
+/* ── 2026-12-24：数据看板手机端页头与操作区收紧 ───────────────────────
+   去掉页头说明后，操作区（时间范围 / 自动刷新 / 刷新）挤不进一行，
+   原本靠 .pg-actions 的 flex-end 右对齐，导致「今日」悬在左边界内 36px，
+   「刷新」独自掉到第二行。这里：
+     · 操作区贴左，三段控件并成一行；
+     · 收窄 .seg 与 .btn-sm 的横向内边距（只在看板页），保证 390 宽仍放得下；
+     · 页头到操作区、操作区到数据区两处留白各收一档，数据面板整体上移。 */
+@media(max-width:760px){
+  .pg-wrap:has(.dash-page) .pg-head{gap:var(--space-10);padding-bottom:var(--space-10)}
+  .pg-wrap:has(.dash-page) .pg-actions{width:100%;min-width:0;justify-content:space-between;gap:var(--space-6)}
+  .pg-wrap:has(.dash-page) .pg-actions .seg button{padding:0 var(--space-10)}
+  .pg-wrap:has(.dash-page) .pg-actions .btn-sm{padding:7px 9px}
+  .pg-wrap:has(.dash-page) .pg-body{margin-top:var(--space-10)}
+}
+@media(max-width:380px){
+  .pg-wrap:has(.dash-page) .pg-actions{gap:var(--space-4)}
+  .pg-wrap:has(.dash-page) .pg-actions .seg button{padding:0 7px}
+  .pg-wrap:has(.dash-page) .pg-actions .btn-sm{padding:7px}
 }

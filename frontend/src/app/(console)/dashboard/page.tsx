@@ -83,12 +83,6 @@ function fmtTime(ts: number): string {
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-function fmtClock(d: Date | null): string {
-  if (!d) return "";
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
-
 /** 比例 → 百分数。null（分母为 0）显示 —，不显示 0.0% —— 那是"算出了零"，两回事 */
 function fmtPct(v: number | null | undefined): string {
   if (v === null || v === undefined) return "—";
@@ -267,7 +261,6 @@ export default function DashboardPage() {
   const [realDim, setRealDim] = useState<RealDim>("user");
   // 正在提交标记的 uid（防连点；标记后端只有一条 UPDATE，不需要全局 busy）
   const [markingUid, setMarkingUid] = useState<string | null>(null);
-  const [fetchedAt, setFetchedAt] = useState<Date | null>(null);
   const { toasts, showToast } = useToast();
 
   const load = useCallback(() => {
@@ -277,7 +270,6 @@ export default function DashboardPage() {
       .overview(days)
       .then((d) => {
         setOv(d);
-        setFetchedAt(new Date());
       })
       .catch((e) => setOvErr(e instanceof Error ? e.message : "读取失败"));
     api.admin
@@ -390,16 +382,6 @@ export default function DashboardPage() {
     <PageShell
       eyebrow="管理 · 内部"
       title="数据看板"
-      // 全站只留两处页头说明，这是其中之一（硬约束：ALLOWED_SUB）。
-      // 它挡的是"以为切了时间筛选连注册用户也会变"这类误读，不能删。
-      sub="数字跟随上方时间范围。"
-      detail={
-        <span className="meta">
-          标「全量」的是当前快照。耗时取均值、不是 p95。采集延迟 ≤ 3 秒
-          {auto ? "，每 30 秒自动刷新" : ""}
-          {fetchedAt ? `（上次 ${fmtClock(fetchedAt)}）` : ""}。
-        </span>
-      }
       actions={
         <>
           <Seg
@@ -424,7 +406,7 @@ export default function DashboardPage() {
         </>
       }
     >
-      <div className="stack-20">
+      <div className="stack-20 dash-page">
         {ovErr ? <Callout icon="warn">读取失败：{ovErr}</Callout> : null}
 
         {noCalls ? (
