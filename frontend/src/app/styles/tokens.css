@@ -479,6 +479,132 @@ html:root {
   --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.66 0 0 0 0 0.27 0 0 0 0 0.31 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
+/* 二次元专区 · 小草神（nahida，2026-12-24）：独立皮肤，配色取自插画里的林间薄荷、
+   深森绿与暖金；与「纸张 × 系列」无关，切到它时根节点同时带 data-series="anime"。
+   ★ 功能语义色与 tile-paper 同样刻意不覆盖（与三套纸面共用同一批颜色）。 */
+[data-skin="nahida"] {
+  --axis-ink: 20, 63, 54;
+  --step-0: #DCEFE7;
+  --step-1: #EDF8F4;
+  --step-2: #FBFEFD;
+  --desk-0: #E4F3EC;
+  --desk-1: #CFE6DC;
+  --fill-1: rgba(20, 63, 54, 0.12);
+  --fill-2: rgba(20, 63, 54, 0.07);
+  --fill-3: rgba(20, 63, 54, 0.035);
+  --fill-4: rgba(20, 63, 54, 0.018);
+  --line: rgba(20, 63, 54, 0.10);
+  --line-strong: rgba(20, 63, 54, 0.25);
+  --scrollbar: rgba(20, 63, 54, 0.20);
+  --ink: #143F36;
+  --text-2: #2E5F54;
+  --text-3: #43705F;
+  --on-accent: #FFFFFF;
+  --accent: #2E7D6B;
+  --accent-ink: #1D5F50;
+  --accent-soft: rgba(46, 125, 107, 0.10);
+  --accent-tint: rgba(46, 125, 107, 0.18);
+  --accent-line: rgba(46, 125, 107, 0.15);
+  --accent-line-soft: rgba(46, 125, 107, 0.12);
+  --glow: rgba(46, 125, 107, 0.18);
+  --ring-accent: 0 0 0 3px rgba(46, 125, 107, 0.35);
+  --input-border: #BBD8CF;
+  --veil: rgba(251, 254, 253, 0.72);
+  --veil-strong: rgba(251, 254, 253, 0.88);
+  --canvas-light: rgba(251, 254, 253, 0.85);
+  --shadow-1: 0 1px 2px rgba(20, 63, 54, 0.06);
+  --shadow-2: 0 2px 8px rgba(20, 63, 54, 0.10);
+  --knob-shadow: 0 1px 2px rgba(20, 63, 54, 0.30), 0 0 0 1px rgba(20, 63, 54, 0.10);
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.42 0 0 0 0 0.34 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 二次元专区 · 伊蕾娜（elaina，2026-12-24）：奶油纸底 + 灰蓝主色 + 暖咖墨色，
+   取自原画的米白、灰蓝眼睛与照片墙的暖木；同样独立于三档纸张。 */
+[data-skin="elaina"] {
+  --axis-ink: 67, 52, 42;
+  --step-0: #EFE5D5;
+  --step-1: #F8F3EA;
+  --step-2: #FFFDF8;
+  --desk-0: #F3EBDD;
+  --desk-1: #E4D7C4;
+  --fill-1: rgba(67, 52, 42, 0.12);
+  --fill-2: rgba(67, 52, 42, 0.07);
+  --fill-3: rgba(67, 52, 42, 0.035);
+  --fill-4: rgba(67, 52, 42, 0.018);
+  --line: rgba(67, 52, 42, 0.10);
+  --line-strong: rgba(67, 52, 42, 0.25);
+  --scrollbar: rgba(67, 52, 42, 0.20);
+  --ink: #43342A;
+  --text-2: #665547;
+  --text-3: #78624F;
+  --on-accent: #FFFFFF;
+  --accent: #4678AE;
+  --accent-ink: #2F5B8A;
+  --accent-soft: rgba(70, 120, 174, 0.10);
+  --accent-tint: rgba(70, 120, 174, 0.18);
+  --accent-line: rgba(70, 120, 174, 0.15);
+  --accent-line-soft: rgba(70, 120, 174, 0.12);
+  --glow: rgba(70, 120, 174, 0.18);
+  --ring-accent: 0 0 0 3px rgba(70, 120, 174, 0.35);
+  --input-border: #D6C7B2;
+  --veil: rgba(255, 253, 248, 0.72);
+  --veil-strong: rgba(255, 253, 248, 0.88);
+  --canvas-light: rgba(255, 253, 248, 0.85);
+  --shadow-1: 0 1px 2px rgba(67, 52, 42, 0.06);
+  --shadow-2: 0 2px 8px rgba(67, 52, 42, 0.10);
+  --knob-shadow: 0 1px 2px rgba(67, 52, 42, 0.30), 0 0 0 1px rgba(67, 52, 42, 0.10);
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.38 0 0 0 0 0.30 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 特别主题「五百万」（wubaiwan，2026-12-24，萌宠类别）：只由 html[data-special="wubaiwan"]
+   触发——与「纸张 × 系列」及 data-skin 皮肤全部正交，退出即整块失效。
+   暖纸取自原画的奶油纸面与晨光，卡面更白一档；按钮/墨色 #403329 + #FFFDF8，
+   强调文字 #80501F；on-accent 用深墨压金（#FFFDF8 只留给 #403329 主按钮）。 */
+html[data-special="wubaiwan"] {
+  --step-0: #F5EDDF;
+  --step-1: #FCF6EB;
+  --step-2: #FFFCF6;
+  --desk-0: #F6EFE3;
+  --desk-1: #EDE1CF;
+  --bg: #F5EDDF;
+  --bg-canvas: #FCF6EB;
+  --bg-sidebar: #F5EDDF;
+  --panel: #FCF6EB;
+  --card-bg: #FFFCF6;
+  --surface: #FCF6EB;
+  --paper: #FCF6EB;
+  --ink: #403329;
+  --text-1: #403329;
+  --text-2: #786653;
+  --text-3: #6F5E4B;
+  --axis-ink: 64, 51, 41;
+  --solid: #403329;
+  --solid-text: #FFFDF8;
+  --on-accent: #2A2113;
+  --accent: #B98243;
+  --accent-ink: #80501F;
+  --accent-soft: rgba(185, 130, 67, 0.13);
+  --accent-tint: rgba(185, 130, 67, 0.2);
+  --accent-line: rgba(185, 130, 67, 0.28);
+  --accent-line-soft: rgba(185, 130, 67, 0.16);
+  --fill-1: rgba(64, 51, 41, 0.1);
+  --fill-2: rgba(64, 51, 41, 0.06);
+  --fill-3: rgba(64, 51, 41, 0.035);
+  --fill-4: rgba(64, 51, 41, 0.018);
+  --line: #E7D9C6;
+  --line-strong: #D2BEA2;
+  --scrollbar: rgba(64, 51, 41, 0.2);
+  --input-border: #DCCCB6;
+  --veil: rgba(252, 246, 235, 0.76);
+  --veil-strong: rgba(252, 246, 235, 0.92);
+  --canvas-light: rgba(255, 252, 246, 0.86);
+  --glow: rgba(185, 130, 67, 0.16);
+  --ring-accent: 0 0 0 3px rgba(185, 130, 67, 0.3);
+  --shadow-1: 0 1px 2px rgba(64, 51, 41, 0.05);
+  --shadow-2: 0 2px 6px rgba(64, 51, 41, 0.07);
+  --knob-shadow: 0 1px 2px rgba(64, 51, 41, 0.22), 0 0 0 1px rgba(64, 51, 41, 0.07);
+  --scene-art: none;
+}
 
 .dark {
   --axis-ink: 237, 224, 196;

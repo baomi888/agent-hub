@@ -46,6 +46,17 @@ SKINS = {
         "ink": "#3A2628", "text-2": "#5B4043", "text-3": "#765A5D",
         "accent": "#A84550", "accent-ink": "#8A323D", "on-accent": "#FFFFFF",
     },
+    # 2026-12-24 二次元专区：两款独立皮肤（不走「纸张 × 系列」），同一套 AA 守卫
+    "nahida": {
+        "paper": ("#DCEFE7", "#EDF8F4", "#FBFEFD"),
+        "ink": "#143F36", "text-2": "#2E5F54", "text-3": "#43705F",
+        "accent": "#2E7D6B", "accent-ink": "#1D5F50", "on-accent": "#FFFFFF",
+    },
+    "elaina": {
+        "paper": ("#EFE5D5", "#F8F3EA", "#FFFDF8"),
+        "ink": "#43342A", "text-2": "#665547", "text-3": "#78624F",
+        "accent": "#4678AE", "accent-ink": "#2F5B8A", "on-accent": "#FFFFFF",
+    },
 }
 
 # 写死色值、刻意不随皮肤覆盖的功能色；覆盖率断言要把它们排除
@@ -93,9 +104,12 @@ def _token(block: str, name: str) -> str:
 
 def test_three_skins_exist():
     css = TOKENS.read_text(encoding="utf-8")
-    found = set(re.findall(r'\[data-skin="(mint|blue|rose)"\] \{', css))
-    assert found == {"mint", "blue", "rose"}, f"三套皮肤块应恰好各 1 个，实际 {sorted(found)}"
-    assert len(list(re.finditer(r"\[data-skin=", css))) == 3, "皮肤块总数应为 3，防止重复定义"
+    # 2026-12-24：三套纸张皮肤 + 二次元专区两款（nahida / elaina）各自成块
+    found = set(re.findall(r'\[data-skin="(mint|blue|rose|nahida|elaina)"\] \{', css))
+    assert found == {"mint", "blue", "rose", "nahida", "elaina"}, (
+        f"皮肤块应恰好各 1 个，实际 {sorted(found)}"
+    )
+    assert len(list(re.finditer(r"\[data-skin=", css))) == 5, "皮肤块总数应为 5，防止重复定义"
 
 
 def test_every_skin_text_clears_aa_on_all_three_papers():
@@ -196,9 +210,9 @@ def test_timeline_ticks_use_theme_aware_axis_token():
     assert "rgba(var(--axis-ink)" in block, "时间轴没改用 --axis-ink 令牌"
 
     css = TOKENS.read_text(encoding="utf-8")
-    # :root 暖墨 / .dark 米白 / 三皮肤各自 ink，共 5 处定义
+    # :root 暖墨 / .dark 米白 / 三皮肤各自 ink / 二次元两款 / 特别主题五百万，共 8 处定义
     defs = re.findall(r"--axis-ink:\s*([\d,\s]+);", css)
-    assert len(defs) == 5, f"--axis-ink 应有 5 处定义（浅/深/三皮肤），实际 {len(defs)}"
+    assert len(defs) == 8, f"--axis-ink 应有 8 处定义（浅/深/三皮肤/两套二次元/五百万），实际 {len(defs)}"
     dark = re.search(r"^\.dark \{.*?--axis-ink:\s*([\d,\s]+);", css, re.S | re.M)
     assert dark and "237" in dark.group(1), "深色 axis-ink 应是米白 237,224,196"
 

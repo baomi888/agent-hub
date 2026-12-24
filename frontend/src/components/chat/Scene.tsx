@@ -1,8 +1,31 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { readSkin } from "@/lib/consolePrefs";
+
+/** 特别主题（五百万）的窗边光影：只在有动效且未开启减弱动效时挂载这一层 */
+function ambientOn(): boolean {
+  if (typeof document === "undefined") return false;
+  const r = document.documentElement;
+  return (
+    r.getAttribute("data-special") === "wubaiwan" &&
+    r.dataset.motion !== "off" &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 export default function Scene() {
  const ref=useRef<HTMLCanvasElement>(null);
+ const [ambient, setAmbient] = useState(false);
+ useEffect(()=>{
+   const root = document.documentElement;
+   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+   const sync = () => setAmbient(ambientOn());
+   const observer = new MutationObserver(sync);
+   observer.observe(root, { attributes: true, attributeFilter: ["data-special", "data-motion"] });
+   reduced.addEventListener("change", sync);
+   // 首帧后再同步一次（同设置页做法：避免在 effect 里同步 setState）
+   const timer = window.setTimeout(sync, 0);
+   return () => { window.clearTimeout(timer); observer.disconnect(); reduced.removeEventListener("change", sync); };
+ }, []);
  useEffect(()=>{
   const ctx=ref.current?.getContext("2d");
   if(!ctx) return;
@@ -37,14 +60,26 @@ if(k===3){const u=t%12;if(u<1.7){g.save();g.globalAlpha=Math.sin(Math.PI*u/1.7);
   function update(){
     cancelAnimationFrame(frame);
     g.clearRect(0,0,1050,350);
-    k=["mint","blue","rose","dark","light"].indexOf(readSkin());
+    // 特别主题「五百万」：原画已是完整场景，停掉水彩麦穗/花瓣/星光动画；
+    // 轻微窗边光影由独立的 .zs-ambient 层负责（见下方 ambient 状态 + scenes.css）
+    if(root.getAttribute("data-special")==="wubaiwan") return;
+    const skinNow = readSkin();
+    // 二次元专区（小草神 / 伊蕾娜）：这套麦穗、花瓣、星光属于水彩系列，落在人物插画
+    // 上只会变成噪点；它们本身已是满幅场景插画，画布保持空白即可。
+    if (skinNow === "nahida" || skinNow === "elaina") return;
+    k=["mint","blue","rose","dark","light"].indexOf(skinNow);
     if(!reduced.matches && root.dataset.motion!=="off") frame=requestAnimationFrame(tick);
   }
   const observer=new MutationObserver(update);
-  observer.observe(root,{attributes:true,attributeFilter:["class","data-skin","data-motion"]});
+  observer.observe(root,{attributes:true,attributeFilter:["class","data-skin","data-series","data-special","data-motion"]});
   reduced.addEventListener("change",update);
   update();
   return ()=>{observer.disconnect();cancelAnimationFrame(frame);reduced.removeEventListener("change",update)};
  },[]);
- return <div aria-hidden="true" className="zs-scene"><canvas ref={ref} width={2100} height={700}/></div>;
+ return (
+  <div aria-hidden="true" className="zs-scene">
+   <canvas ref={ref} width={2100} height={700}/>
+   {ambient && <div className="zs-ambient" aria-hidden="true" />}
+  </div>
+ );
 }

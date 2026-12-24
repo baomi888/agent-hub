@@ -552,6 +552,14 @@
   --sw-paper: #211B11;
   --sw-accent: #E0A03A;
 }
+.skin-swatch[data-skin-preview="nahida"] {
+  --sw-paper: #EDF8F4;
+  --sw-accent: #2E7D6B;
+}
+.skin-swatch[data-skin-preview="elaina"] {
+  --sw-paper: #F8F3EA;
+  --sw-accent: #4678AE;
+}
 .skin-option-text {
   display: flex;
   flex-direction: column;
@@ -574,4 +582,178 @@
   width: 18px;
   height: 18px;
   color: var(--accent);
+}
+
+
+/* ---------- 系列「更多」+ 二次元专区（2026-12-24）----------
+   三个常驻系列不动，第四个系列（二次元专区）收进右侧「更多」菜单：
+   以后再加系列也不用改按钮排布。选到专区时「更多」按钮亮一个小圆点提示当前
+   系列被收在菜单里；专区里的主题卡沿用 .skin-option 同一套样式与勾选图标。 */
+.zs-more-wrap {
+  position: relative;
+}
+.scene-tabs button.more {
+  flex: 0 0 66px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 0;
+  border-radius: var(--r-ctl);
+  font-size: .85rem;
+}
+.scene-tabs button.more .dot {
+  display: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+}
+.scene-tabs button.more.has-hidden .dot {
+  display: inline-block;
+}
+.scene-tabs button.more svg {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.18s ease;
+}
+.scene-tabs button.more[aria-expanded="true"] {
+  background: var(--surface);
+  color: var(--accent-ink);
+  box-shadow: 0 1px 4px var(--line);
+  font-weight: 600;
+}
+.scene-tabs button.more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.zs-more-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  display: grid;
+  gap: 2px;
+  width: 270px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: 0 18px 40px -14px rgba(24, 52, 42, 0.30), 0 2px 8px -2px rgba(24, 52, 42, 0.14);
+}
+.zs-more-menu .cap {
+  padding: 6px 8px 7px;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: var(--text-3);
+}
+.zs-more-menu .it {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.zs-more-menu .it:hover {
+  background: var(--fill-2);
+}
+.zs-more-menu .it.on {
+  background: var(--accent-soft);
+}
+.zs-more-menu .it img {
+  flex: none;
+  width: 54px;
+  height: 33px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+}
+.zs-more-menu .it .t {
+  flex: 1;
+  min-width: 0;
+}
+.zs-more-menu .it .t b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.zs-more-menu .it .t small {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.zs-more-menu .it .badge {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.zs-more-menu .it .chk {
+  width: 14px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.zs-anime {
+  display: grid;
+  gap: 8px;
+}
+.zs-anime-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.zs-anime-head b {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+/* ---------- 萌宠专区 · 特别主题「五百万」（2026-12-24）----------
+   沿用二次元专区的卡片骨架；缩略图用原画右侧猫脸（3:1）。恢复按钮只在特别态出现，
+   让用户一键回到进入前的纸张 / 系列 / 深色组合（这些设置在特别态期间从未被改写）。 */
+.zs-pet .scene-thumb[data-special-thumb="wubaiwan"] {
+  background-size: cover;
+  background-position: center 42%;
+}
+.zs-special-restore {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-ctl);
+  background: var(--fill-3);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.zs-special-restore button {
+  flex: none;
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zs-special-restore button:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }

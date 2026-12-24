@@ -49,10 +49,14 @@ import { logout as storeLogout } from "@/lib/authStore";
 import { openGuide } from "@/lib/guide";
 import { useAuth } from "@/lib/hooks/useAuth";
 import {
+  ANIME_SKINS,
   DEFAULT_TOP_K,
   FONT_SCALE_OPTIONS,
+  SPECIAL_THEMES,
   applyFontScale,
+  applySpecialTheme,
   FS_DEFAULT,
+  isAnimeSkin,
   normalizePercent,
   percentToPreset,
   presetToPercent,
@@ -60,9 +64,12 @@ import {
   patchPrefs,
   readPrefs,
   readSkin,
+  readSpecial,
+  restoreStoredTheme,
   writeSkin,
   SKINS,
   type Skin,
+  type SpecialTheme,
   type FontScale,
 } from "@/lib/consolePrefs";
 import FontScaleSlider from "@/components/console/FontScaleSlider";
@@ -93,6 +100,20 @@ const TOP_K_OPTIONS = [
   { value: "8", label: "8 段 · 更全", hint: "问题很宽、需要综合多处资料时用" },
 ];
 
+/** 三个常驻系列按钮。「二次元」专区不占第四个按钮，收进右侧「更多」菜单 */
+const SERIES_NAMES: Record<string, string> = {
+  layer: "层次水彩",
+  wash: "淡雅水彩",
+  real: "写实风景",
+};
+/** 「更多」菜单里的全部系列（与三个常驻按钮同一份文案 + 二次元专区 + 萌宠特别主题） */
+const SERIES_MENU: { key: string; name: string; sub: string; thumb: string }[] = [
+  { key: "layer", name: "层次水彩", sub: "层叠的山水水彩", thumb: "/scenes/wash-mint-sm.webp" },
+  { key: "wash", name: "淡雅水彩", sub: "清淡柔和的晕染", thumb: "/scenes/wash-light-sm.webp" },
+  { key: "real", name: "写实风景", sub: "真实风景照片", thumb: "/scenes/real-mint-sm.webp" },
+];
+const PLAIN_SERIES = new Set(["layer", "wash", "real"]);
+
 /** 行下方就地展开的面板。同一时间只开一个 —— 两个都开着会把这一组撑成一屏半 */
 type Panel = "font" | "skin" | "tags" | "topk" | "dev" | null;
 
@@ -121,16 +142,25 @@ export default function SettingsPage() {
 
   // 本地偏好：挂载后读，避免 SSR/CSR 首帧不一致
   const [series, setSeries] = useState("layer");
+  /** 当前特别主题（萌宠 · 五百万）；null = 普通纸张/二次元皮肤 */
+  const [special, setSpecial] = useState<SpecialTheme | null>(null);
   const [motion, setMotion] = useState(true);
-  const seriesNames = { layer: "层次水彩", wash: "淡雅水彩", real: "写实风景" };
+  /** 「更多」系列菜单开合（收着二次元专区与萌宠专区） */
+  const [moreOpen, setMoreOpen] = useState(false);
   function saveScene(next: string, animate: boolean) {
     setSeries(next);
     setMotion(animate);
     const root = document.documentElement;
-    root.setAttribute("data-series", next);
+    // 二次元专区（anime）与萌宠特别主题（pet / data-special）不吃 zs.series：
+    // 勾「首页动效」时不能把 anime 写进存储，也不能给特别主题叠上普通系列规则
+    if (PLAIN_SERIES.has(next) && !root.hasAttribute("data-special")) {
+      root.setAttribute("data-series", next);
+      try {
+        localStorage.setItem("zs.series", next);
+      } catch { /* 仅本次生效 */ }
+    }
     root.setAttribute("data-motion", animate ? "on" : "off");
     try {
-      localStorage.setItem("zs.series", next);
       localStorage.setItem("zs.motion", animate ? "on" : "off");
     } catch { /* 仅本次生效 */ }
   }
@@ -160,8 +190,13 @@ export default function SettingsPage() {
     // 延到下一个宏任务再 setState：直接在 effect 里同步 setState 会被判成级联渲染
     // （eslint react-hooks/set-state-in-effect），这是本仓库既有的做法
     const t = window.setTimeout(() => {
-      setSkin(readSkin());
-      setSeries(document.documentElement.dataset.series || "layer");
+      const spNow = readSpecial();
+      const skinNow = readSkin();
+      setSpecial(spNow);
+      setSkin(skinNow);
+      setSeries(
+        spNow ? "pet" : isAnimeSkin(skinNow) ? "anime" : document.documentElement.dataset.series || "layer",
+      );
       setMotion(document.documentElement.dataset.motion !== "off");
       const saved = readPrefs();
       // 存的是两种格式：老用户的档位字符串（"m"/"l"/"xl"/"auto"，还有更早的 "s"）
@@ -234,9 +269,52 @@ export default function SettingsPage() {
   }, []);
 
   const onSkinChange = useCallback((next: Skin) => {
-    writeSkin(next);
+    writeSkin(next); // applySkin 会一并退出特别主题（摘 data-special 与 zs.special）
+    setSpecial(null);
     setSkin(next);
+    setSeries(isAnimeSkin(next) ? "anime" : document.documentElement.dataset.series || "layer");
   }, []);
+
+  /** 选中「萌宠 · 五百万」：只写 zs.special 与根节点，不动已保存的普通组合 */
+  const onSpecialChange = useCallback((next: SpecialTheme) => {
+    applySpecialTheme(next);
+    setSpecial(next);
+    setSeries("pet");
+    setMoreOpen(false);
+  }, []);
+
+  /** 恢复进入特别主题前的普通组合（theme / zs.series 在特别态期间原样保留） */
+  const onRestoreTheme = useCallback(() => {
+    const r = restoreStoredTheme();
+    setSpecial(null);
+    setSkin(r.skin);
+    setSeries(r.series);
+  }, []);
+
+  /** 点三个常驻系列或「更多」里的普通系列：退出特别主题 / 二次元专区，应用该系列 */
+  function pickSeries(key: string) {
+    if (special) {
+      const r = restoreStoredTheme();
+      setSpecial(null);
+      if (isAnimeSkin(r.skin)) onSkinChange("light");
+      else setSkin(r.skin);
+    } else if (isAnimeSkin(skin)) {
+      onSkinChange("light");
+    }
+    saveScene(key, motion);
+    setMoreOpen(false);
+  }
+
+  /** 「更多」里的二次元专区入口：进入时若不是二次元皮肤就切到第一款小草神 */
+  function pickAnimeZone() {
+    setMoreOpen(false);
+    if (special) {
+      onSkinChange("nahida");
+      return;
+    }
+    if (!isAnimeSkin(skin)) onSkinChange("nahida");
+    else setSeries("anime");
+  }
 
   /**
    * 字号（2026-12-03 改连续可调）。
@@ -303,7 +381,9 @@ export default function SettingsPage() {
       ? "跟随系统"
       : `${FONT_SCALE_OPTIONS.find((o) => o.value === fontScale)?.label ?? "标准"} · ${fontPercent}%`;
   const topKLabel = TOP_K_OPTIONS.find((o) => o.value === topK)?.label ?? `${topK} 段`;
-  const skinLabel = SKINS.find((o) => o.value === skin)?.label ?? "暖米";
+  const skinLabel = [...SKINS, ...ANIME_SKINS].find((o) => o.value === skin)?.label ?? "暖米";
+  const seriesLabel: Record<string, string> = { ...SERIES_NAMES, anime: "二次元", pet: "萌宠" };
+  const specialTheme = special ? SPECIAL_THEMES.find((o) => o.value === special) ?? null : null;
   const kbValue = kbsLoading
     ? "读取中…"
     : `${kbs.length} 个 · ${fmtNum(kbs.reduce((s, k) => s + (k.chunks || 0), 0))} 片段`;
@@ -374,40 +454,170 @@ export default function SettingsPage() {
                 color={SYS.dark}
                 label="主题皮肤"
                 sub="首页插画与全站配色"
-                value={seriesNames[series as keyof typeof seriesNames] + " · " + skinLabel}
+                value={specialTheme ? `萌宠 · ${specialTheme.label}` : seriesLabel[series] + " · " + skinLabel}
                 onClick={() => togglePanel("skin")}
               />
               {panel === "skin" && (
                 <div className="sic-panel skin-picker">
-                  <div className="scene-tabs" role="group" aria-label="插画系列">
-                    {Object.entries(seriesNames).map(([key, name]) => (
-                      <button key={key} type="button" aria-pressed={series === key}
-                        onClick={() => saveScene(key, motion)}>{name}</button>
-                    ))}
+                  <div className="zs-more-wrap">
+                    <div className="scene-tabs" role="group" aria-label="插画系列">
+                      {Object.entries(SERIES_NAMES).map(([key, name]) => (
+                        <button key={key} type="button" aria-pressed={series === key}
+                          onClick={() => pickSeries(key)}>{name}</button>
+                      ))}
+                      <button
+                        type="button"
+                        className={`more${series === "anime" || series === "pet" ? " has-hidden" : ""}`}
+                        aria-expanded={moreOpen}
+                        aria-haspopup="menu"
+                        aria-label="更多主题系列"
+                        onClick={() => setMoreOpen((v) => !v)}
+                      >
+                        <span>更多</span>
+                        <span className="dot" aria-hidden="true" />
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
+                          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                      </button>
+                    </div>
+                    {moreOpen && (
+                      <div className="zs-more-menu" role="menu" aria-label="全部主题系列">
+                        <div className="cap">全部主题系列</div>
+                        {SERIES_MENU.map((it) => (
+                          <button
+                            key={it.key}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={series === it.key}
+                            className={`it${series === it.key ? " on" : ""}`}
+                            onClick={() => pickSeries(it.key)}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={it.thumb} alt="" />
+                            <span className="t">
+                              <b>{it.name}</b>
+                              <small>{it.sub}</small>
+                            </span>
+                            <span className="chk" aria-hidden="true">{series === it.key ? "✓" : ""}</span>
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={series === "anime"}
+                          className={`it${series === "anime" ? " on" : ""}`}
+                          onClick={pickAnimeZone}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={ANIME_SKINS[0].thumb} alt="" />
+                          <span className="t">
+                            <b>二次元</b>
+                            <small>二次元插画主题专区</small>
+                          </span>
+                          <span className="badge">专区</span>
+                          <span className="chk" aria-hidden="true">{series === "anime" ? "✓" : ""}</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={series === "pet"}
+                          className={`it${series === "pet" ? " on" : ""}`}
+                          onClick={() => onSpecialChange("wubaiwan")}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={SPECIAL_THEMES[0].thumb} alt="" />
+                          <span className="t">
+                            <b>萌宠</b>
+                            <small>特别主题 · 窗边有只猫</small>
+                          </span>
+                          <span className="badge">特别</span>
+                          <span className="chk" aria-hidden="true">{series === "pet" ? "✓" : ""}</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  {SKINS.map((o) => (
-                    <button
-                      key={o.value}
-                      type="button"
-                      className={`skin-option${skin === o.value ? " is-active" : ""}`}
-                      aria-pressed={skin === o.value}
-                      title={o.hint}
-                      onClick={() => onSkinChange(o.value)}
-                    >
-                      <span
-                        className="scene-thumb"
-                        data-series={series}
-                        style={{backgroundImage: `url(/scenes/${series === "real" ? "real" : "wash"}-${o.value}-sm.webp)`}}
-                        data-skin-preview={o.value}
-                        aria-hidden="true"
-                      />
-                      <span className="skin-option-text">
-                        <span className="skin-option-label">{o.label}</span>
-                        <span className="skin-option-hint">{o.hint}</span>
-                      </span>
-                      {skin === o.value && <CornIcon name="check" className="skin-option-check" />}
-                    </button>
-                  ))}
+                  {series === "anime" ? (
+                    <div className="zs-anime">
+                      <div className="zs-anime-head"><span>二次元专区</span><b>{ANIME_SKINS.length} 款主题</b></div>
+                      {ANIME_SKINS.map((o) => (
+                        <button
+                          key={o.value}
+                          type="button"
+                          className={`skin-option${skin === o.value ? " is-active" : ""}`}
+                          aria-pressed={skin === o.value}
+                          title={o.hint}
+                          onClick={() => onSkinChange(o.value)}
+                        >
+                          <span
+                            className="scene-thumb"
+                            data-anime-skin={o.value}
+                            style={{ backgroundImage: `url(${o.thumb})` }}
+                            aria-hidden="true"
+                          />
+                          <span className="skin-option-text">
+                            <span className="skin-option-label">{o.label}</span>
+                            <span className="skin-option-hint">{o.hint}</span>
+                          </span>
+                          {skin === o.value && <CornIcon name="check" className="skin-option-check" />}
+                        </button>
+                      ))}
+                    </div>
+                  ) : series === "pet" ? (
+                    <div className="zs-anime zs-pet">
+                      <div className="zs-anime-head"><span>萌宠专区</span><b>{SPECIAL_THEMES.length} 款主题</b></div>
+                      {SPECIAL_THEMES.map((o) => (
+                        <button
+                          key={o.value}
+                          type="button"
+                          className={`skin-option${special === o.value ? " is-active" : ""}`}
+                          aria-pressed={special === o.value}
+                          title={o.hint}
+                          onClick={() => onSpecialChange(o.value)}
+                        >
+                          <span
+                            className="scene-thumb"
+                            data-special-thumb={o.value}
+                            style={{ backgroundImage: `url(${o.thumb})` }}
+                            aria-hidden="true"
+                          />
+                          <span className="skin-option-text">
+                            <span className="skin-option-label">{o.label}</span>
+                            <span className="skin-option-hint">{o.hint}</span>
+                          </span>
+                          {special === o.value && <CornIcon name="check" className="skin-option-check" />}
+                        </button>
+                      ))}
+                      {special && (
+                        <div className="zs-special-restore">
+                          <span>特别主题不会改写你原来的纸张、系列与深色设置。</span>
+                          <button type="button" onClick={onRestoreTheme}>恢复上次主题组合</button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    SKINS.map((o) => (
+                      <button
+                        key={o.value}
+                        type="button"
+                        className={`skin-option${skin === o.value ? " is-active" : ""}`}
+                        aria-pressed={skin === o.value}
+                        title={o.hint}
+                        onClick={() => onSkinChange(o.value)}
+                      >
+                        <span
+                          className="scene-thumb"
+                          data-series={series}
+                          style={{backgroundImage: `url(/scenes/${series === "real" ? "real" : "wash"}-${o.value}-sm.webp)`}}
+                          data-skin-preview={o.value}
+                          aria-hidden="true"
+                        />
+                        <span className="skin-option-text">
+                          <span className="skin-option-label">{o.label}</span>
+                          <span className="skin-option-hint">{o.hint}</span>
+                        </span>
+                        {skin === o.value && <CornIcon name="check" className="skin-option-check" />}
+                      </button>
+                    ))
+                  )}
                   <label className="scene-motion">
                     <input type="checkbox" checked={motion} onChange={e => saveScene(series, e.target.checked)} />
                     首页动效

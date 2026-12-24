@@ -24,9 +24,11 @@ export type HomeSnapshot = {
   dateText: string;
   tasks: ShareTask[];
   recent: { title: string; caption: string } | null;
-  skin: "light" | "mint" | "blue" | "rose";
+  skin: "light" | "mint" | "blue" | "rose" | "nahida" | "elaina";
   series: "real" | "layer";
   dark: boolean;
+  /** 特别主题（萌宠 · 五百万）：激活时根节点 data-special=wubaiwan，海报沿用它的主画与纸色 */
+  special?: "wubaiwan" | null;
 };
 
 type Ctx = CanvasRenderingContext2D;
@@ -42,7 +44,11 @@ const sans = (weight: number, size: number) =>
   `${weight} ${size}px "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif`;
 
 /** 当前皮肤对应的插画（与 scenes.css 的 --scene-art 同一套映射） */
-export function sceneArtUrl(s: Pick<HomeSnapshot, "skin" | "series" | "dark">): string {
+export function sceneArtUrl(s: Pick<HomeSnapshot, "skin" | "series" | "dark" | "special">): string {
+  // 特别主题「五百万」：首页主画是蓝花被上的五百万（hero-mobile），不参与系列切换
+  if (s.special === "wubaiwan") return "/themes/wubaiwan/hero-mobile.webp";
+  // 二次元专区两款皮肤各自只有一张横构图场景图，不参与系列切换
+  if (s.skin === "nahida" || s.skin === "elaina") return `/themes/${s.skin}/scene.webp`;
   const kind = s.series === "layer" ? "wash" : "real";
   if (s.dark) return `/scenes/${kind}-dark.webp`;
   if (s.skin === "light") return `/scenes/${kind}-light.webp`;
@@ -57,9 +63,17 @@ export function collectHomeSnapshot(greeting: string, name: string): HomeSnapsho
   const root = typeof document !== "undefined" ? document.documentElement : null;
   const skinAttr = root?.dataset.skin;
   const skin: HomeSnapshot["skin"] =
-    skinAttr === "mint" || skinAttr === "blue" || skinAttr === "rose" ? skinAttr : "light";
+    skinAttr === "mint" ||
+    skinAttr === "blue" ||
+    skinAttr === "rose" ||
+    skinAttr === "nahida" ||
+    skinAttr === "elaina"
+      ? skinAttr
+      : "light";
   const series: HomeSnapshot["series"] = root?.dataset.series === "layer" ? "layer" : "real";
   const dark = !!root?.classList.contains("dark");
+  const special: HomeSnapshot["special"] =
+    root?.getAttribute("data-special") === "wubaiwan" ? "wubaiwan" : null;
 
   const tasks: ShareTask[] = [];
   if (typeof document !== "undefined") {
@@ -94,6 +108,7 @@ export function collectHomeSnapshot(greeting: string, name: string): HomeSnapsho
     skin,
     series,
     dark,
+    special,
   };
 }
 
@@ -359,17 +374,40 @@ function drawShortcutGlyph(ctx: Ctx, kind: number, cx: number, cy: number) {
 
 function drawHomeSnapshot(ctx: Ctx, snap: HomeSnapshot, art: HTMLImageElement | null, mascot: HTMLImageElement | null) {
   const { dark } = snap;
+  const wubaiwan = !dark && snap.special === "wubaiwan";
   const bg = dark
     ? "#2A241D"
-    : snap.skin === "mint"
+    : wubaiwan
+      ? "#FCF6EB"
+      : snap.skin === "mint"
       ? "#EFF7F0"
       : snap.skin === "blue"
         ? "#EEF4FA"
         : snap.skin === "rose"
           ? "#FBF1F0"
-          : "#F8F3E6";
-  const ink = dark ? "#F3EAD7" : "#33291C";
-  const sub = dark ? "#CFC2A8" : "#6C5D47";
+          : snap.skin === "nahida"
+            ? "#EDF8F4"
+            : snap.skin === "elaina"
+              ? "#F8F3EA"
+              : "#F8F3E6";
+  const ink = dark
+    ? "#F3EAD7"
+    : wubaiwan
+      ? "#403329"
+      : snap.skin === "nahida"
+      ? "#143F36"
+      : snap.skin === "elaina"
+        ? "#43342A"
+        : "#33291C";
+  const sub = dark
+    ? "#CFC2A8"
+    : wubaiwan
+      ? "#786653"
+      : snap.skin === "nahida"
+      ? "#2E5F54"
+      : snap.skin === "elaina"
+        ? "#665547"
+        : "#6C5D47";
   const card = dark ? "#3A3329" : "#FFFDF8";
   const cardLine = dark ? "rgba(255,248,231,0.16)" : "#E3D6BB";
   const gold = dark ? "#E0A03A" : "#875B10";

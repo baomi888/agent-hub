@@ -117,3 +117,693 @@ html.dark .zs-home :is(.zs-ask,.zs-recent,.zs-day,.zs-services>a,.zs-shortcuts b
   .zs-home .zs-field h1{font-size:clamp(20px,6vw,25px);max-width:78%}
   html[data-series=layer] .zs-thread-landscape::before{opacity:.36}
 }
+
+
+/* ── 二次元专区（2026-12-24；重做：整页满幅主画，对齐海洋灯塔参考的融合度）──
+   两款独立皮肤各自是一幅完整水彩插画 + 一套皮肤令牌；根节点同时打 data-series="anime"。
+   首页把主画铺成整页背景（人物全身入画、顶/左柔和纸雾托住问候语、底部渐融进纸色），
+   问候语、输入区与卡片以纸面 / 玻璃浮在画上；两侧栏是悬浮磨砂纸面板 + 无人物背景切片
+   side.webp。原来重复出现的镜像/余韵人物（zs-scene、zs-scroll::after、侧栏 --scene-art、
+   对话/资料库 ::before）全部收掉，避免半张脸、硬切边。 */
+html[data-skin="nahida"]{--an-scene:url('/themes/nahida/scene.webp');--an-side:url('/themes/nahida/side.webp');--an-wash:url('/themes/nahida/wash.webp');--an-veil:238,249,245}
+html[data-skin="elaina"]{--an-scene:url('/themes/elaina/scene.webp');--an-side:url('/themes/elaina/side.webp');--an-wash:url('/themes/elaina/wash.webp');--an-veil:252,247,240}
+html[data-skin=nahida]{--scene-art:url('/themes/nahida/scene.webp')}
+html[data-skin=elaina]{--scene-art:url('/themes/elaina/scene.webp')}
+
+@media(min-width:741px){
+  /* 首页：整页一张主画 */
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home{
+    position:relative;isolation:isolate;overflow:hidden;
+    background-color:var(--step-1)!important;
+    background-image:
+      linear-gradient(180deg,rgba(var(--an-veil),.80) 0%,rgba(var(--an-veil),.44) 54px,rgba(var(--an-veil),0) 140px),
+      linear-gradient(90deg,rgba(var(--an-veil),.94) 0%,rgba(var(--an-veil),.86) 10%,rgba(var(--an-veil),.56) 26%,rgba(var(--an-veil),.18) 42%,rgba(var(--an-veil),0) 56%),
+      var(--an-scene);
+    background-repeat:no-repeat;
+    background-size:100% 140px,62% 100%,cover;
+    background-position:center top,left top,0% 0%;
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home::before{display:none!important}
+  /* 伊蕾娜是 4:3 近景半身像：整页先用同图柔光 wash 铺满（全页都是这张画的色调），再把四边做过羽化的
+     page.webp 贴在右侧并出血到右缘（不再有矩形海报边），头顶/脸完整落在输入框上方，左侧与底部渐融奶油纸 */
+  html[data-skin="elaina"] .zs-home{
+    background-color:#F8F3EA!important;
+    background-image:
+      linear-gradient(180deg,rgba(252,247,240,.90) 0%,rgba(252,247,240,.48) 72px,rgba(252,247,240,0) 146px),
+      linear-gradient(90deg,rgba(252,247,240,.97) 0%,rgba(252,247,240,.93) 22%,rgba(252,247,240,.74) 38%,rgba(252,247,240,.38) 52%,rgba(252,247,240,.08) 64%,rgba(252,247,240,0) 72%),
+      linear-gradient(180deg,rgba(252,247,240,0) 42%,rgba(252,247,240,.30) 56%,rgba(252,247,240,.72) 70%,rgba(252,247,240,.94) 82%,#F8F3EA 100%),
+      url('/themes/elaina/page.webp'),
+      url('/themes/elaina/wash.webp');
+    background-repeat:no-repeat;
+    background-size:100% 146px,100% 100%,100% 100%,auto 60%,cover;
+    background-position:center top,left top,center top,right -10px top 12px,center center;
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home::after{
+    content:"";position:absolute;inset:auto 0 0 0;height:32%;z-index:-1;pointer-events:none;
+    background:linear-gradient(180deg,rgba(var(--an-veil),0) 0%,rgba(var(--an-veil),.30) 42%,rgba(var(--an-veil),.82) 100%);
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-scene,
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-scroll::after{display:none!important}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-scroll{position:relative;z-index:1;background:transparent}
+
+  /* 问候语：直接落在画的晨雾上 */
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field{
+    background:none!important;border:0;border-radius:0;box-shadow:none!important;
+    padding-left:36px;
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field::before{display:none!important}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field h1{color:var(--ink);text-shadow:0 1px 0 rgba(255,255,255,.32)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field p{color:var(--text-2)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-greeting-label{color:var(--accent-ink)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-scroll>header strong{color:var(--ink)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-scroll>header time{color:var(--text-2)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-scroll>header :is(a,button){
+    background:rgba(var(--an-veil),.84)!important;
+    border:1px solid color-mix(in srgb,var(--accent) 18%,transparent);border-radius:50%;
+    box-shadow:0 6px 16px -10px rgba(20,40,40,.38);
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--ink);
+  }
+
+  /* 首页浮层：干净的半透明纸面卡片，插画从卡片周围与缝隙里连续透出 */
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-ask{
+    background:color-mix(in srgb,var(--step-2) 90%,transparent)!important;
+    border:1px solid color-mix(in srgb,var(--accent) 22%,transparent)!important;
+    box-shadow:0 26px 54px -32px rgba(var(--an-ink),.42),0 1px 0 rgba(255,255,255,.72) inset;
+    -webkit-backdrop-filter:blur(14px) saturate(1.04);backdrop-filter:blur(14px) saturate(1.04);
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-ask:focus-within{
+    border-color:color-mix(in srgb,var(--accent) 52%,transparent)!important;
+    box-shadow:0 0 0 3px var(--accent-soft),0 26px 54px -32px rgba(var(--an-ink),.46);
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-ask textarea::placeholder{color:var(--text-3)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-send{background:var(--accent)!important;color:var(--on-accent)!important}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-send:hover{background:var(--accent-ink)!important}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-ask :is(.zs-scope,.cap-chip,.zs-plus button,.zs-voice-control){
+    background:color-mix(in srgb,var(--step-2) 74%,transparent)!important;
+    border-color:color-mix(in srgb,var(--accent) 20%,transparent)!important;color:var(--text-1);
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-ask .cap-chip.on,
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-ask .cap-chip[aria-pressed="true"]{
+    background:color-mix(in srgb,var(--accent) 16%,var(--step-2))!important;
+    border-color:color-mix(in srgb,var(--accent) 34%,transparent)!important;color:var(--accent-ink);
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home :is(.zs-recent,.zs-day,.zs-services>a,.zs-shortcuts button){
+    background:color-mix(in srgb,var(--step-2) 82%,transparent)!important;
+    border:1px solid color-mix(in srgb,var(--accent) 17%,transparent)!important;
+    box-shadow:0 20px 44px -32px rgba(var(--an-ink),.40);
+    -webkit-backdrop-filter:blur(10px) saturate(1.03);backdrop-filter:blur(10px) saturate(1.03);
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button:nth-child(n){
+    background:linear-gradient(160deg,color-mix(in srgb,var(--step-2) 88%,transparent) 0%,color-mix(in srgb,var(--step-1) 72%,transparent) 100%)!important;
+    border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:none;color:var(--ink);
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button:hover{
+    border-color:color-mix(in srgb,var(--accent) 40%,transparent);
+    background:color-mix(in srgb,var(--step-2) 92%,transparent)!important;
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button b{color:var(--ink)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button span{color:var(--text-2)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button > i{filter:saturate(.88)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-day h2 a,
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-recent h2 button{color:var(--accent-ink)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-services>a b{color:var(--ink)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-services>a small{color:var(--text-2)}
+}
+
+@media(min-width:1024px){
+  /* 两侧栏：悬浮磨砂纸面板，底部无人物背景切片（side.webp）柔光融入 */
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left:not(.overlay){
+    margin:12px 0 12px 12px;top:12px!important;
+    height:calc(100dvh - 24px)!important;max-height:calc(100dvh - 24px)!important;
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-right:not(.overlay){
+    margin:12px 12px 12px 0;
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right){
+    border-radius:var(--r-card);
+    border:1px solid color-mix(in srgb,var(--accent) 16%,transparent)!important;
+    box-shadow:0 14px 32px -30px rgba(var(--an-ink),.34),inset 0 1px 0 rgba(255,255,255,.55)!important;
+    isolation:isolate;overflow:hidden;
+    -webkit-backdrop-filter:blur(22px) saturate(1.02);backdrop-filter:blur(22px) saturate(1.02);
+    background:linear-gradient(180deg,color-mix(in srgb,var(--step-2) 76%,transparent) 0%,color-mix(in srgb,var(--step-1) 68%,transparent) 52%,color-mix(in srgb,var(--step-0) 80%,transparent) 100%)!important;
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right)::before{
+    content:"";position:absolute;left:-14px;right:-14px;bottom:0;top:auto;z-index:-1;pointer-events:none;
+    background:var(--an-side) center bottom/cover no-repeat;
+    mix-blend-mode:multiply;filter:saturate(.9) brightness(1.04);
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.22) 16%,rgba(0,0,0,.66) 44%,#000 72%,#000 100%),linear-gradient(90deg,transparent 0%,#000 18%,#000 82%,transparent 100%);
+    -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.22) 16%,rgba(0,0,0,.66) 44%,#000 72%,#000 100%),linear-gradient(90deg,transparent 0%,#000 18%,#000 82%,transparent 100%);
+    mask-composite:intersect;
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left::before{height:330px;opacity:.46}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-right::before{height:420px;opacity:.42}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right)::after{display:none!important}
+}
+
+/* 全站（设置/待办/工具/我的/打卡等所有控制台页）：同一张画的柔光 wash 铺满 + 纸色渐层，主题处处可见；
+   首页/对话/资料库有各自更强的背景规则（:has 权重更高），不受影响 */
+html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{
+  position:relative;isolation:isolate;
+  background:
+    linear-gradient(180deg,rgba(var(--an-veil),.82) 0%,rgba(var(--an-veil),.58) 40%,rgba(var(--an-veil),.76) 100%),
+    var(--an-wash) center/cover no-repeat,
+    var(--step-1)!important;
+  border-color:color-mix(in srgb,var(--accent) 16%,transparent)!important;
+  box-shadow:0 24px 56px -44px rgba(var(--an-ink),.40),0 1px 0 rgba(255,255,255,.5) inset!important;
+}
+/* 对话页 / 资料库：同一纸色与柔光，侧栏玻璃压住画面，内容区不出现重复人物 */
+html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:has(.zs-conversation,.library-bar){
+  position:relative;isolation:isolate;
+  background:
+    radial-gradient(900px 680px at 94% -8%,rgba(var(--an-veil),.92) 0%,rgba(var(--an-veil),0) 70%),
+    radial-gradient(760px 620px at 0% 104%,color-mix(in srgb,var(--accent) 10%,transparent) 0%,transparent 72%),
+    linear-gradient(180deg,var(--step-1) 0%,var(--step-0) 100%)!important;
+}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell > .console-page,
+html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell .workbench-main{background:transparent!important}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-conversation{background:transparent}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-thread-landscape{background:transparent}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-thread-landscape::before,
+html:is([data-skin="nahida"],[data-skin="elaina"]) .pg-wrap:has(.library-bar)::before{display:none!important}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-conversation .chat-topbar{
+  background:color-mix(in srgb,var(--step-2) 76%,transparent)!important;
+  border-bottom:1px solid color-mix(in srgb,var(--accent) 14%,transparent)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.03);backdrop-filter:blur(14px) saturate(1.03);
+}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-conversation .chat-dock{
+  background:linear-gradient(180deg,rgba(var(--an-veil),0) 0%,rgba(var(--an-veil),.82) 32%,var(--step-1) 100%)!important;
+}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-conversation .bubble.user > *,
+html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-conversation .bubble.is-user > *{
+  background:color-mix(in srgb,var(--accent) 12%,var(--step-2))!important;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .pg-wrap{background:transparent}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .pg-head h1,
+html:is([data-skin="nahida"],[data-skin="elaina"]) .pg-head .pg-title{color:var(--ink)}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .library-bar .lib-tabs button{color:var(--text-2)}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .library-bar .lib-tabs button.is-on{color:var(--ink);border-bottom-color:var(--accent)}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-item.zs-course,
+html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-item.zs-course[aria-current="true"]{
+  background:linear-gradient(155deg,color-mix(in srgb,var(--step-2) 86%,transparent) 0%,color-mix(in srgb,var(--step-1) 74%,transparent) 100%)!important;
+  color:var(--ink);border-color:color-mix(in srgb,var(--accent) 15%,transparent);
+  -webkit-backdrop-filter:blur(10px) saturate(1.03);backdrop-filter:blur(10px) saturate(1.03);
+}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-item.zs-course[aria-current="true"]{
+  background:color-mix(in srgb,var(--accent) 14%,var(--step-2))!important;
+  outline:1px solid color-mix(in srgb,var(--accent) 45%,transparent);
+}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-main,
+html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-side{
+  background:color-mix(in srgb,var(--step-2) 84%,transparent)!important;
+  border-color:color-mix(in srgb,var(--accent) 15%,transparent);
+  -webkit-backdrop-filter:blur(12px) saturate(1.02);backdrop-filter:blur(12px) saturate(1.02);
+}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-title{color:var(--ink)}
+
+@media(max-width:740px){
+  /* 手机首页：顶部满幅插画（人物偏右），左侧纸雾托住问候语，底边渐融进纸色；下方卡片落在纸面上 */
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home{
+    position:relative;isolation:isolate;
+    background:linear-gradient(180deg,var(--step-0) 0%,var(--step-1) 26%,var(--step-1) 100%)!important;
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home::before{display:none!important}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home::after{display:none!important}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-scene{
+    display:block!important;position:absolute;inset:0 0 auto 0;height:min(63vw,246px);overflow:hidden;z-index:-1;
+    -webkit-mask-image:none!important;mask-image:none!important;
+  }
+  /* 整张插画等比缩进展示区：草神是 16:10 横画铺满宽度（人物全身可见），伊蕾娜是 4:3 半身贴右（头顶到咖啡杯都在） */
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-scene::before{
+    background:var(--an-scene) center top/100% auto no-repeat!important;
+    -webkit-mask-image:none!important;mask-image:none!important;
+  }
+  html[data-skin="elaina"] .zs-scene::before{
+    background-position:right top!important;background-size:auto 100%!important;
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-scene::after{
+    content:"";display:block;position:absolute;inset:0;
+    background:
+      linear-gradient(90deg,rgba(var(--an-veil),.86) 0%,rgba(var(--an-veil),.70) 24%,rgba(var(--an-veil),.34) 42%,rgba(var(--an-veil),.06) 56%,rgba(var(--an-veil),0) 66%),
+      linear-gradient(180deg,rgba(var(--an-veil),.55) 0%,rgba(var(--an-veil),.10) 9%,rgba(var(--an-veil),0) 16%,rgba(var(--an-veil),0) 72%,rgba(var(--an-veil),.72) 90%,var(--step-1) 100%)!important;
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field{background:none!important;border:0!important;box-shadow:none!important;padding-left:18px;padding-right:18px;margin:0}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field h1{max-width:56%;font-size:22px;line-height:1.3;color:var(--ink)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field p{color:var(--text-2);padding-left:0}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field time{color:var(--text-2)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-greeting-label{color:var(--accent-ink)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-ask{
+    background:color-mix(in srgb,var(--step-2) 92%,transparent)!important;
+    border:1px solid color-mix(in srgb,var(--accent) 22%,transparent)!important;
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home :is(.zs-recent,.zs-day,.zs-services>a,.zs-shortcuts button){border:1px solid color-mix(in srgb,var(--accent) 14%,transparent)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button:nth-child(n){
+    background:linear-gradient(160deg,color-mix(in srgb,var(--step-2) 88%,transparent) 0%,color-mix(in srgb,var(--step-1) 72%,transparent) 100%)!important;
+    border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink);
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button b{color:var(--ink)}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button span{color:var(--text-2)}
+}
+
+
+/* ══════════ 特别主题「五百万」（wubaiwan，2026-12-24，萌宠类别）══════════
+   根节点 html[data-special="wubaiwan"]，与 data-skin / data-series / .dark 全部互斥。
+   素材（public/themes/wubaiwan/）：hero-desktop / hero-mobile / rest 三张原画 + face 缩略图。
+   整页是一张连续的水彩床铺：首页主画面是有蓝花被的五百万（hero-mobile），
+   左侧镜像把晨光铺到左栏边；下方与外壳由柔焦的床单花纹铺满；对话 / 资料库整页
+   暖金纸光，右侧睡猫（rest）衬在标题旁、左栏是蓝花被五百万。 */
+html[data-special="wubaiwan"] ::selection{background:#F3E5D1;color:#403329}
+html[data-special="wubaiwan"] .btn-new,
+html[data-special="wubaiwan"] .btn-primary{background:#403329;color:#FFFDF8}
+html[data-special="wubaiwan"] .btn-new:hover,
+html[data-special="wubaiwan"] .btn-primary:hover{background:#80501F;color:#FFFDF8}
+html[data-special="wubaiwan"] .btn-primary:disabled{background:#403329;color:#FFFDF8}
+html[data-special="wubaiwan"] .rail-item[aria-current="page"],
+html[data-special="wubaiwan"] .rail-item.is-active,
+html[data-special="wubaiwan"] .rail-item.on{background:#F3E5D1!important;color:#403329}
+html[data-special="wubaiwan"] .session.group[aria-current="true"],
+html[data-special="wubaiwan"] .session.group.is-active,
+html[data-special="wubaiwan"] .session.group.is-on{background:#F3E5D1!important;box-shadow:inset 2px 0 0 #B98243}
+
+/* 首页主画面公共 */
+html[data-special="wubaiwan"] .zs-scene{background:transparent;overflow:hidden;-webkit-mask-image:none;mask-image:none}
+html[data-special="wubaiwan"] .zs-scene canvas{display:none}
+html[data-special="wubaiwan"] .zs-scene::before{content:"";position:absolute;inset:0;width:100%;height:100%}
+html[data-special="wubaiwan"] .zs-home .zs-scroll::after,
+html[data-special="wubaiwan"] .zs-home .zs-center::after{display:none}
+
+/* 特别主题动态光影层：Scene.tsx 只在 五百万 + 首页动效开 + 未减弱动效 时挂载。
+   只做窗边晨光缓慢明暗 / 斜影微移，12 秒一个周期，透明度 0.02 ↔ 0.055（差 0.035 ≤ 0.04）；
+   猫图本身完全静止，不做位移 / 缩放 / 旋转。 */
+html[data-special="wubaiwan"] .zs-scene .zs-ambient{
+  position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:
+    radial-gradient(52% 78% at 74% 26%,rgba(255,236,198,.95) 0%,rgba(255,236,198,0) 72%),
+    linear-gradient(118deg,rgba(255,246,224,0) 44%,rgba(255,238,204,.55) 56%,rgba(255,246,224,0) 68%);
+  mix-blend-mode:soft-light;
+  opacity:.02;
+  animation:wbw-glow 12s ease-in-out infinite;
+  will-change:opacity,transform;
+}
+@keyframes wbw-glow{
+  0%,100%{opacity:.02;transform:translateX(-.6%)}
+  50%{opacity:.055;transform:translateX(.6%)}
+}
+@media(prefers-reduced-motion:reduce){
+  html[data-special="wubaiwan"] .zs-scene .zs-ambient{display:none;animation:none}
+}
+
+/* ══════════ 桌面端：整页是一张连续的水彩床铺——上方蓝花被五百万，下方床单花纹一直铺到页底 ══════════ */
+@media(min-width:741px){
+  html[data-special="wubaiwan"] .zs-scene::after{content:none!important;display:none!important;background:none!important}
+  html[data-special="wubaiwan"] .zs-home .zs-scroll::after{content:none!important;display:none!important;background:none!important}
+  html[data-special="wubaiwan"]{--wbw-h:600px;--wbw-r:12px;--wbw-w:calc(var(--wbw-h) * 1672 / 941)}
+  html[data-special="wubaiwan"] body,
+  html[data-special="wubaiwan"] .console-scroll{background:#F6EDDF!important}
+  html[data-special="wubaiwan"] .console-page,
+  html[data-special="wubaiwan"] .workbench-main{background:transparent!important}
+  /* 全站控制台外壳（设置/待办/工具/我的/打卡/报告…）：暖纸 + 水彩角图，首页/对话/资料库由各自更具体规则覆盖 */
+  html[data-special="wubaiwan"] .console-shell{
+    position:relative;isolation:isolate;
+    background:
+      radial-gradient(900px 680px at 96% -8%,#FBEDD8 0%,rgba(251,237,216,0) 70%),
+      radial-gradient(760px 640px at 2% 104%,#F7ECDC 0%,rgba(247,236,220,0) 72%),
+      linear-gradient(180deg,#FAF3E6 0%,#F7EDDD 55%,#F4E8D6 100%)!important;
+    border-color:rgba(226,210,186,.72)!important;
+    box-shadow:0 24px 60px -44px rgba(64,51,41,.40),0 1px 0 rgba(255,255,255,.6) inset!important;
+  }
+  html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar))::before{
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
+    background:
+      url('/themes/wubaiwan/rest.webp') right -34px bottom -18px / min(400px,40%) auto no-repeat,
+      url('/themes/wubaiwan/hero-desktop.webp') left -70px bottom -64px / min(460px,46%) auto no-repeat;
+    opacity:.34;mix-blend-mode:multiply;filter:saturate(.84) brightness(1.05);
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.28) 34%,#000 74%,#000 100%);
+    mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.28) 34%,#000 74%,#000 100%);
+  }
+  html[data-special="wubaiwan"] .console-shell:has(.zs-home){
+    position:relative;isolation:isolate;
+    background:
+      radial-gradient(1100px 760px at 96% -10%,#FBEDD8 0%,rgba(251,237,216,0) 70%),
+      radial-gradient(820px 620px at 2% 8%,#FDF6EA 0%,rgba(253,246,234,0) 72%),
+      linear-gradient(180deg,#FAF3E6 0%,#F8EFE1 55%,#F5EAD9 100%)!important;
+  }
+  /* 整页床铺：用原画里干净的蓝花床单花纹铺满页底，高清导出（bed.webp）避免放大发糊——和上方主画面同一种笔触、同一张床 */
+  html[data-special="wubaiwan"] .console-shell:has(.zs-home)::before{
+    content:"";position:absolute;inset:auto 0 0 0;height:820px;z-index:-1;pointer-events:none;
+    background:url('/themes/wubaiwan/bed.webp') center bottom / cover no-repeat;
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.22) 9%,rgba(0,0,0,.68) 22%,rgba(0,0,0,.95) 38%,#000 50%);
+    mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.22) 9%,rgba(0,0,0,.68) 22%,rgba(0,0,0,.95) 38%,#000 50%);
+  }
+  /* 对话 / 资料库：整页暖纸水彩氛围，四边铺到侧栏玻璃后（底部两侧为淡金晨光，不用冷蓝） */
+  html[data-special="wubaiwan"] .console-shell:has(.zs-conversation,.library-bar){
+    position:relative;isolation:isolate;
+    background:
+      radial-gradient(900px 700px at 96% -6%,#FBEDD8 0%,rgba(251,237,216,0) 70%),
+      radial-gradient(760px 640px at 2% 102%,#F7ECDC 0%,rgba(247,236,220,0) 72%),
+      linear-gradient(180deg,#FAF3E6 0%,#F8EFE1 55%,#F5EAD9 100%)!important;
+  }
+  html[data-special="wubaiwan"] .console-shell:has(.zs-conversation,.library-bar)::before{
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:
+      radial-gradient(900px 700px at 96% -6%,rgba(252,230,196,.72) 0%,rgba(252,230,196,0) 70%),
+      radial-gradient(860px 720px at 98% 90%,rgba(250,226,182,.60) 0%,rgba(250,226,182,0) 72%),
+      radial-gradient(760px 640px at 2% 102%,rgba(252,234,196,.50) 0%,rgba(252,234,196,0) 72%);
+  }
+  html[data-special="wubaiwan"] .console-shell:has(.zs-home,.zs-conversation,.library-bar) > .console-page,
+  html[data-special="wubaiwan"] .console-shell:has(.zs-home,.zs-conversation,.library-bar) .workbench-main{
+    background:transparent!important;
+  }
+
+  /* 首页：页面透明，床铺场景整页透出；问候区只留一层很轻的纸色柔光 */
+  html[data-special="wubaiwan"] .zs-home{position:relative;isolation:isolate;overflow:hidden;background:transparent!important}
+  html[data-special="wubaiwan"] .zs-home::before{
+    content:"";display:block;position:absolute;inset:0;z-index:0;pointer-events:none;
+    width:100%;height:100%;aspect-ratio:auto;transform:none;
+    -webkit-mask-image:none;mask-image:none;
+    background:linear-gradient(180deg,rgba(252,246,235,.10) 0%,rgba(252,246,235,0) 30%);
+  }
+  /* 左侧延伸：把原画左缘的晨光镜像延展到左栏边，接缝处像素连续，整幅画一直铺到最左 */
+  html[data-special="wubaiwan"] .zs-home::after{
+    content:"";position:absolute;left:0;top:0;width:max(0px,calc(100% - var(--wbw-r) - var(--wbw-w)));height:var(--wbw-h);z-index:0;pointer-events:none;
+    background:url('/themes/wubaiwan/hero-mobile.webp') left top / auto var(--wbw-h) no-repeat;
+    transform:scaleX(-1);
+    -webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.86) 1.6%,#000 3.6%,#000 66%,rgba(0,0,0,.82) 78%,rgba(0,0,0,.4) 90%,transparent 100%);
+    mask-image:linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.86) 1.6%,#000 3.6%,#000 66%,rgba(0,0,0,.82) 78%,rgba(0,0,0,.4) 90%,transparent 100%);
+  }
+  html[data-special="wubaiwan"] .zs-home .zs-scroll{position:relative;z-index:1;background:transparent}
+
+  /* 主画面：蓝花被上的五百万完整露出整张脸（下巴在输入框之上留空），整体略向左移，底部融进页底的床单花纹 */
+  html[data-special="wubaiwan"] .zs-scene{height:var(--wbw-h)}
+  html[data-special="wubaiwan"] .zs-scene::before{
+    background:url('/themes/wubaiwan/hero-mobile.webp') right var(--wbw-r) top / auto var(--wbw-h) no-repeat;
+    -webkit-mask-image:
+      linear-gradient(270deg,transparent 0%,rgba(0,0,0,.45) 2.2%,rgba(0,0,0,.8) 4.4%,#000 6.4%),
+      linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.86) 1.6%,#000 3.6%,#000 66%,rgba(0,0,0,.82) 78%,rgba(0,0,0,.4) 90%,transparent 100%);
+    -webkit-mask-composite:source-in;
+    mask-image:
+      linear-gradient(270deg,transparent 0%,rgba(0,0,0,.45) 2.2%,rgba(0,0,0,.8) 4.4%,#000 6.4%),
+      linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.86) 1.6%,#000 3.6%,#000 66%,rgba(0,0,0,.82) 78%,rgba(0,0,0,.4) 90%,transparent 100%);
+    mask-composite:intersect;
+  }
+
+  /* 问候语：直接落在原画的晨光上 */
+  html[data-special="wubaiwan"] .zs-home .zs-field{
+    background:none!important;border:0!important;border-radius:0;box-shadow:none!important;
+    padding-left:34px;
+  }
+  html[data-special="wubaiwan"] .zs-home .zs-field::before{display:none}
+  html[data-special="wubaiwan"] .zs-home .zs-field h1{color:#403329}
+  html[data-special="wubaiwan"] .zs-home .zs-field p{color:#786653}
+  html[data-special="wubaiwan"] .zs-home .zs-greeting-label{color:#80501F}
+  html[data-special="wubaiwan"] .zs-home .zs-scroll>header strong{color:#403329}
+  html[data-special="wubaiwan"] .zs-home .zs-scroll>header time{color:#786653}
+  html[data-special="wubaiwan"] .zs-home .zs-scroll>header :is(a,button){
+    background:rgba(255,252,246,.80)!important;border:1px solid rgba(231,217,198,.92);border-radius:50%;
+    box-shadow:0 6px 16px -10px rgba(64,51,41,.35);
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  }
+
+  /* 首页浮层：干净的半透明纸卡，场景主要从卡片周围与缝隙里连续展现 */
+  html[data-special="wubaiwan"] .zs-home .zs-ask{
+    background:rgba(255,252,246,.93);border:1px solid rgba(226,210,187,.92);
+    box-shadow:0 26px 50px -30px rgba(64,51,41,.42),0 1px 0 rgba(255,255,255,.72) inset;
+    -webkit-backdrop-filter:blur(12px) saturate(1.02);backdrop-filter:blur(12px) saturate(1.02);
+  }
+  html[data-special="wubaiwan"] .zs-home .zs-ask:focus-within{
+    border-color:#C9A97E;
+    box-shadow:0 0 0 3px rgba(185,130,67,.14),0 26px 50px -30px rgba(64,51,41,.46);
+  }
+  html[data-special="wubaiwan"] .zs-home .zs-ask textarea::placeholder{color:#8B7A66}
+  html[data-special="wubaiwan"] .zs-home .zs-send{background:#403329!important;color:#FFFDF8!important}
+  html[data-special="wubaiwan"] .zs-home .zs-send:hover{background:#80501F!important}
+  html[data-special="wubaiwan"] .zs-home .zs-ask :is(.zs-scope,.cap-chip,.zs-plus button,.zs-voice-control){
+    background:rgba(247,241,230,.88);border-color:#E7D9C6;color:#4E3D2E;
+  }
+  html[data-special="wubaiwan"] .zs-home .zs-ask .cap-chip.on,
+  html[data-special="wubaiwan"] .zs-home .zs-ask .cap-chip[aria-pressed="true"]{
+    background:#F3E5D1;border-color:#DCC4A2;color:#80501F;
+  }
+  html[data-special="wubaiwan"] .zs-home :is(.zs-recent,.zs-day,.zs-services>a,.zs-shortcuts button){
+    background:rgba(255,252,246,.84);border:1px solid rgba(231,217,198,.92);
+    box-shadow:0 22px 46px -32px rgba(64,51,41,.42);
+    -webkit-backdrop-filter:blur(8px) saturate(1.03);backdrop-filter:blur(8px) saturate(1.03);
+  }
+  html[data-special="wubaiwan"] .zs-home .zs-courses button{
+    background:linear-gradient(160deg,#FAF0DC 0%,#F3E4CB 100%);
+    border:1px solid rgba(226,204,168,.92);
+    box-shadow:0 1px 0 rgba(255,255,255,.55) inset;
+  }
+  html[data-special="wubaiwan"] .zs-home .zs-courses button:hover{
+    border-color:#D9BD93;background:linear-gradient(160deg,#FBF2E0 0%,#F5E8D1 100%);
+  }
+  html[data-special="wubaiwan"] .zs-home .zs-courses button > i{filter:saturate(.82) sepia(.05)}
+  html[data-special="wubaiwan"] .zs-home .zs-courses button b{color:#403329}
+  html[data-special="wubaiwan"] .zs-home .zs-courses button span{color:#786653}
+  html[data-special="wubaiwan"] .zs-home .zs-day h2 a{color:#80501F}
+  html[data-special="wubaiwan"] .zs-home .zs-services>a b{color:#403329}
+  html[data-special="wubaiwan"] .zs-home .zs-services>a small{color:#786653}
+}
+
+/* 桌面端：两侧栏与页面同纸色的暖奶油磨砂面（弱边框、柔影），底部原画大面积长羽化融入纸面 */
+@media(min-width:1024px){
+  html[data-special="wubaiwan"] .console-shell aside.side-left:not(.overlay){
+    margin:12px 0 12px 12px;top:12px!important;
+    height:calc(100dvh - 24px)!important;max-height:calc(100dvh - 24px)!important;
+  }
+  html[data-special="wubaiwan"] .console-shell aside.side-right:not(.overlay){
+    margin:12px 12px 12px 0;
+  }
+  html[data-special="wubaiwan"] .console-shell aside.side-left{
+    background:
+      radial-gradient(340px 280px at 100% 0%,rgba(255,232,198,.5) 0%,rgba(255,232,198,0) 76%),
+      linear-gradient(180deg,rgba(252,240,222,.60) 0%,rgba(250,236,216,.56) 55%,rgba(248,231,207,.62) 100%)!important;
+  }
+  html[data-special="wubaiwan"] .console-shell aside.side-right{
+    background:
+      radial-gradient(340px 280px at 0% 0%,rgba(255,232,198,.5) 0%,rgba(255,232,198,0) 76%),
+      linear-gradient(180deg,rgba(252,240,222,.60) 0%,rgba(250,236,216,.56) 55%,rgba(248,231,207,.62) 100%)!important;
+  }
+  html[data-special="wubaiwan"] .console-shell aside:is(.side-left,.side-right){
+    border-radius:var(--r-card);border:1px solid rgba(226,210,186,.38)!important;
+    box-shadow:0 14px 32px -30px rgba(64,51,41,.28),inset 0 1px 0 rgba(255,255,255,.42)!important;
+    isolation:isolate;overflow:hidden;
+    -webkit-backdrop-filter:blur(22px) saturate(.98);backdrop-filter:blur(22px) saturate(.98);
+  }
+  html[data-special="wubaiwan"] .console-shell aside:is(.side-left,.side-right)::before{
+    content:"";position:absolute;z-index:-1;pointer-events:none;
+  }
+  /* 左栏（首页）：大面积、长羽化的睡猫，从会话列表下方自然浮现 */
+  html[data-special="wubaiwan"] .console-shell:has(.zs-home) aside.side-left::before{
+    left:-14px;right:-14px;bottom:84px;top:auto;height:220px;opacity:.94;
+    background:url('/themes/wubaiwan/rest.webp') 92% bottom / auto 220px no-repeat;
+    mix-blend-mode:multiply;filter:saturate(.82) brightness(1.05);
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.06) 18%,rgba(0,0,0,.26) 34%,rgba(0,0,0,.62) 52%,#000 70%,#000 88%,transparent 100%),
+                        linear-gradient(90deg,transparent 0%,#000 16%,#000 84%,transparent 100%);
+    -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.06) 18%,rgba(0,0,0,.26) 34%,rgba(0,0,0,.62) 52%,#000 70%,#000 88%,transparent 100%),
+               linear-gradient(90deg,transparent 0%,#000 16%,#000 84%,transparent 100%);
+    mask-composite:intersect;
+  }
+  /* 左栏（对话 / 资料库）：大面积、长羽化的蓝花被一角 */
+  html[data-special="wubaiwan"] .console-shell:has(.zs-conversation,.library-bar) aside.side-left::before{
+    left:-14px;right:-14px;bottom:74px;top:auto;height:270px;opacity:.9;
+    background:url('/themes/wubaiwan/hero-mobile.webp') 92% 40% / auto 266px no-repeat;
+    mix-blend-mode:multiply;filter:saturate(.86) brightness(1.04);
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.06) 16%,rgba(0,0,0,.26) 32%,rgba(0,0,0,.62) 50%,#000 68%,#000 86%,transparent 100%),
+                        linear-gradient(90deg,transparent 0%,#000 16%,#000 84%,transparent 100%);
+    -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.06) 16%,rgba(0,0,0,.26) 32%,rgba(0,0,0,.62) 50%,#000 68%,#000 86%,transparent 100%),
+               linear-gradient(90deg,transparent 0%,#000 16%,#000 84%,transparent 100%);
+    mask-composite:intersect;
+  }
+  /* 右栏：大面积、长羽化的窗边狸花猫，从资料库列表下方缓缓浮现 */
+  html[data-special="wubaiwan"] .console-shell:has(.zs-home,.zs-conversation,.library-bar) aside.side-right::before{
+    left:-14px;right:-14px;bottom:0;top:auto;height:340px;opacity:.96;
+    background:url('/themes/wubaiwan/hero-desktop.webp') 70% bottom / auto 316px no-repeat;
+    mix-blend-mode:multiply;filter:saturate(.82) brightness(1.06);
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,0) 10%,rgba(0,0,0,.08) 22%,rgba(0,0,0,.3) 36%,rgba(0,0,0,.66) 52%,#000 68%,#000 100%),
+                        linear-gradient(90deg,transparent 0%,#000 16%,#000 84%,transparent 100%);
+    -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,0) 10%,rgba(0,0,0,.08) 22%,rgba(0,0,0,.3) 36%,rgba(0,0,0,.66) 52%,#000 68%,#000 100%),
+               linear-gradient(90deg,transparent 0%,#000 16%,#000 84%,transparent 100%);
+    mask-composite:intersect;
+  }
+  /* 其余页面（设置/待办/工具/我的/打卡…）：左栏睡猫、右栏蓝花被，保留主题水彩存在感 */
+  html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) aside.side-left::before{
+    left:-14px;right:-14px;bottom:64px;top:auto;height:250px;opacity:.62;
+    background:url('/themes/wubaiwan/rest.webp') 88% bottom / auto 230px no-repeat;
+    mix-blend-mode:multiply;filter:saturate(.84) brightness(1.05);
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.12) 22%,rgba(0,0,0,.6) 52%,#000 78%,transparent 100%),linear-gradient(90deg,transparent 0%,#000 16%,#000 84%,transparent 100%);
+    -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.12) 22%,rgba(0,0,0,.6) 52%,#000 78%,transparent 100%),linear-gradient(90deg,transparent 0%,#000 16%,#000 84%,transparent 100%);
+    mask-composite:intersect;
+  }
+  html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) aside.side-right::before{
+    left:-14px;right:-14px;bottom:48px;top:auto;height:270px;opacity:.60;
+    background:url('/themes/wubaiwan/hero-mobile.webp') 92% 44% / auto 262px no-repeat;
+    mix-blend-mode:multiply;filter:saturate(.84) brightness(1.05);
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.12) 20%,rgba(0,0,0,.6) 50%,#000 76%,transparent 100%),linear-gradient(90deg,transparent 0%,#000 16%,#000 84%,transparent 100%);
+    -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.12) 20%,rgba(0,0,0,.6) 50%,#000 76%,transparent 100%),linear-gradient(90deg,transparent 0%,#000 16%,#000 84%,transparent 100%);
+    mask-composite:intersect;
+  }
+}
+
+/* ── 对话页 ── */
+html[data-special="wubaiwan"] .zs-conversation{background:transparent}
+html[data-special="wubaiwan"] .zs-conversation .chat-topbar{
+  background:rgba(252,246,235,.74)!important;border-bottom:1px solid rgba(234,220,200,.86)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.05);backdrop-filter:blur(14px) saturate(1.05);
+}
+html[data-special="wubaiwan"] .zs-thread-landscape{background:rgba(252,246,235,.52)}
+html[data-special="wubaiwan"] .zs-thread-landscape::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  inset:auto 0 4px auto;left:auto;right:0;top:auto;bottom:4px;
+  width:min(48%,620px);height:auto;aspect-ratio:2172/724;
+  background:url('/themes/wubaiwan/rest.webp') right bottom / contain no-repeat;
+  opacity:.26;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.28) 16%,rgba(0,0,0,.82) 40%,#000 58%),
+                      linear-gradient(180deg,transparent 0%,rgba(0,0,0,.3) 14%,#000 34%,#000 78%,transparent 100%);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.28) 16%,rgba(0,0,0,.82) 40%,#000 58%),
+             linear-gradient(180deg,transparent 0%,rgba(0,0,0,.3) 14%,#000 34%,#000 78%,transparent 100%);
+  mask-composite:intersect;
+}
+html[data-special="wubaiwan"] .zs-conversation .chat-dock{
+  background:linear-gradient(180deg,rgba(252,246,235,0) 0%,rgba(252,246,235,.86) 30%,#FCF6EB 100%)!important;
+}
+html[data-special="wubaiwan"] .zs-conversation .bubble.user > *,
+html[data-special="wubaiwan"] .zs-conversation .bubble.is-user > *{
+  background:rgba(243,229,209,.92);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+}
+
+/* ── 资料库 ── */
+html[data-special="wubaiwan"] .pg-wrap{background:transparent}
+html[data-special="wubaiwan"] .pg-wrap:has(.library-bar)::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  inset:0 0 auto auto;left:auto;right:0;top:0;bottom:auto;
+  width:min(42%,540px);height:auto;aspect-ratio:2172/724;
+  background:url('/themes/wubaiwan/rest.webp') right top / contain no-repeat;
+  opacity:.30;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.45) 22%,#000 52%),
+                      linear-gradient(180deg,transparent 0%,rgba(0,0,0,.35) 14%,#000 42%,#000 62%,transparent 100%),
+                      linear-gradient(270deg,transparent 0%,#000 5%);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.45) 22%,#000 52%),
+             linear-gradient(180deg,transparent 0%,rgba(0,0,0,.35) 14%,#000 42%,#000 62%,transparent 100%),
+             linear-gradient(270deg,transparent 0%,#000 5%);
+  mask-composite:intersect;
+}
+/* 右侧栏在 <1600 收起：资料库右上不再挂着被视口切掉半只的睡猫，只留暖纸柔光 */
+@media(max-width:1599px){
+  html[data-special="wubaiwan"] .pg-wrap:has(.library-bar)::before{display:none}
+}
+html[data-special="wubaiwan"] .pg-head h1,
+html[data-special="wubaiwan"] .pg-head .pg-title{color:#403329}
+html[data-special="wubaiwan"] .library-bar .lib-tabs button.is-on{color:#403329;border-bottom-color:#B98243}
+html[data-special="wubaiwan"] .library-bar .lib-tabs button{color:#786653}
+html[data-special="wubaiwan"] .kbp-item.zs-course,
+html[data-special="wubaiwan"] .kbp-item.zs-course[aria-current="true"]{
+  background:linear-gradient(155deg,rgba(255,251,242,.88) 0%,rgba(250,241,227,.78) 100%)!important;
+  color:#403329;border-color:rgba(233,219,199,.9);
+  -webkit-backdrop-filter:blur(10px) saturate(1.03);backdrop-filter:blur(10px) saturate(1.03);
+}
+html[data-special="wubaiwan"] .kbp-item.zs-course[aria-current="true"]{
+  background:linear-gradient(155deg,rgba(255,249,239,.93) 0%,rgba(247,234,215,.86) 100%)!important;
+  outline:1px solid #D8BA92;
+}
+/* 上方课程卡区只是卡片本身，不再铺整块底板 */
+html[data-special="wubaiwan"] .zs-library-layout .kbp-side{
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+/* 详情面板：更白更实的独立纸卡 + 清晰暖描边 + 向下柔影，和上方卡片/底色明确分层 */
+html[data-special="wubaiwan"] .kbp-main{
+  background:linear-gradient(180deg,rgba(255,253,248,.97) 0%,rgba(253,248,239,.93) 100%)!important;
+  border:1px solid rgba(223,204,178,.82)!important;
+  border-radius:var(--r-card);
+  box-shadow:0 26px 54px -38px rgba(64,51,41,.46),inset 0 1px 0 rgba(255,255,255,.85)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.02);backdrop-filter:blur(14px) saturate(1.02);
+}
+@media(min-width:901px){
+  html[data-special="wubaiwan"] .zs-library-layout .kbp-main{padding:22px 24px 20px}
+}
+html[data-special="wubaiwan"] .kbp-title{color:#403329}
+
+/* ── 手机端 ── */
+@media(max-width:740px){
+  html[data-special="wubaiwan"] .zs-home{background:#FCF6EB}
+  html[data-special="wubaiwan"] .zs-home .zs-scene{height:296px;overflow:hidden}
+  html[data-special="wubaiwan"] .zs-scene::before{
+    background:url('/themes/wubaiwan/hero-mobile.webp') right 0 top 50px / auto 230px no-repeat;
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 9%,#000 86%,transparent 100%);
+    mask-image:linear-gradient(180deg,transparent 0%,#000 9%,#000 86%,transparent 100%);
+  }
+  html[data-special="wubaiwan"] .zs-scene::after{
+    content:""!important;display:block!important;background:
+      linear-gradient(90deg,#FCF6EB 0%,rgba(252,246,235,.92) 7%,rgba(252,246,235,.55) 18%,rgba(252,246,235,.16) 31%,rgba(252,246,235,0) 46%),
+      linear-gradient(180deg,rgba(252,246,235,0) 66%,rgba(252,246,235,.55) 86%,#FCF6EB 100%)!important;
+  }
+  html[data-special="wubaiwan"] .zs-home .zs-field h1{
+    max-width:44%;font-size:21px;line-height:1.28;letter-spacing:-.01em;white-space:normal;
+  }
+  html[data-special="wubaiwan"] .zs-home .zs-field time{max-width:44%}
+  html[data-special="wubaiwan"] .zs-home .zs-send{background:#403329!important;color:#FFFDF8!important}
+
+  html[data-special="wubaiwan"] .zs-thread-landscape::before{
+    left:auto;right:-2px;top:auto;bottom:0;width:min(54%,204px);opacity:.15;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.5) 26%,#000 58%),
+                        linear-gradient(180deg,transparent 0%,rgba(0,0,0,.6) 22%,#000 52%,#000 100%);
+    -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.5) 26%,#000 58%),
+               linear-gradient(180deg,transparent 0%,rgba(0,0,0,.6) 22%,#000 52%,#000 100%);
+    mask-composite:intersect;
+  }
+  html[data-special="wubaiwan"] .pg-wrap:has(.library-bar)::before{
+    inset:52px 0 auto auto;left:auto;right:0;width:236px;opacity:.30;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.45) 26%,#000 55%),
+                        linear-gradient(180deg,transparent 0%,#000 18%,#000 78%,transparent 100%);
+    -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.45) 26%,#000 55%),
+               linear-gradient(180deg,transparent 0%,#000 18%,#000 78%,transparent 100%);
+    mask-composite:intersect;
+  }
+}
+
+
+/* ══════════ 全站覆盖：独立页（论坛 / 公开知识库等不在 console 外壳里的页面）══════════ */
+html[data-special="wubaiwan"] .tb-root,
+html[data-special="wubaiwan"] .lib-root,
+html[data-special="wubaiwan"] .rem-root{
+  position:relative;isolation:isolate;
+  background:
+    radial-gradient(900px 680px at 96% -8%,#FBEDD8 0%,rgba(251,237,216,0) 70%),
+    radial-gradient(760px 640px at 2% 104%,#F7ECDC 0%,rgba(247,236,220,0) 72%),
+    linear-gradient(180deg,#FAF3E6 0%,#F7EDDD 55%,#F4E8D6 100%)!important;
+}
+html[data-special="wubaiwan"] .tb-root::before,
+html[data-special="wubaiwan"] .lib-root::before{
+  content:"";position:fixed;right:-30px;bottom:-16px;width:min(520px,44vw);aspect-ratio:2172/724;z-index:-1;pointer-events:none;
+  background:url('/themes/wubaiwan/rest.webp') right bottom/contain no-repeat;
+  opacity:.42;mix-blend-mode:multiply;filter:saturate(.84) brightness(1.05);
+  -webkit-mask-image:linear-gradient(180deg,transparent 0%,transparent 74%,rgba(0,0,0,.25) 84%,#000 96%,#000 100%);
+  mask-image:linear-gradient(180deg,transparent 0%,transparent 74%,rgba(0,0,0,.25) 84%,#000 96%,#000 100%);
+}
+html[data-special="wubaiwan"] .tb-root::after,
+html[data-special="wubaiwan"] .lib-root::after{
+  content:"";position:fixed;left:-80px;bottom:-70px;width:min(560px,48vw);aspect-ratio:1672/941;z-index:-1;pointer-events:none;
+  background:url('/themes/wubaiwan/hero-desktop.webp') left bottom/contain no-repeat;
+  opacity:.40;mix-blend-mode:multiply;filter:saturate(.84) brightness(1.05);
+  -webkit-mask-image:linear-gradient(180deg,transparent 0%,transparent 58%,rgba(0,0,0,.22) 69%,#000 87%,#000 100%);
+  mask-image:linear-gradient(180deg,transparent 0%,transparent 58%,rgba(0,0,0,.22) 69%,#000 87%,#000 100%);
+}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .tb-root,
+html:is([data-skin="nahida"],[data-skin="elaina"]) .lib-root,
+html:is([data-skin="nahida"],[data-skin="elaina"]) .rem-root{
+  background:
+    linear-gradient(180deg,rgba(var(--an-veil),.84) 0%,rgba(var(--an-veil),.60) 42%,rgba(var(--an-veil),.78) 100%),
+    var(--an-wash) center/cover no-repeat,
+    var(--step-1)!important;
+}

@@ -94,13 +94,29 @@ export function patchPrefs(patch: Record<string, unknown>): void {
 
 /**
  * 主题皮肤（2026-12-13）。存 localStorage.theme，取值：
- *   light 暖米纸（默认）/ mint 薄荷纸 / blue 雾蓝纸 / rose 藕粉纸 / dark 深色。
+ *   light 暖米纸（默认）/ mint 薄荷纸 / blue 雾蓝纸 / rose 藕粉纸 / dark 深色
+ *   2026-12-24 新增二次元专区两款独立皮肤：nahida 小草神 / elaina 伊蕾娜。
+ *   它们不走「纸张 × 系列」组合：各自的插画与配色是成对的一套，根节点同时打
+ *   data-series="anime"，让原系列专属的缩放/滤镜规则不落到它们身上。
  *
  * 浅色皮肤走 html[data-skin] 覆盖 :root 的色相令牌；深色走 html.dark class
  * （它有 92 处 .dark .xxx 补丁，不能改成属性）。两者互斥：写其中一个必摘另一个。
  * 老数据只有 "dark"/"light" 两个值，照旧能读 —— 读不到的一律当 light。
  */
-export type Skin = "light" | "mint" | "blue" | "rose" | "dark";
+export type Skin =
+  | "light"
+  | "mint"
+  | "blue"
+  | "rose"
+  | "dark"
+  | "nahida"
+  | "elaina";
+
+/** 二次元专区：独立于三档纸张的五套皮肤之外，收在「更多 → 二次元」里 */
+export const ANIME_SKINS: { value: Skin; label: string; hint: string; thumb: string }[] = [
+  { value: "nahida", label: "小草神", hint: "二次元 · 林间薄荷与暖光", thumb: "/themes/nahida/face.webp" },
+  { value: "elaina", label: "伊蕾娜", hint: "二次元 · 奶油纸与灰蓝", thumb: "/themes/elaina/face.webp" },
+];
 
 export const SKINS: { value: Skin; label: string; hint: string }[] = [
   { value: "light", label: "暖米", hint: "默认 · 玉米纸的暖色" },
@@ -110,7 +126,92 @@ export const SKINS: { value: Skin; label: string; hint: string }[] = [
   { value: "dark", label: "深色", hint: "夜间 · 暗底亮字" },
 ];
 
-const SKIN_VALUES: Skin[] = ["light", "mint", "blue", "rose", "dark"];
+const SKIN_VALUES: Skin[] = ["light", "mint", "blue", "rose", "dark", "nahida", "elaina"];
+
+/** 是否二次元专区皮肤（小草神 / 伊蕾娜） */
+export function isAnimeSkin(skin: string | null | undefined): boolean {
+  return skin === "nahida" || skin === "elaina";
+}
+
+/**
+ * 特别主题「五百万」（2026-12-24）：独立于三档纸张 × 系列与二次元专区之外的
+ * 第 16 款，归在主题类别「萌宠」里。存 localStorage.zs.special（不是 theme），
+ * 根节点打 data-special="wubaiwan"；激活期间不改写 theme / zs.series / zs.motion，
+ * 所以退出或刷新后都能回到原来的普通组合。
+ */
+export type SpecialTheme = "wubaiwan";
+export const SPECIAL_KEY = "zs.special";
+export const SPECIAL_THEMES: { value: SpecialTheme; label: string; hint: string; thumb: string }[] = [
+  { value: "wubaiwan", label: "五百万", hint: "窗边有只猫，陪你读一会儿。", thumb: "/themes/wubaiwan/face.webp" },
+];
+const SPECIAL_VALUES: SpecialTheme[] = ["wubaiwan"];
+
+/** 是否合法特别主题值；非法值按没有特别主题处理（回退普通逻辑） */
+export function isSpecialTheme(raw: string | null | undefined): raw is SpecialTheme {
+  return !!raw && (SPECIAL_VALUES as string[]).includes(raw);
+}
+
+/** 当前生效的特别主题：以根节点 data-special 为准（URL 预览也只打到根节点） */
+export function readSpecial(): SpecialTheme | null {
+  if (typeof document === "undefined") return null;
+  const v = document.documentElement.getAttribute("data-special");
+  return isSpecialTheme(v) ? v : null;
+}
+
+/** 存储里上次选中的普通主题（特别主题激活期间 theme 键保持不动） */
+export function storedSkin(): Skin {
+  try {
+    return normalizeSkin(localStorage.getItem(THEME_KEY));
+  } catch {
+    return "light";
+  }
+}
+
+/** 存储里上次的普通系列（layer / wash / real，永不写 anime / pet） */
+export function storedSeries(): "layer" | "wash" | "real" {
+  try {
+    const s = localStorage.getItem("zs.series");
+    return s === "real" || s === "wash" ? s : "layer";
+  } catch {
+    return "layer";
+  }
+}
+
+/**
+ * 激活特别主题：只写 zs.special 与根节点 data-special，并摘掉 dark / data-skin /
+ * data-series —— 旧主题的深色补丁、系列缩放与滤镜一条都不许残留；
+ * 按浅色渲染。data-motion 与存储里的 theme / zs.series / zs.motion 原样保留。
+ */
+export function applySpecialTheme(value: SpecialTheme = "wubaiwan"): void {
+  if (typeof document === "undefined") return;
+  const el = document.documentElement;
+  el.classList.remove("dark");
+  el.removeAttribute("data-skin");
+  el.removeAttribute("data-series");
+  el.setAttribute("data-special", value);
+  try {
+    localStorage.setItem(SPECIAL_KEY, value);
+  } catch {
+    /* 偏好写不进去只影响本次刷新后的记忆 */
+  }
+}
+
+/** 离开特别态：清根节点标记与存储键（theme / zs.series 不动） */
+function leaveSpecial(): void {
+  document.documentElement.removeAttribute("data-special");
+  try {
+    localStorage.removeItem(SPECIAL_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 恢复上次普通组合：读回特别主题期间从未被改写的 theme 与 zs.series */
+export function restoreStoredTheme(): { skin: Skin; series: string } {
+  const skin = storedSkin();
+  applySkin(skin);
+  return { skin, series: isAnimeSkin(skin) ? "anime" : storedSeries() };
+}
 
 /** 把任意存储值收敛成合法皮肤；未知值（含老的其它写法）一律 light */
 export function normalizeSkin(raw: string | null | undefined): Skin {
@@ -121,10 +222,13 @@ export function normalizeSkin(raw: string | null | undefined): Skin {
  * 应用皮肤到 <html>。这是唯一的写入口：内联首帧脚本、设置页都走与它相同的规则，
  * 保证 data-skin 与 dark class 永远互斥（同时存在会让 .dark 之后写的规则赢，
  * 但首帧那一瞬可能闪一下另一种纸色）。
+ * data-series 一并收口：二次元皮肤写 "anime"，其余写回存储里的普通系列。
+ * 选任何普通皮肤都会先退出特别主题（摘 data-special 与 zs.special）。
  */
 export function applySkin(skin: Skin): void {
   if (typeof document === "undefined") return;
   const el = document.documentElement;
+  leaveSpecial();
   if (skin === "dark") {
     el.classList.add("dark");
     el.removeAttribute("data-skin");
@@ -133,6 +237,7 @@ export function applySkin(skin: Skin): void {
     if (skin === "light") el.removeAttribute("data-skin");
     else el.setAttribute("data-skin", skin);
   }
+  el.setAttribute("data-series", isAnimeSkin(skin) ? "anime" : storedSeries());
 }
 
 export function readSkin(): Skin {
