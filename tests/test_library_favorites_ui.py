@@ -225,7 +225,7 @@ def test_mobile_official_courses_keep_ten_row_screen():
         ("width: 46px", "封皮书宽度不在 46px"),
         ("height: 52px", "封皮书高度不在 52px"),
         ("font-size: 16px", "课程名字号不在 16px"),
-        (".lib-cc-art", "桌面插画没在手机端收起"),
+        (".lib-course-card .ccov", "手机端没把书皮缩成行首小号"),
         (".lib-cc-foot", "桌面更新日期没在手机端收起"),
     ]:
         assert piece in block, f"{why}（手机端官方课程列表）"

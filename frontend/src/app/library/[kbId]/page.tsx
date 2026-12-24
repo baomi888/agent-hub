@@ -28,6 +28,8 @@ import { useParams, useRouter } from "next/navigation";
 import MascotLogo from "@/components/chat/MascotLogo";
 import CornIcon from "@/components/CornIcon";
 import KbBoard from "@/components/library/KbBoard";
+import KbCover from "@/components/knowledge/KbCover";
+import CourseCover from "@/components/library/CourseCover";
 import AuthGate from "@/components/AuthGate";
 import { AuthLoading } from "@/components/boot/BootSplash";
 import { ToastHost } from "@/components/console/ui";
@@ -38,7 +40,6 @@ import { fmtNum, fmtWhen } from "@/lib/time";
 import type { OfficialKbDetail, OfficialKbFile } from "@/lib/types";
 
 /** 卡片左侧方块里的字：取名字第一个字符 */
-const markOf = (name: string) => (name || "").trim().slice(0, 1) || "课";
 
 /** 文件名与所在文件夹拆开：清单按文件夹分组，行内只显示文件名 */
 function splitName(name: string): { folder: string; base: string } {
@@ -274,9 +275,12 @@ export default function CourseLibraryPage() {
           <>
             <section className="lib-course-hero">
               <div className="lib-course-hero-h">
-                <span className="lib-course-mark lib-course-mark-lg" aria-hidden="true">
-                  {markOf(data.name)}
-                </span>
+                {/* 封面与列表里那张是同一本：官方课用书皮，同学分享的库用按库名生成的课本封面 */}
+                {data.official ? (
+                  <CourseCover name={data.name} size="lg" className="lib-hero-cover" />
+                ) : (
+                  <KbCover name={data.name} className="lg lib-hero-cover" />
+                )}
                 <div className="lib-course-hero-text">
                   <span className="lib-badge-off">
                     {data.official ? "官方资料" : `由 ${data.owner_name || "同学"} 分享`}

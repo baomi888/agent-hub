@@ -1,298 +1,162 @@
 /**
- * 官方课程的「每门课一套设计」（2026-12-24）。
+ * 官方课程的「每门课一套设计」（2026-12-24 第四版）。
  *
- * 以前官方课程只有 3 种卡片在循环，跟课程内容无关；现在每门课有自己的
- * 主题色（卡片渐变 + 封皮配色）和专属线描插画（按课程内容画：函数曲线、
- * 线性变换、原子轨道、二叉树…）。新增官方课程不在名单里时，按名字哈希
- * 落到一套封面色 + 通用课本插画，不会退回 3 种循环。
+ * 桌面卡片是这门课的主题色卡（浅色渐变 + 纸纹），卡片右侧放一本**教材书皮**：
+ * 深色书皮 + 学科类别小字 + 大字简称 + 一条学科纹理 + 书脊。
+ * 手机课程行、详情页头用的是同一本书皮的缩小/放大版，所以点进去看到的封面
+ * 和外面那张是同一本。
  *
- * 颜色只在这里写一份：桌面卡片通过内联 CSS 变量（--c-bg1 等）取，
- * 手机端封皮书用同一套 `cover` 调色板，两端不会出现「桌面绿、手机紫」。
+ * 一门课只写一个颜色：书皮底色 `cover.color`；卡片的浅色主题（bg1/bg2/light/mid）
+ * 和描边/徽标用的 accent 全部由它派生，卡片和书皮永远同一个色系。
  */
 import type { ReactNode } from "react";
-import { hashKbName, KB_COVER_PALETTES, type KbCoverPalette } from "@/lib/kbCover";
+import { hashKbName, KB_COVER_PALETTES } from "@/lib/kbCover";
+
+export type CoverLayout = "v" | "h" | "s";
 
 export type OfficialCourseTheme = {
   key: string;
   /** 课程名包含任一词即命中（按数组顺序先到先得） */
   keywords: string[];
-  /** 卡片主题（桌面渐变卡 + 插画描线） */
+  /** 卡片主题：底色两档渐变、高光、描边与徽标主色（都由书皮色派生） */
   card: { bg1: string; bg2: string; light: string; mid: string; accent: string };
-  /** 封皮书配色（手机端课程行） */
-  cover: KbCoverPalette;
-  art: ReactNode;
+  /** 书皮：底色 / 大字简称 / 学科类别 / 版式 / 底部纹理 */
+  cover: {
+    color: string;
+    short: string;
+    category: string;
+    layout: CoverLayout;
+    pattern: ReactNode;
+  };
 };
 
-const svgProps = {
-  className: "lib-cc-art",
-  viewBox: "0 0 130 100",
+const pat = {
+  viewBox: "0 0 120 40",
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 1.8,
+  strokeWidth: 1.6,
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
+  preserveAspectRatio: "xMidYMid slice",
   "aria-hidden": true,
 };
 
-const ART_GAOSHU = (
-  <svg {...svgProps}>
-    <path d="M14 18v66h102" strokeWidth="2.2" />
-    <path d="M24 26C44 66 74 70 104 30V80H24Z" fill="var(--c-light)" stroke="none" />
-    <path d="M24 26C44 66 74 70 104 30" strokeWidth="2.2" />
-    <path d="M48 54.5V80M82 51V80" strokeDasharray="3 4" opacity=".55" />
-    <circle cx="48" cy="54.5" r="3.4" fill="currentColor" stroke="none" />
-    <circle cx="82" cy="51" r="3.4" fill="currentColor" stroke="none" />
-    <path d="M112 12v12M106 18h12" opacity=".8" />
+/** 正弦曲线：函数与变化 */
+const PAT_WAVE = (
+  <svg {...pat}>
+    <path d="M0 13c10-12 20-12 30 0s20 12 30 0 20-12 30 0 20 12 30 0" />
+    <path d="M0 28c10-12 20-12 30 0s20 12 30 0 20-12 30 0 20 12 30 0" opacity=".65" />
   </svg>
 );
 
-const ART_XIANDAI = (
-  <svg {...svgProps}>
-    <path d="M26 76H86M26 76V22" strokeDasharray="3 4" opacity=".5" />
-    <path d="M26 76 86 60 106 30 46 46Z" fill="var(--c-light)" strokeWidth="2" />
-    <path d="M36 61 96 45M56 68 76 38" opacity=".5" />
-    <path d="M26 76 86 60" strokeWidth="2.4" />
-    <path d="M26 76 46 46" strokeWidth="2.4" />
-    <path d="M76 58 86 60 78.5 66.5" fill="none" />
-    <path d="M37.3 51 46 46 44.7 56" fill="none" />
-    <circle cx="26" cy="76" r="3.6" fill="currentColor" stroke="none" />
-    <path d="M104 14v12M98 20h12" opacity=".8" />
+/** 斜网格：线性变换 */
+const PAT_GRID = (
+  <svg {...pat}>
+    <path d="M-10 40 30 0M10 40 50 0M30 40 70 0M50 40 90 0M70 40 110 0M90 40 130 0" />
+    <path d="M130 40 90 0M110 40 70 0M90 40 50 0M70 40 30 0M50 40 10 0M30 40-10 0" opacity=".55" />
   </svg>
 );
 
-const ART_WULI = (
-  <svg {...svgProps}>
-    <g transform="translate(64 52)">
-      <ellipse rx="44" ry="15" transform="rotate(28)" strokeWidth="1.7" />
-      <ellipse rx="44" ry="15" transform="rotate(-28)" strokeWidth="1.7" />
-      <ellipse rx="44" ry="15" strokeWidth="1.4" opacity=".7" />
-      <circle r="10" fill="var(--c-mid)" strokeWidth="2" />
-      <circle r="4" fill="currentColor" stroke="none" />
-      <circle cx="30.4" cy="3.1" r="4.2" fill="currentColor" stroke="none" />
-      <circle cx="-19.6" cy="23.5" r="4" fill="var(--c-light)" strokeWidth="1.7" />
-      <circle cx="-41.3" cy="-5.1" r="3.6" fill="var(--c-mid)" strokeWidth="1.6" />
-    </g>
-    <path d="M112 12v12M106 18h12M18 76v10M13 81h10" opacity=".75" />
+/** 同心圆：波与场 */
+const PAT_RINGS = (
+  <svg {...pat}>
+    <circle cx="60" cy="46" r="14" />
+    <circle cx="60" cy="46" r="27" />
+    <circle cx="60" cy="46" r="40" opacity=".65" />
   </svg>
 );
 
-const ART_XINGSHI = (
-  <svg {...svgProps}>
-    <g transform="translate(46 48)">
-      <circle r="32" fill="var(--c-light)" strokeWidth="2" />
-      <ellipse rx="13" ry="32" strokeWidth="1.3" opacity=".6" />
-      <path d="M-27-15Q0-21 27-15M-31 2Q0-3 31 2M-26 18Q0 13 26 18" strokeWidth="1.3" opacity=".6" />
-    </g>
-    <g transform="rotate(-7 98 66)">
-      <rect x="72" y="44" width="50" height="42" rx="4" fill="#fffdf6" strokeWidth="1.8" />
-      <path d="M79 53h22" strokeWidth="3" />
-      <path d="M79 62h36M79 69h36M79 76h24" strokeWidth="1.5" opacity=".65" />
-    </g>
-    <path d="M112 12v12M106 18h12" opacity=".8" />
+/** 时间刻度：时事与年份 */
+const PAT_TICKS = (
+  <svg {...pat}>
+    <path d="M0 30h120" />
+    <path d="M10 22v8M20 26v4M30 22v8M40 26v4M50 22v8M60 26v4M70 22v8M80 26v4M90 22v8M100 26v4M110 22v8" />
   </svg>
 );
 
-const ART_SHUJU = (
-  <svg {...svgProps}>
-    <path d="M65 17 40 45M65 17 90 45M40 45 26 75M40 45 56 75M90 45 74 75M90 45 104 75" opacity=".85" />
-    <circle cx="65" cy="17" r="7.5" fill="var(--c-mid)" strokeWidth="2" />
-    <circle cx="40" cy="45" r="7" fill="var(--c-light)" strokeWidth="1.8" />
-    <circle cx="90" cy="45" r="7" fill="var(--c-light)" strokeWidth="1.8" />
-    <circle cx="26" cy="75" r="6.5" fill="var(--c-light)" strokeWidth="1.8" />
-    <circle cx="56" cy="75" r="6.5" fill="var(--c-mid)" strokeWidth="1.8" />
-    <circle cx="74" cy="75" r="6.5" fill="var(--c-mid)" strokeWidth="1.8" />
-    <circle cx="104" cy="75" r="6.5" fill="var(--c-light)" strokeWidth="1.8" />
-    <path d="M112 12v12M106 18h12" opacity=".8" />
+/** 树形点线：结构与层级 */
+const PAT_TREE = (
+  <svg {...pat}>
+    <path d="M60 6 38 22M60 6 82 22M38 22 24 38M38 22 52 38M82 22 68 38M82 22 96 38" />
+    <circle cx="60" cy="6" r="3" fill="currentColor" stroke="none" />
+    <circle cx="38" cy="22" r="2.6" fill="currentColor" stroke="none" />
+    <circle cx="82" cy="22" r="2.6" fill="currentColor" stroke="none" />
   </svg>
 );
 
-const ART_YINGYU = (
-  <svg {...svgProps}>
-    <path d="M24 20h62a10 10 0 0 1 10 10v16a10 10 0 0 1-10 10H44l-14 12V56h-6a10 10 0 0 1-10-10V30a10 10 0 0 1 10-10Z" fill="var(--c-light)" strokeWidth="2" />
-    <text x="34" y="45" fontFamily="Georgia, 'Times New Roman', serif" fontSize="24" fontWeight="700" fill="currentColor" stroke="none">Aa</text>
-    <path d="M72 50h40a9 9 0 0 1 9 9v12a9 9 0 0 1-9 9h-9v11L90 80H72a9 9 0 0 1-9-9V59a9 9 0 0 1 9-9Z" fill="#fffdf6" strokeWidth="1.8" />
-    <path d="M74 62h30M74 70h20" strokeWidth="1.6" opacity=".65" />
-    <path d="M114 12v10M109 17h10" opacity=".75" />
+/** 四线三格：书写与语言 */
+const PAT_LINES = (
+  <svg {...pat}>
+    <path d="M0 8h120M0 32h120" />
+    <path d="M0 16h120M0 24h120" strokeDasharray="3 5" opacity=".7" />
   </svg>
 );
 
-const ART_SIXIU = (
-  <svg {...svgProps}>
-    <path d="M62 42V84M38 86h48" />
-    <path d="M22 42h80" strokeWidth="2" />
-    <circle cx="62" cy="42" r="4.5" fill="var(--c-mid)" strokeWidth="1.8" />
-    <path d="M62 30v8" strokeWidth="2" />
-    <circle cx="62" cy="27" r="3.6" fill="currentColor" stroke="none" />
-    <path d="M26 42 5 62M26 42l21 20M98 42 77 62M98 42l21 20" strokeWidth="1.4" />
-    <path d="M5 62h42c0 12-9 20-21 20S5 74 5 62Z" fill="var(--c-light)" strokeWidth="1.8" />
-    <path d="M77 62h42c0 12-9 20-21 20s-21-8-21-20Z" fill="var(--c-light)" strokeWidth="1.8" />
-    <path d="M112 12v12M106 18h12" opacity=".8" />
+/** 竹简竖线：规范与条目 */
+const PAT_SLIPS = (
+  <svg {...pat}>
+    <path d="M10 4v36M26 4v36M42 4v36M58 4v36M74 4v36M90 4v36M106 4v36" />
+    <path d="M0 12h120M0 30h120" opacity=".6" />
   </svg>
 );
 
-const ART_SHIGANG = (
-  <svg {...svgProps}>
-    <g transform="rotate(-4 65 52)">
-      <rect x="24" y="26" width="82" height="52" rx="2" fill="var(--c-light)" strokeWidth="1.8" />
-      <rect x="15" y="20" width="15" height="64" rx="7.5" fill="var(--c-mid)" strokeWidth="1.8" />
-      <rect x="100" y="20" width="15" height="64" rx="7.5" fill="var(--c-mid)" strokeWidth="1.8" />
-      <path d="M39 39h52M39 49h52M39 59h32" strokeWidth="1.6" opacity=".65" />
-      <rect x="83" y="55" width="13" height="13" rx="2.5" fill="currentColor" stroke="none" />
-    </g>
-    <path d="M112 10v10M107 15h10" opacity=".75" />
+/** 年轮：时间与脉络 */
+const PAT_RINGS_FLAT = (
+  <svg {...pat}>
+    <path d="M0 24h120" />
+    <circle cx="18" cy="24" r="4" />
+    <circle cx="60" cy="24" r="6" />
+    <circle cx="102" cy="24" r="4" />
+    <path d="M18 12v6M60 8v8M102 12v6" opacity=".7" />
   </svg>
 );
 
-const ART_XINLI = (
-  <svg {...svgProps}>
-    <path d="M63 84C32 63 22 44 35 32c10-9 22-4 28 6 6-10 18-15 28-6 13 12 3 31-28 52Z" fill="var(--c-light)" strokeWidth="2.1" />
-    <path d="M42 54h12l6-12 8 22 6-10h12" strokeWidth="2.1" />
-    <path d="M110 18v12M104 24h12" opacity=".8" />
-    <path d="M18 26v8M14 30h8" opacity=".6" />
+/** 心电折线：情绪与节律 */
+const PAT_PULSE = (
+  <svg {...pat}>
+    <path d="M0 24h28l6-13 8 25 8-19 5 7h65" />
+    <path d="M0 36h120" opacity=".5" />
   </svg>
 );
 
-const ART_JIWANG = (
-  <svg {...svgProps}>
-    <path d="M24 22H108V78H24Z" strokeDasharray="3 4" opacity=".4" />
-    <path d="M65 50 24 22M65 50 108 22M65 50 24 78M65 50 108 78" opacity=".85" />
-    <circle cx="24" cy="22" r="7" fill="var(--c-light)" strokeWidth="1.8" />
-    <circle cx="108" cy="22" r="7" fill="var(--c-light)" strokeWidth="1.8" />
-    <circle cx="24" cy="78" r="7" fill="var(--c-light)" strokeWidth="1.8" />
-    <circle cx="108" cy="78" r="7" fill="var(--c-light)" strokeWidth="1.8" />
-    <circle cx="65" cy="50" r="12" fill="var(--c-mid)" strokeWidth="2" />
-    <path d="M57 50h16M65 42v16" strokeWidth="1.5" opacity=".75" />
-    <path d="M114 12v10M109 17h10" opacity=".75" />
+/** 节点网格：连接与协议 */
+const PAT_NODES = (
+  <svg {...pat}>
+    <path d="M20 10 60 30 100 10M20 30 60 10 100 30" opacity=".7" />
+    <circle cx="20" cy="10" r="3" fill="currentColor" stroke="none" />
+    <circle cx="60" cy="30" r="3" fill="currentColor" stroke="none" />
+    <circle cx="100" cy="10" r="3" fill="currentColor" stroke="none" />
+    <circle cx="20" cy="30" r="3" fill="currentColor" stroke="none" />
+    <circle cx="60" cy="10" r="3" fill="currentColor" stroke="none" />
+    <circle cx="100" cy="30" r="3" fill="currentColor" stroke="none" />
   </svg>
 );
 
-const ART_MAYUAN = (
-  <svg {...svgProps}>
-    <g transform="rotate(-5 65 52)">
-      <rect x="88" y="24" width="10" height="56" rx="2" fill="var(--c-light)" strokeWidth="1.6" />
-      <rect x="30" y="18" width="64" height="68" rx="5" fill="currentColor" strokeWidth="2" />
-      <path d="M42 18v68" stroke="var(--c-light)" strokeWidth="2" opacity=".55" />
-      <path d="M72 18v22l-6-5-6 5V18Z" fill="var(--c-light)" stroke="none" />
-      <circle cx="63" cy="56" r="15" strokeWidth="4" strokeDasharray="3 6.2" fill="none" />
-      <circle cx="63" cy="56" r="11.5" fill="#fffdf6" stroke="none" />
-      <circle cx="63" cy="56" r="11.5" fill="none" strokeWidth="1.5" />
-      <circle cx="63" cy="56" r="4.2" fill="currentColor" stroke="none" />
-    </g>
-    <path d="M112 12v12M106 18h12" opacity=".8" />
+/** 放射线：立场与方向 */
+const PAT_RAYS = (
+  <svg {...pat}>
+    <path d="M60 46 0 14M60 46 18 0M60 46 40 0M60 46 60 0M60 46 80 0M60 46 102 0M60 46 120 14" />
   </svg>
 );
 
-const ART_PSYCH = (
-  <svg {...svgProps}>
-    <path d="M18 92c4-14 20-22 40-22s36 8 40 22" fill="var(--c-light)" strokeWidth="1.8" />
-    <circle cx="58" cy="48" r="24" fill="var(--c-light)" strokeWidth="2.1" />
-    <path d="M58 24c0-7 2-12 6-16" strokeWidth="2.1" />
-    <path d="M64 12c1-7 8-10 14-9-1 7-7 11-14 9Z" fill="var(--c-mid)" strokeWidth="1.8" />
-    <path d="M60 10c-5-4-11-4-16-1 4 5 10 6 16 1Z" fill="var(--c-light)" strokeWidth="1.8" />
-    <circle cx="50" cy="48" r="2.6" fill="currentColor" stroke="none" />
-    <circle cx="68" cy="48" r="2.6" fill="currentColor" stroke="none" />
-    <path d="M50 59c4 5 12 5 16 0" strokeWidth="2" />
-    <path d="M108 24v12M102 30h12" opacity=".8" />
+/** 错位双波：意识与潜意识 */
+const PAT_BRAIN = (
+  <svg {...pat}>
+    <path d="M0 14c8-10 16-10 24 0s16 10 24 0 16-10 24 0 16 10 24 0 16-10 24 0" />
+    <path d="M0 30c8-10 16-10 24 0s16 10 24 0 16-10 24 0 16 10 24 0 16-10 24 0" opacity=".6" />
+    <path d="M8 22h4M36 22h4M64 22h4M92 22h4" opacity=".8" />
   </svg>
 );
 
-/** 名单外的官方课程：通用课本插画（不借用别门课的图案） */
-const ART_GENERIC = (
-  <svg {...svgProps}>
-    <path d="M66 30c-12-7-25-8-36-4v46c11-4 24-3 36 4V30Z" fill="var(--c-light)" strokeWidth="2" />
-    <path d="M66 30c12-7 25-8 36-4v46c-11-4-24-3-36 4V30Z" fill="var(--c-light)" strokeWidth="2" />
-    <path d="M66 30v46" strokeWidth="2" />
-    <path d="M40 42h16M40 52h16M76 42h16M76 52h16" strokeWidth="1.6" opacity=".6" />
-    <path d="M112 12v12M106 18h12" opacity=".8" />
+/** 名单外的官方课程：平行线 + 圆点（不借用别门课的纹理） */
+const PAT_GENERIC = (
+  <svg {...pat}>
+    <path d="M0 12h120M0 22h120M0 32h120" opacity=".8" />
+    <circle cx="24" cy="12" r="3" fill="currentColor" stroke="none" />
+    <circle cx="72" cy="22" r="3" fill="currentColor" stroke="none" />
+    <circle cx="104" cy="32" r="3" fill="currentColor" stroke="none" />
   </svg>
 );
-
-export const OFFICIAL_COURSE_THEMES: OfficialCourseTheme[] = [
-  {
-    key: "gaoshu",
-    keywords: ["高等数学", "高数", "微积分"],
-    card: { bg1: "#fcf4df", bg2: "#f8e5b6", light: "#fbecc6", mid: "#f3d58f", accent: "#a76809" },
-    cover: { bg: "#ffdd8a", ink: "#6b450e", accent: "#c8892a" },
-    art: ART_GAOSHU,
-  },
-  {
-    key: "xiandai",
-    keywords: ["线性代数", "线代"],
-    card: { bg1: "#f0f6ed", bg2: "#e0eedd", light: "#e7f1e4", mid: "#c6dfc6", accent: "#4b8460" },
-    cover: { bg: "#d8edda", ink: "#28573a", accent: "#4f8f68" },
-    art: ART_XIANDAI,
-  },
-  {
-    key: "wuli",
-    keywords: ["大学物理", "普通物理", "物理"],
-    card: { bg1: "#eef1fb", bg2: "#dfe6f8", light: "#e8ebfa", mid: "#c3cdf0", accent: "#566ba6" },
-    cover: { bg: "#dce3fa", ink: "#31457f", accent: "#5d74b8" },
-    art: ART_WULI,
-  },
-  {
-    key: "xingshi",
-    keywords: ["形势与政策", "形策"],
-    card: { bg1: "#ecf4fa", bg2: "#dae8f5", light: "#e3eff8", mid: "#bcd9ef", accent: "#4a7fa8" },
-    cover: { bg: "#d9eaf7", ink: "#28577e", accent: "#4c83ad" },
-    art: ART_XINGSHI,
-  },
-  {
-    key: "shuju",
-    keywords: ["数据结构"],
-    card: { bg1: "#f4f0fa", bg2: "#e9e0f6", light: "#efe6fa", mid: "#d3c0ee", accent: "#7758a6" },
-    cover: { bg: "#e6dcf7", ink: "#543a80", accent: "#8466b5" },
-    art: ART_SHUJU,
-  },
-  {
-    key: "yingyu",
-    keywords: ["英语读写", "大学英语", "英语"],
-    card: { bg1: "#eaf5f3", bg2: "#d6ebe7", light: "#e0f2f0", mid: "#b7ded9", accent: "#2f8781" },
-    cover: { bg: "#d3ece7", ink: "#1f5c55", accent: "#3f8c83" },
-    art: ART_YINGYU,
-  },
-  {
-    key: "sixiu",
-    keywords: ["思想道德", "思修", "法治"],
-    card: { bg1: "#faf0e8", bg2: "#f3ddcc", light: "#f4e5d8", mid: "#e4c4a8", accent: "#a9613b" },
-    cover: { bg: "#ffe2cc", ink: "#7c4420", accent: "#c07a44" },
-    art: ART_SIXIU,
-  },
-  {
-    key: "shigang",
-    keywords: ["中国近现代史", "近现代史", "史纲"],
-    card: { bg1: "#f3f5e7", bg2: "#e8ecd0", light: "#edf0d8", mid: "#d3daa6", accent: "#6e7c33" },
-    cover: { bg: "#e3e8c9", ink: "#4b5a20", accent: "#7d8f3f" },
-    art: ART_SHIGANG,
-  },
-  {
-    key: "xinli",
-    keywords: ["大学生心理健康", "心理健康"],
-    card: { bg1: "#fbf0f2", bg2: "#f6dfe4", light: "#fae4e9", mid: "#eebcc7", accent: "#b45872" },
-    cover: { bg: "#f6dde2", ink: "#7d3145", accent: "#b45a72" },
-    art: ART_XINLI,
-  },
-  {
-    key: "jiwang",
-    keywords: ["计算机网络", "计网", "网络"],
-    card: { bg1: "#f8eff6", bg2: "#efddec", light: "#f3e4f1", mid: "#dfbfdb", accent: "#9b5f98" },
-    cover: { bg: "#e8d9e8", ink: "#693666", accent: "#9b5f98" },
-    art: ART_JIWANG,
-  },
-  {
-    key: "mayuan",
-    keywords: ["马克思", "马原"],
-    card: { bg1: "#fbf0eb", bg2: "#f4dbd2", light: "#f8e4dc", mid: "#e7b7a5", accent: "#a4472f" },
-    cover: { bg: "#f6d2c8", ink: "#6e2116", accent: "#a8402b" },
-    art: ART_MAYUAN,
-  },
-  {
-    key: "psych",
-    keywords: ["心理学"],
-    card: { bg1: "#edf5f7", bg2: "#d8e9ee", light: "#e2eff3", mid: "#b8d8e1", accent: "#3b7c8a" },
-    cover: { bg: "#d6e9ee", ink: "#1f4f57", accent: "#3b7c8a" },
-    art: ART_PSYCH,
-  },
-];
 
 function hexRgb(hex: string): [number, number, number] {
   const h = hex.replace("#", "");
@@ -307,24 +171,76 @@ function mix(a: string, b: string, t: number): string {
   return `#${c(r1, r2)}${c(g1, g2)}${c(b1, b2)}`;
 }
 
-/** 按课程名取主题；名单外的按名字哈希拿一套协调配色 + 通用课本插画 */
+/** 书皮色 → 卡片浅色主题：底色两档、高光、中间调、描边主色 */
+function cardFrom(color: string): OfficialCourseTheme["card"] {
+  return {
+    bg1: mix(color, "#ffffff", 0.9),
+    bg2: mix(color, "#ffffff", 0.78),
+    light: mix(color, "#ffffff", 0.95),
+    mid: mix(color, "#ffffff", 0.6),
+    accent: color,
+  };
+}
+
+type CourseSeed = {
+  key: string;
+  keywords: string[];
+  color: string;
+  short: string;
+  category: string;
+  layout: CoverLayout;
+  pattern: ReactNode;
+};
+
+const SEEDS: CourseSeed[] = [
+  { key: "gaoshu", keywords: ["高等数学", "高数", "微积分"], color: "#a2552b", short: "高数", category: "数学", layout: "v", pattern: PAT_WAVE },
+  { key: "xiandai", keywords: ["线性代数", "线代"], color: "#2f6b52", short: "线代", category: "数学", layout: "h", pattern: PAT_GRID },
+  { key: "wuli", keywords: ["大学物理", "普通物理", "物理"], color: "#2c5c8c", short: "大物", category: "物理", layout: "v", pattern: PAT_RINGS },
+  { key: "xingshi", keywords: ["形势与政策", "形策"], color: "#6b4a86", short: "形策", category: "时政", layout: "h", pattern: PAT_TICKS },
+  { key: "shuju", keywords: ["数据结构"], color: "#3a6d7c", short: "数据", category: "计算机", layout: "v", pattern: PAT_TREE },
+  { key: "yingyu", keywords: ["英语读写", "大学英语", "英语"], color: "#a03e57", short: "英语", category: "外语", layout: "h", pattern: PAT_LINES },
+  { key: "sixiu", keywords: ["思想道德", "思修", "法治"], color: "#8c6a22", short: "思修", category: "思政", layout: "v", pattern: PAT_SLIPS },
+  { key: "shigang", keywords: ["中国近现代史", "中国近代史", "近代史", "史纲"], color: "#983a2e", short: "史纲", category: "历史", layout: "h", pattern: PAT_RINGS_FLAT },
+  { key: "xinli", keywords: ["大学生心理健康", "心理健康"], color: "#2b7f76", short: "健康", category: "心理", layout: "v", pattern: PAT_PULSE },
+  { key: "jiwang", keywords: ["计算机网络", "计网", "网络"], color: "#3f4b7a", short: "计网", category: "计算机", layout: "h", pattern: PAT_NODES },
+  { key: "mayuan", keywords: ["马克思", "马原"], color: "#7a2626", short: "马原", category: "马列", layout: "v", pattern: PAT_RAYS },
+  { key: "psych", keywords: ["心理学"], color: "#5e6b2f", short: "心理", category: "心理", layout: "s", pattern: PAT_BRAIN },
+];
+
+export const OFFICIAL_COURSE_THEMES: OfficialCourseTheme[] = SEEDS.map((s) => ({
+  key: s.key,
+  keywords: s.keywords,
+  card: cardFrom(s.color),
+  cover: {
+    color: s.color,
+    short: s.short,
+    category: s.category,
+    layout: s.layout,
+    pattern: s.pattern,
+  },
+}));
+
+/**
+ * 按课程名取主题。
+ * 名单外的官方课程：按名字哈希拿一套课本配色，简称取前两个字。
+ * 书皮底色用配色里的深墨色（ink）而不是点缀色 —— 奶白字压在上面才够清楚。
+ */
 export function officialCourseTheme(name: string): OfficialCourseTheme {
   const n = (name || "").trim();
   for (const theme of OFFICIAL_COURSE_THEMES) {
     if (theme.keywords.some((k) => n.includes(k))) return theme;
   }
-  const cover = KB_COVER_PALETTES[hashKbName(n) % KB_COVER_PALETTES.length];
+  const palette = KB_COVER_PALETTES[hashKbName(n) % KB_COVER_PALETTES.length];
   return {
     key: "generic",
     keywords: [],
-    card: {
-      bg1: mix(cover.bg, "#ffffff", 0.62),
-      bg2: cover.bg,
-      light: mix(cover.bg, "#ffffff", 0.74),
-      mid: mix(cover.bg, cover.ink, 0.16),
-      accent: cover.accent,
+    card: cardFrom(palette.ink),
+    cover: {
+      color: palette.ink,
+      short: n.slice(0, 2) || "课程",
+      category: "课程",
+      layout: "h",
+      pattern: PAT_GENERIC,
     },
-    cover,
-    art: ART_GENERIC,
   };
 }

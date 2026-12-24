@@ -30,6 +30,7 @@ import CornIcon from "@/components/CornIcon";
 import KbCover from "@/components/knowledge/KbCover";
 import KbBoard from "@/components/library/KbBoard";
 import { officialCourseTheme } from "@/components/library/courseThemes";
+import CourseCover from "@/components/library/CourseCover";
 import AuthGate from "@/components/AuthGate";
 import { AuthLoading } from "@/components/boot/BootSplash";
 import { ToastHost } from "@/components/console/ui";
@@ -393,8 +394,8 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
                     return (
                       <li key={k.kb_id} className="lib-course-wrap">
                         <div className="lib-course-card" style={themeVars}>
-                          {/* 手机端显示与桌面主题同色的封皮书；桌面用整卡主题色 + 插画 */}
-                          <KbCover name={k.name} className="lib-ccov" palette={theme.cover} />
+                          {/* 教材书皮：桌面在卡片右侧，手机在行首，详情页头放大版 —— 同一本 */}
+                          <CourseCover name={k.name} className="lib-ccov" />
                           <div className="lib-cc-body">
                             <div className="lib-cc-top">
                               <b className="lib-course-name" title={k.name}>{k.name}</b>
@@ -406,9 +407,8 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
                             <span className="lib-cc-meta">
                               {fmtNum(k.files)} 份资料 · {fmtNum(k.views ?? 0)} 人看过
                             </span>
+                            <span className="lib-cc-foot">{k.at ? `${fmtWhen(k.at)} 更新` : "官方整理"}</span>
                           </div>
-                          <span className="lib-cc-foot">{k.at ? `${fmtWhen(k.at)} 更新` : "官方整理"}</span>
-                          {theme.art}
                           <Chevron className="lib-cc-chev" />
                           {/* 整卡可点，但**不能**把卡片内容包进 <a>：<a> 里放 <button>
                               是非法嵌套，手机上点收藏会连带跳详情页。改成一张透明的
@@ -826,11 +826,6 @@ function ShareSheet({
           </div>
         ) : (
           <>
-            <p className="lib-sheet-lead">
-              选一个库，写一句它是干什么的。公开后全站登录用户都能在对话里检索它、
-              点进去看资料清单，<strong>改内容仍然只有你能做</strong>，随时可以收回。
-            </p>
-
             <div className="lib-sheet-label">选哪个库</div>
             <ul className="lib-pick">
               {usable.map((k, i) => (
