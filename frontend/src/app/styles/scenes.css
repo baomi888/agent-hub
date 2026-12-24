@@ -12,7 +12,14 @@
 .zs-scene::before,.zs-scene canvas,.zs-scene::after{position:absolute;inset:0;width:100%;height:100%}
 .zs-scroll::after{top:auto;bottom:0;opacity:.42;mask-image:linear-gradient(transparent 15%,black 70%,#0005);transform:scaleX(-1);background-size:160% auto}
 @media(min-width:741px){.zs-home .zs-field{height:calc(clamp(205px,min(26.4cqi,32dvh),380px) - 60px)}}
-@media(max-width:740px){.zs-scene{height:clamp(235px,60vw,300px)}.zs-home .zs-field{background:none}.zs-scene::before{background-size:100% 75%;background-repeat:no-repeat;background-position:50% 95%;mask-image:linear-gradient(transparent 23%,black 48%)}}
+@media(max-width:740px){
+ .zs-scene{height:clamp(235px,60vw,300px)}
+ .zs-home .zs-field{background:none}
+ .zs-scene::before{background-size:100% 75%;background-repeat:no-repeat;background-position:50% 95%;mask-image:linear-gradient(transparent 23%,black 48%)}
+ /* 手机端底部山水不再钉在首屏视口底部：放进内容流，跟在今日安排下面一起滚动 */
+ .zs-home .zs-scroll::after{display:none}
+ .zs-home .zs-center::after{content:"";order:4;flex:none;display:block;height:clamp(148px,40vw,190px);background:var(--scene-art) 50% 92%/155% auto no-repeat;opacity:.5;transform:scaleX(-1);-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 74%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 74%,transparent);pointer-events:none}
+}
 html[data-skin=mint] .zs-home{background:#eff7f0}
 html[data-skin=mint] .zs-scene::after{content:"";background:linear-gradient(90deg,#eff7f0bb,#eff7f077 25%,transparent 51%)}
 html[data-skin=mint][data-series=real]{--scene-art:url('/scenes/real-mint.webp')}

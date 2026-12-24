@@ -33,6 +33,7 @@ WELCOME_CSS = SRC / "app" / "styles" / "welcome.css"
 WORKSPACE_CSS = SRC / "app" / "styles" / "workspace.css"
 FEEDBACK_CSS = SRC / "app" / "styles" / "feedback.css"
 LAYOUT_CSS = SRC / "app" / "styles" / "layout.css"
+SCENES_CSS = SRC / "app" / "styles" / "scenes.css"
 COMPONENTS_CSS = SRC / "app" / "styles" / "components.css"
 CHAT_AREA = SRC / "components" / "ChatArea.tsx"
 BUBBLE = SRC / "components" / "chat" / "Bubble.tsx"
@@ -851,3 +852,47 @@ def test_phone_home_composer_stays_fixed_above_tabbar():
     assert not any(
         "position:fixed" in a for a in re.findall(r"\.zs-ask\s*\{([^}]*)\}", desktop)
     ), "桌面档也被 fixed 了"
+
+
+def test_phone_home_bottom_scene_flows_under_agenda():
+    """手机首页底部山水跟着内容走，停在今日安排下方（2026-12-24 用户反馈）。
+
+    现象：底部山水是 .zs-scroll::after（absolute; bottom:0），锚在首屏滚动
+    容器底部而不是内容末尾；滑到最底时它跟着内容上移到今日安排背后，卡片
+    下面反而空了。手机档改为 .zs-center::after 放进 flex 内容流（order:4，
+    排在今日安排之后），随页面一起滚动；桌面档保持原样。
+    """
+    css = _css(_read(SCENES_CSS))
+    media = _media(css)
+    phone = "".join(v for k, v in media.items() if k.replace(" ", "") == "max-width:740px")
+    assert phone, "scenes.css 没有 max-width:740px 档"
+
+    old = re.findall(r"\.zs-home\s+\.zs-scroll::after\s*\{([^}]*)\}", phone)
+    assert old, "手机档没有关闭 .zs-scroll::after 的规则"
+    assert any("display:none" in a.replace(" ", "") for a in old), (
+        "手机档的 .zs-scroll::after 还钉在首屏视口底部（会滑到今日安排背后）"
+    )
+
+    new = re.findall(r"\.zs-home\s+\.zs-center::after\s*\{([^}]*)\}", phone)
+    assert new, "手机档没有 .zs-center::after 山水块"
+    body = new[-1].replace(" ", "")
+    assert "position:absolute" not in body and "position:fixed" not in body, (
+        "底部山水又脱离内容流了，应随今日安排一起滚"
+    )
+    assert "order:4" in body, "山水块没有排到今日安排（order:3）后面"
+    assert "flex:none" in body and "display:block" in body, (
+        "山水块在 .zs-center 这个 flex 列里会被压扁或变成行内"
+    )
+    assert "var(--scene-art)" in body, "山水块没有跟随当前皮肤插画"
+    assert "mask-image" in body and "linear-gradient" in body, "山水块缺少上下渐隐"
+    assert re.search(r"height:clamp\(", body), "山水块没有定高"
+
+    # 反证：桌面档（媒体块之外）不得出现 .zs-center::after，且原 ::after 仍锚底
+    base = re.split(r"@media", css)[0]
+    assert ".zs-center::after" not in base, "桌面档也被插入了流内山水块"
+    assert any(".zs-center::after" not in v for k, v in media.items() if "max-width:740px" not in k), (
+        "其他断点也动了 .zs-center::after"
+    )
+    assert re.search(r"\.zs-scroll::after\s*\{[^}]*bottom\s*:\s*0", base), (
+        "桌面档底部山水的锚底规则被删了"
+    )
