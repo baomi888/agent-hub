@@ -29,7 +29,7 @@ import MascotLogo from "@/components/chat/MascotLogo";
 import CornIcon from "@/components/CornIcon";
 import KbBoard from "@/components/library/KbBoard";
 import KbCover from "@/components/knowledge/KbCover";
-import CourseCover from "@/components/library/CourseCover";
+import { officialCourseTheme } from "@/components/library/courseThemes";
 import AuthGate from "@/components/AuthGate";
 import { AuthLoading } from "@/components/boot/BootSplash";
 import { ToastHost } from "@/components/console/ui";
@@ -215,6 +215,9 @@ export default function CourseLibraryPage() {
     }
   };
 
+  /** 官方课程：封面配色 / 简称 / 纹样跟列表卡片同一本；同学分享的库交给 KbCover 按库名生成 */
+  const heroTheme = data?.official ? officialCourseTheme(data.name) : null;
+
   if (auth.loading) {
     return <AuthLoading />;
   }
@@ -275,9 +278,15 @@ export default function CourseLibraryPage() {
           <>
             <section className="lib-course-hero">
               <div className="lib-course-hero-h">
-                {/* 封面与列表里那张是同一本：官方课用书皮，同学分享的库用按库名生成的课本封面 */}
-                {data.official ? (
-                  <CourseCover name={data.name} size="lg" className="lib-hero-cover" />
+                {/* 封面与列表里那张是同一本：官方课用它的主题配色与简称，同学分享的库按库名生成 */}
+                {heroTheme ? (
+                  <KbCover
+                    name={data.name}
+                    className="lg lib-hero-cover"
+                    palette={heroTheme.palette}
+                    label={heroTheme.label}
+                    art={heroTheme.art}
+                  />
                 ) : (
                   <KbCover name={data.name} className="lg lib-hero-cover" />
                 )}

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { kbCoverFor, type KbCoverPalette } from "@/lib/kbCover";
+import { kbCoverFor, kbCoverLines, type KbCoverPalette } from "@/lib/kbCover";
 
 /**
  * 按库名生成的课本封面（纯 CSS/内联 SVG，不依赖图片文件）。
@@ -62,19 +62,30 @@ function Art({ variant }: { variant: number }) {
   }
 }
 
-/** `palette` 可覆盖按名字哈希出的配色：官方课程要和卡片主题同一套色（手机端封面）。 */
+/**
+ * `palette` / `label` / `art` 可覆盖按名字哈希出的封面要素：
+ * 官方课程要和卡片主题同一套配色、同一个两字简称与纹样（手机行首、卡片右侧、详情页头共用）。
+ */
 export default function KbCover({
   name,
   className = "",
   title,
   palette: paletteOverride,
+  label: labelOverride,
+  art: artOverride,
 }: {
   name: string;
   className?: string;
   title?: string;
   palette?: KbCoverPalette;
+  label?: string;
+  art?: number;
 }) {
-  const { palette, art, label, lines } = kbCoverFor(name, paletteOverride);
+  const generated = kbCoverFor(name, paletteOverride);
+  const palette = generated.palette;
+  const art = artOverride ?? generated.art;
+  const label = labelOverride ?? generated.label;
+  const lines = labelOverride ? kbCoverLines(labelOverride) : generated.lines;
   const style = {
     "--kbc-bg": palette.bg,
     "--kbc-ink": palette.ink,

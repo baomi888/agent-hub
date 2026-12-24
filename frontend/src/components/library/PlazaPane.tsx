@@ -30,7 +30,6 @@ import CornIcon from "@/components/CornIcon";
 import KbCover from "@/components/knowledge/KbCover";
 import KbBoard from "@/components/library/KbBoard";
 import { officialCourseTheme } from "@/components/library/courseThemes";
-import CourseCover from "@/components/library/CourseCover";
 import AuthGate from "@/components/AuthGate";
 import { AuthLoading } from "@/components/boot/BootSplash";
 import { ToastHost } from "@/components/console/ui";
@@ -385,17 +384,20 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
                   {official.map((k) => {
                     const theme = officialCourseTheme(k.name);
                     const themeVars = {
-                      "--c-bg1": theme.card.bg1,
-                      "--c-bg2": theme.card.bg2,
-                      "--c-light": theme.card.light,
-                      "--c-mid": theme.card.mid,
-                      "--c-accent": theme.card.accent,
+                      "--c-bg": theme.palette.bg,
+                      "--c-acc": theme.palette.accent,
                     } as CSSProperties;
                     return (
                       <li key={k.kb_id} className="lib-course-wrap">
                         <div className="lib-course-card" style={themeVars}>
-                          {/* 教材书皮：桌面在卡片右侧，手机在行首，详情页头放大版 —— 同一本 */}
-                          <CourseCover name={k.name} className="lib-ccov" />
+                          {/* 浅色书皮：桌面在卡片右侧，手机在行首，详情页头放大版 —— 同一本 */}
+                          <KbCover
+                            name={k.name}
+                            className="lg lib-ccov"
+                            palette={theme.palette}
+                            label={theme.label}
+                            art={theme.art}
+                          />
                           <div className="lib-cc-body">
                             <div className="lib-cc-top">
                               <b className="lib-course-name" title={k.name}>{k.name}</b>

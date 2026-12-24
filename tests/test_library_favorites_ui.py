@@ -222,15 +222,64 @@ def test_mobile_official_courses_keep_ten_row_screen():
     for piece, why in [
         (".lib-course-card {", "官方课程行样式缺失"),
         ("padding: 10px 14px", "行内边距变了，行高不再是一屏 10 行那档"),
+        ("height: 72px", "行高不在 72px，一屏放不下 10 行"),
         ("width: 46px", "封皮书宽度不在 46px"),
-        ("height: 52px", "封皮书高度不在 52px"),
+        ("height: 55px", "封皮书高度不在 55px"),
         ("font-size: 16px", "课程名字号不在 16px"),
-        (".lib-course-card .ccov", "手机端没把书皮缩成行首小号"),
+        (".lib-course-card .lib-ccov", "手机端没把书皮缩成行首小号"),
         (".lib-cc-foot", "桌面更新日期没在手机端收起"),
     ]:
         assert piece in block, f"{why}（手机端官方课程列表）"
     # 反证：桌面三列渐变卡不能在没有媒体查询的情况下把手机端也变成三列
     assert ".lib-courses {\n    display: block;" in block, "手机端官方课程没切成单列白卡列表"
+
+
+def test_official_courses_share_light_cover_and_derive_card_gradient():
+    """官方课程五版：书皮是浅色 KbCover（卡片右侧/手机行首/详情页头同一本），
+    卡片底色按书皮底色 --c-bg 派生渐变；旧深色 CourseCover 与硬编码色卡变量不能复活。
+
+    用户 2026-12-24 口径：手机公开知识库官方课恢复浅色书皮白卡列表；详情页书皮
+    同前；桌面每张卡右侧换成同款浅色书皮，卡片底色按书皮颜色做渐变适配。
+    """
+    plaza = _read(LIBRARY)
+    detail = _read(DETAIL)
+    css = _read(LIB_CSS)
+    # 三处同一本：官方卡与详情页都用 KbCover，且官方课按主题传 palette / label / art
+    assert "CourseCover" not in plaza and "CourseCover" not in detail, "旧深色书皮组件又被引回来了"
+    assert '<KbCover' in plaza and 'className="lg lib-ccov"' in plaza, (
+        "桌面/手机官方卡没用 KbCover 浅色书皮"
+    )
+    for prop in ("palette={theme.palette}", "label={theme.label}", "art={theme.art}"):
+        assert prop in plaza, f"官方卡书皮没跟课程主题绑定（缺 {prop}）"
+    assert "officialCourseTheme(data.name)" in detail, "详情页官方书皮没取课程主题，会和外面那本对不上"
+    assert 'className="lg lib-hero-cover"' in detail, "详情页封面尺寸类丢了"
+
+    # 桌面卡：底色由 --c-bg 派生，描边/徽标用 --c-acc（旧的 --c-bg1/--c-light 已删）
+    for gone in ("--c-bg1", "--c-bg2", "--c-light", "--c-mid", "--c-accent"):
+        assert gone not in plaza and gone not in css, f"旧主题色变量 {gone} 还残留"
+    card_start = css.index(".lib-course-card {")
+    card_block = css[card_start : css.index("}", card_start)]
+    assert "color-mix(in srgb, var(--c-bg) 40%, #fff)" in card_block, "桌面卡片渐变没有按书皮底色派生"
+    assert "color-mix(in srgb, var(--c-bg) 72%, #fff)" in card_block, "桌面卡片渐变缺少第二档色阶"
+    assert "var(--c-acc)" in card_block, "桌面卡片描边没跟书皮主色走"
+
+    # 桌面右侧 76×94、手机行首 46×55、详情页头 92×112（手机 70×86）
+    desk = css[css.index(".lib-course-card .lib-ccov") :]
+    desk = desk[: desk.index("}")]
+    assert "order: 2" in desk and "width: 76px" in desk and "height: 94px" in desk, (
+        "桌面卡片右侧书皮尺寸/顺序不对"
+    )
+    mob = css.rindex("@media (max-width: 640px)")
+    mobile = css[mob:]
+    mob_cov = mobile[mobile.index(".lib-course-card .lib-ccov") :]
+    mob_cov = mob_cov[: mob_cov.index("}")]
+    assert "order: -1" in mob_cov, "手机端书皮没挪到行首"
+    lg = css[css.index(".kbcov.lg {") :]
+    lg = lg[: lg.index("}")]
+    assert "width: 92px" in lg and "height: 112px" in lg, "详情页头书皮尺寸不在 92×112"
+    hero_mob = css[css.index(".lib-course-hero-h .kbcov.lg {") :]
+    hero_mob = hero_mob[: hero_mob.index("}")]
+    assert "width: 70px" in hero_mob and "height: 86px" in hero_mob, "手机详情页头书皮尺寸不在 70×86"
 
 
 def test_text_mode_explains_formula_gap():

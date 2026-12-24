@@ -2504,7 +2504,7 @@
   padding-top: 20px;
 }
 
-/* ---------- 官方课程：主题色卡 + 右侧教材书皮（2026-12-24 第四版） ---------- */
+/* ---------- 官方课程：按书皮色系派生的渐变卡 + 右侧浅色书皮（2026-12-24 第五版） ---------- */
 .lib-sec.lib-official {
   margin: 0;
   padding: 20px 0 0;
@@ -2534,14 +2534,17 @@
   align-items: stretch;
   gap: 14px;
   padding: 16px 16px 16px 18px;
-  border: 1px solid color-mix(in srgb, var(--c-accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-acc) 15%, transparent);
   border-radius: var(--r-card);
   overflow: hidden;
+  /* 卡片底色由书皮底色 --c-bg 派生（混白渐变），永远和右侧那本书同一个色系 */
   background:
-    radial-gradient(120% 92% at 8% 0%, var(--c-light) 0%, transparent 62%),
-    linear-gradient(118deg, var(--c-bg1), var(--c-bg2));
+    radial-gradient(120% 92% at 8% 0%, color-mix(in srgb, var(--c-bg) 22%, #fff) 0%, transparent 62%),
+    linear-gradient(118deg, color-mix(in srgb, var(--c-bg) 40%, #fff), color-mix(in srgb, var(--c-bg) 72%, #fff));
   color: var(--lib-ink-card);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 1px 2px rgba(70, 50, 25, 0.04);
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 /* 纸纹颗粒：平涂底色上叠一层极淡的噪点，像印在纸上而不是塑料渐变 */
@@ -2557,23 +2560,44 @@
 }
 .lib-course-card:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--c-accent) 34%, transparent);
+  border-color: color-mix(in srgb, var(--c-acc) 30%, transparent);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 14px 26px -16px color-mix(in srgb, var(--c-accent) 70%, transparent);
+    0 14px 26px -16px color-mix(in srgb, var(--c-acc) 70%, transparent);
 }
 .lib-course-card:focus-within {
   box-shadow: 0 0 0 3px var(--accent-tint);
 }
-/* 桌面：书皮靠右（DOM 里它在最前，用 order 挪到文字后面） */
-.lib-course-card .lib-ccov {
+/* 桌面：书皮靠右（DOM 里它在最前，用 order 挪到文字后面）；76×94 给 7 字课程名留整行标题 */
+.lib-course-card .lib-ccov.kbcov {
   position: relative;
   z-index: 1;
   align-self: center;
   order: 2;
+  width: 76px;
+  height: 94px;
   box-shadow:
-    0 10px 18px -12px color-mix(in srgb, var(--cc) 75%, transparent),
-    0 1px 2px rgba(40, 28, 12, 0.18);
+    inset 0 1px 0 #ffffff9c,
+    inset 0 -1px 0 #0000001c,
+    inset 6px 0 0 #0000000f,
+    0 2px 3px #3f2a1120,
+    0 10px 16px -8px #3f2a1147,
+    0 18px 26px -18px #3f2a1140;
+}
+.lib-course-card .lib-ccov.kbcov .kbcov-label {
+  padding: 0 5px 5px 9px;
+}
+.lib-course-card .lib-ccov.kbcov .kbcov-label b {
+  font-size: 14px;
+  line-height: 1.24;
+}
+.lib-course-card .lib-ccov.kbcov::before {
+  width: 9px;
+}
+.lib-course-card .lib-ccov.kbcov::after {
+  left: 12px;
+  right: 8px;
+  bottom: 9px;
 }
 .lib-cc-body {
   position: relative;
@@ -2626,10 +2650,10 @@
   flex: none;
   margin-top: 1px;
   padding: 4px 8px;
-  border: 1px solid color-mix(in srgb, var(--c-accent) 30%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-acc) 30%, transparent);
   border-radius: var(--r-pill);
   background: rgba(255, 253, 246, 0.7);
-  color: var(--c-accent);
+  color: var(--c-acc);
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.05em;
@@ -2656,135 +2680,42 @@
   display: none;
 }
 
-/* ---------- 教材书皮（CourseCover）：桌面卡右侧 / 手机行首 / 详情页头共用同一本 ---------- */
-.ccov {
-  position: relative;
-  display: inline-block;
-  flex: none;
-  width: var(--cc-w);
-  height: var(--cc-h);
-  overflow: hidden;
-  border-radius: var(--r-ctl);
-  background: var(--cc);
-  color: #fff6e2;
-  /* 桌面卡片右侧那一本：74 宽是给 7 字课程名（思想道德与法治）留出整行标题的宽度 */
-  --cc-w: 74px;
-  --cc-h: 96px;
-  --cc-glyph: 24px;
-  --cc-frame: 5px;
-  /* 大字区：上边让开类别小字，下边让开纹理 */
-  --cc-top: calc(var(--cc-frame) + 17px);
-  --cc-bottom: 26%;
-}
-.ccov--sm {
-  --cc-w: 46px;
-  --cc-h: 52px;
-  --cc-glyph: 17px;
-  --cc-frame: 3px;
-  --cc-top: 4px;
-  --cc-bottom: 16%;
-}
-.ccov--lg {
-  --cc-w: 96px;
-  --cc-h: 124px;
-  --cc-glyph: 32px;
-  --cc-frame: 6px;
-  --cc-top: calc(var(--cc-frame) + 20px);
-  --cc-bottom: 24%;
-}
-/* 书脊：左边一道压暗 + 一道高光，像装订线 */
-.ccov::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 7px;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.24), rgba(255, 255, 255, 0.12) 55%, transparent);
-}
-.ccov-frame {
-  position: absolute;
-  inset: var(--cc-frame) var(--cc-frame) var(--cc-frame) calc(var(--cc-frame) + 4px);
-  border: 1px solid rgba(255, 246, 226, 0.32);
-}
-.ccov-cat {
-  position: absolute;
-  left: calc(var(--cc-frame) + 9px);
-  top: calc(var(--cc-frame) + 5px);
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  line-height: 1;
-  opacity: 0.86;
-}
-.ccov--sm .ccov-cat {
-  display: none;
-}
-.ccov-glyph {
-  position: absolute;
-  inset: var(--cc-top) 0 var(--cc-bottom) 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: "Noto Serif SC", var(--font-serif, serif);
-  font-size: var(--cc-glyph);
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: 0.04em;
-}
-.ccov-glyph span {
-  display: block;
-}
-.ccov--v .ccov-glyph {
-  flex-direction: column;
-  gap: 3px;
-}
-.ccov--s .ccov-glyph {
-  font-size: calc(var(--cc-glyph) * 1.45);
-}
-.ccov-pat {
-  position: absolute;
-  left: 7px;
-  right: 0;
-  bottom: 0;
-  height: 30%;
-  opacity: 0.24;
-  pointer-events: none;
-}
-.ccov-pat svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.ccov--sm .ccov-pat {
-  height: 26%;
-  opacity: 0.2;
-}
-/* 详情页头的封面：和列表里那本是同一本，只是大一号 */
+/* ---------- 详情页头封面：和列表里那本是同一本（KbCover），只是大一号 ---------- */
 .lib-hero-cover {
   align-self: flex-start;
 }
 .kbcov.lg {
-  width: 84px;
-  height: 106px;
+  width: 92px;
+  height: 112px;
+}
+.kbcov.lg .kbcov-label {
+  padding: 0 6px 6px 12px;
 }
 .kbcov.lg .kbcov-label b {
-  font-size: 18px;
+  font-size: 17px;
+  line-height: 1.26;
+}
+.kbcov.lg::before {
+  width: 10px;
+}
+.kbcov.lg::after {
+  left: 14px;
+  right: 10px;
+  bottom: 10px;
 }
 @media (max-width: 640px) {
-  .lib-course-hero-h .ccov {
-    --cc-w: 72px;
-    --cc-h: 92px;
-    --cc-glyph: 23px;
-    --cc-frame: 5px;
-    --cc-top: calc(var(--cc-frame) + 16px);
-    --cc-bottom: 16%;
-  }
   .lib-course-hero-h .kbcov.lg {
-    width: 64px;
-    height: 80px;
+    width: 70px;
+    height: 86px;
+  }
+  .lib-course-hero-h .kbcov.lg .kbcov-label {
+    padding: 0 4px 4px 9px;
   }
   .lib-course-hero-h .kbcov.lg .kbcov-label b {
-    font-size: 15px;
+    font-size: 13px;
+  }
+  .lib-course-hero-h .kbcov.lg::before {
+    width: 7px;
   }
 }
 
@@ -3144,7 +3075,7 @@
   .lib-course-wrap + .lib-course-wrap .lib-course-card::before {
     content: "";
     position: absolute;
-    left: 75px;
+    left: 73px;
     right: 0;
     top: 0;
     height: 1px;
@@ -3155,7 +3086,7 @@
     align-items: center;
     justify-content: flex-start;
     gap: 13px;
-    height: auto;
+    height: 72px;
     min-height: 0;
     padding: 10px 14px;
     border: 0;
@@ -3175,18 +3106,31 @@
   .lib-course-card::after {
     display: none;
   }
-  .lib-course-card .ccov {
-    order: 0;
+  .lib-course-card .lib-ccov.kbcov {
+    order: -1;
     width: 46px;
-    height: 52px;
-    --cc-glyph: 17px;
-    --cc-frame: 3px;
-    --cc-top: 4px;
-    --cc-bottom: 16%;
-    box-shadow: none;
+    height: 55px;
+    box-shadow:
+      inset 0 1px 0 #ffffff9c,
+      inset 0 -1px 0 #0000001c,
+      inset 5px 0 0 #0000000f,
+      0 1px 1px #3f2a1114,
+      0 4px 7px -2px #3f2a1129;
   }
-  .lib-course-card .ccov .ccov-cat {
-    display: none;
+  .lib-course-card .lib-ccov.kbcov .kbcov-label {
+    padding: 0 3px 3px 6px;
+  }
+  .lib-course-card .lib-ccov.kbcov .kbcov-label b {
+    font-size: 11px;
+    line-height: 1.18;
+  }
+  .lib-course-card .lib-ccov.kbcov::before {
+    width: 5px;
+  }
+  .lib-course-card .lib-ccov.kbcov::after {
+    left: 8px;
+    right: 5px;
+    bottom: 5px;
   }
   .lib-cc-body {
     flex: 1;
