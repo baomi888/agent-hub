@@ -4,17 +4,16 @@
  * 公开知识库广场（`/library` + 资料库页「公开资料库」tab 共用这一份）。
  *
  * 2026-11-13 起取代原来的「模板广场」（/templates 现在重定向到这里）。
- * 为什么换：模板广场回答的是「我不知道拿 AI 干什么」，但它给的是一套
- * 预置提示词；而用户真正缺的常常是**可以问的资料**。站内公开知识库上线后，
- * 别人的资料本来就能挂进自己的对话检索，缺的只是一个"能看见、能挑"的地方。
- * 所以把"挑模板"换成"挑资料库"——同一块位置、同一件事，但交付物更实。
+ * 2026-12-24 起视觉与信息结构对齐「资料库」页：
+ *   · 页头退成「图标 + 标题」+ 右侧操作（去金色大横幅与三行说明）；
+ *   · 三个下划线标签：官方课程 / 同学分享 / 我分享的（计数来自真实接口）；
+ *   · 官方课程：每门课一套主题色 + 专属线描插画（不再 3 种卡片循环）；
+ *   · 手机端官方课程是一屏 10 行的白卡封皮列表，第 11、12 门往下滑。
  *
  * ★ 2026-11-23：从 `app/library/page.tsx` 抽出来，多了一个 `embedded` 模式。
- *   资料库页现在有两个 tab（我的 / 公开），公开那一栏要嵌在 console 外壳里；
- *   而 `/library` 这条独立路由不能失效（聊天首屏、别人的分享链接都指向它）。
- *   两份业务代码必然漂移，所以只留这一份：
- *     · embedded=false → 带自己的页头（独立路由，无侧栏）；
- *     · embedded=true  → 只出内容，页头与登录门交给资料库页 / 外壳。
+ *   资料库页的「公开资料库」tab 嵌在 console 外壳里用 embedded=true；
+ *   `/library` 独立路由用 embedded=false（带自己的页头）。
+ *   两份业务代码必然漂移，所以只留这一份。
  *
  * 三条边界（后端也在守，前端只是不误导）：
  *   1. 别人的库只能读：可以挂进对话检索、可以点进去看清单和预览；
@@ -22,13 +21,15 @@
  *   2. 自己的库主动公开才会出现在这里，随时可以收回；
  *   3. 简介是唯一由库主写的展示信息 —— 不写就不编，卡片上直说"还没写简介"。
  */
+import type { CSSProperties } from "react";
 import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import MascotLogo from "@/components/chat/MascotLogo";
 import CornIcon from "@/components/CornIcon";
+import KbCover from "@/components/knowledge/KbCover";
 import KbBoard from "@/components/library/KbBoard";
+import { officialCourseTheme } from "@/components/library/courseThemes";
 import AuthGate from "@/components/AuthGate";
 import { AuthLoading } from "@/components/boot/BootSplash";
 import { ToastHost } from "@/components/console/ui";
@@ -44,6 +45,9 @@ const DESC_MAX = 200;
 /** 排序：最近分享 / 资料最多 / 最受欢迎（浏览 + 收藏） */
 type Sort = "new" | "big" | "hot";
 
+/** 三个平级分类：官方课程 / 同学分享 / 我分享的 */
+type Tab = "official" | "shared" | "mine";
+
 /**
  * 热度分：浏览 + 收藏 × 5。
  *
@@ -54,8 +58,23 @@ type Sort = "new" | "big" | "hot";
  */
 const heatOf = (k: PublicKbInfo) => (k.views ?? 0) + (k.favs ?? 0) * 5;
 
-/** 卡片左侧那个方块里的字：取库名第一个字符，空名兜一个「库」 */
-const markOf = (name: string) => (name || "").trim().slice(0, 1) || "库";
+/** 右箭头（卡片行尾 / 查看资料） */
+function Chevron({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m9 5 7 7-7 7" />
+    </svg>
+  );
+}
 
 export default function PlazaPane({ embedded = false }: { embedded?: boolean }) {
   const auth = useAuth();
@@ -67,6 +86,7 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
   const [favs, setFavs] = useState<FavoriteKbInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("official");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("new");
   /** 正在为哪个库建会话（卡片按钮转圈用） */
@@ -119,7 +139,7 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
 
   const minePublic = useMemo(() => mine.filter((k) => k.public), [mine]);
 
-  /** 命中搜索词：库名 / 简介 / 作者 —— 官方和同学库用同一套判定 */
+  /** 命中搜索词：库名 / 简介 / 作者 —— 用在同学分享里 */
   const hit = useCallback(
     (k: PublicKbInfo) => {
       const q = query.trim().toLowerCase();
@@ -133,8 +153,8 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
     [query],
   );
 
-  /** 官方课程库：站点自建、带 official 标记。它们出现在最前面，单独一种卡片。 */
-  const official = useMemo(() => pub.filter((k) => k.official && hit(k)), [pub, hit]);
+  /** 官方课程库：站点自建、带 official 标记，单独一栏 */
+  const official = useMemo(() => pub.filter((k) => k.official), [pub]);
   /** 同学分享的库：能看清单、能预览；能不能下载看库主的设置 */
   const shared = useMemo(() => pub.filter((k) => !k.official), [pub]);
 
@@ -151,6 +171,12 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
           : b.chunks - a.chunks || b.at - a.at,
     );
   }, [shared, hit, sort, sameName]);
+
+  /**
+   * 实际展示的栏：没有官方课程（极端数据）时别停在空白的官方栏。
+   * 只在加载完成后兜底，避免首屏闪一下。
+   */
+  const shownTab: Tab = tab === "official" && !loading && !err && official.length === 0 ? "shared" : tab;
 
   /**
    * 收藏 / 取消收藏。
@@ -230,289 +256,102 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
     }
   }
 
+  const starBtn = (k: PublicKbInfo) => (
+    <button
+      type="button"
+      className={
+        "lib-fav-btn" +
+        (k.favorited ? " on" : "") +
+        (popped === k.kb_id ? " pop" : "")
+      }
+      aria-pressed={!!k.favorited}
+      aria-label={`${k.favorited ? "取消收藏" : "收藏"}：${k.name}`}
+      title={k.favorited ? "取消收藏" : "收藏，之后在「我的收藏库」里找得到"}
+      disabled={faving === k.kb_id}
+      onClick={() => void toggleFav(k)}
+    >
+      <CornIcon name="star" className="h-4 w-4" />
+      {/* 收藏数：GitHub 那种「星 + 数字」。0 不显示数字 ——
+          没人收过的时候，一个空心星自己就说完了 */}
+      {(k.favs ?? 0) > 0 && <span className="lib-fav-n">{fmtNum(k.favs ?? 0)}</span>}
+    </button>
+  );
+
   return (
     <div className={embedded ? "lib-root lib-root--embedded" : "lib-root"}>
       {!embedded && (
         <header className="lib-top">
           <div className="lib-top-in">
-            <MascotLogo className="lib-logo" />
-            <div className="lib-head-text">
-              <h1><NavIcon name="store" className="nav-heading" />公开知识库</h1>
-              <p>官方课程资料与同学分享的资料库，点开就能看</p>
+            <div className="lib-brand">
+              <NavIcon name="store" className="lib-brand-ico" size={26} />
+              <h1>公开知识库</h1>
             </div>
-            {/* 按钮文案跟导航对齐：左侧导航里这一项叫「对话」，写「工作台」用户找不到（反馈②） */}
-            <Link href="/" className="lib-back" aria-label="返回对话" title="返回对话">
-              <CornIcon name="back" className="h-4 w-4" />
-              <span>对话</span>
-            </Link>
+            <div className="lib-top-acts">
+              <button
+                type="button"
+                className="lib-top-share"
+                onClick={() => setShareOpen(true)}
+              >
+                <CornIcon name="upload" className="h-4 w-4" />
+                分享我的资料库
+              </button>
+              <button
+                type="button"
+                className="lib-top-round"
+                aria-label="分享我的资料库"
+                title="分享我的资料库"
+                onClick={() => setShareOpen(true)}
+              >
+                <CornIcon name="upload" className="h-4 w-4" />
+              </button>
+              {/* 按钮文案跟导航对齐：左侧导航里这一项叫「对话」 */}
+              <Link href="/" className="lib-back" aria-label="返回对话" title="返回对话">
+                <CornIcon name="back" className="h-4 w-4" />
+                <span>对话</span>
+              </Link>
+            </div>
           </div>
         </header>
       )}
 
       {/* 独立路由用 <main>；嵌进资料库页时外层已经是 <main>，再套一层是非法的 */}
       <div className="lib-main">
-        {/* 内嵌态（资料库页的「公开资料库」tab）只做"快速找并挂用"一件事：
-            hero 那段自证型说明和「分享我的资料库」按钮都已在外壳/我的库里出现过，
-            套在 tab 里就成了「标题套标题、页头套页头」。分享仍可从「我的资料库」进入，
-            所以这里裁掉不丢功能。独立广场（embedded=false）保留完整引导。 */}
-        {!embedded && (
-          <section className="lib-hero">
-            <div>
-              <h2>官方课程资料，和同学分享的资料库</h2>
-              <p>
-                <strong>官方库</strong>是学校课程的配套资料，可以点进去看文件、下载原件；
-                <strong>同学分享的库</strong>也能点进去看清单和预览，能不能下载由分享的同学决定。
-                两者都能挂进你的对话做检索。
-              </p>
-            </div>
-            <button type="button" className="lib-share" onClick={() => setShareOpen(true)}>
-              <CornIcon name="upload" className="h-4 w-4" />
-              分享我的资料库
+        <div className="lib-bar">
+          <div className="lib-tabs lib-plaza-tabs" role="tablist" aria-label="公开知识库分类">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={shownTab === "official"}
+              className={shownTab === "official" ? "is-on" : ""}
+              onClick={() => setTab("official")}
+            >
+              官方课程<span className="lib-tab-n">{official.length}</span>
             </button>
-          </section>
-        )}
-
-        {official.length > 0 && (
-          <section className="lib-sec lib-official">
-            <div className="lib-sec-head">
-              {/* 2026-11-15 第 24 批：用户定名「官方知识库」。
-                  历史两次都在这一个词上来回：第 19 批叫「官方公开知识库」（读着叠：
-                  官方＋公开＋知识库），改成「官方课程库」；第 24 批用户看第 3 期
-                  文案后说「那个不叫课程库，应该叫官方知识库」—— 定名权在产品，
-                  所以这里跟着改，同时把命名守卫的豁免词从「公开知识库」一个
-                  改成「公开知识库 / 官方知识库」两个整词（「个人知识库」照样红）。
-                  计数的「N 门课程」不动：每个库就是一门课，「官方知识库 · 9 门课程」。 */}
-              <span className="eyebrow">官方知识库</span>
-              <span className="rule" />
-              <span className="lib-count">{official.length} 门课程</span>
-            </div>
-            {!embedded && (
-              <p className="lib-sec-lead">
-                每门课一个库，收录该课程的官方资料。点进去可以逐份在线看，也可以下载到本地。
-              </p>
-            )}
-            <ul className="lib-courses">
-              {official.map((k) => (
-                <li key={k.kb_id} className="lib-course-wrap">
-                  <div className="lib-course">
-                    <span className="lib-course-h">
-                      <span className="lib-course-mark" aria-hidden="true">
-                        {markOf(k.name)}
-                      </span>
-                      {/* 星标和「官方」徽标在同一个 flex 组里，间距交给 gap。
-                          2026-11-13 晚之前星标是绝对定位 + margin-right 硬推到徽标
-                          左侧的，结果带收藏数时宽度一变就贴到徽标上 —— 用户看到的是
-                          "星和后面那个标叠在一起"。 */}
-                      <span className="lib-course-tags">
-                        <button
-                          type="button"
-                          className={
-                            "lib-fav-btn" +
-                            (k.favorited ? " on" : "") +
-                            (popped === k.kb_id ? " pop" : "")
-                          }
-                          aria-pressed={!!k.favorited}
-                          aria-label={`${k.favorited ? "取消收藏" : "收藏"}：${k.name}`}
-                          title={k.favorited ? "取消收藏" : "收藏，之后在「我的收藏库」里找得到"}
-                          disabled={faving === k.kb_id}
-                          onClick={() => void toggleFav(k)}
-                        >
-                          <CornIcon name="star" className="h-4 w-4" />
-                          {/* 收藏数：GitHub 那种「星 + 数字」。0 不显示数字 ——
-                              没人收过的时候，一个空心星自己就说完了 */}
-                          {(k.favs ?? 0) > 0 && (
-                            <span className="lib-fav-n">{fmtNum(k.favs ?? 0)}</span>
-                          )}
-                        </button>
-                        <span className="lib-badge-off">官方</span>
-                      </span>
-                    </span>
-                    <b className="lib-course-name" title={k.name}>
-                      {k.name}
-                    </b>
-                    <span className="lib-course-d">{k.desc?.trim() || "这门课的资料还在整理"}</span>
-                    <span className="lib-course-f">
-                      <span>{fmtNum(k.files)} 份资料</span>
-                      {/* 上传日期：官方库是导入上线那天。用户要求"每个库都写上" */}
-                      <span className="lib-course-when">
-                        {k.at ? fmtWhen(k.at) : ""}
-                        {(k.views ?? 0) > 0 ? ` · ${fmtNum(k.views ?? 0)} 人看过` : ""}
-                      </span>
-                      <span className="lib-course-go">
-                        查看资料
-                        <CornIcon name="arrow" className="h-3.5 w-3.5" />
-                      </span>
-                    </span>
-                    {/* 整卡可点，但**不能**把卡片内容包进 <a>：<a> 里放 <button>
-                        是非法嵌套，手机上点收藏会连带跳详情页。改成一张透明的
-                        覆盖层链接盖在卡片上，星标再用 z-index 抬到它上面。
-                        顺带解决"卡片里所有文字都成了蓝色链接"的样式污染。 */}
-                    <Link
-                      href={`/library/${encodeURIComponent(k.kb_id)}`}
-                      className="lib-course-hit"
-                      aria-label={`打开「${k.name}」的资料清单`}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {minePublic.length > 0 && (
-          <section className="lib-sec">
-            <div className="lib-sec-head">
-              <span className="eyebrow">我分享的</span>
-              <span className="rule" />
-              <span className="lib-count">{minePublic.length} 个</span>
-            </div>
-            <ul className="lib-mine">
-              {minePublic.map((k) => (
-                <li key={k.kb_id} className="lib-mine-row">
-                  <span className="lib-mark lib-mark-sm" aria-hidden="true">
-                    {markOf(k.name)}
-                  </span>
-                  <b className="lib-mine-name">{k.name}</b>
-                  <span className="lib-mine-desc">{k.public_desc?.trim() || "还没写简介"}</span>
-                  <span className="lib-mine-badge">公开中</span>
-                  <Link href="/knowledge" className="lib-link">
-                    管理
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {/* 我的收藏库：用户自己挑的那几个。
-            用户原话是"收藏后可以在主界面的资料库看到一个新的地方就是我的收藏库"，
-            广场这里也放一份 —— 他刚在下面点了星标，就该在这里立刻看到结果。 */}
-        {favs.length > 0 && (
-          <section className="lib-sec lib-fav-sec">
-            <div className="lib-sec-head">
-              <span className="eyebrow">我的收藏库</span>
-              <span className="rule" />
-              <span className="lib-count">{favs.length} 个</span>
-            </div>
-            <p className="lib-sec-lead">
-              收藏的库会出现在你工作台的资料库面板里，随时能挂到对话上检索。
-              每条都标了来源和上传日期 —— 官方的、同学分享的，一眼分得清。
-            </p>
-            <ul className="lib-favs">
-              {favs.map((k) => (
-                <li key={k.kb_id} className="lib-fav-row">
-                  <span className="lib-mark lib-mark-sm" aria-hidden="true">
-                    {markOf(k.name)}
-                  </span>
-                  <div className="lib-fav-main">
-                    <b title={k.name}>{k.name}</b>
-                    <span className="lib-fav-src">
-                      {/* 后端拼好来源串（官方 →「官方课程库」/ 个人 →「某某 的库」），
-                          这里只加「来源」二字，不加工 —— 两个名字在前后端各写一份
-                          就一定会分叉（第 19 批就是靠这条注释发现后端还是旧词的） */}
-                      <span className={"lib-src-tag" + (k.official ? " off" : "")}>
-                        来源{k.source}
-                      </span>
-                      {k.at > 0 && <span>{fmtWhen(k.at)}上传</span>}
-                      <span>{fmtNum(k.views)} 人看过</span>
-                      <span>{fmtNum(k.files)} 份资料</span>
-                      {k.access === "preview" && <span className="lib-access">仅观看</span>}
-                    </span>
-                  </div>
-                  <span className="lib-card-acts">
-                    <Link
-                      href={`/library/${encodeURIComponent(k.kb_id)}`}
-                      className="lib-ghost lib-view-link"
-                    >
-                      查看资料
-                    </Link>
-                    <button
-                      type="button"
-                      className="lib-open"
-                      disabled={opening !== null}
-                      onClick={() => void openInChat(k)}
-                    >
-                      {opening === k.kb_id ? "打开中…" : "挂到我的对话"}
-                    </button>
-                    <button
-                      type="button"
-                      className="lib-fav-btn on"
-                      aria-pressed
-                      aria-label={`取消收藏：${k.name}`}
-                      title="取消收藏"
-                      onClick={() => void unfav(k)}
-                    >
-                      <CornIcon name="star" className="h-4 w-4" />
-                      {(k.favs ?? 0) > 0 && (
-                        <span className="lib-fav-n">{fmtNum(k.favs ?? 0)}</span>
-                      )}
-                    </button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <section className="lib-sec">
-          <div className="lib-sec-head">
-            <span className="eyebrow">同学分享的</span>
-            <span className="rule" />
-          </div>
-          {!embedded && (
-            <p className="lib-sec-lead">
-              挑一个挂进自己的对话，它就会拿里面的内容回答你；也能点进去看资料清单。
-              标着「仅观看」的库可以预览，但下载按钮是关着的 —— 那是分享的同学自己选的。
-            </p>
-          )}
-        </section>
-
-        <div className="lib-tools">
-          <label className="lib-search">
-            <CornIcon name="search" className="h-4 w-4" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜库名、简介或作者"
-              aria-label="搜索公开知识库"
-            />
-            {query && (
-              <button type="button" onClick={() => setQuery("")} aria-label="清空搜索">
-                <CornIcon name="close" className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </label>
-          <div className="lib-sort" role="group" aria-label="排序方式">
-            <button type="button" aria-pressed={sort === "new"} onClick={() => setSort("new")}>
-              最近分享
+            <button
+              type="button"
+              role="tab"
+              aria-selected={shownTab === "shared"}
+              className={shownTab === "shared" ? "is-on" : ""}
+              onClick={() => setTab("shared")}
+            >
+              同学分享<span className="lib-tab-n">{shared.length}</span>
             </button>
-            <button type="button" aria-pressed={sort === "big"} onClick={() => setSort("big")}>
-              资料最多
-            </button>
-            <button type="button" aria-pressed={sort === "hot"} onClick={() => setSort("hot")}>
-              最受欢迎
+            <button
+              type="button"
+              role="tab"
+              aria-selected={shownTab === "mine"}
+              className={shownTab === "mine" ? "is-on" : ""}
+              onClick={() => setTab("mine")}
+            >
+              我分享的<span className="lib-tab-n">{minePublic.length}</span>
             </button>
           </div>
-          <span className="lib-count">{filtered.length} 个库</span>
         </div>
 
-        {/* 同名筛选生效时的清空条：不加这条，用户会以为"库怎么只剩两个了" */}
-        {sameName && (
-          <div className="lib-filter-bar">
-            <span>
-              只看叫「{sameName}」的库（{(pub.find((k) => k.name.trim() === sameName)?.same_name ?? 1)} 个），
-              按浏览和收藏排在前面
-            </span>
-            <button type="button" className="lib-ghost" onClick={() => setSameName(null)}>
-              看全部
-            </button>
-          </div>
-        )}
-
         {loading && (
-          <div className="lib-grid" aria-busy="true">
+          <div className="lib-shares" aria-busy="true">
             {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="lib-card lib-skel" />
+              <div key={i} className="lib-share-card lib-skel" />
             ))}
           </div>
         )}
@@ -527,138 +366,330 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
           </div>
         )}
 
-        {!loading && !err && filtered.length === 0 && official.length === 0 && (
-          <div className="lib-empty">
-            <CornIcon name="store" className="lib-empty-icon" />
-            {query ? (
-              <>
-                <p className="lib-empty-t">没搜到「{query}」相关的库</p>
-                <p className="lib-empty-d">换个词试试，或者清空搜索看看全部。</p>
-                <button type="button" className="lib-ghost" onClick={() => setQuery("")}>
-                  清空搜索
-                </button>
-              </>
-            ) : (
-              <>
-                <p className="lib-empty-t">还没有人分享资料库</p>
-                <p className="lib-empty-d">
-                  你可以做第一个：把整理好的资料公开出来，别人能查、改不了。
-                </p>
-                <button type="button" className="lib-share" onClick={() => setShareOpen(true)}>
-                  <CornIcon name="upload" className="h-4 w-4" />
-                  分享我的资料库
-                </button>
-              </>
+        {!loading && !err && (
+          <>
+            {/* ============ 官方课程 ============ */}
+            {/* 类名保持 lib-sec lib-official 精确写法：命名一致性测试以这里的
+                「官方知识库」眉题作为真名，和后端 source / 详情页副标题对齐。 */}
+            {shownTab === "official" && (
+            <section className="lib-sec lib-official">
+              <h2 className="lib-sr"><span className="eyebrow">官方知识库</span></h2>
+              {official.length === 0 ? (
+                <div className="lib-empty">
+                  <p className="lib-empty-t">还没有官方课程</p>
+                  <p className="lib-empty-d">官方课程资料导入后会出现在这里。</p>
+                </div>
+              ) : (
+                <ul className="lib-courses">
+                  {official.map((k) => {
+                    const theme = officialCourseTheme(k.name);
+                    const themeVars = {
+                      "--c-bg1": theme.card.bg1,
+                      "--c-bg2": theme.card.bg2,
+                      "--c-light": theme.card.light,
+                      "--c-mid": theme.card.mid,
+                      "--c-accent": theme.card.accent,
+                    } as CSSProperties;
+                    return (
+                      <li key={k.kb_id} className="lib-course-wrap">
+                        <div className="lib-course-card" style={themeVars}>
+                          {/* 手机端显示与桌面主题同色的封皮书；桌面用整卡主题色 + 插画 */}
+                          <KbCover name={k.name} className="lib-ccov" palette={theme.cover} />
+                          <div className="lib-cc-body">
+                            <div className="lib-cc-top">
+                              <b className="lib-course-name" title={k.name}>{k.name}</b>
+                              <span className="lib-course-tags">
+                                {starBtn(k)}
+                                <span className="lib-badge-off">官方</span>
+                              </span>
+                            </div>
+                            <span className="lib-cc-meta">
+                              {fmtNum(k.files)} 份资料 · {fmtNum(k.views ?? 0)} 人看过
+                            </span>
+                          </div>
+                          <span className="lib-cc-foot">{k.at ? `${fmtWhen(k.at)} 更新` : "官方整理"}</span>
+                          {theme.art}
+                          <Chevron className="lib-cc-chev" />
+                          {/* 整卡可点，但**不能**把卡片内容包进 <a>：<a> 里放 <button>
+                              是非法嵌套，手机上点收藏会连带跳详情页。改成一张透明的
+                              覆盖层链接盖在卡片上，星标再用 z-index 抬到它上面。 */}
+                          <Link
+                            href={`/library/${encodeURIComponent(k.kb_id)}`}
+                            className="lib-course-hit"
+                            aria-label={`打开「${k.name}」的资料清单`}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
             )}
-          </div>
-        )}
 
-        {!loading && !err && filtered.length > 0 && (
-          <ul className="lib-grid">
-            {filtered.map((k) => (
-              <li key={k.kb_id} className="lib-card">
-                <div className="lib-card-h">
-                  <span className="lib-mark" aria-hidden="true">
-                    {markOf(k.name)}
-                  </span>
-                  <h3 className="lib-name" title={k.name}>
-                    {k.name}
-                  </h3>
-                  <button
-                    type="button"
-                    className={
-                      "lib-fav-btn" +
-                      (k.favorited ? " on" : "") +
-                      (popped === k.kb_id ? " pop" : "")
-                    }
-                    aria-pressed={!!k.favorited}
-                    aria-label={`${k.favorited ? "取消收藏" : "收藏"}：${k.name}`}
-                    title={k.favorited ? "取消收藏" : "收藏，之后在「我的收藏库」里找得到"}
-                    disabled={faving === k.kb_id}
-                    onClick={() => void toggleFav(k)}
-                  >
-                    <CornIcon name="star" className="h-4 w-4" />
-                    {(k.favs ?? 0) > 0 && <span className="lib-fav-n">{fmtNum(k.favs ?? 0)}</span>}
+            {/* ============ 同学分享 ============ */}
+            {shownTab === "shared" && (
+            <section className="lib-pane" aria-label="同学分享">
+              <div className="lib-tools">
+                <label className="lib-search">
+                  <CornIcon name="search" className="h-4 w-4" />
+                  <input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="搜库名、简介或作者"
+                    aria-label="搜索公开知识库"
+                  />
+                  {query && (
+                    <button type="button" onClick={() => setQuery("")} aria-label="清空搜索">
+                      <CornIcon name="close" className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </label>
+                <div className="lib-sort" role="group" aria-label="排序方式">
+                  <button type="button" aria-pressed={sort === "new"} onClick={() => setSort("new")}>
+                    最近分享
+                  </button>
+                  <button type="button" aria-pressed={sort === "big"} onClick={() => setSort("big")}>
+                    资料最多
+                  </button>
+                  <button type="button" aria-pressed={sort === "hot"} onClick={() => setSort("hot")}>
+                    最受欢迎
                   </button>
                 </div>
-                {/* 同名库：不同同学传来同名的库，内容不同不能替用户合并，
-                    但要说清"这个名字下还有 N 个"，并给一个横向比较的入口。 */}
-                {(k.same_name ?? 1) > 1 && (
-                  <button
-                    type="button"
-                    className="lib-same"
-                    onClick={() => {
-                      setSameName(k.name.trim());
-                      // 挑同名库时默认按热度排：浏览和收藏多的排前面，用户要的就是这个
-                      setSort("hot");
-                    }}
-                  >
-                    <CornIcon name="notes" className="h-3 w-3" />
-                    同名共 {k.same_name} 个，按热度比一比
-                  </button>
-                )}
-                <p className={"lib-card-d" + (k.desc?.trim() ? "" : " is-none")}>
-                  {k.desc?.trim() || "这个库还没写简介"}
-                </p>
-                <div className="lib-card-m">
-                  <span>{fmtNum(k.files)} 份资料</span>
-                  <span className="lib-dot" />
-                  <span>{fmtNum(k.chunks)} 段</span>
-                  <span className="lib-dot" />
-                  {/* 浏览数：独立访客。0 也显示 —— "还没人看过"本身就是信息，
-                      而且它是"最多人看"排序的依据，藏起来排序就成了黑箱 */}
-                  <span title="看过这个库的人数">{fmtNum(k.views ?? 0)} 人看过</span>
-                  <span title="收藏人数">{fmtNum(k.favs ?? 0)} 人收藏</span>
-                  <span className="lib-owner" title="分享者">
-                    <CornIcon name="user" className="h-3 w-3" />
-                    {k.owner_name || "某位同学"}
+                <span className="lib-count lib-tools-count">{filtered.length} 个库</span>
+              </div>
+
+              {/* 同名筛选生效时的清空条：不加这条，用户会以为"库怎么只剩两个了" */}
+              {sameName && (
+                <div className="lib-filter-bar">
+                  <span>
+                    只看叫「{sameName}」的库（{(pub.find((k) => k.name.trim() === sameName)?.same_name ?? 1)} 个），
+                    按浏览和收藏排在前面
                   </span>
-                  {/* 只有"仅观看"才需要说明：可下载是常态，不用额外加一个标 */}
-                  {k.access === "preview" && (
-                    <span className="lib-access" title="库主只允许在线观看，不提供下载">
-                      仅观看
-                    </span>
+                  <button type="button" className="lib-ghost" onClick={() => setSameName(null)}>
+                    看全部
+                  </button>
+                </div>
+              )}
+
+              {filtered.length === 0 ? (
+                <div className="lib-empty">
+                  <CornIcon name="store" className="lib-empty-icon" />
+                  {query || sameName ? (
+                    <>
+                      <p className="lib-empty-t">
+                        {query ? `没搜到「${query}」相关的库` : `「${sameName}」暂时没有其他库`}
+                      </p>
+                      <p className="lib-empty-d">换个词试试，或者清空筛选看看全部。</p>
+                      <button
+                        type="button"
+                        className="lib-ghost"
+                        onClick={() => {
+                          setQuery("");
+                          setSameName(null);
+                        }}
+                      >
+                        清空筛选
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="lib-empty-t">还没有人分享资料库</p>
+                      <p className="lib-empty-d">
+                        你可以做第一个：把整理好的资料公开出来，别人能查、改不了。
+                      </p>
+                      <button type="button" className="lib-share" onClick={() => setShareOpen(true)}>
+                        <CornIcon name="upload" className="h-4 w-4" />
+                        分享我的资料库
+                      </button>
+                    </>
                   )}
                 </div>
-                <div className="lib-card-f">
-                  <span className="lib-when">{k.at ? fmtWhen(k.at) + "分享" : "较早分享"}</span>
-                  <span className="lib-card-acts">
-                    {/* 查看资料：2026-11-13 起同学分享的库也有详情页（清单 + 预览），
-                        能不能下载由库主设的 access 决定，这里不做判断。 */}
-                    <Link
-                      href={`/library/${encodeURIComponent(k.kb_id)}`}
-                      className="lib-ghost lib-view-link"
-                    >
-                      查看资料
-                    </Link>
-                    {/* 留言入口：数字 > 0 才显示条数，0 条时只说「留言」，
-                        免得一排「留言 0」把卡片下半区塞满。 */}
-                    <button
-                      type="button"
-                      className="lib-ghost lib-board-open"
-                      onClick={() => setBoardKb(k)}
-                    >
-                      留言{k.posts ? ` ${k.posts}` : ""}
-                    </button>
-                    <button
-                      type="button"
-                      className="lib-open"
-                      disabled={opening !== null}
-                      onClick={() => void openInChat(k)}
-                    >
-                      {opening === k.kb_id ? "打开中…" : "挂到我的对话"}
-                      {opening !== k.kb_id && <CornIcon name="arrow" className="h-3.5 w-3.5" />}
-                    </button>
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+              ) : (
+                <ul className="lib-shares">
+                  {filtered.map((k) => (
+                    <li key={k.kb_id} className="lib-share-card">
+                      <div className="lib-sc-head">
+                        <KbCover name={k.name} className="sm" />
+                        <div className="lib-sc-id">
+                          <b title={k.name}>{k.name}</b>
+                          <span>
+                            {k.owner_name || "某位同学"} 分享{k.at ? ` · ${fmtWhen(k.at)}` : ""}
+                          </span>
+                        </div>
+                      </div>
+                      {/* 同名库：不同同学传来同名的库，内容不同不能替用户合并，
+                          但要说清"这个名字下还有 N 个"，并给一个横向比较的入口。 */}
+                      {(k.same_name ?? 1) > 1 && (
+                        <button
+                          type="button"
+                          className="lib-same"
+                          onClick={() => {
+                            setSameName(k.name.trim());
+                            // 挑同名库时默认按热度排：浏览和收藏多的排前面，用户要的就是这个
+                            setSort("hot");
+                          }}
+                        >
+                          <CornIcon name="notes" className="h-3 w-3" />
+                          同名共 {k.same_name} 个，按热度比一比
+                        </button>
+                      )}
+                      <p className={"lib-sc-desc" + (k.desc?.trim() ? "" : " is-none")}>
+                        {k.desc?.trim() || "这个库还没写简介"}
+                      </p>
+                      <div className="lib-sc-foot">
+                        <span className={"lib-pill " + (k.access === "preview" ? "view" : "dl")}>
+                          {k.access === "preview" ? "仅观看" : "可下载"}
+                        </span>
+                        {starBtn(k)}
+                        <span className="lib-sc-go">
+                          查看资料
+                          <CornIcon name="arrow" className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                      <div className="lib-sc-acts">
+                        {/* 留言入口：数字 > 0 才显示条数，0 条时只说「留言」 */}
+                        <button
+                          type="button"
+                          className="lib-ghost lib-board-open"
+                          onClick={() => setBoardKb(k)}
+                        >
+                          留言{k.posts ? ` ${k.posts}` : ""}
+                        </button>
+                        <button
+                          type="button"
+                          className="lib-open"
+                          disabled={opening !== null}
+                          onClick={() => void openInChat(k)}
+                        >
+                          {opening === k.kb_id ? "打开中…" : "挂到我的对话"}
+                          {opening !== k.kb_id && <CornIcon name="arrow" className="h-3.5 w-3.5" />}
+                        </button>
+                      </div>
+                      {/* 同官方卡：覆盖层链接当整卡点击膜，按钮靠 z-index 浮在上面 */}
+                      <Link
+                        href={`/library/${encodeURIComponent(k.kb_id)}`}
+                        className="lib-share-hit"
+                        aria-label={`查看「${k.name}」的资料清单`}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            )}
 
-        <p className="lib-foot">
-          只能检索，不能修改。分享是自愿的，库主随时可以收回 —— 收回后这些库会立刻从这里消失。
-        </p>
+            {/* ============ 我分享的（含我的收藏库） ============ */}
+            {shownTab === "mine" && (
+            <section className="lib-pane" aria-label="我分享的">
+              {minePublic.length > 0 && (
+                <ul className="lib-mine-list">
+                  {minePublic.map((k) => (
+                    <li key={k.kb_id} className="lib-mrow">
+                      <KbCover name={k.name} className="sm" />
+                      <div className="lib-mrow-id">
+                        <b title={k.name}>{k.name}</b>
+                        <span>
+                          {fmtNum(k.files.length)} 份资料 · {fmtNum(k.chunks)} 段
+                        </span>
+                      </div>
+                      <span className="lib-pill pub">公开中</span>
+                      <Link href="/knowledge" className="lib-ghost lib-mrow-manage">
+                        管理
+                      </Link>
+                      <Chevron className="lib-mrow-chev" />
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {minePublic.length === 0 && favs.length === 0 && (
+                <div className="lib-empty">
+                  <CornIcon name="store" className="lib-empty-icon" />
+                  <p className="lib-empty-t">你还没有公开分享资料库</p>
+                  <p className="lib-empty-d">把整理好的资料公开出来，别人能查、改不了。</p>
+                  <button type="button" className="lib-share" onClick={() => setShareOpen(true)}>
+                    <CornIcon name="upload" className="h-4 w-4" />
+                    分享我的资料库
+                  </button>
+                </div>
+              )}
+
+              {/* 我的收藏库：用户自己挑的那几个。
+                  用户原话是"收藏后可以在主界面的资料库看到一个新的地方就是我的收藏库"，
+                  广场这里也放一份 —— 他刚在下面点了星标，就该在这里立刻看到结果。 */}
+              {favs.length > 0 && (
+                <section className="lib-sec lib-fav-sec">
+                  <div className="lib-sec-head">
+                    <span className="eyebrow">我的收藏库</span>
+                    <span className="rule" />
+                    <span className="lib-count">{favs.length} 个</span>
+                  </div>
+                  <p className="lib-sec-lead">
+                    收藏的库会出现在你工作台的资料库面板里，随时能挂到对话上检索。
+                    每条都标了来源和上传日期 —— 官方的、同学分享的，一眼分得清。
+                  </p>
+                  <ul className="lib-favs">
+                    {favs.map((k) => (
+                      <li key={k.kb_id} className="lib-fav-row">
+                        <KbCover name={k.name} className="sm" />
+                        <div className="lib-fav-main">
+                          <b title={k.name}>{k.name}</b>
+                          <span className="lib-fav-src">
+                            {/* 后端拼好来源串（官方 →「官方课程库」/ 个人 →「某某 的库」），
+                                这里只加「来源」二字，不加工 —— 两个名字在前后端各写一份
+                                就一定会分叉（第 19 批就是靠这条注释发现后端还是旧词的） */}
+                            <span className={"lib-src-tag" + (k.official ? " off" : "")}>
+                              来源{k.source}
+                            </span>
+                            {k.at > 0 && <span>{fmtWhen(k.at)}上传</span>}
+                            <span>{fmtNum(k.views)} 人看过</span>
+                            <span>{fmtNum(k.files)} 份资料</span>
+                            {k.access === "preview" && <span className="lib-access">仅观看</span>}
+                          </span>
+                        </div>
+                        <span className="lib-card-acts">
+                          <Link
+                            href={`/library/${encodeURIComponent(k.kb_id)}`}
+                            className="lib-ghost lib-view-link"
+                          >
+                            查看资料
+                          </Link>
+                          <button
+                            type="button"
+                            className="lib-open"
+                            disabled={opening !== null}
+                            onClick={() => void openInChat(k)}
+                          >
+                            {opening === k.kb_id ? "打开中…" : "挂到我的对话"}
+                          </button>
+                          <button
+                            type="button"
+                            className="lib-fav-btn on"
+                            aria-pressed
+                            aria-label={`取消收藏：${k.name}`}
+                            title="取消收藏"
+                            onClick={() => void unfav(k)}
+                          >
+                            <CornIcon name="star" className="h-4 w-4" />
+                            {(k.favs ?? 0) > 0 && (
+                              <span className="lib-fav-n">{fmtNum(k.favs ?? 0)}</span>
+                            )}
+                          </button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </section>
+            )}
+
+            <p className="lib-foot">
+              只能检索，不能修改。分享是自愿的，库主随时可以收回 —— 收回后这些库会立刻从这里消失。
+            </p>
+          </>
+        )}
       </div>
 
       {shareOpen && (
@@ -815,9 +846,7 @@ function ShareSheet({
                     aria-pressed={picked === k.kb_id}
                     onClick={() => pick(k)}
                   >
-                    <span className="lib-mark lib-mark-sm" aria-hidden="true">
-                      {markOf(k.name)}
-                    </span>
+                    <KbCover name={k.name} className="sm" />
                     <span className="lib-pick-main">
                       <b>{k.name}</b>
                       <span>

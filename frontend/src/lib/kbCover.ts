@@ -99,6 +99,11 @@ const COVER_SHORT: Record<string, string> = {
   法学导论: "法学",
   心理学导论: "心理学",
   逻辑学: "逻辑",
+  // 官方课程在封面/卡片上的两字简称（避免同名截断，2026-12-24）
+  大学生心理健康: "健康",
+  英语读写: "英语",
+  马克思原理: "马原",
+  心理学: "心理",
 };
 
 export function kbCoverLabel(name: string): string {
@@ -119,11 +124,11 @@ export function kbCoverLines(label: string): string[] {
   return [chars.slice(0, 2).join(""), chars.slice(2, 4).join("")];
 }
 
-export function kbCoverFor(name: string) {
+export function kbCoverFor(name: string, palette?: KbCoverPalette) {
   const h = hashKbName(name);
   const label = kbCoverLabel(name);
   return {
-    palette: KB_COVER_PALETTES[h % KB_COVER_PALETTES.length],
+    palette: palette ?? KB_COVER_PALETTES[h % KB_COVER_PALETTES.length],
     art: Math.floor(h / KB_COVER_PALETTES.length) % 6,
     label,
     lines: kbCoverLines(label),

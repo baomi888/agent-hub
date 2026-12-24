@@ -30,34 +30,37 @@ def _read(p: Path) -> str:
 # ---------- 04 内嵌 tab 裁剪 ----------
 
 def test_embedded_plaza_drops_hero_and_leads():
-    """资料库页内嵌的「公开资料库」tab 不应再套独立广场的 hero/引导/分享按钮。
+    """资料库页内嵌的「公开资料库」tab 不应再套独立广场的页头 / 大横幅 / 引导文案。
 
-    否则就是「标题套标题、页头套页头」：外壳已有资料库标题，tab 里又是一个
-    公开知识库 hero + 两段自证说明 + 分享按钮。独立广场（embedded=false）保留。
+    2026-12-24 对齐资料库后：独立路由（embedded=false）的页头是「图标+标题 +
+    分享/对话」的简洁 .lib-top；大横幅 lib-hero 与说明段已整体退场。
+    内嵌态只出标签 + 内容，页头与登录门交给资料库页 / 外壳 —— 否则就是
+    「标题套标题、页头套页头」。
     """
     s = _read(PLAZA)
     assert "export default function PlazaPane({ embedded = false }" in s
-    # hero、两段 lead 都要在 embedded 条件里裁掉
-    assert "{!embedded && (" in s, "没有用 embedded 条件裁剪内嵌态内容"
-    # hero 紧跟在 embedded 条件之后（允许注释/空白间隔）
-    hero_i = s.index('<section className="lib-hero">')
-    cond_i = s.rfind("{!embedded && (", 0, hero_i)
-    assert cond_i >= 0 and s[cond_i:hero_i].strip().startswith("{!embedded && ("), (
-        "hero 没被 embedded 条件包住"
+    # 页头（.lib-top）必须在 embedded 条件里：内嵌态不能带独立页头
+    head_i = s.index('<header className="lib-top">')
+    cond_i = s.rfind("{!embedded && (", 0, head_i)
+    assert cond_i >= 0 and s[cond_i:head_i].strip().startswith("{!embedded && ("), (
+        "独立页头没被 embedded 条件包住 —— 资料库 tab 里会套一层标题"
     )
-    # 两段 lib-sec-lead 也要在条件里（数一下裁掉的次数）
-    assert s.count("{!embedded && (") >= 3, "hero + 两段 lead 应各有一次 embedded 裁剪"
-    # 内嵌态裁掉分享按钮（hero 内的那个）后，分享仍可从"我的资料库"进入，
-    # 但空态里那条分享按钮是唯一出口，必须保留
+    # 大横幅已退场：不许再回来（连旧类名 lib-hero / lib-hero-acts 都别再出现在广场里）
+    assert 'className="lib-hero' not in s, "大横幅 hero 回来了（用户要求对齐资料库的简洁页头）"
+    assert "每门课一个库，收录该课程的官方资料" not in s, "hero 里的自证说明段回来了"
+    # 空态/分享弹层仍保留「分享我的资料库」出口，不能把功能一起裁掉
     assert "分享我的资料库" in s, "分享入口被整体删掉了"
+    # 三个平级分类：官方课程 / 同学分享 / 我分享的，都要有 role=tab
+    for label in ("官方课程", "同学分享", "我分享的"):
+        assert f">\n              {label}<" in s or f"{label}<" in s, f"缺少分类标签：{label}"
+    assert s.count('role="tab"') >= 3, "三个分类标签缺少 role=tab"
 
 
 # ---------- 02 广场卡片统计重排（三端） ----------
 
-def test_mobile_card_stats_clamped():
-    """手机端卡片统计要精简，避免 6 项挤成乱行（真机量过）。"""
+def test_mobile_cards_use_single_column_and_big_primary():
+    """手机端卡片：单列；主操作「挂到我的对话」独占一行且 44px 热区。"""
     css = _read(LIB_CSS)
-    # 定位 640 断点块
     blocks = []
     start = 0
     while True:
@@ -68,11 +71,9 @@ def test_mobile_card_stats_clamped():
         blocks.append(css[i : end if end > 0 else len(css)])
         start = i + 6
     joined = "\n".join(blocks)
-    assert ".lib-card-m" in joined, "640 断点里没有处理卡片统计行"
-    assert ".lib-card-m > span:nth-child(2)" in joined, "圆点分隔符没隐藏，会留「· ·」"
-    assert ".lib-card-m > span:nth-child(5)" in joined, "「人看过」没收起"
-    assert ".lib-card-acts .lib-open" in joined, "手机端主按钮没升样式"
-    assert "flex-basis: 100%" in joined, "主按钮没有独占一行"
+    assert ".lib-shares" in joined, "640 断点里没有处理同学分享卡片"
+    assert "grid-template-columns: 1fr" in joined, "手机端同学分享没有切成单列"
+    assert ".lib-sc-acts .lib-open" in joined, "手机端主按钮「挂到我的对话」没升样式"
     assert "min-height: 44px" in joined, "主按钮热区不足 44px"
 
 

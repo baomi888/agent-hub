@@ -209,21 +209,28 @@ def test_preview_locks_background_scroll():
     assert "document.body.style.overflow = prevBodyOverflow" in s, "cleanup 没恢复 body 原值"
 
 
-def test_mobile_hero_intro_is_clamped():
-    """手机首屏引导卡的长说明必须压成单行（真机复现 2026-12-17）。
+def test_mobile_official_courses_keep_ten_row_screen():
+    """手机端官方课程是 72px 白卡封皮书行：一屏 10 行，第 11/12 行往下滑。
 
-    390x844 实测引导卡占 y=76~284（208px），第一门课要到 y=528 才出现。
-    这段"官方库/同学库/挂进对话"的说明是自证文案，标题+主按钮已说清，
-    手机端收成单行省略，桌面完整可见。钉住 ≤640 断点里的 line-clamp。
+    用户 2026-12-24 明确口径："不用 12 个挤一屏，显示 10 个，剩下两个往下拉，
+    大小和之前一样"。行高 = 上下 10px 内边距 + 52px 封皮 = 72px；
+    390×844 实测 listTop≈115，10 行正好一屏（(844-115)/72≈10.1）。
     """
     css = _read(LIB_CSS)
-    # 定位 640 断点块
-    block_start = css.index("@media (max-width: 640px)")
-    block = css[block_start : css.index("@media", block_start + 6)]
-    assert ".lib-hero p" in block, "640 断点里没有对引导卡说明做处理"
-    hero_p = block[block.index(".lib-hero p") :]
-    hero_p = hero_p[: hero_p.index("}")]
-    assert "-webkit-line-clamp: 1" in hero_p, "引导卡说明没收成单行，首屏还被吃掉近 300px"
+    block_start = css.rindex("@media (max-width: 640px)")
+    block = css[block_start:]
+    for piece, why in [
+        (".lib-course-card {", "官方课程行样式缺失"),
+        ("padding: 10px 14px", "行内边距变了，行高不再是一屏 10 行那档"),
+        ("width: 46px", "封皮书宽度不在 46px"),
+        ("height: 52px", "封皮书高度不在 52px"),
+        ("font-size: 16px", "课程名字号不在 16px"),
+        (".lib-cc-art", "桌面插画没在手机端收起"),
+        (".lib-cc-foot", "桌面更新日期没在手机端收起"),
+    ]:
+        assert piece in block, f"{why}（手机端官方课程列表）"
+    # 反证：桌面三列渐变卡不能在没有媒体查询的情况下把手机端也变成三列
+    assert ".lib-courses {\n    display: block;" in block, "手机端官方课程没切成单列白卡列表"
 
 
 def test_text_mode_explains_formula_gap():

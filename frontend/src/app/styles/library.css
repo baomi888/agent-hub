@@ -2300,3 +2300,855 @@
   max-width: none;
   padding: 0 0 12px;
 }
+
+/* ============================================================
+   2026-12-24 公开知识库对齐「资料库」（效果图 v3 落地）
+   ------------------------------------------------------------
+   · 页头：图标 + 标题，右侧只留「分享我的资料库 / 对话」；
+   · 三枚下划线标签：官方课程 / 同学分享 / 我分享的（含数量）；
+   · 官方课程：每门课一套主题色（内联 --c-* 变量）+ 课程专属线描插画；
+     手机端切成白卡封皮书列表（46×52 封皮，行高 72px，一屏 10 行）；
+   · 同学分享：白卡（封皮 + 名称/分享者 + 两行简介 + 权限/收藏/查看 + 留言/挂到对话）；
+   · 我分享的：资料库同款行 + 管理；下方保留「我的收藏库」。
+   布局宽度与资料库页一致：1112px，桌面三列 / 平板两列 / 手机一列。
+   ============================================================ */
+
+.lib-root [hidden] {
+  display: none !important;
+}
+
+/* 读屏可见、视觉隐藏（官方课程区的语义标题「官方知识库」） */
+.lib-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- 页头 ---------- */
+.lib-top-in {
+  display: flex;
+  max-width: 1112px;
+  height: 66px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+.lib-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.lib-brand-ico {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-ctl);
+}
+.lib-brand h1 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-top-acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.lib-top-share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid rgba(61, 47, 26, 0.14);
+  border-radius: var(--r-ctl);
+  background: var(--card-bg);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(80, 60, 30, 0.04);
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.lib-top-share:hover {
+  border-color: var(--line-strong);
+  background: var(--fill-3);
+}
+.lib-top-round {
+  display: none;
+  width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(61, 47, 26, 0.14);
+  border-radius: 50%;
+  background: var(--card-bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+.lib-top-round:hover {
+  background: var(--fill-3);
+}
+.lib-top-acts .lib-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.lib-top-acts .lib-back:hover {
+  border: 0;
+  background: var(--fill-2);
+  color: var(--ink);
+}
+
+/* ---------- 主体 ---------- */
+.lib-main {
+  max-width: 1112px;
+  margin: 0 auto;
+  padding: 0 28px calc(56px + env(safe-area-inset-bottom, 0px));
+}
+.lib-root--embedded .lib-main {
+  max-width: none;
+  padding: 0 0 12px;
+}
+
+/* ---------- 标签（下划线式，同资料库页） ---------- */
+.lib-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+}
+.lib-root--embedded .lib-bar {
+  margin-top: 0;
+}
+.lib-plaza-tabs {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.lib-plaza-tabs button {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 10px 0 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-2);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.14s ease;
+}
+.lib-plaza-tabs button:hover {
+  color: var(--ink);
+}
+.lib-plaza-tabs button.is-on {
+  border-bottom-color: var(--accent);
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 600;
+}
+.lib-tab-n {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+.lib-plaza-tabs button.is-on .lib-tab-n {
+  color: var(--accent-ink);
+}
+.lib-pane {
+  padding-top: 20px;
+}
+
+/* ---------- 官方课程：每门课一套主题（色板 + 插画） ---------- */
+.lib-sec.lib-official {
+  margin: 0;
+  padding: 20px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  --lib-ink-card: #392f21;
+  --lib-ink-2: #675b47;
+}
+.lib-courses {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lib-course-wrap {
+  min-width: 0;
+  list-style: none;
+}
+.lib-course-card {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 144px;
+  flex-direction: column;
+  padding: 18px;
+  border: 0;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  background: linear-gradient(115deg, var(--c-bg1), var(--c-bg2));
+  color: var(--lib-ink-card);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.lib-course-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px -12px color-mix(in srgb, var(--c-accent) 55%, transparent);
+}
+.lib-course-card:focus-within {
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+.lib-course-card .lib-ccov {
+  display: none;
+}
+.lib-cc-body {
+  min-width: 0;
+}
+.lib-cc-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.lib-course-card .lib-course-name {
+  overflow: hidden;
+  color: var(--lib-ink-card);
+  font-size: 17.5px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-course-tags {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+/* 星标在浅色主题卡上：固定深墨/深金，别跟深色主题的 --text-3 跑到浅色卡上看不清 */
+.lib-course-card .lib-fav-btn {
+  min-width: 28px;
+  height: 28px;
+  color: #6b5b42;
+}
+.lib-course-card .lib-fav-btn:hover:not(:disabled) {
+  background: rgba(255, 253, 246, 0.65);
+  color: #7a510d;
+}
+.lib-course-card .lib-fav-btn.on {
+  color: #7a510d;
+}
+.lib-course-card .lib-badge-off {
+  flex: none;
+  margin-top: 1px;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--c-accent) 30%, transparent);
+  border-radius: var(--r-pill);
+  background: rgba(255, 253, 246, 0.66);
+  color: var(--c-accent);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  line-height: 1;
+}
+.lib-cc-meta {
+  display: block;
+  margin-top: 7px;
+  color: var(--lib-ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.lib-cc-foot {
+  display: block;
+  max-width: 64%;
+  margin-top: auto;
+  padding-top: 12px;
+  color: var(--lib-ink-2);
+  font-size: 12.5px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.lib-cc-art {
+  position: absolute;
+  right: 10px;
+  bottom: 7px;
+  width: 35%;
+  height: 62%;
+  overflow: visible;
+  color: var(--c-accent);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.lib-cc-chev {
+  display: none;
+}
+
+/* ---------- 同学分享：白卡 ---------- */
+.lib-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.lib-tools .lib-search {
+  flex: 0 1 340px;
+  width: min(340px, 100%);
+  height: 40px;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: var(--r-ctl);
+}
+.lib-tools .lib-search input {
+  padding: 0;
+}
+.lib-tools .lib-sort {
+  margin-left: auto;
+}
+.lib-tools-count {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.lib-shares {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lib-share-card {
+  position: relative;
+  display: flex;
+  min-height: 210px;
+  flex-direction: column;
+  gap: 11px;
+  padding: 17px 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--card-bg);
+  box-shadow: 0 2px 10px rgba(73, 50, 25, 0.03);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.lib-share-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+  box-shadow: 0 10px 24px -12px rgba(73, 50, 25, 0.22);
+}
+.lib-share-card:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+.lib-share-card.lib-skel {
+  height: 210px;
+}
+.lib-sc-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.lib-sc-id {
+  flex: 1;
+  min-width: 0;
+}
+.lib-sc-id b {
+  display: block;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-sc-id span {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-share-card .lib-same {
+  position: relative;
+  z-index: 2;
+  align-self: flex-start;
+}
+.lib-sc-desc {
+  display: -webkit-box;
+  min-height: 47px;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.68;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.lib-sc-desc.is-none {
+  color: var(--text-3);
+}
+.lib-sc-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+.lib-sc-foot .lib-fav-btn {
+  position: relative;
+  z-index: 2;
+  min-width: 28px;
+  height: 28px;
+}
+.lib-sc-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--accent-ink);
+  font-size: 13.5px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.lib-sc-go svg {
+  transition: transform 0.14s ease;
+}
+.lib-share-card:hover .lib-sc-go svg {
+  transform: translateX(2px);
+}
+.lib-sc-acts {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+.lib-sc-acts .lib-ghost {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--r-ctl);
+  font-size: 13px;
+}
+.lib-sc-acts .lib-open {
+  flex: 1;
+  height: 34px;
+  justify-content: center;
+  padding: 0 12px;
+  border-color: var(--ink);
+  border-radius: var(--r-ctl);
+  background: var(--ink);
+  color: var(--step-2);
+  font-size: 13px;
+}
+.lib-sc-acts .lib-open:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.lib-share-hit {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+}
+.lib-share-hit:focus-visible {
+  outline: none;
+}
+
+/* 封面尺寸：产品里的 KbCover 只有默认 48×60，这里补上卡片用的小号 */
+.kbcov.sm {
+  width: 44px;
+  height: 54px;
+}
+.kbcov.sm .kbcov-label b {
+  font-size: 11px;
+}
+
+/* ---------- 我分享的：资料库同款行 ---------- */
+.lib-mine-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--card-bg);
+  box-shadow: 0 2px 10px rgba(73, 50, 25, 0.03);
+  list-style: none;
+}
+.lib-mrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 86px;
+  padding: 14px 18px;
+}
+.lib-mrow + .lib-mrow::before {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: 0;
+  height: 1px;
+  background: var(--line);
+}
+.lib-mrow-id {
+  flex: 1;
+  min-width: 0;
+}
+.lib-mrow-id b {
+  display: block;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-mrow-id span {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12.8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-mrow-manage {
+  flex: none;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: var(--r-ctl);
+  font-size: 13.5px;
+}
+.lib-mrow-chev {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+}
+.lib-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.lib-pill.pub {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.lib-pill.dl {
+  background: color-mix(in srgb, var(--success) 13%, transparent);
+  color: var(--success-ink);
+}
+.lib-pill.view {
+  background: var(--fill-2);
+  color: var(--text-2);
+}
+.lib-fav-sec {
+  margin-top: 28px;
+}
+
+/* ---------- 平板（≤1024）：两列 ---------- */
+@media (max-width: 1024px) {
+  .lib-courses,
+  .lib-shares {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- 手机（≤640）：一列；官方课程是白卡封皮书列表 ---------- */
+@media (max-width: 640px) {
+  .lib-top-in {
+    height: 58px;
+    gap: 12px;
+    padding: 0 16px;
+  }
+  .lib-brand {
+    gap: 8px;
+  }
+  .lib-brand-ico {
+    width: 24px;
+    height: 24px;
+  }
+  .lib-brand h1 {
+    font-size: 20px;
+    font-weight: 650;
+  }
+  .lib-top-acts {
+    gap: 8px;
+  }
+  .lib-top-share {
+    display: none;
+  }
+  .lib-top-round {
+    display: inline-flex;
+  }
+  .lib-top-acts .lib-back {
+    padding: 0 12px;
+    border: 1px solid rgba(61, 47, 26, 0.14);
+    border-radius: var(--r-pill);
+    background: var(--card-bg);
+    font-size: 13.5px;
+  }
+  .lib-main {
+    padding: 0 16px calc(40px + env(safe-area-inset-bottom, 0px));
+  }
+  .lib-root--embedded .lib-main {
+    padding: 0 0 12px;
+  }
+  .lib-bar {
+    margin-top: 4px;
+  }
+  .lib-plaza-tabs {
+    gap: 24px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .lib-plaza-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .lib-plaza-tabs button {
+    padding: 7px 0 9px;
+    font-size: 15.5px;
+  }
+  .lib-pane,
+  .lib-sec.lib-official {
+    padding-top: 12px;
+  }
+
+  /* 官方课程：白卡列表（10 行一屏；第 11、12 行往下滑） */
+  .lib-courses {
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    background: var(--card-bg);
+    box-shadow: 0 2px 10px rgba(73, 50, 25, 0.03);
+  }
+  .lib-course-wrap + .lib-course-wrap .lib-course-card::before {
+    content: "";
+    position: absolute;
+    left: 75px;
+    right: 0;
+    top: 0;
+    height: 1px;
+    background: var(--line);
+  }
+  .lib-course-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 13px;
+    height: auto;
+    min-height: 0;
+    padding: 10px 14px;
+    border-radius: 0;
+    overflow: visible;
+    background: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  .lib-course-card:hover {
+    transform: none;
+    box-shadow: none;
+  }
+  .lib-course-card:focus-within {
+    box-shadow: inset 0 0 0 2px var(--accent-line) !important;
+  }
+  .lib-course-card .lib-ccov {
+    display: inline-grid;
+    width: 46px;
+    height: 52px;
+  }
+  .lib-course-card .lib-ccov .kbcov-label b {
+    font-size: 11px;
+  }
+  .lib-cc-body {
+    flex: 1;
+    min-width: 0;
+  }
+  .lib-cc-top {
+    align-items: center;
+  }
+  .lib-course-card .lib-course-name {
+    color: var(--ink);
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .lib-cc-meta {
+    margin-top: 2px;
+    color: var(--text-3);
+    font-size: 12.5px;
+  }
+  .lib-course-tags {
+    position: absolute;
+    right: 34px;
+    top: 50%;
+    gap: 0;
+    transform: translateY(-50%);
+  }
+  .lib-course-card .lib-badge-off {
+    display: none;
+  }
+  .lib-course-card .lib-fav-btn {
+    min-width: 34px;
+    height: 34px;
+    color: var(--text-3);
+  }
+  .lib-cc-meta {
+    padding-right: 36px;
+  }
+  .lib-cc-foot,
+  .lib-cc-art {
+    display: none;
+  }
+  .lib-cc-chev {
+    display: block;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--text-3);
+  }
+
+  /* 同学分享：单列卡 */
+  .lib-tools {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .lib-tools .lib-search {
+    flex: 1 1 100%;
+    width: 100%;
+    height: 42px;
+  }
+  .lib-tools .lib-sort {
+    margin-left: 0;
+  }
+  .lib-tools-count {
+    margin-left: auto;
+  }
+  .lib-shares {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .lib-share-card {
+    min-height: 0;
+    padding: 15px 16px 14px;
+    gap: 9px;
+  }
+  .lib-share-card.lib-skel {
+    height: 190px;
+  }
+  .lib-sc-desc {
+    min-height: 0;
+    font-size: 13.8px;
+  }
+  .lib-sc-acts .lib-ghost {
+    height: 40px;
+    padding: 0 14px;
+  }
+  .lib-sc-acts .lib-open {
+    height: 44px;
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .lib-sc-foot .lib-fav-btn {
+    min-width: 34px;
+    height: 34px;
+  }
+
+  /* 我分享的：行内带管理按钮 */
+  .lib-mrow {
+    gap: 11px;
+    min-height: 80px;
+    padding: 12px 14px;
+  }
+  .lib-mrow + .lib-mrow::before {
+    left: 14px;
+    right: 14px;
+  }
+  .lib-mrow-id b {
+    font-size: 15.5px;
+  }
+  .lib-mrow-manage {
+    height: 32px;
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  .lib-mrow-chev {
+    display: none;
+  }
+  .lib-fav-sec {
+    margin-top: 22px;
+  }
+}
