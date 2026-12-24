@@ -684,10 +684,6 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
               )}
             </section>
             )}
-
-            <p className="lib-foot">
-              只能检索，不能修改。分享是自愿的，库主随时可以收回 —— 收回后这些库会立刻从这里消失。
-            </p>
           </>
         )}
       </div>
