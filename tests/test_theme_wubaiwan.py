@@ -158,8 +158,14 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
     seg = css.split('html[data-special="wubaiwan"] ::selection', 1)
     assert len(seg) == 2, "scenes.css 缺五百万主题段"
     wbw = seg[1]
-    for name in ("hero-mobile.webp", "hero-desktop.webp", "rest.webp", "bed.webp"):
+    # v6：角落/侧栏改用带 alpha 羽化的 soft-* / band-* 素材；hero-desktop 仅作源图不再直接引用
+    for name in ("hero-mobile.webp", "rest.webp", "bed.webp", "banner.webp", "band-rest.webp", "band-sit.webp", "soft-rest.webp", "soft-sit.webp"):
         assert f"/themes/wubaiwan/{name}" in wbw, f"五百万 CSS 没引用 {name}"
+    from PIL import Image as _ImgW
+    for name, mode in (("band-rest.webp", "RGBA"), ("band-sit.webp", "RGBA"), ("soft-rest.webp", "RGBA"), ("soft-sit.webp", "RGBA")):
+        f = PUBLIC / name
+        assert f.is_file() and f.read_bytes()[:4] == b"RIFF" and _ImgW.open(f).mode == mode, f"五百万缺羽化素材 {name}"
+    assert _ImgW.open(PUBLIC / "banner.webp").size == (2400, 345), "五百万横幅应为 2400×345 宽幅（右侧整猫+耳+头顶留白）"
     # 页底床铺花纹用高清导出 bed.webp（桌面首页 ::before），不再放大 hero-mobile 导致发糊
     bed = re.search(r'html\[data-special="wubaiwan"\] \.console-shell:has\(\.zs-home\)::before\{([^}]*)\}', wbw, re.S)
     assert bed and "/themes/wubaiwan/bed.webp" in bed.group(1) and "/ cover" in bed.group(1)
@@ -170,10 +176,12 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
     assert "linear-gradient(180deg,rgba(255,253,248,.97) 0%,rgba(253,248,239,.93) 100%)" in wbw
     # 「继续学习」两张课程卡改为比纸底稍重的淡黄卡面（对齐海洋灯塔参考的浅蓝卡）
     assert "background:linear-gradient(160deg,#FAF0DC 0%,#F3E4CB 100%)" in wbw
-    # 全站覆盖：所有 console 外壳统一样式 + 侧栏磨砂 + 独立页纸底
-    assert 'html[data-special="wubaiwan"] .console-shell{' in wbw
+    # 全站纸底：v6 调暖到与侧栏卡片同色（#FAEFDF 附近），侧栏四周留白与页面缝隙不再发白
+    assert "radial-gradient(1100px 760px at 96% -10%,#F8E7CF 0%" in wbw and "linear-gradient(180deg,#F8EDDB 0%,#F6EAD7 55%,#F3E5D0 100%)" in wbw
+    assert 'html[data-special="wubaiwan"]{background-color:#F7EBD8!important}' in wbw
     assert 'html[data-special="wubaiwan"] .console-page,\n  html[data-special="wubaiwan"] .workbench-main{background:transparent!important}' in wbw
-    assert 'html[data-special="wubaiwan"] .console-shell aside:is(.side-left,.side-right){' in wbw
+    # 所有页面外壳透明、纸底统一在 html/body/.console-scroll
+    assert 'html[data-special="wubaiwan"] .console-shell{' in wbw and 'html[data-special="wubaiwan"] body,\nhtml[data-special="wubaiwan"] .console-scroll{background:var(--wbw-paper)!important}' in wbw
     assert (
         'html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage){\n'
         '  position:relative;isolation:isolate;background:transparent!important;'
@@ -185,6 +193,19 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
     assert (
         'html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page::before{'
     ) in wbw, "通用控制台页缺顶部猫横幅"
+    assert "max-width:1100px" in wbw and "background-position:center,right center" in wbw and "background-size:auto,cover" in wbw, (
+        "五百万横幅应限宽 1100px + cover 贴右（宽幅素材不裁猫耳）"
+    )
+    assert "height:clamp(98px,27vw,142px);margin-bottom:12px" in wbw, "手机通用页横幅应略高到 27vw（露出完整猫耳）"
+    # v6 侧栏底部插画带 & 独立页角落改用带 alpha 羽化的素材（不再 CSS mask 硬边）
+    assert "background:url('/themes/wubaiwan/band-rest.webp') center bottom/100% auto no-repeat" in wbw
+    assert "background-image:url('/themes/wubaiwan/band-sit.webp')" in wbw
+    assert "background:url('/themes/wubaiwan/soft-rest.webp') right bottom/100% 100% no-repeat" in wbw
+    assert "background:url('/themes/wubaiwan/soft-sit.webp') left bottom/100% 100% no-repeat" in wbw
+    assert "height:auto;aspect-ratio:880/563" in wbw and "height:auto;aspect-ratio:880/595" in wbw
+    assert "mask-image" not in wbw.split("@media(min-width:1024px){", 1)[1].split("/* 通用控制台页", 1)[0], (
+        "侧栏插画带不应再用 mask-image（羽化在素材 alpha 中）"
+    )
     assert (
         '@media(min-width:1024px){\n  html[data-special="wubaiwan"] .console-shell aside:is(.side-left,.side-right){position:relative;isolation:isolate}'
     ) in wbw, "侧栏插画带必须只在桌面三栏生效"

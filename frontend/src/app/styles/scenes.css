@@ -125,8 +125,8 @@ html.dark .zs-home :is(.zs-ask,.zs-recent,.zs-day,.zs-services>a,.zs-shortcuts b
    （伊蕾娜改 70vw 高整幅横铺，不再左右留白），左侧纸雾托住问候语、底部渐融纸色。
    全站：纸底 wash 统一铺在 html/body/.console-scroll（外壳透明、圆角与四周留白无色差）；
    通用控制台页顶部一张主题横幅 banner.webp；独立页右下角人物主画；手机/电脑都成立。 */
-html[data-skin="nahida"]{--an-scene:url('/themes/nahida/scene.webp');--an-side:url('/themes/nahida/side.webp');--an-wash:url('/themes/nahida/wash.webp');--an-banner:url('/themes/nahida/banner.webp');--an-veil:238,249,245}
-html[data-skin="elaina"]{--an-scene:url('/themes/elaina/scene.webp');--an-side:url('/themes/elaina/side.webp');--an-wash:url('/themes/elaina/wash.webp');--an-banner:url('/themes/elaina/banner.webp');--an-veil:252,247,240}
+html[data-skin="nahida"]{--an-scene:url('/themes/nahida/scene.webp');--an-side:url('/themes/nahida/side.webp');--an-wash:url('/themes/nahida/wash.webp');--an-banner:url('/themes/nahida/banner.webp');--an-band:url('/themes/nahida/band.webp');--an-soft:url('/themes/nahida/soft-character.webp');--an-soft-ar:620/876;--an-soft-w:min(290px,27vw);--an-veil:238,249,245}
+html[data-skin="elaina"]{--an-scene:url('/themes/elaina/scene.webp');--an-side:url('/themes/elaina/side.webp');--an-wash:url('/themes/elaina/wash.webp');--an-banner:url('/themes/elaina/banner.webp');--an-band:url('/themes/elaina/band.webp');--an-soft:url('/themes/elaina/soft-character.webp');--an-soft-ar:800/634;--an-soft-w:min(350px,31vw);--an-veil:252,247,240}
 html[data-skin=nahida]{--scene-art:url('/themes/nahida/scene.webp')}
 html[data-skin=elaina]{--scene-art:url('/themes/elaina/scene.webp')}
 
@@ -271,14 +271,11 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:tra
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-right > div[class*="overflow-y-auto"]{
     margin-bottom:var(--an-artband)!important;
   }
+  /* 2026-12-25 v6：侧栏底部改用带 alpha 羽化的 band.webp（顶部/左右渐隐，人物是慢慢浮出来，不再硬边贴图） */
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right)::before{
     content:"";position:absolute;left:-10px;right:-10px;bottom:10px;top:auto;height:var(--an-artband);z-index:-1;pointer-events:none;
-    background:var(--an-banner) center 38%/cover no-repeat;
-    opacity:.88;mix-blend-mode:multiply;filter:saturate(.92) brightness(1.04);
-    -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.42) 14%,#000 34%,#000 86%,rgba(0,0,0,.4) 96%,transparent 100%),linear-gradient(90deg,transparent 0%,#000 8%,#000 92%,transparent 100%);
-    -webkit-mask-composite:source-in;
-    mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.42) 14%,#000 34%,#000 86%,rgba(0,0,0,.4) 96%,transparent 100%),linear-gradient(90deg,transparent 0%,#000 8%,#000 92%,transparent 100%);
-    mask-composite:intersect;
+    background:var(--an-band) center bottom/auto 100% no-repeat;
+    opacity:.92;mix-blend-mode:normal;filter:saturate(.94) brightness(1.03);
   }
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left::before{bottom:98px}
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right)::after{display:none!important}
@@ -290,16 +287,18 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:tra
   }
 }
 
-/* 通用控制台页（设置/待办/工具/打卡/报告…）：顶部一张主题横幅（主画横幅脸/人物），全站统一体现主题 */
+/* 通用控制台页（设置/待办/工具/打卡/报告…）：顶部一张主题横幅（主画横幅脸/人物，完整头顶+留白）
+   2026-12-25 v6：横幅改成 2400×345 宽幅（右侧完整主体，左侧同色柔化延展），卡片限宽 1100px + cover 几乎不裁切，
+   桌面/手机都完整露出头顶/耳朵，左侧也不再是一块突兀的空白板 */
 html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page::before{
-  content:"";display:block;height:clamp(96px,15vh,148px);margin-bottom:16px;
+  content:"";display:block;height:clamp(104px,16vh,152px);max-width:1100px;margin-bottom:16px;
   border-radius:var(--r-card);
   border:1px solid color-mix(in srgb,var(--accent) 15%,transparent);
   background-color:var(--step-2);
   background-image:
-    linear-gradient(90deg,rgba(var(--an-veil),.82) 0%,rgba(var(--an-veil),.36) 34%,rgba(var(--an-veil),0) 64%),
+    linear-gradient(90deg,rgba(var(--an-veil),.55) 0%,rgba(var(--an-veil),.12) 16%,rgba(var(--an-veil),0) 34%),
     var(--an-banner);
-  background-position:center,center 36%;
+  background-position:center,right center;
   background-size:auto,cover;
   background-repeat:no-repeat;
   box-shadow:0 18px 44px -34px rgba(var(--an-ink),.40),inset 0 1px 0 rgba(255,255,255,.45);
@@ -398,29 +397,26 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-title{color:var(--ink)}
   }
   html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button b{color:var(--ink)}
   html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button span{color:var(--text-2)}
-  /* 手机通用页横幅略矮 */
+  /* 手机通用页横幅：比上一版略高（27vw，390→105px），宽幅横幅 cover 自动显示右侧主体，完整露出耳朵/头顶 */
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page::before{
-    height:clamp(86px,23vw,128px);margin-bottom:12px;
+    height:clamp(98px,27vw,142px);margin-bottom:12px;
   }
 }
 
 /* ══════════ 全站覆盖：独立页（论坛 / 公开知识库 / 模板 / 写作 / 装到桌面 / 登录等不在 console 外壳里的页面）══════════
-   纸底统一来自 body；根容器透明，右下角放一张主题主画（完整人物、四边轻羽化），手机/电脑都看得到主题 */
+   纸底统一来自 body；根容器透明，右下角放一张带 alpha 羽化的整幅人物（soft-character.webp，四周渐隐、慢慢浮现） */
 html:is([data-skin="nahida"],[data-skin="elaina"]) :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage){
   position:relative;isolation:isolate;background:transparent!important;
 }
 html:is([data-skin="nahida"],[data-skin="elaina"]) :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::after{
-  content:"";position:fixed;right:0;bottom:0;width:min(44vw,560px);height:min(72vh,600px);z-index:-1;pointer-events:none;
-  background:var(--an-scene) right bottom/contain no-repeat;
-  opacity:.78;
-  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 24%,#000 100%),linear-gradient(180deg,transparent 0%,rgba(0,0,0,.35) 9%,#000 28%,#000 100%);
-  -webkit-mask-composite:source-in;
-  mask-image:linear-gradient(90deg,transparent 0%,#000 24%,#000 100%),linear-gradient(180deg,transparent 0%,rgba(0,0,0,.35) 9%,#000 28%,#000 100%);
-  mask-composite:intersect;
+  content:"";position:fixed;right:-2px;bottom:-2px;width:var(--an-soft-w);height:auto;aspect-ratio:var(--an-soft-ar);z-index:-1;pointer-events:none;
+  background:var(--an-soft) right bottom/100% 100% no-repeat;
+  opacity:.84;
 }
 @media(max-width:740px){
+  html[data-skin="nahida"],html[data-skin="elaina"]{--an-soft-w:min(210px,48vw)}
   html:is([data-skin="nahida"],[data-skin="elaina"]) :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::after{
-    position:fixed;width:min(74vw,360px);height:min(34vh,300px);opacity:.68;
+    position:fixed;opacity:.78;
   }
 }
 
@@ -444,15 +440,16 @@ html[data-special="wubaiwan"] .session.group[aria-current="true"],
 html[data-special="wubaiwan"] .session.group.is-active,
 html[data-special="wubaiwan"] .session.group.is-on{background:#F3E5D1!important;box-shadow:inset 2px 0 0 #B98243}
 
-/* 主题纸底与插画带变量 */
+/* 主题纸底与插画带变量：2026-12-25 v6 整体调暖到与侧栏卡片同色（#FAEFDF 附近），
+   侧栏四周 12px 留白与页面缝隙不再透出接近白色的条带 */
 html[data-special="wubaiwan"]{
   --wbw-paper:
-    radial-gradient(1100px 760px at 96% -10%,#FBEDD8 0%,rgba(251,237,216,0) 70%),
-    radial-gradient(820px 620px at 2% 8%,#FDF6EA 0%,rgba(253,246,234,0) 72%),
-    linear-gradient(180deg,#FAF3E6 0%,#F8EFE1 55%,#F5EAD9 100%);
+    radial-gradient(1100px 760px at 96% -10%,#F8E7CF 0%,rgba(248,231,207,0) 70%),
+    radial-gradient(820px 620px at 0% 0%,#FBF0DF 0%,rgba(251,240,223,0) 72%),
+    linear-gradient(180deg,#F8EDDB 0%,#F6EAD7 55%,#F3E5D0 100%);
   --wbw-artband:clamp(86px,12vh,118px);
 }
-html[data-special="wubaiwan"]{background-color:#F7EDDD!important}
+html[data-special="wubaiwan"]{background-color:#F7EBD8!important}
 html[data-special="wubaiwan"] body,
 html[data-special="wubaiwan"] .console-scroll{background:var(--wbw-paper)!important}
 html[data-special="wubaiwan"] .console-scroll{position:relative;isolation:isolate}
@@ -497,22 +494,18 @@ html[data-special="wubaiwan"] .zs-scene .zs-ambient{
   html[data-special="wubaiwan"] .console-shell aside.side-right > div[class*="overflow-y-auto"]{
     margin-bottom:var(--wbw-artband)!important;
   }
+  /* 2026-12-25 v6：侧栏底部改用带 alpha 羽化的 band-*.webp（顶部/左右/底部渐隐，猫慢慢浮现，不再硬边矩形） */
   html[data-special="wubaiwan"] .console-shell aside.side-left::before,
   html[data-special="wubaiwan"] .console-shell aside.side-right::before{
     content:"";position:absolute;left:-8px;right:-8px;bottom:10px;top:auto;height:var(--wbw-artband);z-index:-1;pointer-events:none;
-    background-repeat:no-repeat;background-position:center bottom;background-size:contain;
-    opacity:.94;mix-blend-mode:multiply;filter:saturate(.86) brightness(1.05);
-    -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.45) 13%,#000 32%,#000 78%,rgba(0,0,0,.4) 93%,transparent 100%),linear-gradient(90deg,transparent 0%,#000 9%,#000 91%,transparent 100%);
-    -webkit-mask-composite:source-in;
-    mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.45) 13%,#000 32%,#000 78%,rgba(0,0,0,.4) 93%,transparent 100%),linear-gradient(90deg,transparent 0%,#000 9%,#000 91%,transparent 100%);
-    mask-composite:intersect;
+    background:url('/themes/wubaiwan/band-rest.webp') center bottom/100% auto no-repeat;
+    opacity:.96;mix-blend-mode:normal;filter:saturate(.92) brightness(1.02);
   }
   html[data-special="wubaiwan"] .console-shell aside.side-left::before{
     bottom:100px;
-    background-image:url('/themes/wubaiwan/rest.webp');
   }
   html[data-special="wubaiwan"] .console-shell aside.side-right::before{
-    background-image:url('/themes/wubaiwan/hero-desktop.webp');
+    background-image:url('/themes/wubaiwan/band-sit.webp');
   }
 }
 @media(max-width:1023px){
@@ -521,16 +514,17 @@ html[data-special="wubaiwan"] .zs-scene .zs-ambient{
   }
 }
 
-/* 通用控制台页（设置/待办/工具/打卡/报告…）：顶部一张窗边猫横幅，全站统一体现主题 */
+/* 通用控制台页（设置/待办/工具/打卡/报告…）：顶部一张窗边猫横幅（宽幅 2400×345：右侧整猫+完整猫耳+头顶留白，
+   左侧暖墙柔化延展；卡片限宽 1100px + cover 几乎不裁切，桌面/手机都完整露耳） */
 html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page::before{
-  content:"";display:block;height:clamp(96px,15vh,148px);margin-bottom:16px;
+  content:"";display:block;height:clamp(104px,16vh,152px);max-width:1100px;margin-bottom:16px;
   border-radius:var(--r-card);
   border:1px solid rgba(226,210,186,.74);
   background-color:#F9F1E3;
   background-image:
-    linear-gradient(90deg,rgba(252,246,235,.92) 0%,rgba(252,246,235,.48) 34%,rgba(252,246,235,0) 66%),
+    linear-gradient(90deg,rgba(249,241,227,.52) 0%,rgba(249,241,227,.12) 16%,rgba(249,241,227,0) 34%),
     url('/themes/wubaiwan/banner.webp');
-  background-position:center,center 34%;
+  background-position:center,right center;
   background-size:auto,cover;
   background-repeat:no-repeat;
   box-shadow:0 18px 44px -34px rgba(64,51,41,.44),inset 0 1px 0 rgba(255,255,255,.5);
@@ -791,7 +785,7 @@ html[data-special="wubaiwan"] .kbp-title{color:#403329}
   html[data-special="wubaiwan"] .zs-home .zs-field time{max-width:44%}
   html[data-special="wubaiwan"] .zs-home .zs-send{background:#403329!important;color:#FFFDF8!important}
   html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page::before{
-    height:clamp(86px,23vw,128px);margin-bottom:12px;
+    height:clamp(98px,27vw,142px);margin-bottom:12px;
   }
 
   html[data-special="wubaiwan"] .zs-thread-landscape::before{
@@ -815,33 +809,25 @@ html[data-special="wubaiwan"] .kbp-title{color:#403329}
 }
 
 /* ══════════ 全站覆盖：独立页（论坛 / 公开知识库 / 模板 / 写作 / 装到桌面 / 登录等不在 console 外壳里的页面）══════════
-   纸底统一来自 body；根容器透明，左右下角各放整只猫（完整猫脸），手机/电脑都看得到主题 */
+   纸底统一来自 body；根容器透明，左右下角各放一只带 alpha 羽化的猫（soft-rest / soft-sit，四周渐隐、慢慢浮现，不再硬边贴图） */
 html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage){
   position:relative;isolation:isolate;background:transparent!important;
 }
 html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::before{
-  content:"";position:fixed;right:-6px;bottom:-2px;width:min(400px,36vw);height:min(34vh,210px);z-index:-1;pointer-events:none;
-  background:url('/themes/wubaiwan/rest.webp') right bottom/contain no-repeat;
-  opacity:.56;mix-blend-mode:multiply;filter:saturate(.86) brightness(1.05);
-  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 14%,#000 100%),linear-gradient(180deg,transparent 0%,rgba(0,0,0,.35) 9%,#000 28%,#000 100%);
-  -webkit-mask-composite:source-in;
-  mask-image:linear-gradient(90deg,transparent 0%,#000 14%,#000 100%),linear-gradient(180deg,transparent 0%,rgba(0,0,0,.35) 9%,#000 28%,#000 100%);
-  mask-composite:intersect;
+  content:"";position:fixed;right:-2px;bottom:-2px;width:min(400px,33vw);height:auto;aspect-ratio:880/563;z-index:-1;pointer-events:none;
+  background:url('/themes/wubaiwan/soft-rest.webp') right bottom/100% 100% no-repeat;
+  opacity:.84;filter:saturate(.92) brightness(1.02);
 }
 html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::after{
-  content:"";position:fixed;left:-10px;bottom:-4px;width:min(430px,38vw);height:min(38vh,240px);z-index:-1;pointer-events:none;
-  background:url('/themes/wubaiwan/hero-desktop.webp') left bottom/contain no-repeat;
-  opacity:.50;mix-blend-mode:multiply;filter:saturate(.86) brightness(1.05);
-  -webkit-mask-image:linear-gradient(90deg,#000 0%,#000 86%,transparent 100%),linear-gradient(180deg,transparent 0%,rgba(0,0,0,.35) 9%,#000 28%,#000 100%);
-  -webkit-mask-composite:source-in;
-  mask-image:linear-gradient(90deg,#000 0%,#000 86%,transparent 100%),linear-gradient(180deg,transparent 0%,rgba(0,0,0,.35) 9%,#000 28%,#000 100%);
-  mask-composite:intersect;
+  content:"";position:fixed;left:-2px;bottom:-2px;width:min(410px,35vw);height:auto;aspect-ratio:880/595;z-index:-1;pointer-events:none;
+  background:url('/themes/wubaiwan/soft-sit.webp') left bottom/100% 100% no-repeat;
+  opacity:.80;filter:saturate(.92) brightness(1.02);
 }
 @media(max-width:740px){
   html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::before{
-    width:min(240px,64vw);height:min(28vh,190px);opacity:.62;
+    right:-2px;bottom:-2px;width:min(230px,58vw);opacity:.78;
   }
   html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::after{
-    width:min(260px,68vw);height:min(30vh,200px);opacity:.56;
+    left:-2px;bottom:-2px;width:min(240px,60vw);opacity:.74;
   }
 }

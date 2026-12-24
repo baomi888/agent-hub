@@ -82,15 +82,24 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
         assert (
             f"html[data-skin=\"{skin}\"]{{--an-scene:url('/themes/{skin}/scene.webp');"
             f"--an-side:url('/themes/{skin}/side.webp');--an-wash:url('/themes/{skin}/wash.webp');"
-            f"--an-banner:url('/themes/{skin}/banner.webp');--an-veil:{veil}}}"
-        ) in css, f"{skin} 缺 --an-scene/--an-side/--an-wash/--an-banner/--an-veil 变量"
+            f"--an-banner:url('/themes/{skin}/banner.webp');--an-band:url('/themes/{skin}/band.webp');"
+            f"--an-soft:url('/themes/{skin}/soft-character.webp');"
+        ) in css, f"{skin} 缺 --an-scene/--an-side/--an-wash/--an-banner/--an-band/--an-soft 变量"
         assert (PUBLIC / "themes" / skin / "wash.webp").is_file(), f"{skin} 缺全站柔光 wash.webp"
         banner = PUBLIC / "themes" / skin / "banner.webp"
         assert banner.is_file(), f"{skin} 缺全站横幅 banner.webp"
         bb = banner.read_bytes()
         assert bb[:4] == b"RIFF" and bb[8:12] == b"WEBP", f"{skin} banner 不是 WebP"
         from PIL import Image as _Img2
-        assert _Img2.open(banner).size == (1600, 360), f"{skin} banner 尺寸应为 1600×360"
+        # v6 宽幅横幅 2400×345（右侧完整人物+头顶留白，左侧同色柔化延展，cover 不再裁头顶）
+        assert _Img2.open(banner).size == (2400, 345), f"{skin} banner 尺寸应为 2400×345 宽幅"
+        for extra in ("band.webp", "soft-character.webp"):
+            f = PUBLIC / "themes" / skin / extra
+            assert f.is_file() and f.read_bytes()[:4] == b"RIFF", f"{skin} 缺 {extra}"
+        band_im = _Img2.open(PUBLIC / "themes" / skin / "band.webp")
+        assert band_im.mode == "RGBA", f"{skin} band.webp 应是带 alpha 羽化的 RGBA"
+        soft_im = _Img2.open(PUBLIC / "themes" / skin / "soft-character.webp")
+        assert soft_im.mode == "RGBA", f"{skin} soft-character.webp 应是带 alpha 羽化的 RGBA"
         assert f"html[data-skin={skin}]{{--scene-art:url('/themes/{skin}/scene.webp')}}" in css, (
             f"{skin} 缺 --scene-art 映射"
         )
@@ -128,7 +137,9 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
         f"@media(min-width:1024px){{\n  {AN} .console-shell aside:is(.side-left,.side-right){{position:relative;isolation:isolate}}"
     ) in css, "侧栏插画带必须限定桌面三栏，否则手机抽屉 position:relative 会把内容顶出首屏"
     side_rule = re.search(re.escape(f"{AN} .console-shell aside:is(.side-left,.side-right)::before{{") + r"(.*?)\n  \}", css, re.S)
-    assert side_rule and "var(--an-banner)" in side_rule.group(1) and "mask" in side_rule.group(1).lower()
+    assert side_rule and "var(--an-band)" in side_rule.group(1) and "auto 100% no-repeat" in side_rule.group(1), (
+        "侧栏插画带应改用带 alpha 羽化的 band.webp（顶部/左右渐隐，不再硬边）"
+    )
     assert re.search(r"@media\(max-width:1023px\)\{\n  /\*[^\n]*\*/\n  html:is\(\[data-skin=\"nahida\"\],\[data-skin=\"elaina\"\]\) \.console-shell aside:is\(\.side-left,\.side-right\)\{\n    background:var\(--an-paper\)!important;", css), (
         "手机抽屉/平板图标轨只应换主题纸底，不写定位"
     )
@@ -144,7 +155,12 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     ind = re.search(
         re.escape(f"{AN} :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::after{{") + r"(.*?)\n\}", css, re.S
     )
-    assert ind and "position:fixed;right:0;bottom:0;width:min(44vw,560px);height:min(72vh,600px)" in ind.group(1), "独立页缺右下主画"
+    assert ind and "position:fixed;right:-2px;bottom:-2px;width:var(--an-soft-w)" in ind.group(1) and "var(--an-soft)" in ind.group(1), (
+        "独立页右下应放带 alpha 羽化的 soft-character.webp（四周渐隐、慢慢浮现）"
+    )
+    assert "height:auto;aspect-ratio:var(--an-soft-ar)" in ind.group(1) and "mask" not in ind.group(1).lower(), (
+        "角落人物应靠素材自身 alpha 羽化，不再用硬边方块 + 短 mask"
+    )
     # 对话/资料库去掉重复人物余韵，卡片玻璃化
     assert f"{AN} .zs-thread-landscape::before,\n{AN} .pg-wrap:has(.library-bar)::before{{display:none!important}}" in css
     assert f"{AN} .kbp-main,\n{AN} .kbp-side{{" in css
@@ -154,6 +170,9 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     assert "display:block!important;position:absolute;inset:0 0 auto 0;height:min(63vw,300px)" in mob
     assert 'html[data-skin="elaina"] .zs-scene{height:min(70vw,330px)}' in mob
     assert "var(--an-scene) center top/100% auto no-repeat!important" in mob
+    # 手机通用页横幅略高（27vw，390→105px）且 cover 显示右侧主体，完整露出头顶/耳朵
+    assert "height:clamp(98px,27vw,142px);margin-bottom:12px" in mob
+    assert "max-width:1100px" in css and "background-position:center,right center" in css
     assert f"{AN} .zs-home .zs-field{{background:none!important;border:0!important;box-shadow:none!important;padding-left:18px;padding-right:18px;margin:0}}" in mob
 
 
