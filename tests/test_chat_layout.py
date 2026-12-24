@@ -30,6 +30,7 @@ SRC = ROOT / "frontend" / "src"
 
 CHAT_CSS = SRC / "app" / "styles" / "chat.css"
 WELCOME_CSS = SRC / "app" / "styles" / "welcome.css"
+WORKSPACE_CSS = SRC / "app" / "styles" / "workspace.css"
 FEEDBACK_CSS = SRC / "app" / "styles" / "feedback.css"
 LAYOUT_CSS = SRC / "app" / "styles" / "layout.css"
 COMPONENTS_CSS = SRC / "app" / "styles" / "components.css"
@@ -813,3 +814,40 @@ def test_phone_composer_height_is_a_floor_not_padding_math():
     assert int(mh.group(1)) >= 42, f"文本域下限 {mh.group(1)}px，输入框整体回到 56 以下"
     # 上下内边距要对称，否则单行文字会沉在下沿（上 6 下 10 那种）
     assert re.search(r"padding:\s*8px 6px", m.group(1)), "文本域上下内边距不对称"
+
+
+def test_phone_home_composer_stays_fixed_above_tabbar():
+    """手机首页输入框固定，不随内容滚走（2026-12-24 用户截图）。
+
+    现象：scenes.css 给 .zs-scroll 加了 position:relative 之后，手机档
+    .zs-ask 的 absolute 相对对象从 .zs-home 变成滚动容器 → 滑一下输入框
+    上移 124px，和今日安排 / PushNudge 重叠，页面底部还空出一条。
+    现在手机档 fixed 贴在底栏上方；bottom 口径与 main 高度一致。
+    """
+    css = _css(_read(WORKSPACE_CSS))
+    media = _media(css)
+    phone = "".join(v for k, v in media.items() if k.replace(" ", "") == "max-width:740px")
+    assert phone, "workspace.css 没有 max-width:740px 档"
+    asks = re.findall(r"\.zs-ask\s*\{([^}]*)\}", phone)
+    assert asks, "手机档找不到 .zs-ask 规则"
+    assert not any("position:absolute" in a for a in asks), (
+        "手机档 .zs-ask 又变回 absolute（会随滚动内容漂走）"
+    )
+    fixed = [a for a in asks if "position:fixed" in a]
+    assert fixed, "手机档 .zs-ask 没设 fixed"
+    for a in fixed:
+        assert (
+            "var(--tabbar-h" in a
+            and "env(safe-area-inset-bottom" in a
+            and "var(--vv-occlusion" in a
+        ), "fixed 的 bottom 没让开底栏 / 安全区 / 浏览器底栏"
+    # 收起态：--tabbar-h 已含安全区与遮挡，不能再叠 env()
+    assert 'html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .zs-ask{bottom:calc(var(--tabbar-h) + 10px)}' in phone, (
+        "底栏收起态没把输入框 bottom 对齐到手柄高度"
+    )
+    # 反证：桌面档（min-width:741px）不得把输入框 fixed 掉
+    desktop = "".join(v for k, v in media.items() if k.replace(" ", "") == "min-width:741px")
+    assert desktop, "workspace.css 没有 min-width:741px 档"
+    assert not any(
+        "position:fixed" in a for a in re.findall(r"\.zs-ask\s*\{([^}]*)\}", desktop)
+    ), "桌面档也被 fixed 了"

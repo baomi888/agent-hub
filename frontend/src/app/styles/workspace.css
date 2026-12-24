@@ -148,7 +148,7 @@ html:not(.dark):not([data-skin]) {
 .zs-home h2{font-size:1.1rem;margin-bottom:8px}
 .zs-home .zs-task{gap:10px;font-size:.89rem}
 .zs-day nav{font-size:.8rem;gap:12px}
-.zs-ask{position:absolute;z-index:2;bottom:12px;left:4%;width:92%;padding:8px 10px 8px 46px;border-radius:var(--r-card);display:flex;align-items:center;box-shadow:0 0 0 10px var(--step-1),0 -8px 18px #4932190e}
+.zs-ask{position:fixed;z-index:2;bottom:calc(var(--tabbar-h,50px) + env(safe-area-inset-bottom,0px) + var(--vv-occlusion,0px) + 10px);left:4%;width:92%;padding:8px 10px 8px 46px;border-radius:var(--r-card);display:flex;align-items:center;box-shadow:0 0 0 10px var(--step-1),0 -8px 18px #4932190e}
 .zs-ask textarea.composer-input{min-height:36px;max-height:96px;min-width:0;padding:5px;font-size:16px}
 .zs-ask [role=status]{position:absolute;bottom:100%;left:0;background:var(--step-1);padding:6px}
 .zs-controls{gap:3px}
@@ -164,7 +164,6 @@ html:not(.dark):not([data-skin]) {
 @media(max-width:740px){
 .zs-day nav{margin-top:40px}
 .zs-field:before{background-position:42% bottom}
-.zs-ask{bottom:10px}
 .zs-center{padding-bottom:160px}
 .zs-courses i:after{content:"";position:absolute;right:12%;top:0;width:14%;height:20%;background:#a66a18;clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
 }
@@ -789,10 +788,18 @@ body:has(.zs-library-picker[open]){overflow:hidden}
   }
   .zs-home .zs-day .zs-agenda-empty>em svg{width:12px;height:12px}
 
-  /* 手机输入框：上方文本域，下方一行（+ · 检索/联网/工具集 · 语音 · 发送） */
+  /* 手机输入框：上方文本域，下方一行（+ · 检索/联网/工具集 · 语音 · 发送）
+     ★ 2026-12-24：改 fixed 固定在底栏上方。原来 absolute 相对 .zs-scroll
+       （scenes.css 给滚动容器加了 position:relative 做场景定位），滚动时输入框
+       跟着内容上滑、和今日安排/PushNudge 叠在一起（用户截图的错位）。fixed 后
+       滑动时输入框位置不变，列表可以滚到最底看完全部待办与提醒条。
+       bottom 与 main.workbench-main 的避让口径一致：展开态 = --tabbar-h +
+       env(safe-area-inset-bottom) + --vv-occlusion；收起态 --tabbar-h 已含
+       安全区与遮挡（见 console.css），不能再叠一次。 */
   .zs-ask{
-    position:absolute;z-index:2;bottom:10px;left:4%;width:92%;
+    position:fixed;z-index:2;bottom:calc(var(--tabbar-h,50px) + env(safe-area-inset-bottom,0px) + var(--vv-occlusion,0px) + 10px);left:4%;width:92%;
     display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:10px 11px 9px;border-radius:var(--r-card)}
+  html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .zs-ask{bottom:calc(var(--tabbar-h) + 10px)}
   .zs-ask textarea.composer-input{width:100%;min-height:44px;max-height:110px;padding:1px 4px;font-size:16px;line-height:1.5}
   .zs-ask:before{display:none}
   .zs-home .zs-ask .zs-controls{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;width:100%;min-width:0}
