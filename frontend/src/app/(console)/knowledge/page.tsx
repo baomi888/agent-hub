@@ -10,6 +10,7 @@
 // 版式参考 ima 的知识库：左侧库列表，右侧当前库的文件卡片网格。
 // 数据直接走后端已有的 /api/kb 一组接口（与首页资料库面板同一套），
 // 不新增后端端点 —— 这里的"新"只是**摆放方式**新，能力与首页面板一致。
+import AnnounceSlot from "@/components/announce/AnnounceSlot";
 import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -557,6 +558,7 @@ export default function KnowledgePage() {
       {/* 两个 tab 是同一个页面的平级分类（2026-11-23）。
           数据不合并：一边是自己的库（可上传、可删、可分享），一边是别人的只读库。
           切换只换内容区，不换路由 —— 所以不存在"点 tab 像跳了页"。 */}
+      <AnnounceSlot />
       <div className="library-bar">
       <div className="lib-tabs" role="tablist" aria-label="资料库分类">
         <button

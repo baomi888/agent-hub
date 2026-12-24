@@ -5,6 +5,7 @@
 //
 // 2026-09 重构：消息类型/常量/正文渲染/计划卡片/Bubble/Field 拆到 ./chat/*，
 // 本文件只保留主组件（顶栏 + 欢迎页 + 消息区 + 输入区）。
+import AnnounceSlot from "@/components/announce/AnnounceSlot";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import ShareConversation from "./forum/ShareConversation";
@@ -15,7 +16,6 @@ import StudyBuddy from "./chat/StudyBuddy";
 import StudyHome from "./chat/StudyHome";
 import InputToolsMenu from "./chat/InputToolsMenu";
 import VoiceInputBar from "./chat/VoiceInputBar";
-import CornIcon from "./CornIcon";
 import NavIcon from "./NavIcon";
 import { api } from "@/lib/api";
 import type { IssuedApproval, KbInfo, PracticeAttempt, ToolApprovalRequest } from "@/lib/types";
@@ -2449,8 +2449,9 @@ export default function ChatArea({
         )}
       </div>
 
+      <AnnounceSlot />
       {/* 消息区 */}
-      <div className="relative min-h-0 flex-1">
+      <div className="zs-thread-landscape relative min-h-0 flex-1">
         {/* overflow-x-hidden 是兜底：一长串不可断的字符（文件名、URL、表格）
             只要把子元素顶宽，移动端整页就能横向拖动、观感像“画幅歪了”。
             宁可在这里裁掉，也不许把文档撑宽。

@@ -28,6 +28,7 @@ import { createPortal } from "react-dom";
 import { useDismissed } from "@/lib/hooks/useDismissed";
 import { findAnnouncement, latestAnnouncement } from "@/lib/announcements";
 import CornIcon from "@/components/CornIcon";
+import { useAnnounceSlot } from "./AnnounceSlot";
 import Rich from "./Rich";
 
 /** 引导的已读键，和 GuideModal 里的 KEY 必须是同一个（改了要一起改） */
@@ -44,6 +45,7 @@ interface Props {
 }
 
 export default function AnnounceModal({ userId = null }: Props) {
+  const slot = useAnnounceSlot();
   const mounted = useSyncExternalStore(subscribe, mountedSnapshot, serverSnapshot);
 
   /**
@@ -241,6 +243,6 @@ export default function AnnounceModal({ userId = null }: Props) {
         </div>
       )}
     </div>,
-    document.body
+    !expanded && slot ? slot : document.body
   );
 }

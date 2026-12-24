@@ -1,5 +1,7 @@
 "use client";
 
+import AnnounceSlot from "@/components/announce/AnnounceSlot";
+import Scene from "./Scene";
 import NavIcon from "@/components/NavIcon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -129,11 +131,13 @@ export default function StudyHome(p:Props){
   const name=user?.nickname||user?.username;
   return <section className="zs-home">
     <div className="zs-scroll">
+      <Scene />
       <header>
         {p.openMenu&&<button onClick={p.openMenu} aria-label="会话列表"><Icon name="menu"/></button>}
         <span className="zs-brand"><MascotLogo className="h-8 w-8"/>知穗</span>
         <strong>学习工作台</strong>
         <time>{date}</time>
+        <AnnounceSlot />
         {p.onKb && <button className="zs-library" onClick={p.onKb} aria-expanded={!!p.kbOpen}
           aria-label={p.kbOpen ? "收起资料库" : "展开资料库"} title={p.kbOpen ? "收起资料库" : "展开资料库，选择本次提问使用的资料"}>
           <Icon name="right"/>

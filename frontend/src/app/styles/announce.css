@@ -459,3 +459,28 @@
     animation: none;
   }
 }
+
+/* 在工作台、对话和资料库给未读提示留出位置。 */
+.ann-inline:empty { display:none }
+.ann-inline { flex:none; min-width:0 }
+.ann-inline .ann-page { position:static;align-items:center }
+.ann-inline .ann-tip {
+  max-width:100%;padding:2px 6px;gap:6px;
+  background:var(--card-bg);box-shadow:none;border-color:var(--line);
+}
+.ann-inline .ann-tip-d {display:none}
+.ann-inline .ann-tip-t {font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ann-inline .ann-tip-ico {width:18px;height:18px}
+.ann-inline .ann-tip-go {padding:4px 7px;font-size:.78rem}
+.zs-conversation>.ann-inline {padding:4px 8px}
+.pg-body>.ann-inline {margin-bottom:10px}
+.zs-scroll>header .ann-inline {margin-left:auto}
+@container study (max-width:760px){
+  .zs-scroll>header .ann-tip-txt,.zs-scroll>header .ann-tip-ico {display:none}
+  .zs-scroll>header .ann-tip {padding:0;border:none;background:none}
+}
+@media(max-width:420px){
+  .zs-home .zs-scroll>header {gap:6px;padding-inline:10px}
+  .zs-home .zs-scroll>header .ann-tip-go {padding:4px}
+  .ann-inline .ann-tip-ico {display:none}
+}

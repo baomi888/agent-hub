@@ -602,6 +602,7 @@ html:root {
   --color-muted: var(--text-2);
   --color-faint: var(--text-3);
   --color-accent: var(--accent);
+  --color-scene-art: var(--scene-art);
   --color-accent-soft: var(--accent-soft);
   --color-accent-tint: var(--accent-tint);
   /* 和 --color-red-ink / --color-success-ink 同一套分工：浅底上的金字用它。

@@ -120,6 +120,20 @@ export default function SettingsPage() {
   const [jobs, setJobs] = useState<ProbeState<ScheduleJob[]>>({ state: "loading" });
 
   // 本地偏好：挂载后读，避免 SSR/CSR 首帧不一致
+  const [series, setSeries] = useState("layer");
+  const [motion, setMotion] = useState(true);
+  const seriesNames = { layer: "层次水彩", wash: "淡雅水彩", real: "写实风景" };
+  function saveScene(next: string, animate: boolean) {
+    setSeries(next);
+    setMotion(animate);
+    const root = document.documentElement;
+    root.setAttribute("data-series", next);
+    root.setAttribute("data-motion", animate ? "on" : "off");
+    try {
+      localStorage.setItem("zs.series", next);
+      localStorage.setItem("zs.motion", animate ? "on" : "off");
+    } catch { /* 仅本次生效 */ }
+  }
   const [skin, setSkin] = useState<Skin>("light");
   const [fontScale, setFontScale] = useState<FontScale>("m");
   /** 连续字号百分比；null = 跟随系统 */
@@ -147,6 +161,8 @@ export default function SettingsPage() {
     // （eslint react-hooks/set-state-in-effect），这是本仓库既有的做法
     const t = window.setTimeout(() => {
       setSkin(readSkin());
+      setSeries(document.documentElement.dataset.series || "layer");
+      setMotion(document.documentElement.dataset.motion !== "off");
       const saved = readPrefs();
       // 存的是两种格式：老用户的档位字符串（"m"/"l"/"xl"/"auto"，还有更早的 "s"）
       // 和新用户的百分比数字。**先统一折成百分比，再由百分比反推档位名** ——
@@ -357,12 +373,18 @@ export default function SettingsPage() {
                 glyph="moon"
                 color={SYS.dark}
                 label="主题皮肤"
-                sub="换一套纸色，整站跟着变"
-                value={skinLabel}
+                sub="首页插画与全站配色"
+                value={seriesNames[series as keyof typeof seriesNames] + " · " + skinLabel}
                 onClick={() => togglePanel("skin")}
               />
               {panel === "skin" && (
                 <div className="sic-panel skin-picker">
+                  <div className="scene-tabs" role="group" aria-label="插画系列">
+                    {Object.entries(seriesNames).map(([key, name]) => (
+                      <button key={key} type="button" aria-pressed={series === key}
+                        onClick={() => saveScene(key, motion)}>{name}</button>
+                    ))}
+                  </div>
                   {SKINS.map((o) => (
                     <button
                       key={o.value}
@@ -373,7 +395,9 @@ export default function SettingsPage() {
                       onClick={() => onSkinChange(o.value)}
                     >
                       <span
-                        className="skin-swatch"
+                        className="scene-thumb"
+                        data-series={series}
+                        style={{backgroundImage: `url(/scenes/${series === "real" ? "real" : "wash"}-${o.value}-sm.webp)`}}
                         data-skin-preview={o.value}
                         aria-hidden="true"
                       />
@@ -384,6 +408,10 @@ export default function SettingsPage() {
                       {skin === o.value && <CornIcon name="check" className="skin-option-check" />}
                     </button>
                   ))}
+                  <label className="scene-motion">
+                    <input type="checkbox" checked={motion} onChange={e => saveScene(series, e.target.checked)} />
+                    首页动效
+                  </label>
                 </div>
               )}
 
