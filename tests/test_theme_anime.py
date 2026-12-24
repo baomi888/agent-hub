@@ -78,15 +78,29 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     css = SCENES_CSS.read_text(encoding="utf-8")
     AN = 'html:is([data-skin="nahida"],[data-skin="elaina"])'
     for skin, paper, veil in (("nahida", "#edf8f4", "238,249,245"), ("elaina", "#f8f3ea", "252,247,240")):
-        # 变量表：主画 / 侧栏插画 / 全站柔光 wash / 纸雾底色
-        assert f"html[data-skin=\"{skin}\"]{{--an-scene:url('/themes/{skin}/scene.webp');--an-side:url('/themes/{skin}/side.webp');--an-wash:url('/themes/{skin}/wash.webp');--an-veil:{veil}}}" in css, (
-            f"{skin} 缺 --an-scene/--an-side/--an-wash/--an-veil 变量"
-        )
+        # 变量表：主画 / 侧栏插画 / 全站柔光 wash / 横幅 / 纸雾底色
+        assert (
+            f"html[data-skin=\"{skin}\"]{{--an-scene:url('/themes/{skin}/scene.webp');"
+            f"--an-side:url('/themes/{skin}/side.webp');--an-wash:url('/themes/{skin}/wash.webp');"
+            f"--an-banner:url('/themes/{skin}/banner.webp');--an-veil:{veil}}}"
+        ) in css, f"{skin} 缺 --an-scene/--an-side/--an-wash/--an-banner/--an-veil 变量"
         assert (PUBLIC / "themes" / skin / "wash.webp").is_file(), f"{skin} 缺全站柔光 wash.webp"
+        banner = PUBLIC / "themes" / skin / "banner.webp"
+        assert banner.is_file(), f"{skin} 缺全站横幅 banner.webp"
+        bb = banner.read_bytes()
+        assert bb[:4] == b"RIFF" and bb[8:12] == b"WEBP", f"{skin} banner 不是 WebP"
+        from PIL import Image as _Img2
+        assert _Img2.open(banner).size == (1600, 360), f"{skin} banner 尺寸应为 1600×360"
         assert f"html[data-skin={skin}]{{--scene-art:url('/themes/{skin}/scene.webp')}}" in css, (
             f"{skin} 缺 --scene-art 映射"
         )
         assert f"#{paper[1:]}" in css or paper in css or paper.upper() in TOKENS.read_text(encoding="utf-8"), f"{skin} 缺纸色 {paper}"
+    # v5 全站纸底：纸底铺到 html/body/.console-scroll，外壳透明（圆角与四周留白无色差）
+    assert f"{AN}{{\n  --an-paper:" in css and "--an-artband:clamp(86px,12vh,118px)" in css
+    assert f"{AN}{{background-color:var(--step-1)!important}}" in css
+    assert f"{AN} body{{background:var(--an-paper)!important}}" in css
+    assert f"{AN} .console-scroll{{position:relative;isolation:isolate;background:var(--an-paper)!important}}" in css
+    assert f"{AN} .console-shell{{background:transparent!important}}" in css
     # 桌面首页整页一张主画（纸雾渐变在 aurora 之上，主画在最底层），高清主画 2400 宽
     home = re.search(r"html:is\(\[data-skin=\"nahida\"\],\[data-skin=\"elaina\"\]\) \.zs-home\{\n(.*?)\n  \}", css, re.S)
     assert home and "var(--an-scene)" in home.group(1) and "background-size:100% 140px,62% 100%,cover" in home.group(1), (
@@ -96,7 +110,7 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     im = _Img.open(PUBLIC / "themes" / "nahida" / "scene.webp")
     assert im.width >= 2300, f"小草神主画需高清重采样（当前仅 {im.width}px 宽）"
     assert (PUBLIC / "themes" / "nahida" / "scene.webp").stat().st_size > 200_000, "高清主画被压糊了"
-    # 旧 .zs-scene 半张脸与新 ::before 全部隐藏，避免重复人物
+    # 旧 .zs-scene 半张脸与 ::before 全部隐藏，避免重复人物
     assert f"{AN} .zs-home::before{{display:none!important}}" in css
     assert f"{AN} .zs-scene,\n  {AN} .zs-scroll::after{{display:none!important}}" in css
     # 伊蕾娜桌面：整页柔光 wash + 四边羽化主画出血到右缘（不再是一块矩形海报），头/脸在输入框上方完整露出
@@ -109,23 +123,37 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     assert "auto 60%,cover" in eb and "right -10px top 12px,center center" in eb, "伊蕾娜主画没按整页比例贴右出血（wash 须在 page 之下）"
     assert eb.index("url('/themes/elaina/page.webp')") < eb.index("url('/themes/elaina/wash.webp')"), "伊蕾娜主画被 wash 盖住了"
     assert (PUBLIC / "themes" / "elaina" / "page.webp").is_file(), "缺伊蕾娜四边羽化主画 page.webp"
-    # 桌面侧栏用 side.webp 做纸面插画；且不限 :has，全站页面都生效
-    assert f"{AN} .console-shell aside:is(.side-left,.side-right)::before" in css
-    side_rule = re.search(r"aside:is\(\.side-left,\.side-right\)::before\{(.*?)\n  \}", css, re.S)
-    assert side_rule and "var(--an-side)" in side_rule.group(1) and "mask" in side_rule.group(1).lower()
-    # 全站：所有 console 外壳（设置/待办/工具/我的…）都用 wash 柔光纸面 + 磨砂侧栏；独立页也铺 wash
-    assert f"{AN} .console-shell{{\n  position:relative;isolation:isolate;" in css and "var(--an-wash) center/cover" in css
-    assert f"{AN} .console-shell aside:is(.side-left,.side-right){{\n    border-radius:var(--r-card);" in css
-    assert f"{AN} .tb-root,\n{AN} .lib-root" in css
+    # 桌面侧栏底部用横幅主画做插画带（完整脸，上下羽化）；只在 ≥1024 生效
+    assert (
+        f"@media(min-width:1024px){{\n  {AN} .console-shell aside:is(.side-left,.side-right){{position:relative;isolation:isolate}}"
+    ) in css, "侧栏插画带必须限定桌面三栏，否则手机抽屉 position:relative 会把内容顶出首屏"
+    side_rule = re.search(re.escape(f"{AN} .console-shell aside:is(.side-left,.side-right)::before{{") + r"(.*?)\n  \}", css, re.S)
+    assert side_rule and "var(--an-banner)" in side_rule.group(1) and "mask" in side_rule.group(1).lower()
+    assert re.search(r"@media\(max-width:1023px\)\{\n  /\*[^\n]*\*/\n  html:is\(\[data-skin=\"nahida\"\],\[data-skin=\"elaina\"\]\) \.console-shell aside:is\(\.side-left,\.side-right\)\{\n    background:var\(--an-paper\)!important;", css), (
+        "手机抽屉/平板图标轨只应换主题纸底，不写定位"
+    )
+    # 全站通用页横幅（设置/待办/工具…）+ 独立页右下整幅主画
+    banner_rule = re.search(
+        re.escape(f"{AN} .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page::before{{") + r"(.*?)\n\}", css, re.S
+    )
+    assert banner_rule and "var(--an-banner)" in banner_rule.group(1) and "border-radius:var(--r-card)" in banner_rule.group(1)
+    assert (
+        f"{AN} :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage){{\n"
+        f"  position:relative;isolation:isolate;background:transparent!important;"
+    ) in css, "独立页根容器未透明化"
+    ind = re.search(
+        re.escape(f"{AN} :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::after{{") + r"(.*?)\n\}", css, re.S
+    )
+    assert ind and "position:fixed;right:0;bottom:0;width:min(44vw,560px);height:min(72vh,600px)" in ind.group(1), "独立页缺右下主画"
     # 对话/资料库去掉重复人物余韵，卡片玻璃化
     assert f"{AN} .zs-thread-landscape::before,\n{AN} .pg-wrap:has(.library-bar)::before{{display:none!important}}" in css
     assert f"{AN} .kbp-main,\n{AN} .kbp-side{{" in css
-    # 手机档：整张插画等比缩进卡片上方展示区 + 左侧纸雾托住问候语（padding 18px，文字不被屏幕边缘裁切）
+    # 手机档：首页主画整幅横铺（草神 63vw / 伊蕾娜 70vw，无白边）+ 左侧纸雾托住问候语
     mob = css.split("@media(max-width:740px){", 1)[1]
     assert f"{AN} .zs-scene{{" in mob and mob.index(".zs-scene{") < mob.index("/* ══════════ 特别主题"), "手机档缺 .zs-scene 覆盖"
-    assert f"{AN} .zs-scene::before{{" in mob and "var(--an-scene) center top/100% auto" in mob
-    assert 'html[data-skin="elaina"] .zs-scene::before{' in mob and "background-size:auto 100%" in mob
-    assert "height:min(63vw,246px)" in mob
+    assert "display:block!important;position:absolute;inset:0 0 auto 0;height:min(63vw,300px)" in mob
+    assert 'html[data-skin="elaina"] .zs-scene{height:min(70vw,330px)}' in mob
+    assert "var(--an-scene) center top/100% auto no-repeat!important" in mob
     assert f"{AN} .zs-home .zs-field{{background:none!important;border:0!important;box-shadow:none!important;padding-left:18px;padding-right:18px;margin:0}}" in mob
 
 

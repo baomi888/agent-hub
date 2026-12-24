@@ -174,7 +174,25 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
     assert 'html[data-special="wubaiwan"] .console-shell{' in wbw
     assert 'html[data-special="wubaiwan"] .console-page,\n  html[data-special="wubaiwan"] .workbench-main{background:transparent!important}' in wbw
     assert 'html[data-special="wubaiwan"] .console-shell aside:is(.side-left,.side-right){' in wbw
-    assert 'html[data-special="wubaiwan"] .tb-root,\nhtml[data-special="wubaiwan"] .lib-root' in wbw
+    assert (
+        'html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage){\n'
+        '  position:relative;isolation:isolate;background:transparent!important;'
+    ) in wbw, "独立页根容器未透明化（论坛/资料库/模板/登录…）"
+    # v5 全站横幅 + 侧栏插画带限定桌面三栏（手机抽屉不写 position:relative，否则整页被顶出首屏）
+    banner = PUBLIC / "banner.webp"
+    assert banner.is_file() and banner.read_bytes()[:4] == b"RIFF", "缺横幅素材 banner.webp"
+    assert "/themes/wubaiwan/banner.webp" in wbw
+    assert (
+        'html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page::before{'
+    ) in wbw, "通用控制台页缺顶部猫横幅"
+    assert (
+        '@media(min-width:1024px){\n  html[data-special="wubaiwan"] .console-shell aside:is(.side-left,.side-right){position:relative;isolation:isolate}'
+    ) in wbw, "侧栏插画带必须只在桌面三栏生效"
+    assert (
+        '@media(max-width:1023px){\n  html[data-special="wubaiwan"] .console-shell aside:is(.side-left,.side-right){\n    background:var(--wbw-paper)!important;'
+    ) in wbw, "手机抽屉/平板图标轨只应换纸底"
+    # 手机首页不再被实色 #FCF6EB 盖住床单底纹
+    assert 'html[data-special="wubaiwan"] .zs-home{background:transparent!important}' in wbw
     # 详情面板独立纸卡明确描边，上方课程卡区透明，不再和详情连成一片
     assert "html[data-special=\"wubaiwan\"] .kbp-main{" in wbw and "border:1px solid rgba(223,204,178,.82)!important" in wbw
     assert re.search(r"html\[data-special=\"wubaiwan\"\] \.zs-library-layout \.kbp-side\{\s*background:transparent!important", wbw)
@@ -187,8 +205,11 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
     # 手机档恢复 ::after 左右渐隐（桌面段用 !important 移除过）
     mob = wbw.split("@media(max-width:740px){", 1)[1]
     assert "html[data-special=\"wubaiwan\"] .zs-scene::after" in mob
-    # 主画与镜像层同一张原画、同一高度变量
-    assert "--wbw-h:600px" in wbw and "--wbw-r:12px" in wbw
+    # 主画与镜像层同一张原画、同一高度变量；高度跟随视口（42vh，保证任何宽屏猫脸完整露出在输入框上方）
+    assert "--wbw-h:clamp(300px,42vh,640px)" in wbw and "--wbw-r:12px" in wbw
+    assert "--wbw-w:calc(var(--wbw-h) * 1672 / 941)" in wbw
+    # 左侧镜像延伸只取原画左侧无猫晨光段（≤0.45 画宽），避免超宽屏镜像里再露出一只猫
+    assert "calc(var(--wbw-w) * .34)" in wbw and "calc(var(--wbw-w) * .45)" in wbw
     assert "scaleX(-1)" in wbw
     # 圆角走三档令牌（test_radius_scale 也会全站扫一遍，这里就近钉住新段没有 20px 字面量）
     assert "border-radius:20px" not in wbw
