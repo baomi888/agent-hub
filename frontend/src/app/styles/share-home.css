@@ -1,0 +1,425 @@
+/* ============================================================
+ * 分享我的主页：首页页头入口 + 分享面板
+ * 设计稿：.oil-ui/theme-share-1224/design/entry.html（手机）
+ *         .oil-ui/theme-share-1224/design/entry-wide.html（电脑 / iPad）
+ *   · ≤740  手机：右上角原头像位 → 36×36 圆形分享按钮；
+ *           点开底部面板（保存图片 / 发给朋友并排，复制链接一行）
+ *   · ≥741  宽屏：资料库开关左侧 40×40 图标按钮（默认只有图标，
+ *           悬停 / 聚焦浮出「分享主页」）；点开居中弹窗（760 / 600 宽）
+ * ============================================================ */
+
+/* ── 入口按钮 ── */
+.zs-home .zs-share {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  background: var(--card-bg);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 2px 8px #49321914;
+  transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+/* 视觉尺寸不动，热区补到 44pt（36 + 4×2） */
+.zs-home .zs-share::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+}
+.zs-home .zs-share > svg { width: 20px; height: 20px; flex: none; }
+.zs-home .zs-share:hover,
+.zs-home .zs-share:focus-visible {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+}
+.zs-home .zs-share:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+
+/* 悬停 / 键盘聚焦才出现的提示气泡（默认不可见，不占位） */
+.zs-share-tip {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 9px);
+  transform: translateX(-50%);
+  padding: 5px 10px;
+  border-radius: var(--r-ctl);
+  background: #2f2518;
+  color: #fff8e7;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .03em;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 6px 14px -8px #2f2518b3;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .14s ease, visibility .14s ease;
+  z-index: 6;
+}
+.zs-share-tip::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 8px;
+  height: 8px;
+  background: #2f2518;
+  transform: translate(-50%, 50%) rotate(45deg);
+  border-radius: 0;
+}
+
+@media (min-width: 741px) {
+  /* 宽屏：排到资料库开关左边，和它同一基线、间距 8px（页头 gap 16 − 8） */
+  .zs-home .zs-share {
+    order: 1;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--r-card);
+    margin-right: -8px;
+  }
+  .zs-home .zs-scroll > header .zs-library { order: 2; }
+  .zs-home .zs-share:hover .zs-share-tip,
+  .zs-home .zs-share:focus-visible .zs-share-tip { opacity: 1; visibility: visible; }
+}
+
+/* ── 弹层：宽屏居中弹窗（默认 = 桌面 ≥1024，宽 760） ── */
+.zs-share-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.zs-share-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(30, 22, 12, .5);
+}
+.zs-share-panel {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  display: block;
+  width: 760px;
+  max-width: 100%;
+  min-height: 549px;
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  padding: 28px;
+  border-radius: var(--r-card);
+  border: 1px solid #e2d4ba;
+  background: #f7f1e2;
+  color: #33291c;
+  box-shadow: 0 34px 70px -28px #1d150a8c, 0 8px 20px -12px #2e241659;
+  outline: none;
+}
+/* 暖米纸底上叠一层当前皮肤插画的淡纹（同设计稿） */
+.zs-share-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 58%;
+  background: var(--scene-art) center 28% / cover no-repeat;
+  opacity: .22;
+  -webkit-mask-image: linear-gradient(#000 22%, transparent);
+  mask-image: linear-gradient(#000 22%, transparent);
+  pointer-events: none;
+  z-index: -1;
+}
+.zs-share-grip { display: none; }
+
+.zs-share-x {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  background: #fffdf6;
+  border: 1px solid #e2d4ba;
+  color: #4a3c2a;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+.zs-share-x::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; }
+.zs-share-x svg { width: 16px; height: 16px; }
+.zs-share-x:hover { background: #f3e8d2; color: #875b10; }
+.zs-share-x:focus-visible { outline: 2px solid #875b10; outline-offset: 2px; }
+
+/* 左列：实时海报预览 */
+.zs-share-preview {
+  position: absolute;
+  left: 28px;
+  top: 28px;
+  width: 296px;
+  margin: 0;
+}
+.zs-share-preview img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 5;
+  object-fit: cover;
+  object-position: top;
+  border-radius: var(--r-card);
+  border: 1px solid #dccbad;
+  background: #f7f1e2;
+  box-shadow: 0 18px 30px -18px #5c431c80;
+}
+.zs-share-under {
+  position: absolute;
+  inset: 12px -12px -12px 16px;
+  border-radius: var(--r-card);
+  background: #efe3c8;
+  border: 1px solid #e0d0ae;
+  transform: rotate(2.5deg);
+  pointer-events: none;
+}
+.zs-share-loading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 3 / 5;
+  padding: 12px;
+  border-radius: var(--r-card);
+  border: 1px dashed #cdbb9a;
+  background: #fffdf6;
+  color: #6c5d47;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+  cursor: default;
+}
+button.zs-share-loading { cursor: pointer; }
+.zs-share-tag { display: none; }
+
+/* 右列：文案 + 三个动作 */
+.zs-share-head,
+.zs-share-actions,
+.zs-share-meta,
+.zs-share-note { margin-left: 326px; }
+.zs-share-head { padding-top: 18px; min-width: 0; }
+.zs-share-eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .2em;
+  color: #7a510d;
+}
+.zs-share-head h2 {
+  margin: 8px 0 0;
+  font-family: "Noto Serif SC", "Songti SC", serif;
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.3;
+  color: #2e2416;
+}
+.zs-share-head p {
+  margin: 10px 0 0;
+  max-width: 320px;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: #6c5d47;
+}
+
+.zs-share-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 28px;
+}
+.zs-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter .15s ease, background .15s ease, border-color .15s ease, color .15s ease;
+}
+.zs-share-btn svg { flex: none; width: 18px; height: 18px; }
+.zs-share-btn:disabled { opacity: .6; cursor: default; }
+.zs-share-btn:focus-visible { outline: 2px solid #7a510d; outline-offset: 2px; }
+
+.zs-share-save {
+  grid-column: 1 / -1;
+  height: 50px;
+  font-size: 15px;
+  color: #fff8e7;
+  background: linear-gradient(180deg, #4a3a27, #2f2518);
+  box-shadow: inset 0 1px 0 #ffffff30, 0 10px 20px -12px #2f251899;
+}
+.zs-share-save:not(:disabled):hover { filter: brightness(1.12); }
+.zs-share-ghost {
+  height: 46px;
+  font-size: 13.5px;
+  color: #2e2416;
+  background: #fffdf6;
+  border: 1px solid #dccbad;
+}
+.zs-share-ghost:hover { background: #f1e6cf; border-color: #d4c09a; }
+
+.zs-share-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 18px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #8a7a62;
+}
+.zs-share-meta svg { flex: none; width: 14px; height: 14px; }
+.zs-share-meta b { color: #6c5d47; font-weight: 500; }
+.zs-share-meta kbd {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: var(--r-ctl);
+  border: 1px solid #dccbad;
+  background: #fffdf6;
+  font-family: inherit;
+  font-size: 11px;
+  color: #6c5d47;
+}
+.zs-share-note {
+  min-height: 16px;
+  margin-top: 10px;
+  margin-bottom: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #875b10;
+}
+
+/* ── iPad 741–1023：居中弹窗收窄到 600 宽 ── */
+@media (min-width: 741px) and (max-width: 1023px) {
+  .zs-share-panel { width: 600px; min-height: 381px; padding: 24px 26px; }
+  .zs-share-preview { left: 26px; top: 24px; width: 200px; }
+  .zs-share-under { inset: 9px -9px -9px 12px; }
+  .zs-share-head,
+  .zs-share-actions,
+  .zs-share-meta,
+  .zs-share-note { margin-left: 224px; }
+  .zs-share-head { padding-top: 12px; }
+  .zs-share-head h2 { margin-top: 6px; font-size: 23px; }
+  .zs-share-head p { margin-top: 8px; font-size: 12.5px; line-height: 1.7; }
+  .zs-share-actions { margin-top: 20px; gap: 9px; }
+  .zs-share-save { height: 46px; font-size: 14px; }
+  .zs-share-ghost { height: 44px; font-size: 12.5px; }
+  .zs-share-ghost svg { width: 15px; height: 15px; }
+  .zs-share-meta { margin-top: 14px; font-size: 11px; }
+}
+
+/* ── 手机 ≤740：右上角圆形按钮 + 底部面板 ── */
+@media (max-width: 740px) {
+  .zs-home .zs-share {
+    order: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    margin: 0;
+  }
+  .zs-home .zs-share > svg { width: 19px; height: 19px; }
+  .zs-share-tip { display: none; }
+
+  .zs-share-layer { align-items: flex-end; padding: 0; }
+  .zs-share-panel {
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    max-height: 92dvh;
+    padding: 10px 22px calc(18px + env(safe-area-inset-bottom));
+    border-radius: var(--r-card) var(--r-card) 0 0;
+    border: 0;
+    border-top: 1px solid #e2d4ba;
+    box-shadow: 0 -16px 44px -18px #2e241659;
+  }
+  .zs-share-grip {
+    display: block;
+    width: 38px;
+    height: 4px;
+    margin: 0 auto 12px;
+    border-radius: var(--r-pill);
+    background: #cdbb9a;
+  }
+  .zs-share-x { top: 16px; right: 16px; width: 38px; height: 38px; }
+
+  .zs-share-head,
+  .zs-share-actions,
+  .zs-share-meta,
+  .zs-share-note { margin-left: 0; }
+  .zs-share-head { padding-top: 0; padding-right: 44px; }
+  .zs-share-head h2 { margin-top: 4px; font-size: 21px; }
+  .zs-share-head p { margin-top: 6px; max-width: 270px; font-size: 12.5px; line-height: 1.65; }
+
+  .zs-share-preview {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: 196px;
+    margin: 24px auto 0;
+  }
+  .zs-share-under { inset: 12px -14px -10px 18px; }
+  .zs-share-tag {
+    display: block;
+    position: absolute;
+    left: -72px;
+    bottom: 22px;
+    width: 68px;
+    text-align: right;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #7c6c55;
+  }
+  .zs-share-tag::after {
+    content: "";
+    display: block;
+    width: 32px;
+    height: 1px;
+    margin: 6px 0 0 auto;
+    background: #c8892a;
+  }
+
+  .zs-share-actions { margin-top: 18px; gap: 10px; }
+  .zs-share-save { grid-column: auto; order: 1; height: 48px; font-size: 15px; }
+  .zs-share-send { order: 2; height: 48px; font-size: 15px; }
+  .zs-share-copy {
+    order: 3;
+    grid-column: 1 / -1;
+    height: 34px;
+    gap: 6px;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #7c6c55;
+  }
+  .zs-share-copy svg { width: 14px; height: 14px; }
+  .zs-share-copy span { text-decoration: underline; text-underline-offset: 2px; }
+  .zs-share-copy:hover { background: none; color: #875b10; }
+
+  .zs-share-meta { margin-top: 12px; font-size: 11.5px; }
+  .zs-share-meta kbd { display: none; }
+}

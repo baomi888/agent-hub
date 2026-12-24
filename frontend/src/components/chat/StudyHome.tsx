@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/hooks/useAuth";
 import { useChatStore } from "../shell/ChatProvider";
 import MascotLogo from "./MascotLogo";
 import PushNudge from "./PushNudge";
+import ShareHome from "./ShareHome";
 
 const paths = {
   menu:"M3 6h18M3 12h14M3 18h18", add:"M4 12h16M12 4v16",
@@ -142,7 +143,8 @@ export default function StudyHome(p:Props){
           aria-label={p.kbOpen ? "收起资料库" : "展开资料库"} title={p.kbOpen ? "收起资料库" : "展开资料库，选择本次提问使用的资料"}>
           <Icon name="right"/>
         </button>}
-        {p.openMenu && <Link href="/me/assets" aria-label="我的">{name?.slice(0,1)||"我"}</Link>}
+        {/* 分享主页入口：手机替换右上角原头像位，宽屏由样式排到资料库开关左侧 */}
+        <ShareHome greeting={p.greeting} name={name || ""} />
       </header>
       <div className="zs-center">
         <div className="zs-field"><span className="zs-greeting-label">知穗 · 你的学习伙伴</span><h1>{p.greeting}{name?"，"+name:""}</h1><p>今天想从哪里开始？</p><time>{date}</time></div>
