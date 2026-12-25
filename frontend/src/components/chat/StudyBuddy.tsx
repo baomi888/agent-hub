@@ -72,10 +72,12 @@ export default function StudyBuddy({ reading, owner }: { reading: boolean; owner
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
     window.addEventListener("pointerdown", onDown);
-    window.addEventListener("keydown", onKey);
+    // 捕获阶段：页面里有别处会在 document 捕获层吞掉 Esc（不再冒泡到 window），
+    // 挂在 window 捕获最早拿到，实测「按 Esc 菜单不关」就是这么来的。
+    window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
     };
   }, [menu]);
 
