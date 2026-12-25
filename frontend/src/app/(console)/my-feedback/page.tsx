@@ -14,6 +14,7 @@
  */
 
 import NavIcon from "@/components/NavIcon";
+import FeedbackCard from "@/components/FeedbackCard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -96,6 +97,8 @@ export default function MyFeedbackPage() {
   const [draft, setDraft] = useState<Record<number, string>>({});
   const [sending, setSending] = useState<number | null>(null);
   const [showThread, setShowThread] = useState(false);
+  // 「+ 提一条」展开的内嵌提交区。空态时提交区直接常驻，不需要这个开关。
+  const [composeOpen, setComposeOpen] = useState(false);
   const msgsRef = useRef<HTMLDivElement | null>(null);
   const markedRef = useRef(false);
 
@@ -189,9 +192,21 @@ export default function MyFeedbackPage() {
             </p>
           )}
         </div>
-        <Link href="/" className="mfx-back">
-          回到对话
-        </Link>
+        <div className="mfx-head-r">
+          {count > 0 && (
+            <button
+              type="button"
+              className="mfx-add"
+              aria-expanded={composeOpen}
+              onClick={() => setComposeOpen((v) => !v)}
+            >
+              {composeOpen ? "收起" : "+ 提一条"}
+            </button>
+          )}
+          <Link href="/" className="mfx-back">
+            回到对话
+          </Link>
+        </div>
       </header>
 
       {err && <div className="mfx-err">{err}</div>}
@@ -201,58 +216,46 @@ export default function MyFeedbackPage() {
           <SkeletonLines widths={["90%", "60%", "40%"]} />
         </div>
       ) : count === 0 ? (
-        /* 空态：图标 + 三段流向，不用成段文字解释 */
-        <div className="mfx-invite">
-          <span className="mfx-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 4a8 8 0 1 0 3.5 15.2L20 20l-.8-4.5A8 8 0 0 0 12 4z" />
-            </svg>
-          </span>
-          <div className="mfx-flow">
-            <div className="mfx-flow-step">
-              <span className="mfx-flow-ico">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z" />
-                  <path d="M14.5 6.5l3 3" />
-                </svg>
-              </span>
-              <b>提一条</b>
-              <i>对话页右下角</i>
-            </div>
-            <span className="mfx-flow-arrow" aria-hidden="true">
+        /* 空态直接给提交表单：从侧栏/设置点「我的反馈」进来的新用户，
+           不用再回主页找右下角那个不显眼的「反馈」按钮。 */
+        <div className="mfx-compose-wrap">
+          <div className="mfx-compose-head">
+            <span className="mfx-mark" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 12h14M13 6l6 6-6 6" />
+                <path d="M12 4a8 8 0 1 0 3.5 15.2L20 20l-.8-4.5A8 8 0 0 0 12 4z" />
               </svg>
             </span>
-            <div className="mfx-flow-step">
-              <span className="mfx-flow-ico">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 7h16M4 12h10M4 17h6" />
-                </svg>
-              </span>
-              <b>我们处理</b>
-              <i>状态会在这里变</i>
-            </div>
-            <span className="mfx-flow-arrow" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
-            </span>
-            <div className="mfx-flow-step">
-              <span className="mfx-flow-ico">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 6h16v11H9l-4 3v-3H4z" />
-                </svg>
-              </span>
-              <b>看到回复</b>
-              <i>每条都在这里</i>
+            <div>
+              <h2>还没有提过反馈</h2>
+              <p>哪里不对、想要什么，直接写在这里。提交后的状态和回复都会留在本页。</p>
             </div>
           </div>
-          <Link className="btn btn-primary btn-sm" href="/">
-            去对话页
-          </Link>
+          <FeedbackCard
+            page="/my-feedback"
+            chrome={false}
+            showMine={false}
+            onSubmitted={() => {
+              // 让用户先看到「已收到」，再切到有反馈的列表视图
+              window.setTimeout(() => void load(), 700);
+            }}
+          />
         </div>
-      ) : twoPane ? (
+      ) : (
+        <>
+          {composeOpen && (
+            <div className="mfx-compose-wrap mfx-compose-inline">
+              <FeedbackCard
+                page="/my-feedback"
+                chrome={false}
+                showMine={false}
+                onSubmitted={() => {
+                  setComposeOpen(false);
+                  void load();
+                }}
+              />
+            </div>
+          )}
+          {twoPane ? (
         <div className={`mfx-two${showThread ? " has-thread" : ""}`}>
           <aside className="mfx-list">
             <nav aria-label="我的反馈列表">
@@ -360,7 +363,14 @@ export default function MyFeedbackPage() {
             </article>
           ))}
 
-          <Link className="mfx-more" href="/">
+          <button
+            type="button"
+            className="mfx-more"
+            onClick={() => {
+              setComposeOpen(true);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
             <span className="mfx-more-ico" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 5v14M5 12h14" />
@@ -368,15 +378,17 @@ export default function MyFeedbackPage() {
             </span>
             <span className="mfx-more-txt">
               <b>再提一条</b>
-              <i>对话页右下角的「反馈」</i>
+              <i>直接在本页填写</i>
             </span>
             <span className="mfx-more-go" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 6l6 6-6 6" />
               </svg>
             </span>
-          </Link>
+          </button>
         </div>
+          )}
+        </>
       )}
     </div>
   );

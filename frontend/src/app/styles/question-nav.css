@@ -1,0 +1,83 @@
+/* 一轮多题回答的题号导航条（豆包式）。
+ * 只在解析出 ≥2 道题时才挂载；颜色/圆角一律走令牌，深色与换肤自动跟随。 */
+
+.qnav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--fill-4);
+}
+
+.qnav-lead {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.qnav-list {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.qnav-list::-webkit-scrollbar {
+  display: none;
+}
+
+.qnav-chip {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--card-bg);
+  color: var(--text-2);
+  font-size: var(--fs-md);
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.qnav-chip:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+}
+.qnav-chip.is-on {
+  background: var(--solid);
+  color: var(--solid-text);
+  border-color: transparent;
+}
+
+/* 跳转时标题停在页头下方，不被吸顶栏压住 */
+.md-h[data-qsec] {
+  scroll-margin-top: 76px;
+}
+
+/* 跳转到某题时，目标标题轻轻亮一下，让眼睛确认"跳到了这里" */
+.md-h.is-q-hit {
+  border-radius: var(--r-ctl);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 6px var(--accent-soft);
+  transition: background 300ms ease, box-shadow 300ms ease;
+}
+
+@media (max-width: 640px) {
+  .qnav {
+    gap: 10px;
+    padding: 12px;
+  }
+  .qnav-chip {
+    width: 42px;
+    height: 42px;
+  }
+}

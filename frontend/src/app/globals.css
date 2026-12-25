@@ -73,6 +73,7 @@
 /* 对话目录（页边刻度 / 手机半屏目录）+ 回答末尾链接收口：
    两者都浮在正文之上，且目录在 900px 上要切形态，独立成表便于整块调 */
 @import "./styles/turnnav.css";
+@import "./styles/question-nav.css";
 @import "./styles/a11y.css";
 @import "./styles/mascot.css";
 /* S1 身份牌徽章（金穗/银穗/青穗/知穗/管理员），论坛与公开知识库共用 */

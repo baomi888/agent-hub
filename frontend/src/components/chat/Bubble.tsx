@@ -3,7 +3,7 @@
 // 消息气泡：用户气泡 + AI 回答（工具调用条 / 计划卡 / 引用溯源 / 操作条）
 // memo 优化：流式回答时每个 token 都会更新 messages 数组，
 // 已完成的旧消息对象引用不变，跳过重渲染，避免长对话越答越卡
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import type { ChatAttachment, UiMessage } from "./types";
 import { TOOL_META, toolLabel } from "./constants";
 import { parseRefs, renderContent, renderMarkdown } from "./content";
@@ -24,6 +24,7 @@ import MindMapView, { type MapNode } from "./MindMapView";
 import MapAspectAsk from "./MapAspectAsk";
 import { stripLegacyBlocks } from "./legacyBlocks";
 import PracticeCard from "./PracticeCard";
+import QuestionNav, { parseQuestionSections } from "./QuestionNav";
 import type { KbInfo, PracticeAttempt } from "@/lib/types";
 
 const Bubble = memo(function Bubble({
@@ -111,6 +112,8 @@ const Bubble = memo(function Bubble({
    * 下次进来重新收起才不会让老会话越攒越长。
    */
   const [bodyOpen, setBodyOpen] = useState(false);
+  // 一轮多题导航条：只读取正文容器里的 .md-h，不改 markdown 渲染器
+  const qaBodyRef = useRef<HTMLDivElement | null>(null);
   const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
   // 「踩」后展开的改进原因输入框：点踩即记一票，这里只收集可选的文字补充
   const [comment, setComment] = useState("");
@@ -343,6 +346,7 @@ const Bubble = memo(function Bubble({
     !isLast &&
     shownFinal.length >= 240;
   const bodyCollapsed = foldable && !bodyOpen;
+  const qSections = useMemo(() => parseQuestionSections(shownFinal), [shownFinal]);
 
   return (
     <div className="ai-msg zs-answer flex gap-3">
@@ -522,7 +526,14 @@ const Bubble = memo(function Bubble({
                   直接子元素定位（见 kb.css），套一层就找不到、光标消失。
                   流式期间 foldable 恒假，所以这层 wrapper 只在定稿的历史长文上出现。
                   max-height 用 lh 而非 line-clamp：全站 p 被重置成 flow-root，clamp 失效。 */}
-              <div className={bodyCollapsed ? "md-fold is-collapsed" : "md-fold"}>
+              {/* 多题题号导航：挂在正文前、作为 .bubble-ai 的直接兄弟，
+                  不额外套 wrapper —— 流式光标靠 :last-child::after 定位。 */}
+              <QuestionNav
+                sections={qSections}
+                bodyRef={qaBodyRef}
+                onBeforeJump={() => setBodyOpen(true)}
+              />
+              <div ref={qaBodyRef} className={bodyCollapsed ? "md-fold is-collapsed" : "md-fold"}>
                 {/* AI 正文走 markdown 渲染：标题/列表/表格/代码块/链接都排出来 */}
                 {renderMarkdown(shownFinal, !!m.streaming, cites, knownUrls, refAnchor)}
                 {m.stopped && <span className="stopped-tag">已停止生成</span>}

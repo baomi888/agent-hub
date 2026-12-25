@@ -39,11 +39,17 @@ const USER_STATUS_TEXT: Record<string, string> = {
 export default function FeedbackCard({
   page,
   chrome = true,
+  showMine = true,
+  onSubmitted,
 }: {
   page: string;
   /** false = 不带外层卡片与标题，供弹窗内嵌用。
    *  弹窗自己已经有标题栏，再套一层「告诉我们哪里不对」就成了标题套标题。 */
   chrome?: boolean;
+  /** false = 不展示底部「我提过的」摘要与跳转（页面本身就是反馈中心时用） */
+  showMine?: boolean;
+  /** 提交成功后的回调：让外层刷新列表 / 收起提交区 */
+  onSubmitted?: () => void;
 }) {
   const [dict, setDict] = useState<FeedbackDict | null>(null);
   const [category, setCategory] = useState("bug");
@@ -120,14 +126,20 @@ export default function FeedbackCard({
       });
       setContent("");
       setContact("");
-      setMsg({ kind: "ok", text: "已收到，谢谢你。处理进度和回复会出现在「我的反馈」里，也会在首页提醒你。" });
+      setMsg({
+        kind: "ok",
+        text: showMine
+          ? "已收到，谢谢你。处理进度和回复会出现在「我的反馈」里，也会在首页提醒你。"
+          : "已收到，谢谢你。这条反馈的处理进度和回复就在本页。",
+      });
       loadMine();
+      onSubmitted?.();
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "提交失败，请稍后再试" });
     } finally {
       setBusy(false);
     }
-  }, [category, contact, content, loadMine, min, page]);
+  }, [category, contact, content, loadMine, min, onSubmitted, page, showMine]);
 
   const options = (dict?.categories ?? []).map((c) => ({ value: c.value, label: c.label }));
 
@@ -189,7 +201,7 @@ export default function FeedbackCard({
               错过这一下，他下次想起来就是"这站不理我"。
               用原生 <a> 而不是 next/link：这里可能出现在浮层里，
               整页跳转比在浮层内导航更符合"我现在要离开去看另一页"的意图。 */}
-          {msg.kind === "ok" ? (
+          {msg.kind === "ok" && showMine ? (
             <>
               {" "}
               <a href="/my-feedback" className="fb-goto">
@@ -219,7 +231,7 @@ export default function FeedbackCard({
             （那边是左会话 + 右对话的微信形态，能看不同管理员的回复）。
           ★ 弹窗里不做左右两栏：560 宽塞两栏会把每栏压到 250 以下，
             中文断行到没法读。它的任务是"快速提一条"。 */}
-      {mine.length > 0 ? (
+      {showMine && mine.length > 0 ? (
         <>
           <div className="divide" />
           <div className="fb-mine-head">
