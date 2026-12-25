@@ -134,8 +134,12 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     assert (PUBLIC / "themes" / "elaina" / "page.webp").is_file(), "缺伊蕾娜四边羽化主画 page.webp"
     # 桌面侧栏底部用横幅主画做插画带（完整脸，上下羽化）；只在 ≥1024 生效
     assert (
-        f"@media(min-width:1024px){{\n  {AN} .console-shell aside:is(.side-left,.side-right){{position:relative;isolation:isolate}}"
+        f"@media(min-width:1024px){{\n  /* ★ 2026-12-25 v7：右栏在 1024~1279 是 fx.css 的浮层抽屉"
     ) in css, "侧栏插画带必须限定桌面三栏，否则手机抽屉 position:relative 会把内容顶出首屏"
+    assert f"{AN} .console-shell aside.side-left{{position:relative;isolation:isolate}}" in css
+    assert (
+        f"@media(min-width:1280px){{\n  {AN} .console-shell aside.side-right{{position:relative;isolation:isolate}}"
+    ) in css, "右栏 1024~1279 是浮层抽屉，只有 ≥1280 才进文档流"
     side_rule = re.search(re.escape(f"{AN} .console-shell aside:is(.side-left,.side-right)::before{{") + r"(.*?)\n  \}", css, re.S)
     assert side_rule and "var(--an-band)" in side_rule.group(1) and "auto 100% no-repeat" in side_rule.group(1), (
         "侧栏插画带应改用带 alpha 羽化的 band.webp（顶部/左右渐隐，不再硬边）"
@@ -143,11 +147,23 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     assert re.search(r"@media\(max-width:1023px\)\{\n  /\*[^\n]*\*/\n  html:is\(\[data-skin=\"nahida\"\],\[data-skin=\"elaina\"\]\) \.console-shell aside:is\(\.side-left,\.side-right\)\{\n    background:var\(--an-paper\)!important;", css), (
         "手机抽屉/平板图标轨只应换主题纸底，不写定位"
     )
-    # 全站通用页横幅（设置/待办/工具…）+ 独立页右下整幅主画
-    banner_rule = re.search(
-        re.escape(f"{AN} .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page::before{{") + r"(.*?)\n\}", css, re.S
+    # 全站通用页头图（2026-12-25 v8）：不再是独立方形横幅卡，改贴右满幅插画 + 左侧标题/按钮；+ 独立页右下整幅主画
+    hero_sel = f"{AN} .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)"
+    hero_rule = re.search(re.escape(f"{hero_sel}::before{{") + r"(.*?)\n\}", css, re.S)
+    assert hero_rule and "var(--an-banner) right top/auto 100% no-repeat" in hero_rule.group(1) and "mask-composite:intersect" in hero_rule.group(1), (
+        "通用页缺右侧满幅头图插画层（var(--an-banner) + 遮罩羽化）"
     )
-    assert banner_rule and "var(--an-banner)" in banner_rule.group(1) and "border-radius:var(--r-card)" in banner_rule.group(1)
+    assert (
+        "border-radius" not in hero_rule.group(1)
+        and "box-shadow" not in hero_rule.group(1)
+        and "max-width" not in hero_rule.group(1)
+    ), "通用页头图应融入纸底（无边框/圆角/投影/限宽卡片）"
+    assert f"{AN}{{\n  --an-hero-h:clamp(150px,19vh,196px);\n  --an-hero-w:min(62%,660px);\n  --an-hero-fade:44%;\n}}" in css, "缺二次元头图尺寸变量"
+    head_rule = re.search(re.escape(f"{hero_sel} .pg-head{{") + r"(.*?)\n\}", css, re.S)
+    assert head_rule and "min-height:var(--an-hero-h)" in head_rule.group(1) and "flex-direction:column" in head_rule.group(1), (
+        "通用页标题与操作按钮应落在左侧（列排 + 头图高度占位）"
+    )
+    assert f"{hero_sel} .pg-head .pg-actions{{\n  margin-left:0;justify-content:flex-start;\n}}" in css, "页头按钮应靠左跟标题一起"
     assert (
         f"{AN} :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage){{\n"
         f"  position:relative;isolation:isolate;background:transparent!important;"
@@ -170,9 +186,9 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     assert "display:block!important;position:absolute;inset:0 0 auto 0;height:min(63vw,300px)" in mob
     assert 'html[data-skin="elaina"] .zs-scene{height:min(70vw,330px)}' in mob
     assert "var(--an-scene) center top/100% auto no-repeat!important" in mob
-    # 手机通用页横幅略高（27vw，390→105px）且 cover 显示右侧主体，完整露出头顶/耳朵
-    assert "height:clamp(98px,27vw,142px);margin-bottom:12px" in mob
-    assert "max-width:1100px" in css and "background-position:center,right center" in css
+    # 手机通用页头图：贴右满幅（78% 宽、31vw 高、羽化 30%），页头标题/按钮在左并让开人物
+    assert f"{AN}{{--an-hero-h:clamp(112px,31vw,148px);--an-hero-w:78%;--an-hero-fade:30%}}" in mob
+    assert "padding:2px clamp(88px,29%,150px) 2px 0;gap:8px;" in mob
     assert f"{AN} .zs-home .zs-field{{background:none!important;border:0!important;box-shadow:none!important;padding-left:18px;padding-right:18px;margin:0}}" in mob
 
 

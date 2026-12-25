@@ -245,16 +245,13 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:tra
 @media(min-width:1024px){
   /* 两侧栏：磨砂纸面板；底部留出插画带，列表滚到插画带上方，不再压住插画 */
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left:not(.overlay){
-    margin:12px 0 12px 12px;top:12px!important;
+    margin:12px 0 12px 12px;top:0!important;
     height:calc(100dvh - 24px)!important;max-height:calc(100dvh - 24px)!important;
-  }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-right:not(.overlay){
-    margin:12px 12px 12px 0;
   }
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right){
     border-radius:var(--r-card);
     border:1px solid color-mix(in srgb,var(--accent) 16%,transparent)!important;
-    box-shadow:0 14px 32px -30px rgba(var(--an-ink),.34),inset 0 1px 0 rgba(255,255,255,.55)!important;
+    box-shadow:0 18px 36px -30px rgba(var(--an-ink),.32)!important;
     isolation:isolate;overflow:hidden;
     -webkit-backdrop-filter:blur(22px) saturate(1.02);backdrop-filter:blur(22px) saturate(1.02);
     background:linear-gradient(180deg,color-mix(in srgb,var(--step-2) 82%,transparent) 0%,color-mix(in srgb,var(--step-1) 74%,transparent) 52%,color-mix(in srgb,var(--step-0) 84%,transparent) 100%)!important;
@@ -266,7 +263,8 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:tra
    这里若写 position:relative 会把它拉回文档流，整条侧栏撑高把 .console-page 顶到首屏之外（实测 y=1051）。
    手机/平板抽屉只铺主题纸底，不动定位。 */
 @media(min-width:1024px){
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right){position:relative;isolation:isolate}
+  /* ★ 2026-12-25 v7：右栏在 1024~1279 是 fx.css 的浮层抽屉，不能拉回文档流（会把中间栏挤窄） */
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left{position:relative;isolation:isolate}
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left > nav[aria-label="会话列表"],
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-right > div[class*="overflow-y-auto"]{
     margin-bottom:var(--an-artband)!important;
@@ -280,6 +278,13 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:tra
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left::before{bottom:98px}
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right)::after{display:none!important}
 }
+@media(min-width:1280px){
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-right{position:relative;isolation:isolate}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-right:not(.overlay){
+    margin:12px 12px 12px 0;top:0!important;
+    height:calc(100dvh - 24px)!important;max-height:calc(100dvh - 24px)!important;
+  }
+}
 @media(max-width:1023px){
   /* 手机抽屉 / 平板图标轨：只换主题纸底，定位完全交还 fx.css / console.css */
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right){
@@ -287,21 +292,44 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:tra
   }
 }
 
-/* 通用控制台页（设置/待办/工具/打卡/报告…）：顶部一张主题横幅（主画横幅脸/人物，完整头顶+留白）
-   2026-12-25 v6：横幅改成 2400×345 宽幅（右侧完整主体，左侧同色柔化延展），卡片限宽 1100px + cover 几乎不裁切，
-   桌面/手机都完整露出头顶/耳朵，左侧也不再是一块突兀的空白板 */
-html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page::before{
-  content:"";display:block;height:clamp(104px,16vh,152px);max-width:1100px;margin-bottom:16px;
-  border-radius:var(--r-card);
-  border:1px solid color-mix(in srgb,var(--accent) 15%,transparent);
-  background-color:var(--step-2);
-  background-image:
-    linear-gradient(90deg,rgba(var(--an-veil),.55) 0%,rgba(var(--an-veil),.12) 16%,rgba(var(--an-veil),0) 34%),
-    var(--an-banner);
-  background-position:center,right center;
-  background-size:auto,cover;
-  background-repeat:no-repeat;
-  box-shadow:0 18px 44px -34px rgba(var(--an-ink),.40),inset 0 1px 0 rgba(255,255,255,.45);
+/* 通用控制台页（设置/待办/工具/打卡/报告…）：2026-12-25 v8 取消“顶部独立方形横幅卡”。
+   插画改成从页面右侧铺进来的满幅头图：右缘/顶缘贴边出血，左缘 + 下缘用渐变遮罩融进纸底，
+   没有边框/圆角/投影，不再是一块“站着的方框”；页头标题与操作按钮（.pg-head）落在左侧，
+   和右侧人物同处一页，内容紧接页头下方。--an-hero-fade = 插画左侧羽化宽度（占插画层宽）。 */
+html:is([data-skin="nahida"],[data-skin="elaina"]){
+  --an-hero-h:clamp(150px,19vh,196px);
+  --an-hero-w:min(62%,660px);
+  --an-hero-fade:44%;
+}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap){
+  position:relative;isolation:isolate;
+}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  top:0;right:0;left:auto;bottom:auto;
+  width:var(--an-hero-w);height:var(--an-hero-h);
+  background:var(--an-banner) right top/auto 100% no-repeat;
+  opacity:.96;
+  -webkit-mask-image:
+    linear-gradient(90deg,transparent 0%,rgba(0,0,0,.24) calc(var(--an-hero-fade) * .38),rgba(0,0,0,.66) calc(var(--an-hero-fade) * .72),#000 var(--an-hero-fade)),
+    linear-gradient(180deg,rgba(0,0,0,.55) 0%,#000 5%,#000 72%,rgba(0,0,0,.62) 87%,transparent 100%);
+  -webkit-mask-composite:source-in;
+  mask-image:
+    linear-gradient(90deg,transparent 0%,rgba(0,0,0,.24) calc(var(--an-hero-fade) * .38),rgba(0,0,0,.66) calc(var(--an-hero-fade) * .72),#000 var(--an-hero-fade)),
+    linear-gradient(180deg,rgba(0,0,0,.55) 0%,#000 5%,#000 72%,rgba(0,0,0,.62) 87%,transparent 100%);
+  mask-composite:intersect;
+}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head{
+  position:relative;z-index:1;
+  min-height:var(--an-hero-h);
+  flex-direction:column;flex-wrap:nowrap;
+  align-items:stretch;justify-content:center;
+  gap:12px;
+  padding:6px clamp(108px,34%,390px) 4px 0;
+  border-bottom:0;
+}
+html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head .pg-actions{
+  margin-left:0;justify-content:flex-start;
 }
 /* 对话 / 资料库：纸底，内容区不出现重复人物 */
 html:is([data-skin="nahida"],[data-skin="elaina"]) .console-scroll:has(.zs-conversation,.library-bar){
@@ -397,9 +425,11 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-title{color:var(--ink)}
   }
   html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button b{color:var(--ink)}
   html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button span{color:var(--text-2)}
-  /* 手机通用页横幅：比上一版略高（27vw，390→105px），宽幅横幅 cover 自动显示右侧主体，完整露出耳朵/头顶 */
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page::before{
-    height:clamp(98px,27vw,142px);margin-bottom:12px;
+  /* 手机通用页：插画仍贴右满幅，层宽放宽到 78%、羽化缩短到 30%，人物在小屏也完整露脸；
+     页头文字与按钮在左侧（右留 29% 让开人物），没有独立横幅卡 */
+  html:is([data-skin="nahida"],[data-skin="elaina"]){--an-hero-h:clamp(112px,31vw,148px);--an-hero-w:78%;--an-hero-fade:30%}
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head{
+    padding:2px clamp(88px,29%,150px) 2px 0;gap:8px;
   }
 }
 
@@ -440,16 +470,27 @@ html[data-special="wubaiwan"] .session.group[aria-current="true"],
 html[data-special="wubaiwan"] .session.group.is-active,
 html[data-special="wubaiwan"] .session.group.is-on{background:#F3E5D1!important;box-shadow:inset 2px 0 0 #B98243}
 
-/* 主题纸底与插画带变量：2026-12-25 v6 整体调暖到与侧栏卡片同色（#FAEFDF 附近），
-   侧栏四周 12px 留白与页面缝隙不再透出接近白色的条带 */
+/* 主题纸底与插画带变量：2026-12-25 v7 与主画晨光同色（实测主画左侧纯光区 252,233,207
+   → #FCE9CF）。v6 的米色（251,240,223）仍比画亮 10~17 个色阶，侧栏四周留白、主画边缘
+   落在它上面就是一圈白边；现在纸底 = 画面最亮的晨光色，纸与画之间没有台阶。
+   --wbw-rs = 右侧栏宽度（与 layout.css 一致，≥1600 放宽到 288px），用来算整幅底图/镜像的位置 */
 html[data-special="wubaiwan"]{
   --wbw-paper:
-    radial-gradient(1100px 760px at 96% -10%,#F8E7CF 0%,rgba(248,231,207,0) 70%),
-    radial-gradient(820px 620px at 0% 0%,#FBF0DF 0%,rgba(251,240,223,0) 72%),
-    linear-gradient(180deg,#F8EDDB 0%,#F6EAD7 55%,#F3E5D0 100%);
+    radial-gradient(1100px 780px at 96% -12%,#FCE5C5 0%,rgba(252,229,197,0) 70%),
+    radial-gradient(880px 700px at 0% 104%,#F7DFBE 0%,rgba(247,223,190,0) 72%),
+    linear-gradient(180deg,#FCEAD2 0%,#FBE8CE 56%,#F7E2C5 100%);
   --wbw-artband:clamp(86px,12vh,118px);
+  /* 右侧栏（含 12px 外边距）占位宽度：不显示时主区直接到窗口右边，所以默认 0，
+     只在 ≥1280 且右栏真的在文档流里（.open，fx.css 的 display:none 反条件）时才有值 */
+  --wbw-rs:0px;
 }
-html[data-special="wubaiwan"]{background-color:#F7EBD8!important}
+@media(min-width:1280px){
+  html[data-special="wubaiwan"] .console-shell:has(aside.side-right.open){--wbw-rs:272px}
+}
+@media(min-width:1600px){
+  html[data-special="wubaiwan"] .console-shell:has(aside.side-right.open){--wbw-rs:300px}
+}
+html[data-special="wubaiwan"]{background-color:#FBE8CE!important}
 html[data-special="wubaiwan"] body,
 html[data-special="wubaiwan"] .console-scroll{background:var(--wbw-paper)!important}
 html[data-special="wubaiwan"] .console-scroll{position:relative;isolation:isolate}
@@ -489,7 +530,10 @@ html[data-special="wubaiwan"] .zs-scene .zs-ambient{
 /* 侧栏底部整只猫插画带：只在桌面三栏（≥1024）生效；
    ≤1023 手机抽屉/平板图标轨保持 fx.css 的 position:fixed / 收起态，仅换主题纸底（避免拉回文档流撑高页面） */
 @media(min-width:1024px){
-  html[data-special="wubaiwan"] .console-shell aside:is(.side-left,.side-right){position:relative;isolation:isolate}
+  /* ★ 2026-12-25 v7：右栏在 1024~1279 仍是 fx.css 的浮层抽屉（默认收起），
+     这里不能把它拉成 position:relative —— 否则它按 300px 占进文档流，
+     首页中间栏被挤窄、右边空出一整条（v5/v6 一直有，只是铺纸看不出）。 */
+  html[data-special="wubaiwan"] .console-shell aside.side-left{position:relative;isolation:isolate}
   html[data-special="wubaiwan"] .console-shell aside.side-left > nav[aria-label="会话列表"],
   html[data-special="wubaiwan"] .console-shell aside.side-right > div[class*="overflow-y-auto"]{
     margin-bottom:var(--wbw-artband)!important;
@@ -508,26 +552,52 @@ html[data-special="wubaiwan"] .zs-scene .zs-ambient{
     background-image:url('/themes/wubaiwan/band-sit.webp');
   }
 }
+@media(min-width:1280px){
+  html[data-special="wubaiwan"] .console-shell aside.side-right{position:relative;isolation:isolate}
+}
 @media(max-width:1023px){
   html[data-special="wubaiwan"] .console-shell aside:is(.side-left,.side-right){
     background:var(--wbw-paper)!important;
   }
 }
 
-/* 通用控制台页（设置/待办/工具/打卡/报告…）：顶部一张窗边猫横幅（宽幅 2400×345：右侧整猫+完整猫耳+头顶留白，
-   左侧暖墙柔化延展；卡片限宽 1100px + cover 几乎不裁切，桌面/手机都完整露耳） */
-html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page::before{
-  content:"";display:block;height:clamp(104px,16vh,152px);max-width:1100px;margin-bottom:16px;
-  border-radius:var(--r-card);
-  border:1px solid rgba(226,210,186,.74);
-  background-color:#F9F1E3;
-  background-image:
-    linear-gradient(90deg,rgba(249,241,227,.52) 0%,rgba(249,241,227,.12) 16%,rgba(249,241,227,0) 34%),
-    url('/themes/wubaiwan/banner.webp');
-  background-position:center,right center;
-  background-size:auto,cover;
-  background-repeat:no-repeat;
-  box-shadow:0 18px 44px -34px rgba(64,51,41,.44),inset 0 1px 0 rgba(255,255,255,.5);
+/* 通用控制台页（设置/待办/工具/打卡/报告…）：2026-12-25 v8 取消“顶部独立方形横幅卡”。
+   窗边猫插画改成从页面右侧铺进来的满幅头图：右缘/顶缘贴边出血，左缘 + 下缘用渐变遮罩融进暖纸底，
+   没有边框/圆角/投影；页头标题与操作按钮（.pg-head）落在左侧，和右侧的猫同处一页。 */
+html[data-special="wubaiwan"]{
+  --wbw-hero-h:clamp(150px,19vh,196px);
+  --wbw-hero-w:min(62%,660px);
+  --wbw-hero-fade:44%;
+}
+html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap){
+  position:relative;isolation:isolate;
+}
+html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  top:0;right:0;left:auto;bottom:auto;
+  width:var(--wbw-hero-w);height:var(--wbw-hero-h);
+  background:url('/themes/wubaiwan/banner.webp') right top/auto 100% no-repeat;
+  opacity:.97;
+  -webkit-mask-image:
+    linear-gradient(90deg,transparent 0%,rgba(0,0,0,.24) calc(var(--wbw-hero-fade) * .38),rgba(0,0,0,.66) calc(var(--wbw-hero-fade) * .72),#000 var(--wbw-hero-fade)),
+    linear-gradient(180deg,rgba(0,0,0,.55) 0%,#000 5%,#000 72%,rgba(0,0,0,.62) 87%,transparent 100%);
+  -webkit-mask-composite:source-in;
+  mask-image:
+    linear-gradient(90deg,transparent 0%,rgba(0,0,0,.24) calc(var(--wbw-hero-fade) * .38),rgba(0,0,0,.66) calc(var(--wbw-hero-fade) * .72),#000 var(--wbw-hero-fade)),
+    linear-gradient(180deg,rgba(0,0,0,.55) 0%,#000 5%,#000 72%,rgba(0,0,0,.62) 87%,transparent 100%);
+  mask-composite:intersect;
+}
+html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head{
+  position:relative;z-index:1;
+  min-height:var(--wbw-hero-h);
+  flex-direction:column;flex-wrap:nowrap;
+  align-items:stretch;justify-content:center;
+  gap:12px;
+  padding:6px clamp(108px,34%,390px) 4px 0;
+  border-bottom:0;
+}
+html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head .pg-actions{
+  margin-left:0;justify-content:flex-start;
 }
 
 /* ══════════ 桌面端：整页是一张连续的水彩床铺——上方蓝花被五百万，下方床单花纹一直铺到页底 ══════════ */
@@ -539,12 +609,17 @@ html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,
   html[data-special="wubaiwan"]{--wbw-h:clamp(300px,42vh,640px);--wbw-r:12px;--wbw-w:calc(var(--wbw-h) * 1672 / 941)}
   html[data-special="wubaiwan"] .console-page,
   html[data-special="wubaiwan"] .workbench-main{background:transparent!important}
-  /* 整页床铺：用原画里干净的蓝花床单花纹铺满页底，高清导出（bed.webp）避免放大发糊 */
-  html[data-special="wubaiwan"] .console-shell:has(.zs-home)::before{
-    content:"";position:absolute;inset:auto 0 0 0;height:820px;z-index:-1;pointer-events:none;
-    background:url('/themes/wubaiwan/bed.webp') center bottom / cover no-repeat;
-    -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.22) 9%,rgba(0,0,0,.68) 22%,rgba(0,0,0,.95) 38%,#000 50%);
-    mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.22) 9%,rgba(0,0,0,.68) 22%,rgba(0,0,0,.95) 38%,#000 50%);
+  /* 2026-12-25 v7：整页卧室底图（room.webp = 晨光墙面 + 右侧蓝花被褥，无猫）。
+     铺满整个视口（含两侧栏下方、侧栏四周 12/24px 留白、主画右缘），首页不再露出纸底，
+     侧栏边上/知穗框上方/资料库栏左侧就不会再有白边。 */
+  html[data-special="wubaiwan"] .console-scroll:has(.zs-home)::before{
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:url('/themes/wubaiwan/room.webp') center bottom / cover no-repeat;
+  }
+  /* 页底压一层很轻的暖光，让底部和侧栏下方略沉，托住内容卡片 */
+  html[data-special="wubaiwan"] .console-scroll:has(.zs-home)::after{
+    content:"";position:absolute;inset:auto 0 0 0;height:64%;z-index:-1;pointer-events:none;
+    background:linear-gradient(180deg,rgba(250,231,203,0) 0%,rgba(248,226,193,.34) 58%,rgba(244,217,178,.52) 100%);
   }
   /* 对话 / 资料库：整页暖金水彩氛围 */
   html[data-special="wubaiwan"] .console-shell:has(.zs-conversation,.library-bar)::before{
@@ -565,21 +640,22 @@ html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,
     content:"";display:block;position:absolute;inset:0;z-index:0;pointer-events:none;
     width:100%;height:100%;aspect-ratio:auto;transform:none;
     -webkit-mask-image:none;mask-image:none;
-    background:linear-gradient(180deg,rgba(252,246,235,.10) 0%,rgba(252,246,235,0) 30%);
+    background:linear-gradient(180deg,rgba(254,240,219,.12) 0%,rgba(254,240,219,0) 30%);
   }
-  /* 左侧延伸：把原画左缘的晨光镜像延展到左栏边，接缝处像素连续，整幅画一直铺到最左 */
-  html[data-special="wubaiwan"] .zs-home::after{
-    content:"";position:absolute;left:0;top:0;width:max(0px,calc(100% - var(--wbw-r) - var(--wbw-w)));height:var(--wbw-h);z-index:0;pointer-events:none;
-    background:url('/themes/wubaiwan/hero-mobile.webp') left top / auto var(--wbw-h) no-repeat;
-    transform:scaleX(-1);
-    /* 左侧延伸只取原画左侧无猫的晨光段（≤0.45 画宽），再往左柔化到纸底/床铺；
-       否则超宽屏（≥1920）会把镜像里的猫也露出来变成两只猫 */
+  /* 2026-12-25 v7：左侧晨光镜像改成整页层（hero-mirror.webp = hero-mobile 水平翻转）。
+     原先它挂在 .zs-home 里（只盖得住中间栏），左栏下面仍是白纸 → 侧栏左边/上面一圈白边。
+     现在整页铺：镜像右缘正好接在主画左缘（像素连续），左栏下方、知穗框上方都有晨光。
+     只取无猫的晨光段（原画左 ≤0.45 宽）再横向柔化，超宽屏也不会冒出第二只猫。 */
+  html[data-special="wubaiwan"] .zs-home::after{content:none!important;display:none!important}
+  html[data-special="wubaiwan"] .console-shell:has(.zs-home)::after{
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:url('/themes/wubaiwan/hero-mirror.webp') right calc(var(--wbw-rs) + var(--wbw-r) + var(--wbw-w)) top / auto var(--wbw-h) no-repeat;
     -webkit-mask-image:
-      linear-gradient(90deg,#000 0%,#000 calc(var(--wbw-w) * .34),transparent calc(var(--wbw-w) * .45)),
+      linear-gradient(270deg,#000 0%,#000 calc(var(--wbw-rs) + var(--wbw-r) + var(--wbw-w) * 1.45),rgba(0,0,0,0) calc(var(--wbw-rs) + var(--wbw-r) + var(--wbw-w) * 1.55)),
       linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.86) 1.6%,#000 3.6%,#000 66%,rgba(0,0,0,.82) 78%,rgba(0,0,0,.4) 90%,transparent 100%);
     -webkit-mask-composite:source-in;
     mask-image:
-      linear-gradient(90deg,#000 0%,#000 calc(var(--wbw-w) * .34),transparent calc(var(--wbw-w) * .45)),
+      linear-gradient(270deg,#000 0%,#000 calc(var(--wbw-rs) + var(--wbw-r) + var(--wbw-w) * 1.45),rgba(0,0,0,0) calc(var(--wbw-rs) + var(--wbw-r) + var(--wbw-w) * 1.55)),
       linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.86) 1.6%,#000 3.6%,#000 66%,rgba(0,0,0,.82) 78%,rgba(0,0,0,.4) 90%,transparent 100%);
     mask-composite:intersect;
   }
@@ -589,12 +665,15 @@ html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,
   html[data-special="wubaiwan"] .zs-scene{height:var(--wbw-h)}
   html[data-special="wubaiwan"] .zs-scene::before{
     background:url('/themes/wubaiwan/hero-mobile.webp') right var(--wbw-r) top / auto var(--wbw-h) no-repeat;
+    /* 左缘接镜像晨光、右缘渐融进卧室底图（两侧都留 3~7% 羽化，画与底之间不再有硬切） */
     -webkit-mask-image:
       linear-gradient(270deg,transparent 0%,rgba(0,0,0,.45) 2.2%,rgba(0,0,0,.8) 4.4%,#000 6.4%),
+      linear-gradient(90deg,transparent 0%,rgba(0,0,0,.5) 1.6%,#000 4.2%),
       linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.86) 1.6%,#000 3.6%,#000 66%,rgba(0,0,0,.82) 78%,rgba(0,0,0,.4) 90%,transparent 100%);
     -webkit-mask-composite:source-in;
     mask-image:
       linear-gradient(270deg,transparent 0%,rgba(0,0,0,.45) 2.2%,rgba(0,0,0,.8) 4.4%,#000 6.4%),
+      linear-gradient(90deg,transparent 0%,rgba(0,0,0,.5) 1.6%,#000 4.2%),
       linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.86) 1.6%,#000 3.6%,#000 66%,rgba(0,0,0,.82) 78%,rgba(0,0,0,.4) 90%,transparent 100%);
     mask-composite:intersect;
   }
@@ -660,37 +739,46 @@ html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,
 /* 桌面端：两侧栏与页面同纸色的暖奶油磨砂面（弱边框、柔影） */
 @media(min-width:1024px){
   html[data-special="wubaiwan"] .console-shell aside.side-left:not(.overlay){
-    margin:12px 0 12px 12px;top:12px!important;
+    margin:12px 0 12px 12px;top:0!important;
     height:calc(100dvh - 24px)!important;max-height:calc(100dvh - 24px)!important;
   }
-  html[data-special="wubaiwan"] .console-shell aside.side-right:not(.overlay){
-    margin:12px 12px 12px 0;
-  }
+  /* 2026-12-25 v7：侧栏改成「磨砂玻璃」而不是白板 —— 下面已经有整页卧室底图，
+     面板只提亮一点点（不再是一块奶茶白），背后被褥/叶片透得出来；
+     同时去掉 inset 白色高光描边（那圈 1px 白线就是"白边"的主要来源）。
+     main 的 inset 暗影也撤掉：它在侧栏右侧压出一条暗缝，暗缝 + 白高光就是那道白边的观感。 */
   html[data-special="wubaiwan"] .console-shell aside.side-left{
     background:
-      radial-gradient(340px 280px at 100% 0%,rgba(255,232,198,.5) 0%,rgba(255,232,198,0) 76%),
-      linear-gradient(180deg,rgba(252,240,222,.62) 0%,rgba(250,236,216,.58) 55%,rgba(248,231,207,.64) 100%)!important;
+      radial-gradient(340px 280px at 100% 0%,rgba(255,234,203,.42) 0%,rgba(255,234,203,0) 76%),
+      linear-gradient(180deg,rgba(254,243,228,.60) 0%,rgba(252,239,221,.54) 55%,rgba(250,234,212,.60) 100%)!important;
   }
   html[data-special="wubaiwan"] .console-shell aside.side-right{
     background:
-      radial-gradient(340px 280px at 0% 0%,rgba(255,232,198,.5) 0%,rgba(255,232,198,0) 76%),
-      linear-gradient(180deg,rgba(252,240,222,.62) 0%,rgba(250,236,216,.58) 55%,rgba(248,231,207,.64) 100%)!important;
+      radial-gradient(340px 280px at 0% 0%,rgba(255,234,203,.42) 0%,rgba(255,234,203,0) 76%),
+      linear-gradient(180deg,rgba(254,243,228,.60) 0%,rgba(252,239,221,.54) 55%,rgba(250,234,212,.60) 100%)!important;
   }
   html[data-special="wubaiwan"] .console-shell aside:is(.side-left,.side-right){
-    border-radius:var(--r-card);border:1px solid rgba(226,210,186,.38)!important;
-    box-shadow:0 14px 32px -30px rgba(64,51,41,.28),inset 0 1px 0 rgba(255,255,255,.42)!important;
+    border-radius:var(--r-card);border:1px solid rgba(214,183,146,.34)!important;
+    box-shadow:0 16px 34px -28px rgba(120,86,44,.32)!important;
     isolation:isolate;overflow:hidden;
-    -webkit-backdrop-filter:blur(22px) saturate(.98);backdrop-filter:blur(22px) saturate(.98);
+    -webkit-backdrop-filter:blur(14px) saturate(1.02);backdrop-filter:blur(14px) saturate(1.02);
+  }
+  html[data-special="wubaiwan"] .console-shell main.workbench-main{box-shadow:none!important}
+}
+/* 右栏只在 ≥1280 才真的占位（<1280 是 fx.css 的浮层抽屉，尺寸/定位归那边管） */
+@media(min-width:1280px){
+  html[data-special="wubaiwan"] .console-shell aside.side-right:not(.overlay){
+    margin:12px 12px 12px 0;top:0!important;
+    height:calc(100dvh - 24px)!important;max-height:calc(100dvh - 24px)!important;
   }
 }
 
 /* ── 对话页 ── */
 html[data-special="wubaiwan"] .zs-conversation{background:transparent}
 html[data-special="wubaiwan"] .zs-conversation .chat-topbar{
-  background:rgba(252,246,235,.76)!important;border-bottom:1px solid rgba(234,220,200,.86)!important;
+  background:rgba(253,239,220,.78)!important;border-bottom:1px solid rgba(232,214,188,.86)!important;
   -webkit-backdrop-filter:blur(14px) saturate(1.05);backdrop-filter:blur(14px) saturate(1.05);
 }
-html[data-special="wubaiwan"] .zs-thread-landscape{background:rgba(252,246,235,.52)}
+html[data-special="wubaiwan"] .zs-thread-landscape{background:rgba(253,238,217,.5)}
 html[data-special="wubaiwan"] .zs-thread-landscape::before{
   content:"";position:absolute;z-index:-1;pointer-events:none;
   inset:auto 0 4px auto;left:auto;right:0;top:auto;bottom:4px;
@@ -705,7 +793,7 @@ html[data-special="wubaiwan"] .zs-thread-landscape::before{
   mask-composite:intersect;
 }
 html[data-special="wubaiwan"] .zs-conversation .chat-dock{
-  background:linear-gradient(180deg,rgba(252,246,235,0) 0%,rgba(252,246,235,.86) 30%,#FCF6EB 100%)!important;
+  background:linear-gradient(180deg,rgba(251,233,208,0) 0%,rgba(251,233,208,.88) 30%,#F9E5CB 100%)!important;
 }
 html[data-special="wubaiwan"] .zs-conversation .bubble.user > *,
 html[data-special="wubaiwan"] .zs-conversation .bubble.is-user > *{
@@ -774,18 +862,21 @@ html[data-special="wubaiwan"] .kbp-title{color:#403329}
     -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 9%,#000 86%,transparent 100%);
     mask-image:linear-gradient(180deg,transparent 0%,#000 9%,#000 86%,transparent 100%);
   }
+  /* 渐隐色改暖（= 主题纸底 #FBE8CE），不再用偏白的 #FCF6EB，手机端插画边上也不留白边 */
   html[data-special="wubaiwan"] .zs-scene::after{
     content:""!important;display:block!important;background:
-      linear-gradient(90deg,#FCF6EB 0%,rgba(252,246,235,.92) 7%,rgba(252,246,235,.55) 18%,rgba(252,246,235,.16) 31%,rgba(252,246,235,0) 46%),
-      linear-gradient(180deg,rgba(252,246,235,0) 66%,rgba(252,246,235,.55) 86%,#FCF6EB 100%)!important;
+      linear-gradient(90deg,#FBE8CE 0%,rgba(251,232,206,.92) 7%,rgba(251,232,206,.55) 18%,rgba(251,232,206,.16) 31%,rgba(251,232,206,0) 46%),
+      linear-gradient(180deg,rgba(251,232,206,0) 66%,rgba(251,232,206,.55) 86%,#FBE8CE 100%)!important;
   }
   html[data-special="wubaiwan"] .zs-home .zs-field h1{
     max-width:44%;font-size:21px;line-height:1.28;letter-spacing:-.01em;white-space:normal;
   }
   html[data-special="wubaiwan"] .zs-home .zs-field time{max-width:44%}
   html[data-special="wubaiwan"] .zs-home .zs-send{background:#403329!important;color:#FFFDF8!important}
-  html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page::before{
-    height:clamp(98px,27vw,142px);margin-bottom:12px;
+  /* 手机通用页：插画贴右满幅（层宽 78%、羽化 30%），猫在右侧完整露出；标题/按钮在左，右留 29% 让开猫 */
+  html[data-special="wubaiwan"]{--wbw-hero-h:clamp(112px,31vw,148px);--wbw-hero-w:78%;--wbw-hero-fade:30%}
+  html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head{
+    padding:2px clamp(88px,29%,150px) 2px 0;gap:8px;
   }
 
   html[data-special="wubaiwan"] .zs-thread-landscape::before{
