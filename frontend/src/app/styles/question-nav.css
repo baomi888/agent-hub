@@ -11,12 +11,156 @@
   border: 1px solid var(--line);
   border-radius: var(--r-ctl);
   background: var(--fill-4);
+  /* scroll-margin 是相对消息滚动容器 .chat-scroll 的顶边算的，而那条顶边本来就
+     在页头下方；写 76 会把目标压到页头下 76px（上一题的尾巴还露一截）。
+     留 12px 呼吸位，题号条 / 目标标题就贴在页头正下方。 */
+  scroll-margin-top: 12px;
+}
+
+/* 头部一行：左「共识别并解决了 N 道题」，右「连排 / 单题」分段切换。
+   窄屏放不下时让切换换到下一行，不挤成两行小字。 */
+.qnav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  width: 100%;
 }
 
 .qnav-lead {
   font-size: var(--fs-sm);
   font-weight: 500;
   color: var(--text-2);
+}
+
+/* 阅读方式分段切换：底槽是卡片底，选中项用实心墨色，和题号 chip 的选中态同语言 */
+.qnav-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--card-bg);
+}
+
+.qnav-mode-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+/* 视觉 30px 高，热区上下各撑 7px 到 44（硬约束 39）；左右不撑，避免两个按钮热区互叠 */
+.qnav-mode-btn::after {
+  content: "";
+  position: absolute;
+  inset: -7px 0;
+}
+.qnav-mode-btn:hover {
+  color: var(--accent-ink);
+}
+.qnav-mode-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.qnav-mode-btn[aria-pressed="true"] {
+  background: var(--solid);
+  color: var(--solid-text);
+}
+
+/* 单题模式底部翻页条：上一题 / 位置 / 下一题。长答案看完不用滚回顶部切题 */
+.qnav-pager {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  max-width: 560px;
+  margin: 20px auto 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+/* 桌面端整列 800 宽时，两个翻页按钮各占半屏会像两张大卡片；
+   和上面题号条留白对齐的感觉不同，这里收窄居中更轻。 */
+
+/* 深色下 --solid(#2E2618) 只比卡片底(#362E1D)深一点，选中态几乎看不出来；
+   选中改用亮金实底 + 深字（--on-accent，6.6:1），与浅色「实心墨」的表达一致。 */
+.dark .qnav-mode-btn[aria-pressed="true"],
+.dark .qnav-chip.is-on {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+
+.qnav-page-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--card-bg);
+  color: var(--text-1);
+  text-align: left;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.qnav-page-btn.is-next {
+  align-items: flex-end;
+  text-align: right;
+}
+.qnav-page-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.qnav-page-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.qnav-page-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.qnav-page-dir {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  line-height: 1.2;
+}
+.qnav-page-num {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--accent-ink);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.qnav-page-btn:disabled .qnav-page-num {
+  color: var(--text-2);
+  font-weight: 500;
+}
+.qnav-page-pos {
+  align-self: center;
+  flex: 0 0 auto;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .qnav-list {
@@ -58,9 +202,9 @@
   border-color: transparent;
 }
 
-/* 跳转时标题停在页头下方，不被吸顶栏压住 */
+/* 跳转时标题停在页头下方，不被页头压住（偏移值与 .qnav 一致，相对 .chat-scroll） */
 .md-h[data-qsec] {
-  scroll-margin-top: 76px;
+  scroll-margin-top: 12px;
 }
 
 /* 跳转到某题时，目标标题轻轻亮一下，让眼睛确认"跳到了这里" */
@@ -79,5 +223,13 @@
   .qnav-chip {
     width: 42px;
     height: 42px;
+  }
+  /* 手机分段按钮本身做高到 40，热区再上下撑 2px 到 44，手指好点 */
+  .qnav-mode-btn {
+    min-height: 40px;
+    padding: 0 14px;
+  }
+  .qnav-mode-btn::after {
+    inset: -2px 0;
   }
 }

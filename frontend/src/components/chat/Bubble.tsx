@@ -3,7 +3,7 @@
 // 消息气泡：用户气泡 + AI 回答（工具调用条 / 计划卡 / 引用溯源 / 操作条）
 // memo 优化：流式回答时每个 token 都会更新 messages 数组，
 // 已完成的旧消息对象引用不变，跳过重渲染，避免长对话越答越卡
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatAttachment, UiMessage } from "./types";
 import { TOOL_META, toolLabel } from "./constants";
 import { parseRefs, renderContent, renderMarkdown } from "./content";
@@ -25,7 +25,11 @@ import MapAspectAsk from "./MapAspectAsk";
 import { stripLegacyBlocks } from "./legacyBlocks";
 import PracticeCard from "./PracticeCard";
 import QuestionNav, { parseQuestionSections } from "./QuestionNav";
+import { QuestionPager, splitQuestionMarkdown, type QuestionViewMode } from "./QuestionNav";
 import type { KbInfo, PracticeAttempt } from "@/lib/types";
+
+/** 多题回答的阅读方式偏好：用户手动切过就连排/单题一直按他的来 */
+const QMODE_KEY = "baomi.qmode";
 
 const Bubble = memo(function Bubble({
   m,
@@ -114,6 +118,20 @@ const Bubble = memo(function Bubble({
   const [bodyOpen, setBodyOpen] = useState(false);
   // 一轮多题导航条：只读取正文容器里的 .md-h，不改 markdown 渲染器
   const qaBodyRef = useRef<HTMLDivElement | null>(null);
+  // 整条 AI 消息的根节点：单题模式切换题目后把题号导航条滚回眼前用
+  const qaMsgRef = useRef<HTMLDivElement | null>(null);
+  // 多题阅读方式：null=还没选过（按默认规则：≥3 题单题、2 题连排）
+  const [qPref, setQPref] = useState<QuestionViewMode | null>(null);
+  // 单题模式当前显示的题号；null=取第一题
+  const [qActive, setQActive] = useState<number | null>(null);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(QMODE_KEY);
+      if (saved === "long" || saved === "single") setQPref(saved);
+    } catch {
+      /* 无痕模式读不到本地偏好，按默认规则即可 */
+    }
+  }, []);
   const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
   // 「踩」后展开的改进原因输入框：点踩即记一票，这里只收集可选的文字补充
   const [comment, setComment] = useState("");
@@ -347,9 +365,54 @@ const Bubble = memo(function Bubble({
     shownFinal.length >= 240;
   const bodyCollapsed = foldable && !bodyOpen;
   const qSections = useMemo(() => parseQuestionSections(shownFinal), [shownFinal]);
+  // 单题模式按同一套标题规则切原文，只把当前那一题交给 markdown 渲染器。
+  // 流式期间不切：正文还在长、光标挂在 .bubble-ai 最后一个子元素上，写完再按偏好落位。
+  const qSplit = useMemo(() => splitQuestionMarkdown(shownFinal), [shownFinal]);
+  const qDual = !m.streaming && qSections.length >= 2 && qSplit.blocks.length >= 2;
+  // 默认规则：超过两道题（≥3）先不把回答排在一起，给单题；两道仍连排（兼容旧行为）。
+  // 用户手动切过（qPref）就按他的偏好，两类用户都留得住。
+  const qMode: QuestionViewMode =
+    qDual && (qPref ?? (qSections.length >= 3 ? "single" : "long")) === "single"
+      ? "single"
+      : "long";
+  const qCurrent =
+    qActive != null && qSplit.blocks.some((b) => b.num === qActive)
+      ? qActive
+      : (qSplit.blocks[0]?.num ?? 0);
+  const qBlock = qSplit.blocks.find((b) => b.num === qCurrent) ?? null;
+  const qBodyCollapsed = bodyCollapsed && qMode !== "single";
+
+  // 回到题号导航条：单题切换后从新题开头读，而不是停在上一题滚到的位置
+  const scrollToQNav = () => {
+    window.requestAnimationFrame(() => {
+      qaMsgRef.current
+        ?.querySelector<HTMLElement>(".qnav")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+  const pickQuestion = (num: number) => {
+    setQActive(num);
+    scrollToQNav();
+  };
+  const changeQMode = (next: QuestionViewMode, num: number) => {
+    if (num) setQActive(num);
+    setQPref(next);
+    try {
+      window.localStorage.setItem(QMODE_KEY, next);
+    } catch {
+      /* 记不住偏好也不影响这次切换 */
+    }
+    if (next === "long") {
+      // 切回连排时把历史折叠展开：用户要的就是一眼看到整串，不能只露 6 行
+      setBodyOpen(true);
+      // 连排视图会自己滚到刚才看的那一题（见 QuestionNav 的切回逻辑）
+    } else {
+      scrollToQNav();
+    }
+  };
 
   return (
-    <div className="ai-msg zs-answer flex gap-3">
+    <div className="ai-msg zs-answer flex gap-3" ref={qaMsgRef}>
       {/* 尺寸由 .ai-mark 的 --ai-mark 决定：桌面 44（能看清眨眼 / 腮红 /
           思考时嘴变○），平板 32，手机 26 —— 手机上 44px 头像会把正文挤到
           每行 16.8 字（390×844 实测），这是"能看到的字太少"的主因之一。 */}
@@ -532,16 +595,30 @@ const Bubble = memo(function Bubble({
                 sections={qSections}
                 bodyRef={qaBodyRef}
                 onBeforeJump={() => setBodyOpen(true)}
+                mode={qMode}
+                activeNum={qCurrent}
+                onSelect={pickQuestion}
+                onModeChange={changeQMode}
+                canToggle={qDual}
               />
-              <div ref={qaBodyRef} className={bodyCollapsed ? "md-fold is-collapsed" : "md-fold"}>
-                {/* AI 正文走 markdown 渲染：标题/列表/表格/代码块/链接都排出来 */}
-                {renderMarkdown(shownFinal, !!m.streaming, cites, knownUrls, refAnchor)}
+              <div ref={qaBodyRef} className={qBodyCollapsed ? "md-fold is-collapsed" : "md-fold"}>
+                {/* AI 正文走 markdown 渲染：标题/列表/表格/代码块/链接都排出来。
+                    单题模式只渲染当前这一题（+开场白），其余题不挂进 DOM。 */}
+                {qMode === "single" && qBlock ? (
+                  <>
+                    {qSplit.intro && renderMarkdown(qSplit.intro, false, cites, knownUrls, refAnchor)}
+                    {renderMarkdown(qBlock.text, false, cites, knownUrls, refAnchor)}
+                    <QuestionPager sections={qSplit.blocks} activeNum={qBlock.num} onSelect={pickQuestion} />
+                  </>
+                ) : (
+                  renderMarkdown(shownFinal, !!m.streaming, cites, knownUrls, refAnchor)
+                )}
                 {m.stopped && <span className="stopped-tag">已停止生成</span>}
               </div>
               {/* 展开按钮在 wrapper 外 —— 放里面会被 max-height 一起裁掉。
                   文案带字数：用户判断"值不值得点开"要有个尺度，光写"展开全文"
                   面对一条两百字和一条两千字的回答是一模一样的按钮。 */}
-              {foldable && (
+              {foldable && qMode !== "single" && (
                 <button
                   type="button"
                   className="md-fold-btn"

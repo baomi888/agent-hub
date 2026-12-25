@@ -71,7 +71,8 @@ def test_qnav_wired_in_bubble_without_wrapper():
 def test_qnav_style_and_import():
     src = _read(QNAV_TS)
     assert "共识别并解决了 {sections.length} 道题" in src
-    assert 'aria-label={`跳到${s.label}`}' in src
+    # 无障碍名跟阅读方式走：连排是「跳到」，单题是「只看」
+    assert "`只看${s.label}` : `跳到${s.label}`" in src
     css = _read(QNAV_CSS)
     assert ".qnav-lead" in css
     assert "var(--r-pill)" in css

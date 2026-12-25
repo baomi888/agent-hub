@@ -1,19 +1,24 @@
 "use client";
 
 /**
- * 一轮多题回答的题号导航条（豆包式）。
+ * 一轮多题回答的题号导航条（豆包式）+ 两种阅读方式。
  *
  * 解决的事：拍照提问一页作业（比如第 6、7 题）时，回答会很长，用户想直接
- * 看第 7 题，不该一路往下翻。回复最前面给一排「第 6 题 / 第 7 题」，点一下
- * 就滚到对应分节，滚到哪儿当前题号也跟着亮。
+ * 看第 7 题，不该一路往下翻。回复最前面给一排「第 6 题 / 第 7 题」。
+ *
+ * 两种阅读方式都保留（2026-12-25）：
+ *   · 连排 long   —— 全部题解排成一整串，点题号滚到对应分节，滚到哪儿亮到哪儿；
+ *   · 单题 single —— 一次只渲染一道题，点题号（或底部上一题/下一题）切换。
+ *   默认规则在 Bubble：≥3 题先用单题（“超过两道不要排在一起”），2 题仍连排；
+ *   用户点过切换后按本地偏好走（baomi.qmode），两个习惯都留得住。
  *
  * 两个刻意的边界：
  *   1. **只认标题形态，不认普通有序列表**。解题步骤里「1. 2. 3.」极常见，
  *      放行会把一道题的步骤误判成四道题，导航条立刻变成噪音。
  *   2. **少于 2 题不出现**。一道题的回答不需要导航条，多一个控件就是多一份干扰。
  *
- * 不改 content.tsx 的 markdown 渲染器：靠 DOM 扫描已渲染的 .md-h 标题打锚点，
- * 这样题号条是纯增量组件，回退只需删掉 Bubble.tsx 里的一行挂载。
+ * 不改 content.tsx 的 markdown 渲染器：连排模式靠 DOM 扫描已渲染的 .md-h 打锚点；
+ * 单题模式用 splitQuestionMarkdown 按同一套标题规则切原文，只渲染当前那一节。
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -25,6 +30,20 @@ export interface QuestionSection {
   label: string;
 }
 
+/** 单题模式的一节：题号 + 从标题行起的 markdown 原文 */
+export interface QuestionBlock extends QuestionSection {
+  text: string;
+}
+
+export interface QuestionSplit {
+  /** 第一道题标题之前的开场白（如「以下是这页作业的解答：」），没有就空串 */
+  intro: string;
+  /** 按出现顺序切好的题块；少于 2 题时为空数组（与 parseQuestionSections 同口径） */
+  blocks: QuestionBlock[];
+}
+
+export type QuestionViewMode = "long" | "single";
+
 // 三类标题形态，按优先级依次匹配单行：
 //   ## 第 6 题 / ### 第6题：...
 //   ## 6. 如图所示… / ## 7、…
@@ -33,24 +52,70 @@ const Q_HEAD_NUM = /^\s*#{1,6}\s*第\s*(\d{1,3})\s*题(?=$|[\s:：,，、.．)�
 const Q_HEAD_ORD = /^\s*#{1,6}\s*(\d{1,3})\s*[.、)]\s+\S/;
 const Q_BOLD_NUM = /^\s*\*\*\s*第\s*(\d{1,3})\s*题\s*\*\*/;
 
+interface QuestionHead {
+  num: number;
+  /** 标题所在行下标 */
+  line: number;
+}
+
 /**
- * 从助手正文里按顺序解析题号分节。去重、只保留 ≥2 题的结果。
- * 导出给守卫测试直接用，避免测试去猜正则。
+ * 扫出题号分节标题行。去重、过滤无意义的题号；围栏代码块里的 # 不算标题
+ * （与 content.tsx 的 renderMarkdown 解析顺序一致：``` 行开/关围栏）。
+ * 解析与切分共用这一份扫描，保证导航条上的 chip 和单题块永远对得上。
  */
-export function parseQuestionSections(text: string): QuestionSection[] {
-  if (!text) return [];
+function scanQuestionHeads(text: string): { lines: string[]; heads: QuestionHead[] } {
+  const lines = text ? text.split(/\r?\n/) : [];
   const seen = new Set<number>();
-  const out: QuestionSection[] = [];
-  for (const line of text.split(/\r?\n/)) {
+  const heads: QuestionHead[] = [];
+  let fence = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*```/.test(line)) {
+      fence = !fence;
+      continue;
+    }
+    if (fence) continue;
     const m = Q_HEAD_NUM.exec(line) || Q_BOLD_NUM.exec(line) || Q_HEAD_ORD.exec(line);
     if (!m) continue;
     const num = Number(m[1]);
     // 题号 0 没有意义；>99 的通常是年份/页码而非题目
     if (!num || num > 99 || seen.has(num)) continue;
     seen.add(num);
-    out.push({ num, label: `第 ${num} 题` });
+    heads.push({ num, line: i });
   }
+  return { lines, heads };
+}
+
+/**
+ * 从助手正文里按顺序解析题号分节。去重、只保留 ≥2 题的结果。
+ * 导出给守卫测试直接用，避免测试去猜正则。
+ */
+export function parseQuestionSections(text: string): QuestionSection[] {
+  const out: QuestionSection[] = scanQuestionHeads(text).heads.map((h) => ({
+    num: h.num,
+    label: `第 ${h.num} 题`,
+  }));
   return out.length >= 2 ? out : [];
+}
+
+/**
+ * 按题号把整段 markdown 原文切成「开场白 + 每道题一节」。
+ * 单题模式只把当前这一节的原文交给 renderMarkdown，所以数学公式、表格、列表
+ * 都还是走原来的渲染器，不会因为切分掉格式。
+ */
+export function splitQuestionMarkdown(text: string): QuestionSplit {
+  const { lines, heads } = scanQuestionHeads(text);
+  if (heads.length < 2) return { intro: "", blocks: [] };
+  const intro = lines.slice(0, heads[0].line).join("\n").trim();
+  const blocks: QuestionBlock[] = heads.map((h, i) => {
+    const end = i + 1 < heads.length ? heads[i + 1].line : lines.length;
+    return {
+      num: h.num,
+      label: `第 ${h.num} 题`,
+      text: lines.slice(h.line, end).join("\n").trim(),
+    };
+  });
+  return { intro, blocks };
 }
 
 // DOM 里的 .md-h 已经渲染成纯文本（# 与 ** 都被 markdown 解析器吃掉），
@@ -85,18 +150,42 @@ interface Props {
   bodyRef: RefObject<HTMLDivElement | null>;
   /** 跳转前回调（如展开被折叠的长文） */
   onBeforeJump?: () => void;
+  /** 阅读方式：long=连排滚动跳转（默认，兼容旧调用）；single=一次只显示一题 */
+  mode?: QuestionViewMode;
+  /** single 模式下当前显示的题号 */
+  activeNum?: number;
+  /** single 模式下点了某个题号 */
+  onSelect?: (num: number) => void;
+  /** 切换阅读方式时回调，num 是切换后应该落在的题号 */
+  onModeChange?: (mode: QuestionViewMode, num: number) => void;
+  /** 是否显示「连排 / 单题」切换（流式期间不切，避免正文跳动） */
+  canToggle?: boolean;
 }
 
-export default function QuestionNav({ sections, bodyRef, onBeforeJump }: Props) {
+export default function QuestionNav({
+  sections,
+  bodyRef,
+  onBeforeJump,
+  mode = "long",
+  activeNum,
+  onSelect,
+  onModeChange,
+  canToggle = false,
+}: Props) {
   const [active, setActive] = useState<number>(sections[0]?.num ?? 0);
   const targetsRef = useRef<HTMLElement[]>([]);
   const rafRef = useRef(0);
   // 点题号后短暂锁住高亮：平滑滚动经过前一题时，别把刚点中的题号闪掉
   const lockUntil = useRef(0);
+  const prevMode = useRef<QuestionViewMode>(mode);
+  const activeNumRef = useRef<number | undefined>(activeNum);
+  activeNumRef.current = activeNum;
 
   const key = useMemo(() => sections.map((s) => s.num).join(","), [sections]);
 
   const syncActive = useCallback(() => {
+    // 单题模式没有可滚动的多节正文，高亮由 activeNum 决定
+    if (mode === "single") return;
     if (Date.now() < lockUntil.current) return;
     const targets = targetsRef.current;
     if (!targets.length) return;
@@ -115,12 +204,20 @@ export default function QuestionNav({ sections, bodyRef, onBeforeJump }: Props) 
       }
     }
     setActive(cur);
-  }, [bodyRef, sections]);
+  }, [bodyRef, sections, mode]);
+
+  const flash = (target: HTMLElement) => {
+    target.classList.add("is-q-hit");
+    window.setTimeout(() => target.classList.remove("is-q-hit"), 1200);
+  };
 
   // 流式输出时正文会不断长高：内容签名变了就重新打锚点。
+  // 单题模式（连排→单题→连排 切回）时正文刚换回整篇，要按刚才在看的题号落位。
   useEffect(() => {
     const root = bodyRef.current;
-    if (!root || !sections.length) {
+    const cameFrom = prevMode.current;
+    prevMode.current = mode;
+    if (!root || !sections.length || mode === "single") {
       targetsRef.current = [];
       return;
     }
@@ -130,11 +227,23 @@ export default function QuestionNav({ sections, bodyRef, onBeforeJump }: Props) 
       el.dataset.qsec = String(sections[i].num);
     });
     targetsRef.current = targets;
+    if (cameFrom === "single" && activeNumRef.current != null) {
+      const target = targets.find((el) => el.dataset.qsec === String(activeNumRef.current));
+      if (target) {
+        lockUntil.current = Date.now() + 1000;
+        setActive(activeNumRef.current);
+        window.requestAnimationFrame(() => {
+          target.scrollIntoView({ block: "start" });
+          flash(target);
+        });
+        return;
+      }
+    }
     // 延迟一帧等布局稳定，避免按上一次的高度算 active
     const t = window.setTimeout(() => syncActive(), 60);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bodyRef, key]);
+  }, [bodyRef, key, mode]);
 
   useEffect(() => {
     if (!sections.length) return;
@@ -170,31 +279,115 @@ export default function QuestionNav({ sections, bodyRef, onBeforeJump }: Props) 
     // 这样滚动高亮判定线也会落在这一题上，不会跳回上一题。
     window.requestAnimationFrame(() => {
       target.scrollIntoView({ behavior: "smooth", block: "start" });
-      target.classList.add("is-q-hit");
-      window.setTimeout(() => target.classList.remove("is-q-hit"), 1200);
+      flash(target);
     });
   };
+
+  const handleChip = (num: number) => {
+    if (mode === "single") {
+      onSelect?.(num);
+      return;
+    }
+    jump(num);
+  };
+
+  const switchMode = (next: QuestionViewMode) => {
+    if (!canToggle || next === mode) return;
+    // 连排 → 单题：落在当前滚到的那一题；单题 → 连排：落在正在看的那一题
+    const num = next === "single" ? active : (activeNumRef.current ?? active);
+    onModeChange?.(next, num);
+  };
+
+  const shownActive = mode === "single" ? (activeNum ?? active) : active;
 
   if (sections.length < 2) return null;
 
   return (
-    <nav className="qnav" aria-label="题目导航">
-      <span className="qnav-lead">共识别并解决了 {sections.length} 道题</span>
+    <nav className="qnav" aria-label="题目导航" data-qmode={mode}>
+      <div className="qnav-head">
+        <span className="qnav-lead">共识别并解决了 {sections.length} 道题</span>
+        {canToggle && (
+          <div className="qnav-mode" role="group" aria-label="阅读方式">
+            <button
+              type="button"
+              className="qnav-mode-btn"
+              aria-pressed={mode === "long"}
+              title="所有题解排成一长串，点题号跳转"
+              onClick={() => switchMode("long")}
+            >
+              连排
+            </button>
+            <button
+              type="button"
+              className="qnav-mode-btn"
+              aria-pressed={mode === "single"}
+              title="一次只看一道题，点题号切换"
+              onClick={() => switchMode("single")}
+            >
+              单题
+            </button>
+          </div>
+        )}
+      </div>
       <div className="qnav-list">
         {sections.map((s) => (
           <button
             key={s.num}
             type="button"
-            className={`qnav-chip${active === s.num ? " is-on" : ""}`}
-            title={`跳到${s.label}`}
-            aria-label={`跳到${s.label}`}
-            aria-current={active === s.num ? "true" : undefined}
-            onClick={() => jump(s.num)}
+            className={`qnav-chip${shownActive === s.num ? " is-on" : ""}`}
+            title={mode === "single" ? `只看${s.label}` : `跳到${s.label}`}
+            aria-label={mode === "single" ? `只看${s.label}` : `跳到${s.label}`}
+            aria-current={shownActive === s.num ? "true" : undefined}
+            onClick={() => handleChip(s.num)}
           >
             {s.num}
           </button>
         ))}
       </div>
     </nav>
+  );
+}
+
+/**
+ * 单题模式底部翻页条：上一题 / 第几题 共几题 / 下一题。
+ * 一题答案很长时，看完在底部就能切下一题，不用滚回顶部找题号。
+ */
+export function QuestionPager({
+  sections,
+  activeNum,
+  onSelect,
+}: {
+  sections: QuestionSection[];
+  activeNum: number;
+  onSelect: (num: number) => void;
+}) {
+  const idx = sections.findIndex((s) => s.num === activeNum);
+  if (idx < 0 || sections.length < 2) return null;
+  const prev = idx > 0 ? sections[idx - 1] : null;
+  const next = idx + 1 < sections.length ? sections[idx + 1] : null;
+  return (
+    <div className="qnav-pager" role="group" aria-label="上一题 / 下一题">
+      <button
+        type="button"
+        className="qnav-page-btn"
+        disabled={!prev}
+        onClick={() => prev && onSelect(prev.num)}
+      >
+        <span className="qnav-page-dir">上一题</span>
+        <span className="qnav-page-num">{prev ? prev.label : "已到第一题"}</span>
+      </button>
+      <span className="qnav-page-pos" aria-live="polite">
+        {idx + 1} / {sections.length}
+      </span>
+      <button
+        type="button"
+        className="qnav-page-btn is-next"
+        disabled={!next}
+        onClick={() => next && onSelect(next.num)}
+      >
+        <span className="qnav-page-dir">下一题</span>
+        <span className="qnav-page-num">{next ? next.label : "已到最后一题"}</span>
+      </button>
+    </div>
   );
 }
