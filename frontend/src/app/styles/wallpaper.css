@@ -1,0 +1,195 @@
+.wallpaper-preview,
+.book-spine.wallpaper-active {
+  --wallpaper-veil: color-mix(in srgb, var(--step-1) var(--wallpaper-tint, 0%), transparent);
+  background:
+    linear-gradient(var(--wallpaper-veil), var(--wallpaper-veil)),
+    var(--wallpaper-image, none) center / var(--wallpaper-size, cover) no-repeat,
+    var(--step-1);
+}
+
+.wallpaper-active .chat-topbar {
+  background: color-mix(in srgb, var(--card-bg) 96%, transparent);
+}
+
+.wallpaper-active .welcome {
+  background: radial-gradient(ellipse min(100%, 560px) 300px at center top, var(--step-1) 42%, transparent 100%);
+}
+
+.wallpaper-active .bubble-ai {
+  padding: 12px;
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--card-bg) 96%, transparent);
+}
+
+.wallpaper-setting-row {
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 12px;
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-lg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wallpaper-setting-row small {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.wallpaper-editor {
+  display: grid;
+  gap: 12px;
+}
+
+.wallpaper-preview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  aspect-ratio: 16 / 8;
+  padding: clamp(12px, 4%, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+}
+
+.wallpaper-preview-label {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  background: var(--card-bg);
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.wallpaper-preview-layout {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+}
+
+.wallpaper-preview-lines {
+  display: grid;
+  gap: 5px;
+}
+
+.wallpaper-preview-lines i {
+  width: 26%;
+  height: 7px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+}
+
+.wallpaper-preview-lines i + i {
+  width: 17%;
+  height: 4px;
+  opacity: .55;
+}
+
+.wallpaper-preview-composer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 7px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--card-bg);
+}
+
+.wallpaper-preview-composer i:first-child {
+  width: 21%;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--fill-1);
+}
+
+.wallpaper-preview-composer i + i {
+  width: 17px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.wallpaper-picture,
+.wallpaper-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wallpaper-picture-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.wallpaper-picture-info :is(span, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wallpaper-picture-info span,
+.wallpaper-fit legend,
+.wallpaper-tint > span {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.wallpaper-picture-info small,
+.wallpaper-tint small,
+.wallpaper-notice,
+.wallpaper-error {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.wallpaper-picture .btn {
+  flex: none;
+}
+
+.wallpaper-fit legend {
+  margin-bottom: 5px;
+}
+
+.wallpaper-fit .seg {
+  display: flex;
+}
+
+.wallpaper-fit .seg button {
+  flex: 1;
+}
+
+.wallpaper-tint {
+  display: grid;
+  gap: 3px;
+}
+
+.wallpaper-tint > span {
+  display: flex;
+  justify-content: space-between;
+}
+
+.wallpaper-tint input {
+  width: 100%;
+  height: 24px;
+  accent-color: var(--accent-ink);
+}
+
+.wallpaper-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.wallpaper-editor button:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.wallpaper-error {
+  color: var(--red-ink);
+}

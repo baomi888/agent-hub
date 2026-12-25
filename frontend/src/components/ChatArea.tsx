@@ -11,6 +11,7 @@ import MascotLogo from "./chat/MascotLogo";
 import CornIcon from "./CornIcon";
 import NavIcon from "./NavIcon";
 import { api } from "@/lib/api";
+import { useWallpaper, useWallpaperStyle } from "@/lib/hooks/useWallpaper";
 import { PAY_STORE_URL } from "@/lib/nav";
 import type { IssuedApproval, ToolApprovalRequest } from "@/lib/types";
 import { HOME_GROUPS, TOOLS_URL } from "./chat/constants";
@@ -274,6 +275,8 @@ export default function ChatArea({
   resumeSession = null,
   onResumeSession,
 }: Props) {
+  const { wallpaper } = useWallpaper(userId);
+  const wallpaperStyle = useWallpaperStyle(wallpaper);
   const quotaResetLabel = chatQuotaResetAt
     ? new Intl.DateTimeFormat("zh-CN", {
         timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
@@ -1325,7 +1328,10 @@ export default function ChatArea({
   const willRetrieve = capValue.kb && !!boundKb;
 
   return (
-    <section className="book-spine flex h-full min-w-0 flex-1 flex-col">
+    <section
+      className={`book-spine flex h-full min-w-0 flex-1 flex-col${wallpaperStyle ? " wallpaper-active" : ""}`}
+      style={wallpaperStyle}
+    >
       {/* 顶栏。
           ★ 2026-11-14 第七批：左右内边距改走 --chat-px，和下面消息区、输入区
             同一条竖线。三处原来各自写 px-5 / px-6 / px-6，手机上标题比正文

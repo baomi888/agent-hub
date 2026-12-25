@@ -26,6 +26,7 @@ import WeChatSettings from "@/components/settings/WeChatSettings";
 import AlipaySettings from "@/components/settings/AlipaySettings";
 import UsernameDialog from "@/components/settings/UsernameDialog";
 import UserAvatar from "@/components/settings/UserAvatar";
+import WallpaperSettings from "@/components/settings/WallpaperSettings";
 import TagPicker from "@/components/profile/TagPicker";
 import { Callout, NotReady, Seg, SkeletonLines, Switch } from "@/components/console/ui";
 import PrivacyDialog from "@/components/legal/PrivacyDialog";
@@ -379,6 +380,7 @@ export default function SettingsPage() {
                 <span style={{ fontSize: "var(--fs-lg)" }}>深色纸面</span>
                 <Switch checked={dark} onChange={onToggleDark} label="深色纸面" />
               </div>
+              {authedId && <WallpaperSettings key={authedId} owner={authedId} />}
               {/* 原来这里还有两段说明：「整站文字一起变…调大不会把布局挤乱」和
                   「校园工具页不跟随这个档位」。2026-11-17 删掉：
                   前者是自证（调一下就知道），后者在用户真去点工具页那一档时会发现。
