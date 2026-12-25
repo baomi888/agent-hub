@@ -73,6 +73,7 @@ import {
   type FontScale,
 } from "@/lib/consolePrefs";
 import FontScaleSlider from "@/components/console/FontScaleSlider";
+import { BUDDY_NAMES, readBuddy, writeBuddy, type BuddyPet } from "@/lib/buddy";
 import { DEMO_HEALTH, DEMO_JOBS, DEMO_TOOLS } from "@/lib/consoleDemo";
 import { errProbe, toProbe, type ProbeState } from "@/lib/probe";
 import { fmtNum } from "@/lib/time";
@@ -115,7 +116,13 @@ const SERIES_MENU: { key: string; name: string; sub: string; thumb: string }[] =
 const PLAIN_SERIES = new Set(["layer", "wash", "real"]);
 
 /** 行下方就地展开的面板。同一时间只开一个 —— 两个都开着会把这一组撑成一屏半 */
-type Panel = "font" | "skin" | "tags" | "topk" | "dev" | null;
+type Panel = "font" | "skin" | "buddy" | "tags" | "topk" | "dev" | null;
+
+/** 学习伙伴两只贴纸的卡片文案（选择值见 lib/buddy.ts，默认 corn） */
+const BUDDY_OPTIONS: { value: BuddyPet; label: string; hint: string }[] = [
+  { value: "corn", label: "小玉米", hint: "现役 · 趴在输入框沿上的玉米小人" },
+  { value: "cat", label: "五百万", hint: "棕灰狸花小猫 · 手绘勾线水彩平涂" },
+];
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -145,6 +152,9 @@ export default function SettingsPage() {
   /** 当前特别主题（萌宠 · 五百万）；null = 普通纸张/二次元皮肤 */
   const [special, setSpecial] = useState<SpecialTheme | null>(null);
   const [motion, setMotion] = useState(true);
+  /** 学习伙伴：corn=小玉米（默认）| cat=五百万（lib/buddy.ts 存 zs.buddy） */
+  const [buddy, setBuddy] = useState<BuddyPet>("corn");
+  const [buddyNote, setBuddyNote] = useState<string | null>(null);
   /** 「更多」系列菜单开合（收着二次元专区与萌宠专区） */
   const [moreOpen, setMoreOpen] = useState(false);
   function saveScene(next: string, animate: boolean) {
@@ -198,6 +208,8 @@ export default function SettingsPage() {
         spNow ? "pet" : isAnimeSkin(skinNow) ? "anime" : document.documentElement.dataset.series || "layer",
       );
       setMotion(document.documentElement.dataset.motion !== "off");
+      // 学习伙伴（zs.buddy / ?buddy= 预览）：与会话里的贴纸共用同一个读取函数
+      setBuddy(readBuddy());
       const saved = readPrefs();
       // 存的是两种格式：老用户的档位字符串（"m"/"l"/"xl"/"auto"，还有更早的 "s"）
       // 和新用户的百分比数字。**先统一折成百分比，再由百分比反推档位名** ——
@@ -266,6 +278,12 @@ export default function SettingsPage() {
       document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "smooth" });
     }, 320);
     return () => clearTimeout(timer);
+  }, []);
+
+  const onBuddyChange = useCallback((next: BuddyPet) => {
+    writeBuddy(next);
+    setBuddy(next);
+    setBuddyNote(next === "cat" ? "已换成五百万 · 回到对话页看看它" : "已换回小玉米");
   }, []);
 
   const onSkinChange = useCallback((next: Skin) => {
@@ -622,6 +640,45 @@ export default function SettingsPage() {
                     <input type="checkbox" checked={motion} onChange={e => saveScene(series, e.target.checked)} />
                     首页动效
                   </label>
+                </div>
+              )}
+
+              {/* 学习伙伴（2026-12-26）：对话页输入框沿上那只贴纸，小玉米 / 五百万 二选一。
+                  只写 zs.buddy，不改主题（主题 zs.special 管整页画风，两个维度互不影响）。 */}
+              <SettingRow
+                glyph="spark"
+                color={SYS.green}
+                label="学习伙伴"
+                sub="对话页输入框沿上的那只贴纸"
+                value={BUDDY_NAMES[buddy]}
+                onClick={() => {
+                  setBuddyNote(null);
+                  togglePanel("buddy");
+                }}
+              />
+              {panel === "buddy" && (
+                <div className="sic-panel skin-picker buddy-picker">
+                  <div className="zs-anime">
+                    <div className="zs-anime-head"><span>学习伙伴</span><b>2 只贴纸</b></div>
+                    {BUDDY_OPTIONS.map((o) => (
+                      <button
+                        key={o.value}
+                        type="button"
+                        className={`skin-option${buddy === o.value ? " is-active" : ""}`}
+                        aria-pressed={buddy === o.value}
+                        onClick={() => onBuddyChange(o.value)}
+                      >
+                        <span className="buddy-thumb" data-buddy-thumb={o.value} aria-hidden="true" />
+                        <span className="skin-option-text">
+                          <span className="skin-option-label">{o.label}</span>
+                          <span className="skin-option-hint">{o.hint}</span>
+                        </span>
+                        {buddy === o.value && <CornIcon name="check" className="skin-option-check" />}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="buddy-note">换伙伴只换贴纸与动效（打招呼 / 读课件 / 探个头），锚点与尺寸不变；隐藏后在对话页点「显示伙伴」恢复。</p>
+                  {buddyNote && <p className="buddy-status" role="status">{buddyNote}</p>}
                 </div>
               )}
 

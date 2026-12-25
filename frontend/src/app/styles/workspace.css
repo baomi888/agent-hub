@@ -172,13 +172,16 @@ html:not(.dark):not([data-skin]) {
 
 .zs-buddy,.zs-restore{margin-left:auto;align-self:flex-end}
 .zs-buddy{display:flex;position:relative;align-items:flex-start;margin-bottom:-11px}
-.zs-buddy button:first-child{width:68px;height:62px;background:center bottom/contain no-repeat}
-.zs-buddy button:last-child{width:24px;height:26px;margin-left:-7px;color:var(--text-2);font-size:16px}
+.zs-buddy .buddy-main{width:68px;height:62px;background:center bottom/contain no-repeat}
+.zs-buddy .buddy-tools{display:flex;align-items:flex-start}
+.zs-buddy .buddy-more{width:24px;height:26px;margin-left:-4px;color:var(--text-2);font-size:15px;line-height:1}
+.zs-buddy .buddy-hide{width:24px;height:26px;margin-left:-7px;color:var(--text-2);font-size:16px}
 .zs-restore{font-size:.8rem;padding:6px;color:var(--text-2)}
 @media(max-width:740px){
 .book-spine .composer-bar:has(.zs-buddy,.zs-restore){gap:4px}
-.zs-buddy button:first-child{width:46px;height:46px}
-.zs-buddy button:last-child{margin-left:-4px}
+.zs-buddy .buddy-main{width:46px;height:46px}
+.zs-buddy .buddy-more{margin-left:-2px}
+.zs-buddy .buddy-hide{margin-left:-4px}
 }
 
 /* 今天只标出日期，完成后才填色。 */
@@ -1224,3 +1227,68 @@ body:has(.zs-tpl-mask){overflow:hidden}
   .pg-wrap:has(.dash-page) .pg-actions .seg button{padding:0 5px}
   .pg-wrap:has(.dash-page) .pg-actions .btn-sm{padding:7px 6px}
 }
+
+/* ── 学习伙伴 · 五百万（对话输入框沿上的贴纸猫，2026-12-26）──────────────
+   实测（真实构建 · 1920×1080@1x / 390×844@3x，见 docs/design/五百万吉祥物设计_2026-12-25/）：
+     桌面：贴纸高 76、宽随姿态 49.4 / 75.4 / 65.5、槽位 78×78、热区 90×90、right 44、压输入框上沿 6
+     手机（≤740）：高 54、宽 35.1 / 53.6 / 46.5、槽位 58×56、热区 70×68、right 12、压沿 4
+   `.input-row` 有 1px 边框，所以 bottom 用 calc(100% - 5px) / calc(100% - 3px)（写 -6 会变成压 7 / 5）。
+   小玉米完全不动：下面所有规则都限定在 data-pet="cat"。 */
+.zs-buddy .buddy-main:focus-visible,
+.zs-buddy .buddy-tools button:focus-visible,
+.zs-buddy .buddy-menu button:focus-visible{outline:2px dashed var(--accent-ink);outline-offset:2px}
+.buddy-menu{position:absolute;right:0;bottom:calc(100% + 6px);z-index:40;min-width:132px;padding:6px;display:grid;gap:2px;background:var(--step-1);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 26px rgba(64,44,20,.18)}
+.buddy-menu button{display:block;width:100%;padding:7px 10px;border:0;border-radius:8px;background:none;color:var(--text-1);font-size:.85rem;text-align:left;white-space:nowrap}
+.buddy-menu button:hover{background:var(--fill-2)}
+
+.zs-conversation .input-row .zs-buddy[data-pet="cat"]{right:44px;top:auto;bottom:calc(100% - 5px);width:78px;height:78px;margin:0;display:block;align-items:initial}
+.zs-buddy[data-pet="cat"] .buddy-main{position:absolute;left:-6px;right:-6px;top:-6px;bottom:-6px;width:auto;height:auto;padding:0;border:0;border-radius:14px;background:none;cursor:pointer}
+.zs-buddy[data-pet="cat"] .buddy-main:disabled{cursor:default}
+.zs-buddy[data-pet="cat"] .cat-main,
+.zs-buddy[data-pet="cat"] .cat-blink{position:absolute;left:50%;bottom:6px;height:76px;width:auto;transform:translateX(-50%);transform-origin:50% 100%;pointer-events:none;user-select:none;filter:drop-shadow(0 3px 3px rgba(92,60,24,.10))}
+.zs-buddy[data-pet="cat"] .cat-blink{opacity:0}
+.zs-buddy[data-pet="cat"] .buddy-tools{position:absolute;right:0;bottom:calc(100% + 2px);display:flex;gap:2px;align-items:center;z-index:3}
+.zs-buddy[data-pet="cat"] .buddy-tools button{width:24px;height:24px;margin:0;padding:0;border-radius:50%;color:var(--text-2);font-size:15px;line-height:1;display:grid;place-items:center}
+.zs-buddy[data-pet="cat"] .buddy-tools button:hover{background:var(--fill-2);color:var(--text-1)}
+.zs-buddy[data-pet="cat"] .buddy-menu{bottom:calc(100% + 30px)}
+
+/* 三态：greet 播一次 1.8s / read 2.8s 循环 / peek 呼吸 4.2s + 歪头 7.6s + 眨眼 5.6s */
+.zs-buddy[data-pet="cat"][data-pose="greet"] .cat-main{animation:wbGreet 1.8s cubic-bezier(.34,1.3,.5,1) both}
+.zs-buddy[data-pet="cat"][data-pose="read"] .cat-main{animation:wbRead 2.8s ease-in-out infinite}
+.zs-buddy[data-pet="cat"][data-pose="peek"] .cat-main{animation:wbBreath 4.2s ease-in-out infinite,wbTilt 7.6s ease-in-out infinite}
+.zs-buddy[data-pet="cat"][data-pose="peek"] .cat-blink{animation:wbBlink 5.6s step-end infinite}
+@keyframes wbGreet{
+  0%{opacity:0;transform:translateX(-50%) translateY(14px) scale(.82) rotate(-4deg)}
+  30%{opacity:1;transform:translateX(-50%) translateY(-4px) scale(1.04) rotate(3deg)}
+  48%{transform:translateX(-50%) translateY(0) scale(.99) rotate(-2.5deg)}
+  66%{transform:translateX(-50%) translateY(0) scale(1) rotate(2.5deg)}
+  82%{transform:translateX(-50%) translateY(0) scale(1) rotate(-1.2deg)}
+  100%{transform:translateX(-50%) translateY(0) scale(1) rotate(0)}
+}
+@keyframes wbBreath{0%,100%{transform:translateX(-50%) scale(1,1)}50%{transform:translateX(-50%) scale(1.012,.982)}}
+@keyframes wbTilt{0%,62%,100%{rotate:0deg}72%{rotate:-1.6deg}86%{rotate:1.2deg}}
+@keyframes wbRead{0%,100%{transform:translateX(-50%) translateY(0) rotate(-1.5deg)}50%{transform:translateX(-50%) translateY(1.6px) rotate(1.5deg)}}
+@keyframes wbBlink{0%,91%,97%,100%{opacity:0}92%,96%{opacity:1}}
+
+/* 深色（html.dark）：只提亮 1.04 + 略加饱和 + 黑色贴地投影；不描边、不光晕、不重画 */
+.dark .zs-buddy[data-pet="cat"] .cat-main,
+.dark .zs-buddy[data-pet="cat"] .cat-blink{filter:brightness(1.04) saturate(1.03) drop-shadow(0 2px 4px rgba(0,0,0,.5))}
+
+@media(max-width:740px){
+  .zs-conversation .input-row .zs-buddy[data-pet="cat"]{right:12px;bottom:calc(100% - 3px);width:58px;height:56px}
+  .zs-buddy[data-pet="cat"] .cat-main,
+  .zs-buddy[data-pet="cat"] .cat-blink{height:54px}
+}
+@media (prefers-reduced-motion: reduce){
+  .zs-buddy[data-pet="cat"] .cat-main{animation:none!important}
+  .zs-buddy[data-pet="cat"] .cat-blink{display:none}
+}
+
+/* 设置页 · 学习伙伴选择卡（复用 .skin-option 骨架） */
+.buddy-picker .skin-option{gap:12px}
+.buddy-thumb{flex:0 0 auto;width:44px;height:44px;border-radius:var(--r-ctl);border:1px solid var(--line-strong);background:#FBE8CE center bottom/contain no-repeat}
+.buddy-thumb[data-buddy-thumb="corn"]{background-color:#F7EFE2;background-image:url(/study/buddy-peek.svg)}
+.buddy-thumb[data-buddy-thumb="cat"]{background-image:url(/study/wubaiwan-peek.webp)}
+.dark .buddy-thumb[data-buddy-thumb="cat"]{background-color:#2A2218}
+.buddy-note{margin:2px 2px 0;font-size:11px;line-height:1.5;color:var(--text-3)}
+.buddy-status{margin:4px 2px 0;font-size:12px;color:var(--accent-ink);font-weight:600}

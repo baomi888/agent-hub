@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1200">
+<title>五百万 · 知穗第二只学习伙伴｜吉祥物设计稿</title>
+<style>
+  :root{
+    --paper:#F7EFE2; --paper-deep:#FBE8CE; --card:#FFFCF6; --ink:#403329; --text2:#786653;
+    --accent:#B98243; --accent-ink:#80501F; --line:#E7D9C6; --line-soft:#EFE3D0; --sel:#F3E5D1;
+    --ok:#5F7A45; --radius:16px;
+    --font:"Microsoft YaHei","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;
+    --serif:"Songti SC","STSong","SimSun",serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.75 var(--font);-webkit-font-smoothing:antialiased}
+  img{display:block}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+  /* ---------- hero ---------- */
+  .hero{padding:46px 0 26px;position:relative;overflow:hidden}
+  .hero::before{content:"";position:absolute;inset:0;background:
+    radial-gradient(760px 340px at 84% 8%, #FBE3BF 0%, rgba(251,227,191,0) 70%),
+    radial-gradient(520px 280px at 6% 0%, #F3E3CD 0%, rgba(243,227,205,0) 70%);pointer-events:none}
+  .hero .wrap{position:relative}
+  .eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:12.5px;letter-spacing:.14em;color:var(--accent-ink);font-weight:700}
+  .eyebrow i{width:26px;height:1.5px;background:var(--accent);display:inline-block}
+  .hero h1{font-family:var(--serif);font-size:64px;line-height:1.1;margin:14px 0 6px;letter-spacing:.02em;font-weight:700}
+  .hero .tag{font-family:var(--serif);font-size:20px;color:var(--accent-ink);margin:0 0 8px}
+  .hero .lead{max-width:760px;font-size:15px;color:var(--text2);margin:0 0 22px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12.5px;color:var(--text2)}
+  .chip b{color:var(--ink);font-weight:700}
+  .hero-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:22px;align-items:stretch}
+  .stage{background:linear-gradient(180deg,#FCEED9 0%,#F9E7CE 100%);border:1px solid #EAD6B8;border-radius:22px;padding:20px 22px 18px;display:flex;flex-direction:column}
+  .stage-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+  .stage-top h3{margin:0;font-size:14px;font-weight:700;letter-spacing:.02em}
+  .seg{display:inline-flex;background:#fff8ec;border:1px solid var(--line);border-radius:11px;padding:3px;gap:2px}
+  .seg button{border:0;background:none;padding:5px 11px;border-radius:8px;font-size:12.5px;color:var(--text2)}
+  .seg button.on{background:var(--ink);color:#fffaf0}
+  .seg button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+  /* pose stage with composer */
+  .buddy-stage{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:16px 0 4px;min-height:270px}
+  .buddy-rig{position:relative;width:min(100%,470px)}
+  .buddy-rig.mode-m{width:min(100%,326px)}
+  .composer{position:relative;background:#FFFDF8;border:1.5px solid #E1CFAF;border-radius:22px;height:62px;display:flex;align-items:center;gap:10px;padding:0 14px;box-shadow:0 8px 22px rgba(110,74,30,.07)}
+  .composer .plus{width:34px;height:34px;border-radius:50%;background:#F4E9D6;display:grid;place-items:center;color:#8a7358;font-size:19px;line-height:1}
+  .composer .ph{color:#a08c74;font-size:14px;flex:1}
+  .composer .up{width:38px;height:38px;border-radius:50%;background:var(--ink);color:#FFF9EC;display:grid;place-items:center;font-size:17px}
+  .buddy-slot{position:absolute;right:44px;bottom:calc(100% - 6px);width:78px;height:78px;z-index:2}
+  .mode-m .buddy-slot{right:12px;width:58px;height:56px;bottom:calc(100% - 4px)}
+  .buddy-slot img{position:absolute;left:50%;bottom:0;height:calc(100% - 2px);width:auto;transform:translateX(-50%);transform-origin:50% 100%;pointer-events:none;user-select:none;filter:drop-shadow(0 3px 3px rgba(92,60,24,.10))}
+  .buddy-slot img.blink{opacity:0}
+  .buddy-slot .hit{position:absolute;inset:-6px;border:0;background:none;border-radius:14px;cursor:pointer;z-index:3}
+  .buddy-slot .hit:focus-visible{outline:2px dashed var(--accent-ink);outline-offset:1px}
+  .buddy-tools{position:absolute;right:6px;bottom:calc(100% + 12px);display:flex;gap:6px;align-items:center;z-index:3}
+  .mode-m .buddy-tools{right:-4px;bottom:calc(100% + 6px)}
+  .buddy-tools .tb{width:24px;height:24px;border-radius:50%;border:1px solid transparent;background:transparent;color:#8a7358;font-size:15px;line-height:1;display:grid;place-items:center}
+  .buddy-tools .tb:hover{background:#F4E6D1;color:var(--ink)}
+  /* animation states */
+  .buddy-slot .main,.buddy-slot .blink{transform-origin:50% 100%}
+  .buddy-slot.greet .main{animation:wbGreet 1.8s cubic-bezier(.34,1.3,.5,1) both}
+  .buddy-slot.read .main{animation:wbRead 2.8s ease-in-out infinite}
+  .buddy-slot.peek .main{animation:wbBreath 4.2s ease-in-out infinite,wbTilt 7.6s ease-in-out infinite}
+  .buddy-slot .blink{opacity:0;animation:none}
+  .buddy-slot.peek .blink{animation:wbBlink 5.6s step-end infinite}
+  .buddy-slot.swap{animation:wbSwap .2s ease both}
+  .buddy-slot.pet-corn .main{animation:none!important}
+  .buddy-slot.pet-corn .blink{display:none!important}
+  .real .ov{animation:none!important}
+  .no-motion .buddy-slot img,.no-motion .buddy-slot .blink,.no-motion .buddy-slot.swap,.no-motion .pose-greet,.no-motion .pose-peek,.no-motion .pose-read{animation:none!important}
+  .no-motion .buddy-slot.peek .blink{opacity:0!important}
+  @keyframes wbGreet{
+    0%{opacity:0;transform:translateX(-50%) translateY(14px) scale(.82) rotate(-4deg)}
+    30%{opacity:1;transform:translateX(-50%) translateY(-4px) scale(1.04) rotate(3deg)}
+    48%{transform:translateX(-50%) translateY(0) scale(.99) rotate(-2.5deg)}
+    66%{transform:translateX(-50%) translateY(0) scale(1) rotate(2.5deg)}
+    82%{transform:translateX(-50%) translateY(0) scale(1) rotate(-1.2deg)}
+    100%{transform:translateX(-50%) translateY(0) scale(1) rotate(0)}
+  }
+  @keyframes wbBreath{0%,100%{transform:translateX(-50%) scale(1,1)}50%{transform:translateX(-50%) scale(1.012,.982)}}
+  @keyframes wbTilt{0%,62%,100%{rotate:0deg}72%{rotate:-1.6deg}86%{rotate:1.2deg}}
+  @keyframes wbRead{0%,100%{transform:translateX(-50%) translateY(0) rotate(-1.5deg)}50%{transform:translateX(-50%) translateY(1.6px) rotate(1.5deg)}}
+  @keyframes wbBlink{0%,91%,97%,100%{opacity:0}92%,96%{opacity:1}}
+  @keyframes wbSwap{0%{opacity:.3;transform:translateY(6px)}100%{opacity:1;transform:none}}
+  .stage-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px}
+  .stage-foot .hint{font-size:12.5px;color:var(--text2);flex:1;min-width:220px}
+  .sw{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text2);cursor:pointer;user-select:none}
+  .sw input{display:none}
+  .sw i{width:34px;height:20px;border-radius:999px;background:#E3D3BA;position:relative;transition:background .15s}
+  .sw i::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+  .sw input:checked + i{background:var(--ink)}
+  .sw input:checked + i::after{transform:translateX(14px)}
+  /* answer cards */
+  .answers{display:grid;gap:12px}
+  .ans{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;display:flex;gap:14px;align-items:flex-start}
+  .ans .n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--sel);color:var(--accent-ink);font-weight:700;display:grid;place-items:center;font-size:13px;margin-top:2px}
+  .ans h4{margin:0 0 2px;font-size:14.5px}
+  .ans p{margin:0;font-size:13px;color:var(--text2);line-height:1.7}
+  .ans p b{color:var(--ink)}
+  /* ---------- sections ---------- */
+  section{padding:30px 0 8px}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin:22px 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .sec-head .no{font-family:var(--serif);font-size:15px;color:var(--accent);letter-spacing:.08em}
+  .sec-head h2{margin:0;font-size:25px;letter-spacing:.01em}
+  .sec-head .sub{font-size:13px;color:var(--text2);margin-left:auto;text-align:right}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px}
+  .card h4{margin:0 0 8px;font-size:15px}
+  .card p{margin:0 0 8px;font-size:13.5px;color:var(--text2)}
+  .card p:last-child{margin-bottom:0}
+  .card p b,.card li b{color:var(--ink)}
+  .kv{display:grid;grid-template-columns:104px 1fr;gap:7px 14px;font-size:13.5px;margin:0}
+  .kv dt{color:var(--text2)}
+  .kv dd{margin:0}
+  .tagx{display:inline-block;padding:2px 9px;border-radius:7px;background:var(--sel);color:var(--accent-ink);font-size:12px;margin:0 4px 4px 0;white-space:nowrap}
+  .tagx.dark{background:var(--ink);color:#fff9ec}
+  .tagx.line{background:transparent;border:1px solid var(--line);color:var(--text2)}
+  code{font-family:"Cascadia Code","JetBrains Mono",Consolas,monospace;font-size:12.5px;background:#F4E9D8;padding:1px 6px;border-radius:5px;color:#6a4a24}
+  .do-dont{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .dd{font-size:12.5px;line-height:1.65;padding:10px 12px;border-radius:11px;background:#F9F1E4}
+  .dd b{display:block;margin-bottom:2px}
+  .dd.no{background:#F7EBE4}
+  /* character */
+  .char{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:24px;align-items:start}
+  .char-art{background:linear-gradient(180deg,#FBEFD9,#F7E6CB);border:1px solid #EAD6B8;border-radius:22px;padding:8px;display:flex;justify-content:center;align-items:flex-end;min-height:430px;position:relative;overflow:hidden}
+  .char-art img{height:420px;width:auto;filter:drop-shadow(0 10px 14px rgba(91,58,22,.14))}
+  .char-art .badge{position:absolute;left:16px;top:14px;font-size:12px;color:var(--accent-ink);background:#FFF9EC;border:1px solid var(--line);padding:4px 10px;border-radius:999px}
+  .palette{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+  .swatch{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+  .swatch i{display:block;height:46px}
+  .swatch span{display:block;padding:6px 9px 7px;font-size:11.5px;color:var(--text2);line-height:1.45}
+  .swatch span b{display:block;color:var(--ink);font-size:12px}
+  .ratio{display:flex;height:16px;border-radius:999px;overflow:hidden;margin:14px 0 6px;border:1px solid var(--line)}
+  .ratio i{display:block}
+  .ratio-cap{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--text2)}
+  .ratio-cap em{font-style:normal;display:inline-flex;align-items:center;gap:5px}
+  .ratio-cap em::before{content:"";width:9px;height:9px;border-radius:2px;background:var(--c)}
+  /* reference compare */
+  .refcmp{display:grid;grid-template-columns:92px 20px 92px minmax(0,1fr);gap:12px;align-items:center;margin-top:14px;background:#FBF3E6;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .refcmp figure{margin:0;text-align:center}
+  .refcmp figure img{width:92px;height:92px;object-fit:contain;margin:0 auto}
+  .refcmp figure:first-child img{object-fit:cover;border-radius:10px}
+  .refcmp figcaption{font-size:11px;color:var(--text2);margin-top:5px;white-space:nowrap}
+  .refcmp .arrow{font-size:18px;color:var(--accent);text-align:center;line-height:1}
+  .refcmp p{margin:0;font-size:12.5px;color:var(--text2);line-height:1.7}
+  .refcmp p b{color:var(--ink)}
+  /* three states */
+  .pose-card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+  .pose-card .art{background:linear-gradient(180deg,#FCEED9,#F8E5CA);padding:14px 12px 0;position:relative;min-height:250px;display:flex;align-items:flex-end;justify-content:center}
+  .pose-card .art img{height:206px;width:auto;filter:drop-shadow(0 5px 5px rgba(90,58,24,.13))}
+  .pose-card .art .edge{position:absolute;left:0;right:0;bottom:0;height:26px;background:#FFFDF8;border-top:1.5px solid #E1CFAF}
+  .pose-card .art img{position:relative;z-index:2;margin-bottom:4px}
+  .pose-card .art.peekc img{margin-bottom:-2px}
+  .pose-card .bd{padding:14px 18px 16px}
+  .pose-card h4{margin:0 0 2px;font-size:17px;display:flex;align-items:center;gap:8px}
+  .pose-card h4 small{font-size:12px;color:var(--text2);font-weight:400;letter-spacing:.04em}
+  .pose-card p{margin:6px 0 0;font-size:13px;color:var(--text2);line-height:1.7}
+  .pose-card .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .pose-card .meta span{font-size:11.5px;color:var(--accent-ink);background:var(--sel);padding:2px 8px;border-radius:6px}
+  .flow{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .flow-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
+  .node{padding:7px 13px;border-radius:11px;background:#fff;border:1.5px solid var(--line);font-weight:700}
+  .node.idle{border-color:#B98243;background:#FBF0DC}
+  .node.read{border-color:#8C9A57;background:#F2F4E4}
+  .arr{color:var(--text2);font-size:12px;display:inline-flex;align-items:center;gap:4px}
+  .arr::before{content:"";width:22px;height:1.5px;background:#C9B698}
+  .flow-note{font-size:12.5px;color:var(--text2);margin-top:10px}
+  /* tables */
+  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+  th{background:#F6EBD9;font-size:12.5px;color:var(--text2);font-weight:700;letter-spacing:.02em}
+  tr:last-child td{border-bottom:0}
+  td b{font-weight:700}
+  .tbl-wrap{border-radius:var(--radius);overflow:hidden}
+  /* code */
+  pre{margin:10px 0 0;background:#2E241B;color:#F3E6D2;border-radius:14px;padding:16px 18px;font:12.5px/1.7 "Cascadia Code",Consolas,monospace;overflow:auto}
+  pre .c{color:#B7A288}
+  pre .k{color:#F1C27B}
+  /* switching mocks */
+  .mocks{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  .mock{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:12px}
+  .mock h5{margin:0;font-size:13px;color:var(--text2);font-weight:700;letter-spacing:.03em;display:flex;align-items:center;gap:8px}
+  .mock h5 em{font-style:normal;background:var(--ink);color:#fff9ec;font-size:11px;padding:2px 7px;border-radius:6px}
+  .setting-row{display:flex;align-items:center;gap:12px;padding:13px 14px;border:1px solid var(--line);border-radius:13px;background:#fff}
+  .setting-row .ic{width:34px;height:34px;border-radius:10px;background:var(--sel);display:grid;place-items:center;font-size:16px}
+  .setting-row .tx{flex:1;min-width:0}
+  .setting-row .tx b{display:block;font-size:14px}
+  .setting-row .tx small{display:block;font-size:12px;color:var(--text2)}
+  .setting-row .val{font-size:12.5px;color:accent-ink;color:var(--accent-ink);background:var(--sel);padding:3px 10px;border-radius:8px;white-space:nowrap}
+  .picker{background:#FBF3E6;border:1px solid var(--line);border-radius:15px;padding:14px}
+  .picker-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+  .picker-head b{font-size:14px}
+  .picker-head small{font-size:11.5px;color:var(--text2)}
+  .pet-opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .pet-opt{position:relative;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,box-shadow .15s}
+  .pet-opt:hover{border-color:#CBB18C}
+  .pet-opt.on{border-color:var(--ink);box-shadow:0 0 0 2px rgba(64,51,41,.12);background:#FFFDF7}
+  .pet-opt .pv{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:86px;background:linear-gradient(180deg,#FCEED9,#F8E6CD);border-radius:10px;padding-bottom:4px;overflow:hidden}
+  .pet-opt .pv img{height:78px;width:auto}
+  .pet-opt .pv img.sm{height:66px;opacity:.55}
+  .pet-opt .nm{font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:6px}
+  .pet-opt .nm em{font-style:normal;font-size:11px;font-weight:400;color:var(--text2);background:#F4E9D8;padding:1px 6px;border-radius:5px}
+  .pet-opt .ds{font-size:12px;color:var(--text2);line-height:1.55}
+  .pet-opt .ck{position:absolute;right:9px;top:9px;width:22px;height:22px;border-radius:50%;border:1.5px solid #D8C5A9;background:#fff;display:grid;place-items:center;font-size:12px;color:transparent}
+  .pet-opt.on .ck{background:var(--ink);border-color:var(--ink);color:#fff9ec}
+  .picker-foot{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px;color:var(--text2);flex-wrap:wrap}
+  .linkbtn{border:0;background:none;padding:2px 4px;color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px;font-size:12.5px}
+  .note{font-size:12px;color:var(--text2);line-height:1.65}
+  /* composer mock with menu (right mock) */
+  .mini-device{background:linear-gradient(180deg,#FBF1DF,#F7EAD4);border:1px solid var(--line);border-radius:15px;padding:16px 16px 18px;position:relative;min-height:306px;display:flex;flex-direction:column;justify-content:flex-end}
+  .mini-device .chatline{font-size:12.5px;color:var(--text2);background:#FFFDF8;border:1px solid var(--line-soft);border-radius:12px 12px 12px 4px;padding:8px 11px;max-width:78%;margin-bottom:8px}
+  .mini-device .chatline.me{align-self:flex-end;border-radius:12px 12px 4px 12px;background:#F3E5D1;border-color:#EAD9C0;color:#5c4a38}
+  .composer.mini{height:50px;border-radius:18px;padding:0 10px;box-shadow:0 6px 16px rgba(110,74,30,.08)}
+  .composer.mini .plus{width:28px;height:28px;font-size:16px}
+  .composer.mini .up{width:32px;height:32px;font-size:14px}
+  .composer.mini .ph{font-size:12.5px}
+  .mini-device .buddy-slot{right:52px;width:66px;height:66px;bottom:calc(100% - 4px)}
+  .mini-device .buddy-tools{right:-4px;bottom:calc(100% + 8px)}
+  .popover{position:absolute;right:8px;bottom:92px;width:224px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 34px rgba(80,52,20,.16);padding:6px;z-index:30;display:none}
+  .popover.open{display:block}
+  .popover button{display:flex;align-items:center;gap:9px;width:100%;border:0;background:none;text-align:left;padding:9px 10px;border-radius:9px;font-size:13px}
+  .popover button:hover{background:#F7EEDD}
+  .popover button small{display:block;font-size:11px;color:var(--text2);font-weight:400}
+  .popover button b{font-weight:700;font-size:13px}
+  .popover .ic{width:30px;height:30px;border-radius:8px;background:#FBF0DC;display:grid;place-items:center;overflow:hidden;flex:none}
+  .popover .ic img{height:28px;width:auto}
+  .popover .sep{height:1px;background:var(--line-soft);margin:4px 6px}
+  .toast{position:fixed;left:50%;bottom:34px;transform:translate(-50%,18px);background:var(--ink);color:#FFF9EC;border-radius:12px;padding:10px 12px 10px 16px;font-size:13px;display:flex;align-items:center;gap:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:99;box-shadow:0 16px 36px rgba(40,26,10,.28)}
+  .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  .toast button{border:0;background:#F3E5D1;color:var(--ink);border-radius:8px;padding:4px 10px;font-size:12.5px;font-weight:700}
+  .hidden-chip{position:absolute;right:44px;bottom:calc(100% + 8px);background:#FFFDF8;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:12px;color:var(--text2);display:none;align-items:center;gap:6px;z-index:5}
+  .hidden-chip b{color:var(--ink)}
+  .hidden-chip.show{display:inline-flex}
+  /* steps */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px}
+  .step .n{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff9ec;font-size:12px;display:grid;place-items:center;font-weight:700;margin-bottom:8px}
+  .step b{display:block;font-size:13.5px;margin-bottom:3px}
+  .step span{font-size:12px;color:var(--text2);line-height:1.6;display:block}
+  /* dual device */
+  .devices{display:grid;grid-template-columns:1.25fr .85fr;gap:18px;align-items:start}
+  .real{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#fff}
+  .real img.shot{width:100%;height:auto;display:block}
+  .real .ov{position:absolute;width:auto;opacity:0;transition:opacity .2s;filter:drop-shadow(0 2px 3px rgba(60,36,10,.18))}
+  .real .ov.corn{height:5.2%;right:22.3%;bottom:15.2%}
+  .real.mobile .ov.corn{height:4.4%;right:21.2%;bottom:11.4%}
+  .real.show-corn .ov.corn{opacity:1}
+  .real .cap{position:absolute;left:10px;bottom:10px;background:rgba(64,51,41,.82);color:#FFF9EC;font-size:11px;padding:3px 8px;border-radius:6px;letter-spacing:.02em}
+  .dev-spec{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .dev-spec h4{margin:0 0 8px;font-size:14.5px;display:flex;align-items:center;gap:8px}
+  .dev-spec ul{margin:0 0 12px;padding-left:18px;font-size:13px;color:var(--text2);line-height:1.75}
+  .dev-spec ul b{color:var(--ink)}
+  .dev-spec ul li{margin-bottom:3px}
+  /* real measurement boards */
+  .board{margin:14px 0 0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 10px 12px}
+  .board img{width:100%;height:auto;display:block;border-radius:10px}
+  .board figcaption{font-size:11.5px;color:var(--text2);margin-top:9px;padding:0 4px;line-height:1.65}
+  .board figcaption b{color:var(--ink)}
+  .dark-rule{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-top:14px}
+  .dark-rule h4{margin:0 0 8px;font-size:15px}
+  .dark-rule p{margin:0;font-size:13.5px;color:var(--text2);line-height:1.75}
+  .dark-rule p b{color:var(--ink)}
+  .dark-rule pre{margin-top:10px}
+  .mini-stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 15px}
+  .mini-stat b{display:block;font-size:13px;margin-bottom:4px}
+  .mini-stat span{display:block;font-size:12px;color:var(--text2);line-height:1.65}
+  .mini-stat span em{font-style:normal;color:var(--ink);font-weight:700}
+  /* misc */
+  .foot{margin:34px 0 0;padding:20px 0 40px;border-top:1px solid var(--line);font-size:12px;color:var(--text2);line-height:1.8}
+  .callout{border-left:3px solid var(--accent);background:#FBF2E2;border-radius:0 12px 12px 0;padding:11px 14px;font-size:13px;color:#5f4d3a;margin:12px 0 0}
+  .callout b{color:var(--ink)}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:980px){
+    .hero-grid,.grid2,.mocks,.char,.devices,.two-col{grid-template-columns:1fr}
+    .grid3{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .hero h1{font-size:48px}
+    .wrap{padding:0 18px}
+    .tbl-wrap{overflow-x:auto}
+    .card,.dev-spec,.pose-card,.mock{min-width:0}
+    .two-col>div,.grid2>div,.grid3>div,.hero-grid>div{min-width:0}
+    .pet-opt{min-width:0}
+    .pet-opt .pv img{height:52px}
+    .refcmp{grid-template-columns:80px 18px 80px}
+    .refcmp p{grid-column:1/-1}
+    .dark-rule pre{font-size:11.5px}
+    code{overflow-wrap:anywhere}
+    .char-art img{height:320px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .buddy-slot .main,.buddy-slot .blink,.buddy-slot.swap{animation:none!important}
+    .buddy-slot.peek .blink{opacity:0!important}
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= HERO ================= -->
+<header class="hero">
+  <div class="wrap">
+    <span class="eyebrow"><i></i>知穗 · 品牌吉祥物设计 ② ／ 2026-12-25</span>
+    <h1>五百万</h1>
+    <p class="tag">“窗边有只猫，陪你读一会儿。”</p>
+    <p class="lead">它是知穗的第二只学习伙伴：<b>和「五百万」主题里同一只</b>棕灰狸花小猫，只出现在对话页的输入框边。它沿用现役「小玉米」的接入标准（三态、位置、隐藏、降级），但造型、动作语汇与节奏完全另起一套——猫用猫的方式陪你读书。</p>
+    <div class="chips">
+      <span class="chip">设计对象：<b>对话页学习伙伴</b></span>
+      <span class="chip">材质：<b>透明贴纸 WebP / PNG</b></span>
+      <span class="chip">三态：<b>打招呼 · 读课件 · 探个头</b></span>
+      <span class="chip">切换：<b>设置 → 使用偏好 → 学习伙伴</b></span>
+      <span class="chip">现用：<b>v5 · 无白边 · 保留 v3 头身比</b></span>
+      <span class="chip">深色：<b>提亮 1.04 + 投影（无光晕）</b></span>
+    </div>
+
+    <div class="hero-grid">
+      <div class="stage" id="stage">
+        <div class="stage-top">
+          <h3>三态演示（点猫打招呼，或切姿态）</h3>
+          <div class="seg" id="poseSeg" role="tablist" aria-label="切换姿态">
+            <button type="button" data-pose="peek" class="on">探个头</button>
+            <button type="button" data-pose="read">读课件</button>
+            <button type="button" data-pose="greet">打招呼</button>
+          </div>
+        </div>
+        <div class="buddy-stage">
+          <div class="buddy-rig" id="rig">
+            <div class="buddy-slot peek" id="slot">
+              <img class="main" id="buddyMain" src="assets/wubaiwan-peek-520.webp" alt="五百万 · 探个头">
+              <img class="blink" src="assets/wubaiwan-peek-blink-520.webp" alt="" aria-hidden="true">
+              <button type="button" class="hit" id="buddyHit" aria-label="和五百万打个招呼"></button>
+            </div>
+            <div class="buddy-tools">
+              <button type="button" class="tb" title="更换伙伴" aria-label="更换伙伴">⋯</button>
+              <button type="button" class="tb" title="先隐藏伙伴" aria-label="先隐藏伙伴">×</button>
+            </div>
+            <div class="composer">
+              <span class="plus">＋</span>
+              <span class="ph">随便问点什么…</span>
+              <span class="up">↑</span>
+            </div>
+          </div>
+        </div>
+        <div class="stage-foot">
+          <p class="hint" id="poseHint">探个头 · 默认待机：呼吸 4.2s ｜ 慢眨眼 5.6s ｜ 轻歪头 7.6s</p>
+          <label class="sw"><input type="checkbox" id="motionSw" checked><i></i>动效</label>
+          <div class="seg" id="sizeSeg">
+            <button type="button" data-size="d" class="on">桌面 76</button>
+            <button type="button" data-size="m">手机 54</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="answers">
+        <div class="ans"><span class="n">1</span><div>
+          <h4>用户在哪换？</h4>
+          <p><b>主入口：设置 → 使用偏好 → 学习伙伴</b>，两张卡（小玉米 / 五百万）点选即生效，不刷新。<b>快捷入口：</b>对话页伙伴右上角「⋯」→「换成五百万」。隐藏后输入框右上角留「显示伙伴」小胶囊，点一下恢复。</p>
+        </div></div>
+        <div class="ans"><span class="n">2</span><div>
+          <h4>三种状态是什么？</h4>
+          <p><b>打招呼</b>（进入对话时 1.8 秒，抬爪歪头）→ 自动落回 <b>探个头</b>（平时待机，双爪搭在输入框沿，呼吸、眨眼）；等回复时切 <b>读课件</b>（趴在摊开的绿皮小书前，点头陪读）。点击伙伴 = 再打个招呼。</p>
+        </div></div>
+        <div class="ans"><span class="n">3</span><div>
+          <h4>手机端、电脑端长什么样？</h4>
+          <p>同一只贴纸、同一个锚点（输入框右上沿），只是<b>桌面 76px 高、距右 44px</b>，<b>手机 54px 高、距右 12px</b>；底部各压过输入框上沿 6px / 4px，像搭在沿上。不占文档流、不挡输入与发送。</p>
+        </div></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ================= 01 读到的标准 ================= -->
+<section class="wrap" id="s1">
+  <div class="sec-head"><span class="no">01</span><h2>先读到的标准（Codex 交接）</h2><span class="sub">只读与复用接入规范，不复用造型</span></div>
+  <div class="grid2">
+    <div class="card">
+      <h4>小玉米（现役第一只）的接入标准 —— 这次要照做的部分</h4>
+      <p><b>状态机：</b>一开始 → 打招呼（约 1.8s）→ 平时「探个头」；<code>reading = 发送中 &amp;&amp; 流式尚无正文</code> → 读课件；停止 / 失败 / 出字即复位。</p>
+      <p><b>文件：</b>三态各自独立成文件（不用一张 sprite 切图或 <code>#fragment</code>，否则 iOS Safari 的 CSS 背景只显示第一种）。</p>
+      <p><b>存储：</b>隐藏状态按账号记在 <code>zhisui.buddy.hidden.&lt;uid&gt;</code>，换号互不影响；「显示伙伴」可原地恢复。</p>
+      <p><b>位置：</b>输入框上沿右侧、绝对定位不占位；桌面约 68×62 px，手机约 46×46 px；点击 = 打招呼；<code>prefers-reduced-motion</code> 时全部停动。</p>
+      <p class="note">出处：<code>frontend/src/components/chat/StudyBuddy.tsx</code>、<code>frontend/src/app/styles/workspace.css</code>、<code>public/study/buddy-*.svg</code>。</p>
+    </div>
+    <div class="card">
+      <h4>五百万主题（萌宠 · 特别主题）的边界 —— 这次不混用的部分</h4>
+      <p><b>主题是纸面画风</b>：<code>zs.special = wubaiwan</code> 只改整站底图与配色（<code>data-special="wubaiwan"</code>），与 <code>theme</code> / <code>zs.series</code> 互斥，退出后回到原组合。</p>
+      <p><b>主题原画禁止重画、换猫、加字</b>：所以伙伴<b>不</b>从主题原画裁切，也<b>不</b>背这条例——它是另画的一只原创贴纸小猫；主题里的猫继续安静留在首页与头图。</p>
+      <p><b>两者解耦：</b>换主题 ≠ 换伙伴。2 种主题 × 2 只伙伴 = 4 种组合都成立；只在萌宠专区卡片下加一行引导：「想让它趴在对话框边？去『学习伙伴』换上五百万 →」。</p>
+      <div class="callout"><b>本次与用户口径：</b>参考图里那只水彩狸花猫是「身份基准」——伙伴由生图模型以参考图为输入重绘（同一只猫：棕灰毛色、黑褐虎斑、黄绿杏仁眼、沉稳神态）；不抄参考图的构图，也不抄小玉米的拟人造型（不画举手小人、不画眼镜、不共用一个轮廓）。<b>迭代：</b>v1 橘色 Q 版被否（不像参考图）→ v2 写实贴纸被否（头大身小、没有漫画感、突兀）→ v3 治愈系手绘漫画勾线 + 水彩平涂，定下头身比 → v4 试过把头再缩小、身体拉长（被否：还是 v3 的头身比好看）→ <b>v5 现用</b>：回到 v3 的比例与构图，只去掉轮廓外的白色贴纸描边，深棕勾线直接收边。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 02 角色设定 ================= -->
+<section class="wrap" id="s2">
+  <div class="sec-head"><span class="no">02</span><h2>角色设定 · 五百万</h2><span class="sub">原创狸花小猫 · 贴纸形象</span></div>
+  <div class="char">
+    <div class="char-art">
+      <span class="badge">主形象 · 打招呼</span>
+      <img src="assets/wubaiwan-greet-520.webp" alt="五百万主形象：抬爪打招呼的狸花小猫">
+    </div>
+    <div>
+      <div class="card">
+        <dl class="kv">
+          <dt>名字</dt><dd><b>五百万</b>（界面只写「五百万」，不写阿拉伯数字；插画上不出现任何文字）</dd>
+          <dt>原型</dt><dd>棕灰狸花猫（brown tabby · 中华田园猫），与主题原画里那只同一只猫</dd>
+          <dt>画风</dt><dd>治愈系手绘绘本：深棕勾线 + 水彩平涂，线条略有粗细呼吸，毛色是一块块铺的，不堆写实毛发；情绪安静、有纸感；<b>轮廓外不描白边、不加外发光</b>（v5 起，勾线直接与背景相接）</dd>
+          <dt>性格</dt><dd>安静、沉稳、黏人——不蹦跳、不喊叫，只在你读书时待在旁边</dd>
+          <dt>头身比</dt><dd>沿用 v3：<b>头高约占全身 49%、头 : 身 ≈ 1 : 1.06</b>（Q 版贴纸感，头略大、身体短圆）；2026-12-26 试过把头缩到 36%~41% 的 v4，用户确认「还是之前那个头身比好看」，故保留此比例</dd>
+          <dt>识别特征</dt><dd>
+            <span class="tagx">无白边 · 深棕勾线收边</span><span class="tagx">黄绿杏仁眼 + 深色眼线</span><span class="tagx">额头深色 M 纹</span><span class="tagx">脸颊泪线纹</span><span class="tagx">粉棕鼻头 + 深褐描边</span><span class="tagx">奶白嘴周与下巴</span><span class="tagx">高立耳·粉褐内耳</span><span class="tagx">长白胡须</span><span class="tagx">环纹尾·深棕尾尖</span><span class="tagx">棕褐四爪（非白手套）</span>
+          </dd>
+          <dt>动作语汇</dt><dd>抬爪、歪头、趴下捧书、搭爪探头、慢眨眼——都是猫的动作，不拟人化（不画挥手的手臂、不画眼镜）</dd>
+          <dt>忌用装饰</dt><dd>不加星星、光点、腮红、爱心、项圈铃铛、金币——参考图的气质是安静，不是卖萌</dd>
+        </dl>
+        <div class="refcmp">
+          <figure><img src="assets/ref-cat-face.jpg" alt="参考图：用户提供的狸花猫水彩原画局部"><figcaption>参考图（用户提供）</figcaption></figure>
+          <span class="arrow">→</span>
+          <figure><img src="assets/wubaiwan-peek-520.webp" alt="五百万 · 探个头"><figcaption>五百万 · 探个头（v5 · 无白边）</figcaption></figure>
+          <p><b>只借身份，不借构图：</b>同花色（棕灰底 + 黑褐虎斑）、同五官（M 纹、黄绿眼配深色眼线、粉棕鼻、奶白嘴周与长白胡须）、同神态（安静看你）；构图、姿态、笔触全部重新设计。轮廓外不描白边，勾线直接收在角色边缘。</p>
+        </div>
+      </div>
+
+      <div class="ratio" aria-label="色值比例">
+        <i style="width:20.8%;background:#977E62"></i><i style="width:17.2%;background:#AB8D70"></i><i style="width:15.9%;background:#836C55"></i><i style="width:14.6%;background:#6E5746"></i><i style="width:14.5%;background:#BD9E81"></i><i style="width:9.2%;background:#5D4333"></i><i style="width:7.8%;background:#D5BA9C"></i>
+      </div>
+      <div class="ratio-cap">
+        <em style="--c:#977E62">灰棕主毛 20.8%</em><em style="--c:#AB8D70">暖灰浅毛 17.2%</em><em style="--c:#836C55">中棕过渡 15.9%</em><em style="--c:#6E5746">虎斑深棕 14.6%</em><em style="--c:#BD9E81">米棕毛 14.5%</em><em style="--c:#5D4333">勾线暗部 9.2%</em><em style="--c:#D5BA9C">奶油胸爪 7.8%</em>
+      </div>
+      <div class="palette">
+        <div class="swatch"><i style="background:#977E62"></i><span><b>#977E62</b>灰棕主毛</span></div>
+        <div class="swatch"><i style="background:#BD9E81"></i><span><b>#BD9E81</b>米棕浅毛</span></div>
+        <div class="swatch"><i style="background:#6E5746"></i><span><b>#6E5746</b>虎斑深棕</span></div>
+        <div class="swatch"><i style="background:#5D4333"></i><span><b>#5D4333</b>勾线暗部</span></div>
+        <div class="swatch"><i style="background:#D5BA9C"></i><span><b>#D5BA9C</b>奶油胸爪</span></div>
+        <div class="swatch"><i style="background:#8D9C66"></i><span><b>#8D9C66</b>橄榄绿眼</span></div>
+        <div class="swatch"><i style="background:#747944"></i><span><b>#747944</b>绿皮书封</span></div>
+        <div class="swatch"><i style="background:#B79679"></i><span><b>#B79679</b>鼻 / 内耳粉</span></div>
+      </div>
+      <p class="note" style="margin-top:8px">色值与比例来自 v5 主形象不透明像素的 k-means 聚类（2026-12-26，7 簇）；眼绿、书封绿、鼻/内耳粉为点缀色，落在簇内。v5 已无白色描边：素材轮廓外 9px 环带的近白像素从 v3 的 78% 降到 3.3%（只剩外伸的细白胡须与眼高光）。纸底沿用五百万主题 <code>#FBE8CE</code>。</p>
+      <div class="do-dont">
+        <div class="dd"><b>要</b>深棕手绘勾线直接收边（无白边、无外发光）+ 水彩平涂；保留 v3 的头身比（头略大、身体短圆）；棕灰狸花 + 黄绿眼；整体高度 ≤ 76px 时仍然一眼认出绿眼睛。</div>
+        <div class="dd no"><b>不要</b>白色贴纸描边 / 白边 / 白色轮廓 / 外发光；粗黑描边、荧光色、写实毛发堆细节；把小头长身的 v4 比例当定稿；项圈铃铛金币爪印爱心蝴蝶结星星光点；不加文字、水印、价格；不换品种、不改花色；不做拟人站立；侧面/背面设定图本轮未出（见 §07）。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 03 三种状态 ================= -->
+<section class="wrap" id="s3">
+  <div class="sec-head"><span class="no">03</span><h2>三种状态</h2><span class="sub">与小玉米同一套状态机，猫的三种活法</span></div>
+  <div class="grid3">
+    <div class="pose-card">
+      <div class="art"><img src="assets/wubaiwan-greet-520.webp" alt="打招呼姿态"><span class="edge"></span></div>
+      <div class="bd">
+        <h4>打招呼 <small>GREET</small></h4>
+        <p>坐起来，把一只前爪蜷在胸前轻轻抬起，尾巴在身后翘着，眼睛看着你——进入对话页时先跟你问声好。不加星星光点，只靠抬爪与歪头；1.8 秒后自己落回「探个头」。点击伙伴也会再打一次招呼。</p>
+        <div class="meta"><span>触发：挂载 / 点击</span><span>1.8s 后自动收起</span><span>41 KB</span></div>
+      </div>
+    </div>
+    <div class="pose-card">
+      <div class="art"><img src="assets/wubaiwan-read-520.webp" alt="读课件姿态"><span class="edge"></span></div>
+      <div class="bd">
+        <h4>读课件 <small>READ</small></h4>
+        <p>整只趴下来，两只前爪搭在摊开的绿皮书页上，跟着页面轻轻点头——只在 AI 真的在查阅 / 思考时出现（发送中且还没出正文）。停止、失败、出字就立刻复位。</p>
+        <div class="meta"><span>触发：reading</span><span>2.8s 循环</span><span>51 KB</span></div>
+      </div>
+    </div>
+    <div class="pose-card">
+      <div class="art peekc"><img src="assets/wubaiwan-peek-520.webp" alt="探个头姿态"><span class="edge"></span></div>
+      <div class="bd">
+        <h4>探个头 <small>PEEK · 默认</small></h4>
+        <p>平时就趴/蹲在输入框上沿：只露一个头和两只搭在沿上的前爪，慢慢呼吸，隔几秒闭一下眼，偶尔歪一下脑袋。不打扰你写字。</p>
+        <div class="meta"><span>触发：默认待机</span><span>呼吸 4.2s · 眨眼 5.6s</span><span>45 + 45 KB</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div class="flow-row">
+      <span class="node idle">探个头（默认）</span>
+      <span class="arr">进入对话 / 点击</span>
+      <span class="node">打招呼</span>
+      <span class="arr">1800ms</span>
+      <span class="node idle">探个头</span>
+      <span class="arr">任意时刻 reading</span>
+      <span class="node read">读课件</span>
+      <span class="arr">!reading</span>
+      <span class="node idle">探个头</span>
+    </div>
+    <p class="flow-note">状态机与小玉米完全一致：换伙伴只换「贴纸和动效」，不换触发条件，用户不需要重新学；隐藏、按账号记住、无障碍标签也沿用原逻辑。区别在语义——猫不「举手」，它「抬爪」；猫不「捧书」，它「趴书」。</p>
+  </div>
+</section>
+
+<!-- ================= 04 动效规范 ================= -->
+<section class="wrap" id="s4">
+  <div class="sec-head"><span class="no">04</span><h2>动态效果规范</h2><span class="sub">贴纸是位图，动效全部走 CSS transform / opacity</span></div>
+  <div class="two-col">
+    <div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th style="width:118px">项目</th><th>规范</th></tr></thead>
+        <tbody>
+          <tr><td><b>入场</b></td><td>greet：0.82 缩放 + 上浮 14px → 1.04 过冲 → ±2.5° 左右轻晃 → 归位，共 <b>1.8s</b>，与现役一致；只播一次。</td></tr>
+          <tr><td><b>待机</b></td><td>peek：呼吸 <code>scale(1.012,.982)</code> 4.2s；眨眼每 5.6s 叠一张闭眼帧 5%（约 140ms 可见）；歪头 7.6s 周期 ±1.6°。幅度都在 2px / 2° 以内。</td></tr>
+          <tr><td><b>陪读</b></td><td>read：整体 -1.5° ↔ +1.5°、下沉 1.6px，2.8s 循环；像看书时头一点一点。</td></tr>
+          <tr><td><b>切换</b></td><td>姿态切换：整个槽位 200ms 淡入 + 上浮 6px（<code>wbSwap</code>）；锚点固定在底部（<code>transform-origin:50% 100%</code>），不弹跳。</td></tr>
+          <tr><td><b>降级</b></td><td><code>prefers-reduced-motion: reduce</code> → 全部 <code>animation:none</code>，只留静态主帧；闭眼帧不加载；设置里的「首页动效」关掉不影响伙伴（独立开关见 §05）。</td></tr>
+          <tr><td><b>性能</b></td><td>只动 <code>transform / opacity</code>；不写 JS 循环；首屏只预载 peek，空闲再取 greet / read / blink；4 张合计 <b>约 182 KB</b>（41 / 51 / 45 / 45；WebP 带 alpha，PNG 母版另存）。</td></tr>
+          <tr><td><b>禁止</b></td><td>整张贴纸上下飘、循环缩放「假装呼吸」到变形、抖动、残影、粒子雨——都会把它变成表情包。</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div>
+      <pre><span class="c">/* 姿态与循环（与左侧演示同源；为便于阅读省略 translateX(-50%) 居中项） */</span>
+.buddy-slot                { transform-origin: 50% 100% }
+.buddy-slot.greet .main    { animation: wbGreet 1.8s cubic-bezier(.34,1.3,.5,1) both }
+.buddy-slot.read  .main    { animation: wbRead 2.8s ease-in-out infinite }
+.buddy-slot.peek  .main    { animation: wbBreath 4.2s ease-in-out infinite,
+                                          wbTilt 7.6s ease-in-out infinite }
+.buddy-slot.peek  .blink   { animation: wbBlink 5.6s step-end infinite } <span class="c">/* 闭眼帧 */</span>
+.buddy-slot.swap           { animation: wbSwap .2s ease both }           <span class="c">/* 换姿态 */</span>
+
+<span class="k">@keyframes</span> wbGreet{
+  0% {opacity:0; transform:translateY(14px) scale(.82) rotate(-4deg)}
+ 30% {opacity:1; transform:translateY(-4px) scale(1.04) rotate(3deg)}
+ 48% {transform:rotate(-2.5deg)}  66%{transform:rotate(2.5deg)}
+100% {opacity:1; transform:none}
+}
+<span class="k">@keyframes</span> wbBreath{ 50%{transform:scale(1.012,.982)} }
+<span class="k">@keyframes</span> wbTilt  { 0%,62%,100%{rotate:0deg} 72%{rotate:-1.6deg} 86%{rotate:1.2deg} }
+<span class="k">@keyframes</span> wbRead{
+  0%,100%{transform:rotate(-1.5deg)} 50%{transform:translateY(1.6px) rotate(1.5deg)}
+}
+<span class="k">@keyframes</span> wbBlink{ 0%,91%,97%,100%{opacity:0} 92%,96%{opacity:1} }
+<span class="k">@keyframes</span> wbSwap { 0%{opacity:.3; transform:translateY(6px)} 100%{opacity:1; transform:none} }
+<span class="k">@media</span> (prefers-reduced-motion: reduce){
+  .buddy-slot *{ animation:none !important }
+  .blink{ display:none }
+}</pre>
+      <div class="callout"><b>为什么不做「眨眼以外的肢体动画」：</b>贴纸是手绘位图，硬扭手脚会撕裂勾线与笔触；所以只做整体位移/旋转/呼吸 + 一张闭眼帧（按并集裁切框对位）。四张图、三种循环、零 JS，已经够让它像一只真的猫那样「在那里」。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 05 更换伙伴 ================= -->
+<section class="wrap" id="s5">
+  <div class="sec-head"><span class="no">05</span><h2>更换伙伴：在哪换、怎么换</h2><span class="sub">oil-ux：两步以内，点选即生效，可撤回</span></div>
+  <p class="lead" style="margin:0 0 14px;color:var(--text2);font-size:14px">终点一幕：用户在设置里点一下「五百万」，屏幕底部轻提示「已换成五百万 · 换回」，回到对话页，输入框右上角已经是那只猫——没有刷新，没有丢正在写的草稿。</p>
+
+  <div class="mocks">
+    <!-- Mock A: settings picker -->
+    <div class="mock">
+      <h5><em>主入口</em>设置 → 使用偏好 → 学习伙伴</h5>
+      <div class="setting-row">
+        <span class="ic">🐾</span>
+        <span class="tx"><b>学习伙伴</b><small>对话输入框边上的小同伴 · 只保存在这台设备</small></span>
+        <span class="val" id="rowVal">小玉米</span>
+      </div>
+      <div class="picker">
+        <div class="picker-head"><b>选一位陪你学习</b><small>点选立即生效，不用保存</small></div>
+        <div class="pet-opts" role="radiogroup" aria-label="学习伙伴">
+          <button type="button" class="pet-opt on" id="optCorn" role="radio" aria-checked="true" data-pet="corn">
+            <span class="ck">✓</span>
+            <span class="pv">
+              <img class="sm" src="assets/corn-peek.svg" alt=""><img src="assets/corn-wave.svg" alt=""><img class="sm" src="assets/corn-read.svg" alt="">
+            </span>
+            <span class="nm">小玉米 <em>默认</em></span>
+            <span class="ds">爱举手抢答的玉米小人：招手、捧书读、趴框探头。</span>
+          </button>
+          <button type="button" class="pet-opt" id="optCat" role="radio" aria-checked="false" data-pet="cat">
+            <span class="ck">✓</span>
+            <span class="pv">
+              <img class="sm" src="assets/wubaiwan-peek-520.webp" alt=""><img src="assets/wubaiwan-greet-520.webp" alt=""><img class="sm" src="assets/wubaiwan-read-520.webp" alt="">
+            </span>
+            <span class="nm">五百万 <em>新</em></span>
+            <span class="ds">安静陪读的狸花小猫：抬爪问好、趴着看书、搭爪探头。</span>
+          </button>
+        </div>
+        <div class="picker-foot">
+          <span id="pickNote">当前：小玉米。想让它先别出来？<button type="button" class="linkbtn" id="hideFromPicker">在对话里隐藏伙伴</button></span>
+        </div>
+      </div>
+      <p class="note">为什么不在「主题皮肤」里换：主题（<code>zs.special</code>）是整页画风，伙伴（<code>zs.buddy</code>）是对话框边的角色，两者是独立维度；主题互斥只存在于主题之间。萌宠专区「五百万」卡片下只加一行引导链接，不自动替用户换伙伴。</p>
+    </div>
+
+    <!-- Mock B: in-chat quick switch -->
+    <div class="mock">
+      <h5><em>快捷入口</em>对话页 · 伙伴右上角「⋯」</h5>
+      <div class="mini-device" id="miniDev">
+        <div class="popover" id="petPop" role="menu" aria-label="伙伴菜单">
+          <button type="button" id="menuSwitch" role="menuitem">
+            <span class="ic"><img id="menuSwitchIcon" src="assets/wubaiwan-greet-520.webp" alt=""></span>
+            <span><b id="menuSwitchT">换成五百万</b><small id="menuSwitchS">安静陪读的狸花小猫</small></span>
+          </button>
+          <button type="button" id="menuGreet" role="menuitem">
+            <span class="ic"><img src="assets/wubaiwan-greet-520.webp" alt=""></span>
+            <span><b>打个招呼</b><small>让它跟你问声好</small></span>
+          </button>
+          <div class="sep"></div>
+          <button type="button" id="menuHide" role="menuitem">
+            <span class="ic" style="font-size:15px;color:#8a7358">×</span>
+            <span><b>先隐藏伙伴</b><small>随时可从输入框右上角恢复</small></span>
+          </button>
+        </div>
+        <div class="chatline me">同义替换平时怎么积累？</div>
+        <div class="chatline">可以准备一个单独的「替换本」，每做完一套题只记 5 组没反应过来的替换……</div>
+        <div class="buddy-rig" style="width:100%">
+          <div class="buddy-slot peek" id="miniSlot">
+            <img class="main" id="miniMain" src="assets/wubaiwan-peek-520.webp" alt="五百万 · 探个头">
+            <img class="blink" src="assets/wubaiwan-peek-blink-520.webp" alt="" aria-hidden="true">
+            <button type="button" class="hit" id="miniHit" aria-label="和伙伴打个招呼"></button>
+          </div>
+          <div class="buddy-tools" id="miniTools">
+            <button type="button" class="tb" id="btnMore" aria-haspopup="menu" aria-expanded="false" title="伙伴菜单" aria-label="伙伴菜单">⋯</button>
+            <button type="button" class="tb" id="btnHide" title="先隐藏伙伴" aria-label="先隐藏伙伴">×</button>
+          </div>
+          <span class="hidden-chip" id="hiddenChip">已收起 <b id="chipName">五百万</b><button type="button" class="linkbtn" id="btnRestore" style="font-size:12px">显示伙伴</button></span>
+          <div class="composer mini">
+            <span class="plus">＋</span>
+            <span class="ph">随便问点什么…</span>
+            <span class="up">↑</span>
+          </div>
+        </div>
+      </div>
+      <p class="note">点击伙伴 = 打招呼（沿用现役习惯）；「×」= 隐藏并留「显示伙伴」胶囊；「⋯」= 菜单，换伙伴只需一次点选。<b>小屏不靠 hover</b>，三个按钮始终可点。</p>
+    </div>
+  </div>
+
+  <div class="steps">
+    <div class="step"><span class="n">1</span><b>打开设置</b><span>任意页面右上角头像 / 设置入口，进入「使用偏好」。</span></div>
+    <div class="step"><span class="n">2</span><b>点「学习伙伴」行</b><span>当前值直接写着现在是谁（小玉米 / 五百万 / 已隐藏）。</span></div>
+    <div class="step"><span class="n">3</span><b>点选「五百万」</b><span>立即生效，底部提示「已换成五百万」+「换回」，5 秒内可撤回。</span></div>
+    <div class="step"><span class="n">4</span><b>回到对话</b><span>输入框右上角已经是猫；不用刷新，不丢草稿与滚动位置。</span></div>
+  </div>
+
+  <div class="tbl-wrap" style="margin-top:14px"><table>
+    <thead><tr><th style="width:190px">存储</th><th style="width:210px">取值 / 默认</th><th style="width:150px">作用域</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>zs.buddy</code></td><td><code>"corn" | "cat"</code>，默认 <code>"corn"</code></td><td>本机（localStorage）</td><td>与账号无关，沿用现有 <code>zs.*</code> 偏好命名；换设备 / 清缓存回到小玉米。</td></tr>
+      <tr><td><code>zhisui.buddy.hidden.&lt;uid&gt;</code></td><td><code>"0" | "1"</code></td><td>按账号</td><td>现役键，不改语义；隐藏的是「当前所选的那只」。</td></tr>
+      <tr><td><code>?buddy=corn|cat</code></td><td>URL 预览参数</td><td>不落盘</td><td>优先级高于本地值，用于验收/截图；非法值回退 <code>corn</code>。</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><b>中断与异常：</b>localStorage 写失败 → 本次会话内仍生效，设置页提示「只在本页生效」；切换后刷新 → 读回 <code>zs.buddy</code>，首帧就渲染对应的贴纸（无玉米闪一下）；换账号 → 伙伴选择保留、隐藏状态按账号分开；选择后被撤回 → toast 的「换回」一键还原并回到原卡选中态。</div>
+</section>
+
+<!-- ================= 06 双端形态 ================= -->
+<section class="wrap" id="s6">
+  <div class="sec-head"><span class="no">06</span><h2>电脑端 / 手机端形态</h2><span class="sub">同一张贴纸、同一个锚点，两档尺寸</span></div>
+  <div class="devices">
+    <div>
+      <div class="real" id="realD" style="margin-bottom:12px">
+        <img class="shot" src="assets/real-desktop-chat-cat.png" alt="电脑端对话页实拍：原小玉米抹除后叠加五百万">
+        <img class="ov corn" src="assets/corn-wave.svg" alt="现役小玉米">
+        <span class="cap">电脑端 1920×1080 · 实拍截图（原伙伴已抹除，换成五百万 76px 高）</span>
+      </div>
+      <div class="real mobile" id="realM" style="max-width:360px">
+        <img class="shot" src="assets/real-mobile-chat-cat.png" alt="手机端对话页实拍：原小玉米抹除后叠加五百万">
+        <img class="ov corn" src="assets/corn-wave.svg" alt="现役小玉米">
+        <span class="cap">手机端 390×844（3x）· 实拍 + 五百万 54px 高</span>
+      </div>
+      <label class="sw" style="margin-top:12px"><input type="checkbox" id="cornSw"><i></i>对照：切回现役小玉米（同一位置的 68×62 / 46×46）</label>
+      <p class="note" style="margin-top:6px">合成方式：在真实页面截图上用图像修补抹掉原小玉米（HSV 掩码 → inpaint），再把 v5 资产按「高 76 / 54px、槽位 right 44 / 12px、底边压过输入框上沿 6 / 4px」贴回原锚点；勾选对照则把现役小玉米叠回同一位置。<b>更精确的实测见 §08</b>（真实页面注入方案 DOM 后直接量）。</p>
+    </div>
+
+    <div class="devices" style="grid-template-columns:1fr;gap:14px">
+      <div class="dev-spec">
+        <h4>电脑端</h4>
+        <ul>
+          <li><b>尺寸：</b>贴纸高 <b>76px</b>；宽随姿态 49.4 / 75.4 / 65.5px（打招呼 / 读课件 / 探个头，实测值），共用 78×78 槽位，避免切换时布局跳动。</li>
+          <li><b>锚点：</b>输入框上沿右侧，<code>right: 44px</code>；底部压过输入框上沿 <b>6px</b>，像搭在沿上。</li>
+          <li><b>按钮：</b>「⋯」「×」在贴纸右侧，24px 图标 + 触控热区补到 36px，与输入框顶边垂直居中。</li>
+          <li><b>越界：</b>不参与文档流（absolute），不进 Tab 顺序干扰输入；<code>pointer-events</code> 仅贴纸本身可点。</li>
+        </ul>
+      </div>
+      <div class="dev-spec">
+        <h4>手机端</h4>
+        <ul>
+          <li><b>尺寸：</b>贴纸高 <b>54px</b>（宽 35.1 / 53.6 / 46.5px，实测值）；槽位 58×56，热区 70×68（实测值）。</li>
+          <li><b>锚点：</b>输入框上沿右侧，<code>right: 12px</code>；底部压过上沿 <b>4px</b>；不碰发送按钮与语音按钮（它们在下沿）。</li>
+          <li><b>键盘：</b>跟随输入框（fixed 容器）；软键盘弹起时仍在沿上，不额外占高；录音/听写中保持不动。</li>
+          <li><b>遮挡：</b>只占输入框上方 54px 的一条；长消息滚动时它在气泡之上、正文之下，不遮最后一行文字与复制操作（与现役一致，实测可点）。</li>
+        </ul>
+      </div>
+      <div class="dev-spec" style="background:#FBF3E6">
+        <h4>通用规则</h4>
+        <ul>
+          <li><b>位置不变：</b>换伙伴只换图与动效；不因造型不同去挪锚点、改尺寸。</li>
+          <li><b>焦点顺序：</b>输入框 → 伙伴 → ⋯ → ×；<code>aria-label</code> 随状态变化（<code>正在查阅资料库</code> / <code>和五百万打个招呼</code>）。</li>
+          <li><b>对比：</b>v5 无白边，浅色纸底 <code>#FBE8CE</code> 上靠深棕勾线 + 奶油色毛边与纸底分离（轮廓环带近白像素仅 3.3%），不再靠白色贴纸边；<b>深色模式</b>用一条 CSS 滤镜 <code>brightness(1.04) saturate(1.03) drop-shadow(0 2px 4px rgba(0,0,0,.5))</code>——只提亮加投影，不描边、不加光晕，见 §08 实测。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 07 素材 / 验证 / 未完成 ================= -->
+<section class="wrap" id="s7">
+  <div class="sec-head"><span class="no">07</span><h2>素材清单、验证与未完成项</h2><span class="sub">如实列出</span></div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>文件（out/assets/）</th><th style="width:150px">尺寸 / 体积</th><th style="width:120px">状态</th><th>来源与说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>wubaiwan-greet.png</code> / <code>-520.webp</code></td><td>1088×1675 · 2.76MB / 41KB</td><td>打招呼</td><td>v5 主形象：以 v3 主形象（1024 参考图）编辑生成，只去掉轮廓外的白色描边（保留 v3 头身比）→ 连通域抠底 → 3×3 腐蚀 + 1.8σ 羽化去色边 → 520h WebP</td></tr>
+      <tr><td><code>wubaiwan-read.png</code> / <code>-520.webp</code></td><td>1415×1427 · 1.96MB / 51KB</td><td>读课件</td><td>以 v3「读课件」为参考图编辑生成（只去白边），保持同一只猫与趴姿</td></tr>
+      <tr><td><code>wubaiwan-peek.png</code> / <code>-520.webp</code></td><td>1179×1370 · 2.42MB / 45KB</td><td>探个头</td><td>以 v3「探个头」为参考图编辑生成（只去白边）</td></tr>
+      <tr><td><code>wubaiwan-peek-blink.png</code> / <code>-520.webp</code></td><td>1179×1370 · 2.43MB / 45KB</td><td>探个头 · 闭眼帧</td><td>只改闭眼后同步去白边；与主帧用并集裁切框，叠放逐像素对位</td></tr>
+      <tr><td><code>real/board_*.png</code>、<code>real/*.json</code></td><td>4 张实测板 · 2 份量测</td><td>真机实测</td><td>真实构建页面里注入方案后逐项量取的尺寸板与深色对照板，见 §08</td></tr>
+      <tr><td><code>corn-*.svg</code>、<code>real-*-cat.png</code>、<code>ref-*.jpg</code></td><td>现役贴纸 / 实拍合成 / 参考图裁片</td><td>对照素材</td><td>小玉米来自仓库 <code>public/study/</code>；实拍合成见 <code>compose_real.py</code>；参考图只用于本设计稿对照，不进产品</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="two-col" style="margin-top:16px">
+    <div class="card">
+      <h4>生成方式与原创性说明</h4>
+      <p><b>工具：</b>工作区内置生图模型（ImageGen，2026-12-25 生成 v1–v3，2026-12-26 生成 v4 / v5，2K 输出）。先用参考图生成「打招呼」主形象，再把主形象缩到 1024 内作为参考图依次编辑出「读课件」「探个头」「闭眼帧」，保证同一只猫。</p>
+      <p><b>四轮迭代（都留在 <code>.oil-ui/mascot-wubaiwan-1225/gen*/</code>）：</b><b>v1</b> 橘色 Q 版 → 用户否：不像参考图；<b>v2</b> 按参考图重绘的棕灰写实贴纸 → 用户否：头大身小、没有漫画感、突兀；<b>v3</b> 治愈系手绘漫画勾线 + 水彩平涂，定下头身比 → <b>v4</b> 去白边时顺手把头缩到 36%~41% → 用户否：「还是之前那个头身比好看，只是去掉白边就行」；<b>v5 现用</b> → 回到 v3 比例与构图，只去掉轮廓外的白色描边，默认深棕勾线直接收边。</p>
+      <p><b>参考图怎么用：</b>用户给的三张水彩猫只作为身份基准（棕灰狸花、橄榄绿眼、奶油胸爪）与气质（安静、晨光、纸感）以及“绿皮书”的灵感；<b>没有裁切、没有描摹、没有把参考图贴进任何产品素材</b>（<code>ref-*.jpg</code> 仅出现在本设计稿的对照位）。</p>
+      <p><b>抠图：</b>生图模型不支持透明底，统一用纯色薄荷绿 <code>#9FD4CE</code> 底生成 → 从四边取中位数估计底色 → 连通域只删与边界相连的背景 → 保留最大前景连通域 → 腐蚀 + 1.8σ 羽化，去掉薄荷色溢边。v3 的白色贴纸描边是生图画出来的、不是后期加的；v5 在生图编辑阶段直接去掉这条白边（改由深棕勾线收边），抠图腐蚀也从 5×5 收到 3×3，避免削掉细勾线。验证：轮廓外 9px 环带的近白像素占比 v3 78.0% / 75.8% / 75.9% → v5 3.3% / 3.8% / 2.8%（只剩外伸的细白胡须与眼高光）。</p>
+      <p><b>为什么不用主题原画：</b>主题的 Codex 规范要求原画“禁止重画、换猫”；伙伴是另起的一只贴纸角色，所以独立设计，避免与主题插画混用。</p>
+      <p class="note">待核：生成图的商用授权按工具有关条款确认；商标 / 软著未申请，不建议在宣传中称「独创 / 已注册」。</p>
+    </div>
+    <div class="card">
+      <h4>本轮验证</h4>
+      <p><b>已做：</b>v5 四张资产逐张目检（勾线、同一只猫、闭眼帧对位、无薄荷色残边、无白边）；Edge 渲染本设计稿（桌面 1440、手机 390 视口）并逐屏查看；三态手动切换、1.8s 自动回落、眨眼帧对位、换姿态 200ms 淡入；设置卡点选 → toast → 撤回；菜单换伙伴、隐藏 / 恢复胶囊；<code>prefers-reduced-motion</code> 模拟；实拍截图上抹除原伙伴后按锚点尺寸合成并核位；<b>真实构建页面里的三态 × 双端真机实测与深色适配对照（见 §08）</b>。</p>
+      <p><b>未做：</b>未改任何产品代码（本轮交付设计稿 + 素材）；未在 iOS Safari / 微信内置浏览器的真机上量（实测用 Edge 无头按 1920×1080@1x 与 390×844@3x 模拟，未含软键盘弹起与地址栏收放）；未做侧面、背面设定图与 4 个表情小稿；未做深色专用重绘（深色沿用同一套素材，只加 §08 那条滤镜）；未测 125% 字号下与其他浮层的叠放；未测低端安卓机滤镜开销。</p>
+      <p><b>接入时最短路径：</b><code>StudyBuddy.tsx</code> 增加 <code>pet</code>（corn | cat）分支 → 复用现有 <code>pose</code> 与 <code>reading</code> 判定 → 设置页加「学习伙伴」行 → 顶部 <code>⋯</code> 菜单 → 回归 <code>test_theme_wubaiwan.py</code> 与对话页现有守卫。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 08 真机实测 ================= -->
+<section class="wrap" id="s8">
+  <div class="sec-head"><span class="no">08</span><h2>真机实测：三态 × 尺寸 × 深色适配</h2><span class="sub">真实构建 · 真实对话页 · DOM 直接量</span></div>
+
+  <div class="callout"><b>怎么测的：</b>本地跑真实 Next 构建（<code>http://127.0.0.1:3000</code>），用真实账号登录并进入真实会话的 <code>.zs-conversation</code>；<b>不改业务代码</b>，只在页面里注入五百万方案 CSS + 贴纸 DOM，挂到真实输入框上沿的 <code>.zs-buddy</code> 锚点上（替换隐藏的现役小玉米），再从 DOM 读 <code>getBoundingClientRect()</code> 取数。桌面 <b>1920×1080 @1x</b>、手机 <b>390×844 @3x</b>（<code>is_mobile + has_touch</code>）；浅色挂五百万纸底（<code>zs.special=wubaiwan</code>），深色走真实 <code>theme=dark</code>。截图时停动效（<code>animation:none</code>）保证可量；会话文案为脚本注入的演示数据，不含真实用户内容。用 Edge 无头（本机 Chromium 内核）执行。</div>
+
+  <div class="tbl-wrap" style="margin-top:14px"><table>
+    <thead><tr><th style="width:150px">设备 / 视口</th><th style="width:82px">姿态</th><th style="width:118px">贴纸 高 × 宽</th><th style="width:96px">压过输入框上沿</th><th style="width:82px">槽位</th><th style="width:92px">点击热区</th><th style="width:110px">图右缘距输入框右边</th><th>素材（520h WebP）</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="3"><b>电脑端</b><br>1920×1080 @1x</td><td>打招呼</td><td>76.0 × 49.4</td><td>6.0</td><td>78×78</td><td>90×90</td><td>59.3</td><td>41 KB</td></tr>
+      <tr><td>读课件</td><td>76.0 × 75.4</td><td>6.0</td><td>78×78</td><td>90×90</td><td>46.3</td><td>51 KB</td></tr>
+      <tr><td>探个头</td><td>76.0 × 65.5</td><td>6.0</td><td>78×78</td><td>90×90</td><td>51.3</td><td>45 KB（+ 眨眼帧 45 KB）</td></tr>
+      <tr><td rowspan="3"><b>手机端</b><br>390×844 @3x</td><td>打招呼</td><td>54.0 × 35.1</td><td>4.0</td><td>58×56</td><td>70×68</td><td>24.4</td><td>41 KB</td></tr>
+      <tr><td>读课件</td><td>54.0 × 53.6</td><td>4.0</td><td>58×56</td><td>70×68</td><td>15.2</td><td>51 KB</td></tr>
+      <tr><td>探个头</td><td>54.0 × 46.5</td><td>4.0</td><td>58×56</td><td>70×68</td><td>18.7</td><td>45 KB（+ 眨眼帧 45 KB）</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note" style="margin-top:8px">单位 CSS px，全部为 <code>getBoundingClientRect()</code> 读数（<code>measure.json</code> 同源），不是公式倒推。三态共用同一槽位、同一底边锚点，所以高度恒定 76 / 54、宽度随姿态变（宽高比不同的素材居中对齐到槽位底边）；「压过上沿」= 贴纸底边 − 输入框上沿，「图右缘距输入框右边」随图宽变化（槽位本身固定 right 44 / 12px）。手机 54px 贴纸在 3x 屏上是 162 设备像素。</p>
+
+  <figure class="board">
+    <img src="real/board_light_desktop.png" alt="浅色·电脑端：五百万三态真机尺寸实测板">
+    <figcaption><b>浅色 · 电脑端（1920×1080 @1x）</b>｜三态实拍裁切（2.15× 放大），叠 DOM 实测尺寸：槽位虚线、高度 / 宽度、压上沿位置、点击热区、素材体积。</figcaption>
+  </figure>
+  <figure class="board">
+    <img src="real/board_light_mobile.png" alt="浅色·手机端：五百万三态真机尺寸实测板">
+    <figcaption><b>浅色 · 手机端（390×844 @3x）</b>｜三态实拍裁切（1.42× 放大），同一套标注；贴纸更小但槽位更贴右边（right 12px、压沿 4px）。</figcaption>
+  </figure>
+
+  <h3 style="margin:30px 0 6px;font-size:19px;letter-spacing:.01em">深色模式：一条滤镜，不重画、不描边</h3>
+  <p style="margin:0;font-size:13.5px;color:var(--text2);line-height:1.8">深色底是 <code>#1A1610 / #211B11 / #362E1D</code> 的暖黑。v5 去掉白边后，深棕勾线在暗底上会「陷进去」，所以深色不再加描边或光晕，只给整张图一条滤镜：<b>提亮 1.04 + 略微加饱和 1.03 + 2–4px 黑色贴地投影</b>，让奶油色胸爪、耳缘高光与毛色中间调从暗底浮出来，同时投影把它「按」在输入框沿上。</p>
+
+  <div class="dark-rule">
+    <h4>建议写进 <code>workspace.css</code> 的写法</h4>
+<pre><span class="c">/* 浅色：保持现有的暖棕淡投影（五百万与现役小玉米共用同一套槽位/尺寸） */</span>
+.zs-buddy img{ filter: drop-shadow(0 3px 3px rgba(92,60,24,.10)); }
+
+<span class="c">/* 深色（html.dark）：只提亮 + 压一点饱和 + 黑色投影；不加描边、不加光晕 */</span>
+.dark .zs-buddy[data-pet="cat"] img{
+  filter: brightness(1.04) saturate(1.03) drop-shadow(0 2px 4px rgba(0,0,0,.5));
+}</pre>
+    <p style="margin-top:10px">只作用于猫的贴纸（<code>[data-pet="cat"]</code>），不动小玉米；「⋯ / ×」与「显示伙伴」胶囊走 <code>--text-2</code> 等现有令牌，深色自动跟随。动效不变（同一套 keyframes），<code>prefers-reduced-motion</code> 下同样全停。</p>
+  </div>
+
+  <figure class="board">
+    <img src="real/board_dark_compare.png" alt="深色模式对照板：现役小玉米 / 五百万未适配 / 五百万加滤镜">
+    <figcaption><b>深色对照（上：桌面 76px｜下：手机 54px）</b>｜三列：现役小玉米（贴纸自带亮边，最跳）→ 五百万未加滤镜（raw，深棕毛在暗底发闷）→ 五百万加滤镜（adapt，提亮 1.04 + 投影）。底部附白边去除核对与滤镜规则。</figcaption>
+  </figure>
+  <figure class="board">
+    <img src="real/board_dark_states.png" alt="深色模式·五百万三态 × 双端实测板">
+    <figcaption><b>深色 · 适配后三态 × 双端</b>｜同一设备三态共用同一裁切框（便于比姿态切换时的轮廓与落点）；共 6 张实拍，全部为真实 <code>theme=dark</code> 页面。</figcaption>
+  </figure>
+
+  <div class="grid3" style="margin-top:14px">
+    <div class="mini-stat"><b>白边真的去掉了</b><span>轮廓外 9px 环带里的近白像素占比：v3 <em>78.0 / 75.8 / 75.9%</em>（打招呼 / 读课件 / 探个头）→ v5 <em>3.3 / 3.8 / 2.8%</em>，剩下的只有外伸细胡须与眼高光。</span></div>
+    <div class="mini-stat"><b>深色可读性（WCAG 对比度）</b><span>毛色中间调：raw <em>3.95:1</em>（桌面）/ <em>4.09:1</em>（手机）→ adapt <em>4.21:1</em> / <em>4.37:1</em>；亮部高光：adapt <em>10.0–10.4:1</em>；现役小玉米高光 <em>14.1:1</em>（对比的参照，不要求追平）。</span></div>
+    <div class="mini-stat"><b>为什么不是光晕 / 描边</b><span>试过 4 版暖色外发光（drop-shadow 大半径 / 描边），无白边贴纸在暗底上会「发虚、像印刷描边」；旧的 <code>brightness(.86) sepia</code> 是给带白边 v3 压白边的，会把 v5 深棕毛压脏，已弃用。</span></div>
+  </div>
+
+  <p class="note" style="margin-top:12px">边界与未做：实测在本地真实构建里用 Edge 无头完成，未上 iOS Safari / 微信内置浏览器的真机（软键盘弹起、地址栏收放导致视口变高变矮未实测）；深色为同一套素材 + 滤镜，未做深色专用重绘；滤镜为单张 45–51KB 小图，未在低端安卓机上测 GPU 开销；对比度按素材像素对暗底计算，非屏幕实测。<code>out/real/</code> 保留全部 16 张原始截图与 <code>measure.json</code>、<code>dark_contrast.json</code>。</p>
+
+  <div class="foot">
+    五百万 · 知穗第二只学习伙伴｜设计稿 v5 · 2026-12-26 · 本页为可交互设计稿：三态演示（底部可切动效 / 尺寸）、设置选伙伴、对话菜单、实拍叠加对照均可直接点；§08 为真实构建页面里的三态实测与深色适配。素材位于 <code>docs/design/五百万吉祥物设计_2026-12-25/</code>。
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastT">已换成五百万</span><button type="button" id="toastUndo">换回</button></div>
+
+<script>
+(function(){
+  var POSES = {
+    peek: {main:'assets/wubaiwan-peek-520.webp', hint:'探个头 · 默认待机：呼吸 4.2s ｜ 慢眨眼 5.6s ｜ 轻歪头 7.6s', label:'和五百万打个招呼'},
+    read: {main:'assets/wubaiwan-read-520.webp', hint:'读课件 · 发送中且流式尚无正文时：点头陪读 2.8s 循环，出字/停止/失败即复位', label:'五百万正在查阅资料库'},
+    greet:{main:'assets/wubaiwan-greet-520.webp', hint:'打招呼 · 进入对话或点击时：抬爪歪头 1.8s，然后自动落回「探个头」', label:'五百万在打招呼'}
+  };
+  var slot = document.getElementById('slot');
+  var main = document.getElementById('buddyMain');
+  var hint = document.getElementById('poseHint');
+  var seg = document.getElementById('poseSeg');
+  var greetTimer = null;
+
+  function swapOn(){
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (document.getElementById('rig').classList.contains('no-motion')) return;
+    slot.classList.remove('swap'); void slot.offsetWidth; slot.classList.add('swap');
+  }
+  slot.addEventListener('animationend', function(e){ if(e.animationName==='wbSwap') slot.classList.remove('swap'); });
+  function setPose(p, auto){
+    clearTimeout(greetTimer);
+    var changed = !slot.classList.contains(p);
+    slot.classList.remove('peek','read','greet');
+    slot.classList.add(p);
+    main.src = POSES[p].main;
+    main.alt = '五百万 · ' + (p==='peek'?'探个头':p==='read'?'读课件':'打招呼');
+    hint.textContent = POSES[p].hint;
+    slot.querySelector('.hit').setAttribute('aria-label', POSES[p].label);
+    Array.prototype.forEach.call(seg.children, function(b){ b.classList.toggle('on', b.dataset.pose===p); });
+    if (p==='greet'){ greetTimer = setTimeout(function(){ if(!auto) setPose('peek', true); }, 1800); }
+    if (changed && !auto) swapOn();
+  }
+  seg.addEventListener('click', function(e){
+    var b = e.target.closest('button[data-pose]'); if(!b) return;
+    setPose(b.dataset.pose);
+  });
+  document.getElementById('buddyHit').addEventListener('click', function(){ setPose('greet'); });
+
+  // motion toggle
+  var motion = document.getElementById('motionSw');
+  motion.addEventListener('change', function(){
+    document.getElementById('rig').classList.toggle('no-motion', !motion.checked);
+  });
+  // size toggle
+  document.getElementById('sizeSeg').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-size]'); if(!b) return;
+    Array.prototype.forEach.call(this.children, function(x){ x.classList.toggle('on', x===b); });
+    document.getElementById('rig').classList.toggle('mode-m', b.dataset.size==='m');
+  });
+
+  // ---------- state: current pet ----------
+  var PETS = {
+    corn: {name:'小玉米', greet:'assets/corn-wave.svg', read:'assets/corn-read.svg', peek:'assets/corn-peek.svg', desc:'爱举手抢答的玉米小人'},
+    cat:  {name:'五百万', greet:'assets/wubaiwan-greet-520.webp', read:'assets/wubaiwan-read-520.webp', peek:'assets/wubaiwan-peek-520.webp', desc:'安静陪读的狸花小猫'}
+  };
+  function load(){ try{ var v = localStorage.getItem('zs.buddy'); return PETS[v]?v:'corn'; }catch(e){ return 'corn'; } }
+  function save(v){ try{ localStorage.setItem('zs.buddy', v); return true; }catch(e){ return false; } }
+  var current = load();
+  var hidden = false;
+
+  var rowVal = document.getElementById('rowVal');
+  var optCorn = document.getElementById('optCorn'), optCat = document.getElementById('optCat');
+  var pickNote = document.getElementById('pickNote');
+  var miniMain = document.getElementById('miniMain');
+  var chipName = document.getElementById('chipName');
+  var miniSlot = document.getElementById('miniSlot');
+
+  function applyMiniPose(pose){
+    miniSlot.classList.remove('peek','read','greet');
+    miniSlot.classList.add(pose);
+    if (current === 'cat'){
+      miniSlot.classList.remove('pet-corn');
+      miniMain.src = PETS.cat[pose];
+      miniMain.style.height = '100%';
+    } else {
+      miniSlot.classList.add('pet-corn');
+      miniMain.src = PETS.corn[pose];
+      miniMain.style.height = pose==='peek' ? '88%' : '92%';
+    }
+  }
+  function setHidden(h){
+    hidden = h;
+    miniSlot.style.visibility = h ? 'hidden' : 'visible';
+    document.getElementById('miniTools').style.display = h ? 'none' : 'flex';
+    document.getElementById('hiddenChip').classList.toggle('show', h);
+  }
+  function refresh(pose){
+    rowVal.textContent = hidden ? '已隐藏' : PETS[current].name;
+    chipName.textContent = PETS[current].name;
+    optCorn.classList.toggle('on', current==='corn');
+    optCat.classList.toggle('on', current==='cat');
+    optCorn.setAttribute('aria-checked', current==='corn');
+    optCat.setAttribute('aria-checked', current==='cat');
+    pickNote.innerHTML = '当前：' + (hidden ? '已隐藏（' + PETS[current].name + '）' : PETS[current].name) + '。想让它先别出来？<button type="button" class="linkbtn" id="hideFromPicker">在对话里隐藏伙伴</button>';
+    document.getElementById('menuSwitchT').textContent = current==='corn' ? '换成五百万' : '换回小玉米';
+    document.getElementById('menuSwitchS').textContent = current==='corn' ? '安静陪读的狸花小猫' : '爱举手抢答的玉米小人';
+    document.getElementById('menuSwitchIcon').src = current==='corn' ? PETS.cat.greet : PETS.corn.greet;
+    bindHideLink();
+    applyMiniPose(pose || 'peek');
+    // hero stage only shows the cat (设计稿主角)
+  }
+  var toast = document.getElementById('toast'), toastT = document.getElementById('toastT'), toastUndo = document.getElementById('toastUndo');
+  var toastTimer = null, undoTo = null;
+  function showToast(text, undoLabel, undoFn){
+    toastT.textContent = text;
+    if (undoFn){ undoUndo = undoFn; toastUndo.style.display = ''; toastUndo.textContent = undoLabel || '换回'; }
+    else { undoUndo = null; toastUndo.style.display = 'none'; }
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 5200);
+  }
+  var undoUndo = null;
+  toastUndo.addEventListener('click', function(){ toast.classList.remove('show'); if (undoUndo) undoUndo(); });
+
+  function switchTo(v, entry){
+    if (v === current) return;
+    var from = current;
+    current = v; save(v);
+    setHidden(false);
+    refresh('greet');
+    setTimeout(function(){ applyMiniPose('peek'); }, 1800);
+    showToast('已换成' + PETS[v].name + ' · 回到对话页看看它', '换回', function(){
+      current = from; save(from); refresh('peek');
+      showToast('已换回' + PETS[from].name, null, null);
+    });
+  }
+  optCorn.addEventListener('click', function(){ switchTo('corn'); });
+  optCat.addEventListener('click', function(){ switchTo('cat'); });
+
+  function bindHideLink(){
+    var el = document.getElementById('hideFromPicker');
+    if (el) el.onclick = function(){ setHidden(true); refresh('peek'); showToast('已先收起' + PETS[current].name + ' · 输入框右上角可恢复', '撤回', function(){ setHidden(false); refresh('peek'); }); };
+  }
+
+  // in-chat quick menu
+  var pop = document.getElementById('petPop'), btnMore = document.getElementById('btnMore');
+  function closePop(){ pop.classList.remove('open'); btnMore.setAttribute('aria-expanded','false'); }
+  btnMore.addEventListener('click', function(e){ e.stopPropagation(); var on = pop.classList.toggle('open'); btnMore.setAttribute('aria-expanded', on?'true':'false'); });
+  document.addEventListener('click', function(e){ if(!pop.contains(e.target) && e.target!==btnMore) closePop(); });
+  document.getElementById('menuSwitch').addEventListener('click', function(){ closePop(); switchTo(current==='corn'?'cat':'corn'); });
+  document.getElementById('menuGreet').addEventListener('click', function(){ closePop(); setHidden(false); applyMiniPose('greet'); setTimeout(function(){ applyMiniPose('peek'); }, 1800); });
+  document.getElementById('menuHide').addEventListener('click', function(){ closePop(); setHidden(true); refresh('peek'); showToast('已先收起' + PETS[current].name + ' · 输入框右上角可恢复', '撤回', function(){ setHidden(false); refresh('peek'); }); });
+  document.getElementById('btnHide').addEventListener('click', function(){ setHidden(true); refresh('peek'); showToast('已先收起' + PETS[current].name + ' · 输入框右上角可恢复', '撤回', function(){ setHidden(false); refresh('peek'); }); });
+  document.getElementById('btnRestore').addEventListener('click', function(){ setHidden(false); refresh('greet'); setTimeout(function(){ applyMiniPose('peek'); }, 1800); });
+  document.getElementById('miniHit').addEventListener('click', function(){ if(hidden) return; applyMiniPose('greet'); setTimeout(function(){ applyMiniPose('peek'); }, 1800); });
+
+  // real overlay compare
+  document.getElementById('cornSw').addEventListener('change', function(){
+    document.getElementById('realD').classList.toggle('show-corn', this.checked);
+    document.getElementById('realM').classList.toggle('show-corn', this.checked);
+  });
+
+  refresh('peek');
+  setTimeout(function(){ applyMiniPose('peek'); }, 1800);
+})();
+</script>
+</body>
+</html>
