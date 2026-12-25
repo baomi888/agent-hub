@@ -92,7 +92,7 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
         assert bb[:4] == b"RIFF" and bb[8:12] == b"WEBP", f"{skin} banner 不是 WebP"
         from PIL import Image as _Img2
         # v6 宽幅横幅 2400×345（右侧完整人物+头顶留白，左侧同色柔化延展，cover 不再裁头顶）
-        assert _Img2.open(banner).size == (2400, 345), f"{skin} banner 尺寸应为 2400×345 宽幅"
+        assert _Img2.open(banner).size == (2400, 600), f"{skin} banner 尺寸应为 2400×600 无缝宽幅头图"
         for extra in ("band.webp", "soft-character.webp"):
             f = PUBLIC / "themes" / skin / extra
             assert f.is_file() and f.read_bytes()[:4] == b"RIFF", f"{skin} 缺 {extra}"
@@ -160,10 +160,14 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
         and "box-shadow" not in hero_rule.group(1)
         and "max-width" not in hero_rule.group(1)
     ), "通用页头图应融入纸底（无边框/圆角/投影/限宽卡片）"
-    assert f"{AN}{{\n  --an-hero-h:clamp(190px,24vh,240px);\n  --an-hero-fade:50%;\n}}" in css, "缺二次元头图尺寸变量"
+    assert f"{AN}{{\n  --an-hero-h:clamp(180px,23vh,240px);\n  --an-hero-fade:46%;\n}}" in css, "缺二次元头图尺寸变量"
+    assert "top:0;right:0;left:24px;bottom:auto;" in hero_rule.group(1), "头图应从侧栏外侧开始，不遮挡左侧对话列表"
+    assert "linear-gradient(180deg,#000 0%,#000 62%,rgba(0,0,0,.52) 82%,transparent 100%)" in hero_rule.group(1), (
+        "头图顶缘不渐隐，避免顶部横向插画痕迹"
+    )
     head_rule = re.search(re.escape(f"{hero_sel} .pg-head{{") + r"(.*?)\n\}", css, re.S)
-    assert head_rule and "min-height:var(--an-hero-h)" in head_rule.group(1) and "flex-direction:column" in head_rule.group(1), (
-        "通用页标题与操作按钮应落在左侧（列排 + 头图高度占位）"
+    assert head_rule and "min-height:calc(var(--an-hero-h) - 36px)" in head_rule.group(1) and "justify-content:flex-start" in head_rule.group(1), (
+        "通用页标题应与左侧知穗顶栏对齐（顶部起排），内容列表紧随插画下方"
     )
     assert f"{hero_sel} .pg-head .pg-actions{{\n  margin-left:0;justify-content:flex-start;\n}}" in css, "页头按钮应靠左跟标题一起"
     assert (
@@ -188,9 +192,12 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     assert "display:block!important;position:absolute;inset:0 0 auto 0;height:min(63vw,300px)" in mob
     assert 'html[data-skin="elaina"] .zs-scene{height:min(70vw,330px)}' in mob
     assert "var(--an-scene) center top/100% auto no-repeat!important" in mob
-    # 手机通用页头图：更高更满（38vw 高、羽化 34%），页头标题/按钮在左并让开人物
-    assert f"{AN}{{--an-hero-h:clamp(140px,38vw,185px);--an-hero-fade:34%}}" in mob
-    assert "padding:2px clamp(96px,32%,160px) 2px 0;gap:8px;" in mob
+    # 手机通用页头图：页头顶部起排、内容紧随插画，人物靠右并让开标题
+    assert f"{AN}{{--an-hero-h:clamp(130px,36vw,175px);--an-hero-fade:42%}}" in mob
+    assert "left:0;background-position:right top" in mob
+    assert "rgba(var(--an-veil),.98) 0%" in mob, "手机档顶部应盖掉 wash 素材的深色顶边"
+    assert "min-height:calc(var(--an-hero-h) - 24px);justify-content:flex-start;" in mob
+    assert "padding:8px clamp(96px,32%,160px) 2px 0;gap:6px;" in mob
     assert f"{AN} .zs-home .zs-field{{background:none!important;border:0!important;box-shadow:none!important;padding-left:18px;padding-right:18px;margin:0}}" in mob
 
 

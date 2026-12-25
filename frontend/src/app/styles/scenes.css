@@ -276,6 +276,8 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:tra
     opacity:.92;mix-blend-mode:normal;filter:saturate(.94) brightness(1.03);
   }
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left::before{bottom:98px}
+  /* 底部人物插画带正落在 .rail-foot 上缘，去掉这条 1px 横线，避免横穿角色面部 */
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left .rail-foot{border-top-color:transparent!important}
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right)::after{display:none!important}
 }
 @media(min-width:1280px){
@@ -296,8 +298,8 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:tra
    再把人物头图拉高、铺满页宽，左缘/下缘长羽化，人物与背景连成一体，不再像贴在一边。
    --an-hero-fade = 插画左侧羽化宽度（占页面宽）。 */
 html:is([data-skin="nahida"],[data-skin="elaina"]){
-  --an-hero-h:clamp(190px,24vh,240px);
-  --an-hero-fade:50%;
+  --an-hero-h:clamp(180px,23vh,240px);
+  --an-hero-fade:46%;
 }
 html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap){
   position:relative;isolation:isolate;
@@ -312,26 +314,26 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-h
 }
 html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::before{
   content:"";position:absolute;z-index:-1;pointer-events:none;
-  top:0;right:0;left:0;bottom:auto;
+  top:0;right:0;left:24px;bottom:auto;
   height:var(--an-hero-h);
   background:var(--an-banner) right top/auto 100% no-repeat;
   opacity:.96;
   -webkit-mask-image:
     linear-gradient(90deg,transparent 0%,rgba(0,0,0,.22) calc(var(--an-hero-fade) * .38),rgba(0,0,0,.68) calc(var(--an-hero-fade) * .72),#000 var(--an-hero-fade)),
-    linear-gradient(180deg,rgba(0,0,0,.55) 0%,#000 5%,#000 62%,rgba(0,0,0,.52) 82%,transparent 100%);
+    linear-gradient(180deg,#000 0%,#000 62%,rgba(0,0,0,.52) 82%,transparent 100%);
   -webkit-mask-composite:source-in;
   mask-image:
     linear-gradient(90deg,transparent 0%,rgba(0,0,0,.22) calc(var(--an-hero-fade) * .38),rgba(0,0,0,.68) calc(var(--an-hero-fade) * .72),#000 var(--an-hero-fade)),
-    linear-gradient(180deg,rgba(0,0,0,.55) 0%,#000 5%,#000 62%,rgba(0,0,0,.52) 82%,transparent 100%);
+    linear-gradient(180deg,#000 0%,#000 62%,rgba(0,0,0,.52) 82%,transparent 100%);
   mask-composite:intersect;
 }
 html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head{
   position:relative;z-index:1;
-  min-height:var(--an-hero-h);
+  min-height:calc(var(--an-hero-h) - 36px);
   flex-direction:column;flex-wrap:nowrap;
-  align-items:stretch;justify-content:center;
-  gap:12px;
-  padding:6px clamp(140px,38%,440px) 4px 0;
+  align-items:stretch;justify-content:flex-start;
+  gap:10px;
+  padding:13px clamp(140px,38%,440px) 4px 0;
   border-bottom:0;
 }
 html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head .pg-actions{
@@ -433,9 +435,19 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-title{color:var(--ink)}
   html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button span{color:var(--text-2)}
   /* 手机通用页：插画仍贴右满幅，层宽放宽到 78%、羽化缩短到 30%，人物在小屏也完整露脸；
      页头文字与按钮在左侧（右留 29% 让开人物），没有独立横幅卡 */
-  html:is([data-skin="nahida"],[data-skin="elaina"]){--an-hero-h:clamp(140px,38vw,185px);--an-hero-fade:34%}
+  html:is([data-skin="nahida"],[data-skin="elaina"]){--an-hero-h:clamp(130px,36vw,175px);--an-hero-fade:42%}
+  /* 手机长页上 wash.webp 顶部深色会在顶栏露一条暗带：顶缘加同色纸雾盖掉 */
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-scroll{
+    background:linear-gradient(180deg,rgba(var(--an-veil),.98) 0%,rgba(var(--an-veil),.78) 7%,rgba(var(--an-veil),.44) 42%,rgba(var(--an-veil),.64) 100%),var(--an-wash) center/cover no-repeat,var(--step-1)!important;
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::after{
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.45) 6%,#000 20%,rgba(0,0,0,.70) 52%,rgba(0,0,0,.36) 100%);
+    mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.45) 6%,#000 20%,rgba(0,0,0,.70) 52%,rgba(0,0,0,.36) 100%);
+  }
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::before{left:0;background-position:right top}
   html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head{
-    padding:2px clamp(96px,32%,160px) 2px 0;gap:8px;
+    min-height:calc(var(--an-hero-h) - 24px);justify-content:flex-start;
+    padding:8px clamp(96px,32%,160px) 2px 0;gap:6px;
   }
 }
 
@@ -557,6 +569,8 @@ html[data-special="wubaiwan"] .zs-scene .zs-ambient{
   html[data-special="wubaiwan"] .console-shell aside.side-right::before{
     background-image:url('/themes/wubaiwan/band-sit.webp');
   }
+  /* 底部睡猫插画带正落在 .rail-foot 上缘，去掉这条 1px 横线，避免横穿猫脸 */
+  html[data-special="wubaiwan"] .console-shell aside.side-left .rail-foot{border-top-color:transparent!important}
 }
 @media(min-width:1280px){
   html[data-special="wubaiwan"] .console-shell aside.side-right{position:relative;isolation:isolate}
@@ -573,8 +587,8 @@ html[data-special="wubaiwan"] .zs-scene .zs-ambient{
    自带左侧延续的晨光墙 + 右侧整猫），左缘/下缘长羽化，标题与按钮在左、暖光与猫在右，
    整页没有分界线，也没有边框/圆角/投影。 */
 html[data-special="wubaiwan"]{
-  --wbw-hero-h:clamp(230px,32vh,340px);
-  --wbw-hero-fade:52%;
+  --wbw-hero-h:clamp(180px,23vh,240px);
+  --wbw-hero-fade:48%;
 }
 html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap){
   position:relative;isolation:isolate;
@@ -587,28 +601,29 @@ html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,
   -webkit-mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.74) 52%,rgba(0,0,0,.40) 100%);
   mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.74) 52%,rgba(0,0,0,.40) 100%);
 }
-/* 整幅窗边猫头图：右缘贴边出血，左侧 52% + 下缘 38% 长羽化融进卧室底 */
+/* 整幅窗边猫头图：左缘从侧栏外侧 24px 才开始（不盖左边对话列表），左侧 48% + 下缘 38% 长羽化融进卧室底；
+   顶缘不做渐隐、素材顶/左缘与纸底 #FBE8CE 同色，消除顶部横线与竖向插画接缝 */
 html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::before{
   content:"";position:absolute;z-index:-1;pointer-events:none;
-  top:0;right:0;left:0;bottom:auto;
+  top:0;right:0;left:24px;bottom:auto;
   height:var(--wbw-hero-h);
   background:url('/themes/wubaiwan/console-hero.webp') right top/auto 100% no-repeat;
   -webkit-mask-image:
     linear-gradient(90deg,transparent 0%,rgba(0,0,0,.22) calc(var(--wbw-hero-fade) * .38),rgba(0,0,0,.68) calc(var(--wbw-hero-fade) * .72),#000 var(--wbw-hero-fade)),
-    linear-gradient(180deg,rgba(0,0,0,.62) 0%,#000 6%,#000 62%,rgba(0,0,0,.52) 82%,transparent 100%);
+    linear-gradient(180deg,#000 0%,#000 62%,rgba(0,0,0,.52) 82%,transparent 100%);
   -webkit-mask-composite:source-in;
   mask-image:
     linear-gradient(90deg,transparent 0%,rgba(0,0,0,.22) calc(var(--wbw-hero-fade) * .38),rgba(0,0,0,.68) calc(var(--wbw-hero-fade) * .72),#000 var(--wbw-hero-fade)),
-    linear-gradient(180deg,rgba(0,0,0,.62) 0%,#000 6%,#000 62%,rgba(0,0,0,.52) 82%,transparent 100%);
+    linear-gradient(180deg,#000 0%,#000 62%,rgba(0,0,0,.52) 82%,transparent 100%);
   mask-composite:intersect;
 }
 html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head{
   position:relative;z-index:1;
-  min-height:var(--wbw-hero-h);
+  min-height:calc(var(--wbw-hero-h) - 36px);
   flex-direction:column;flex-wrap:nowrap;
-  align-items:stretch;justify-content:center;
-  gap:12px;
-  padding:6px clamp(140px,38%,440px) 4px 0;
+  align-items:stretch;justify-content:flex-start;
+  gap:10px;
+  padding:13px clamp(140px,38%,440px) 4px 0;
   border-bottom:0;
 }
 html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head .pg-actions{
@@ -764,16 +779,16 @@ html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,
   html[data-special="wubaiwan"] .console-shell aside.side-left{
     background:
       radial-gradient(340px 280px at 100% 0%,rgba(255,234,203,.42) 0%,rgba(255,234,203,0) 76%),
-      linear-gradient(180deg,rgba(254,243,228,.60) 0%,rgba(252,239,221,.54) 55%,rgba(250,234,212,.60) 100%)!important;
+      linear-gradient(180deg,rgba(254,243,228,.88) 0%,rgba(252,239,221,.82) 55%,rgba(250,234,212,.86) 100%)!important;
   }
   html[data-special="wubaiwan"] .console-shell aside.side-right{
     background:
       radial-gradient(340px 280px at 0% 0%,rgba(255,234,203,.42) 0%,rgba(255,234,203,0) 76%),
-      linear-gradient(180deg,rgba(254,243,228,.60) 0%,rgba(252,239,221,.54) 55%,rgba(250,234,212,.60) 100%)!important;
+      linear-gradient(180deg,rgba(254,243,228,.88) 0%,rgba(252,239,221,.82) 55%,rgba(250,234,212,.86) 100%)!important;
   }
   html[data-special="wubaiwan"] .console-shell aside:is(.side-left,.side-right){
-    border-radius:var(--r-card);border:1px solid rgba(214,183,146,.34)!important;
-    box-shadow:0 16px 34px -28px rgba(120,86,44,.32)!important;
+    border-radius:var(--r-card);border:1px solid rgba(214,183,146,.52)!important;
+    box-shadow:0 16px 34px -28px rgba(120,86,44,.40)!important;
     isolation:isolate;overflow:hidden;
     -webkit-backdrop-filter:blur(14px) saturate(1.02);backdrop-filter:blur(14px) saturate(1.02);
   }
@@ -893,9 +908,11 @@ html[data-special="wubaiwan"] .kbp-title{color:#403329}
   html[data-special="wubaiwan"] .zs-home .zs-send{background:#403329!important;color:#FFFDF8!important}
   /* 手机通用页：整幅头图更高（44vw，猫与窗帘完整铺进上半屏），左缘羽化 34%，
      标题/按钮在左、右留 32% 让开猫；整页同样是卧室暖底，没有横幅卡 */
-  html[data-special="wubaiwan"]{--wbw-hero-h:clamp(160px,44vw,215px);--wbw-hero-fade:34%}
+  html[data-special="wubaiwan"]{--wbw-hero-h:clamp(130px,36vw,175px);--wbw-hero-fade:36%}
+  html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::before{left:0}
   html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head{
-    padding:2px clamp(96px,32%,160px) 2px 0;gap:8px;
+    min-height:calc(var(--wbw-hero-h) - 24px);justify-content:flex-start;
+    padding:8px clamp(96px,32%,160px) 2px 0;gap:6px;
   }
 
   html[data-special="wubaiwan"] .zs-thread-landscape::before{
