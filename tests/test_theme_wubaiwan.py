@@ -159,7 +159,7 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
     assert len(seg) == 2, "scenes.css 缺五百万主题段"
     wbw = seg[1]
     # v6：角落/侧栏改用带 alpha 羽化的 soft-* / band-* 素材；hero-desktop 仅作源图不再直接引用
-    for name in ("hero-mobile.webp", "hero-mirror.webp", "room.webp", "rest.webp", "banner.webp", "band-rest.webp", "band-sit.webp", "soft-rest.webp", "soft-sit.webp"):
+    for name in ("hero-mobile.webp", "hero-mirror.webp", "room.webp", "console-hero.webp", "rest.webp", "band-rest.webp", "band-sit.webp", "soft-rest.webp", "soft-sit.webp"):
         assert f"/themes/wubaiwan/{name}" in wbw, f"五百万 CSS 没引用 {name}"
     # v7：整页卧室底图 room.webp 与镜像晨光 hero-mirror.webp 必须真的存在（首页不再露纸底靠它们）
     for name in ("room.webp", "hero-mirror.webp", "bed.webp"):
@@ -173,6 +173,7 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
         f = PUBLIC / name
         assert f.is_file() and f.read_bytes()[:4] == b"RIFF" and _ImgW.open(f).mode == mode, f"五百万缺羽化素材 {name}"
     assert _ImgW.open(PUBLIC / "banner.webp").size == (2400, 345), "五百万横幅应为 2400×345 宽幅（右侧整猫+耳+头顶留白）"
+    assert _ImgW.open(PUBLIC / "console-hero.webp").size == (2400, 900), "五百万通用页整幅头图应为 2400×900（左侧晨光墙 + 右侧整猫）"
     # v7：整页卧室底图（晨光 + 蓝花被褥）铺满视口，首页比侧栏/主画的地方看到的都是画而不是白纸
     room = re.search(r'html\[data-special="wubaiwan"\] \.console-scroll:has\(\.zs-home\)::before\{([^}]*)\}', wbw, re.S)
     assert room and "/themes/wubaiwan/room.webp" in room.group(1) and "/ cover" in room.group(1), (
@@ -201,30 +202,35 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
     # v5 全站横幅 + 侧栏插画带限定桌面三栏（手机抽屉不写 position:relative，否则整页被顶出首屏）
     banner = PUBLIC / "banner.webp"
     assert banner.is_file() and banner.read_bytes()[:4] == b"RIFF", "缺横幅素材 banner.webp"
-    assert "/themes/wubaiwan/banner.webp" in wbw
-    # v8：通用页不再有“站着的方形横幅卡”，改成右侧满幅头图 + 左侧标题/按钮（无边框/圆角/投影/限宽）
+    assert "/themes/wubaiwan/console-hero.webp" in wbw
+    # v9：通用页整页铺卧室底 + 整幅窗边猫头图（左侧晨光墙延续到页面中部），左侧标题/按钮
     hero_sel = (
         'html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)'
     )
-    assert f"{hero_sel}::before{{" in wbw, "通用控制台页缺右侧头图插画层"
+    assert f"{hero_sel}::before{{" in wbw, "通用控制台页缺整幅头图插画层"
     hero = re.search(re.escape(f"{hero_sel}::before{{") + r"(.*?)\n\}", wbw, re.S)
-    assert hero and "url('/themes/wubaiwan/banner.webp') right top/auto 100% no-repeat" in hero.group(1), (
-        "头图应贴右满幅铺开（不再限宽 1100px 卡片）"
+    ambient = re.search(re.escape(f"{hero_sel}::after{{") + r"(.*?)\n\}", wbw, re.S)
+    assert hero and "url('/themes/wubaiwan/console-hero.webp') right top/auto 100% no-repeat" in hero.group(1), (
+        "头图应是整幅窗边猫（自带左侧晨光墙），不再是一小块贴右横幅"
+    )
+    assert ambient and "url('/themes/wubaiwan/room.webp') center bottom / cover no-repeat" in ambient.group(1), (
+        "通用页应铺整页卧室底，和首页融成同一间屋子"
     )
     assert (
         "border-radius" not in hero.group(1)
         and "box-shadow" not in hero.group(1)
         and "max-width" not in hero.group(1)
         and "mask-composite:intersect" in hero.group(1)
-    ), "头图应是融入纸底的羽化插画（无边框/圆角/投影/限宽，靠遮罩羽化）"
-    assert "--wbw-hero-h:clamp(150px,19vh,196px)" in wbw and "--wbw-hero-w:min(62%,660px)" in wbw, "缺五百万头图尺寸变量"
+    ), "头图应是融入卧室底的羽化插画（无边框/圆角/投影/限宽，靠遮罩羽化）"
+    assert "--wbw-hero-h:clamp(230px,32vh,340px)" in wbw and "--wbw-hero-fade:52%" in wbw, "缺五百万整幅头图尺寸变量"
     head_rule = re.search(re.escape(f"{hero_sel} .pg-head{{") + r"(.*?)\n\}", wbw, re.S)
     assert head_rule and "min-height:var(--wbw-hero-h)" in head_rule.group(1) and "flex-direction:column" in head_rule.group(1), (
         "通用页标题与按钮应落在左侧（列排 + 头图高度占位），不再是右对齐的独立页头"
     )
     assert f"{hero_sel} .pg-head .pg-actions{{\n  margin-left:0;justify-content:flex-start;\n}}" in wbw, "页头按钮应靠左跟标题一起"
-    assert "--wbw-hero-h:clamp(112px,31vw,148px);--wbw-hero-w:78%;--wbw-hero-fade:30%" in wbw, "手机通用页头图应贴右满幅（31vw 高）"
-    assert "padding:2px clamp(88px,29%,150px) 2px 0;gap:8px;" in wbw, "手机页头右侧应让开猫插画"
+    assert "--wbw-hero-h:clamp(160px,44vw,215px);--wbw-hero-fade:34%" in wbw, "手机通用页头图应更高更满（44vw）"
+    assert "padding:2px clamp(96px,32%,160px) 2px 0;gap:8px;" in wbw, "手机页头右侧应让开猫插画"
+    assert "linear-gradient(180deg,rgba(252,234,210,.94) 0%" in wbw, "手机主页顶部应有与知穗顶栏同色的淡黄，延续到猫耳上方"
     # v6 侧栏底部插画带 & 独立页角落改用带 alpha 羽化的素材（不再 CSS mask 硬边）
     assert "background:url('/themes/wubaiwan/band-rest.webp') center bottom/100% auto no-repeat" in wbw
     assert "background-image:url('/themes/wubaiwan/band-sit.webp')" in wbw

@@ -150,15 +150,17 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     # 全站通用页头图（2026-12-25 v8）：不再是独立方形横幅卡，改贴右满幅插画 + 左侧标题/按钮；+ 独立页右下整幅主画
     hero_sel = f"{AN} .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)"
     hero_rule = re.search(re.escape(f"{hero_sel}::before{{") + r"(.*?)\n\}", css, re.S)
+    ambient = re.search(re.escape(f"{hero_sel}::after{{") + r"(.*?)\n\}", css, re.S)
     assert hero_rule and "var(--an-banner) right top/auto 100% no-repeat" in hero_rule.group(1) and "mask-composite:intersect" in hero_rule.group(1), (
-        "通用页缺右侧满幅头图插画层（var(--an-banner) + 遮罩羽化）"
+        "通用页缺整幅头图插画层（var(--an-banner) + 遮罩羽化）"
     )
+    assert ambient and "var(--an-wash) center bottom/cover no-repeat" in ambient.group(1), "通用页缺整页水彩氛围底"
     assert (
         "border-radius" not in hero_rule.group(1)
         and "box-shadow" not in hero_rule.group(1)
         and "max-width" not in hero_rule.group(1)
     ), "通用页头图应融入纸底（无边框/圆角/投影/限宽卡片）"
-    assert f"{AN}{{\n  --an-hero-h:clamp(150px,19vh,196px);\n  --an-hero-w:min(62%,660px);\n  --an-hero-fade:44%;\n}}" in css, "缺二次元头图尺寸变量"
+    assert f"{AN}{{\n  --an-hero-h:clamp(190px,24vh,240px);\n  --an-hero-fade:50%;\n}}" in css, "缺二次元头图尺寸变量"
     head_rule = re.search(re.escape(f"{hero_sel} .pg-head{{") + r"(.*?)\n\}", css, re.S)
     assert head_rule and "min-height:var(--an-hero-h)" in head_rule.group(1) and "flex-direction:column" in head_rule.group(1), (
         "通用页标题与操作按钮应落在左侧（列排 + 头图高度占位）"
@@ -186,9 +188,9 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     assert "display:block!important;position:absolute;inset:0 0 auto 0;height:min(63vw,300px)" in mob
     assert 'html[data-skin="elaina"] .zs-scene{height:min(70vw,330px)}' in mob
     assert "var(--an-scene) center top/100% auto no-repeat!important" in mob
-    # 手机通用页头图：贴右满幅（78% 宽、31vw 高、羽化 30%），页头标题/按钮在左并让开人物
-    assert f"{AN}{{--an-hero-h:clamp(112px,31vw,148px);--an-hero-w:78%;--an-hero-fade:30%}}" in mob
-    assert "padding:2px clamp(88px,29%,150px) 2px 0;gap:8px;" in mob
+    # 手机通用页头图：更高更满（38vw 高、羽化 34%），页头标题/按钮在左并让开人物
+    assert f"{AN}{{--an-hero-h:clamp(140px,38vw,185px);--an-hero-fade:34%}}" in mob
+    assert "padding:2px clamp(96px,32%,160px) 2px 0;gap:8px;" in mob
     assert f"{AN} .zs-home .zs-field{{background:none!important;border:0!important;box-shadow:none!important;padding-left:18px;padding-right:18px;margin:0}}" in mob
 
 
