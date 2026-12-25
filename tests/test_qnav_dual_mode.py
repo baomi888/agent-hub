@@ -59,12 +59,12 @@ def test_split_keeps_intro_and_full_fenced_sections():
 # ==================== 默认规则 & 偏好记忆 ====================
 
 
-def test_default_single_only_over_two_questions():
+def test_default_is_single_and_long_needs_click():
     bubble = _read(BUBBLE_TSX)
     assert 'const QMODE_KEY = "baomi.qmode";' in bubble
-    # 「超过两道」= ≥3；两道保持连排（旧行为），用户选过才按偏好
-    assert '(qSections.length >= 3 ? "single" : "long")' in bubble
-    assert "(qPref ?? (qSections.length >= 3" in bubble
+    # 2026-12-26：默认统一是单题（多题回答不再先排成一长串），用户点了切换才看连排
+    assert '(qPref ?? "single") === "single"' in bubble
+    assert 'qPref ?? (qSections.length >= 3' not in bubble
     # 流式期间不切（正文还在长、光标挂在最后一个块级子元素上）
     assert "const qDual = !m.streaming && qSections.length >= 2" in bubble
 
@@ -121,6 +121,10 @@ def test_nav_has_mode_toggle_and_single_select_branch():
     assert 'className="qnav-mode"' in src
     assert 'role="group" aria-label="阅读方式"' in src
     assert src.count("aria-pressed={mode === ") == 2
+    # 按钮顺序跟默认值走：单题在前、连排在后（默认选中实心落在第一个）
+    mode_box = src[src.index('className="qnav-mode"'): src.index("</div>", src.index('aria-label="阅读方式"'))]
+    assert mode_box.index("switchMode(\"single\")") < mode_box.index("switchMode(\"long\")")
+    assert mode_box.index(">\n              单题") < mode_box.index(">\n              连排")
     # 单题模式点题号只切换题目，不滚动跳转；连排模式保持原 jump
     chip = src[src.index("const handleChip"): src.index("const switchMode")]
     assert 'if (mode === "single")' in chip

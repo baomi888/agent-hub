@@ -120,7 +120,7 @@ const Bubble = memo(function Bubble({
   const qaBodyRef = useRef<HTMLDivElement | null>(null);
   // 整条 AI 消息的根节点：单题模式切换题目后把题号导航条滚回眼前用
   const qaMsgRef = useRef<HTMLDivElement | null>(null);
-  // 多题阅读方式：null=还没选过（按默认规则：≥3 题单题、2 题连排）
+  // 多题阅读方式：null=还没选过（默认规则：单题，点了切换才连排）
   const [qPref, setQPref] = useState<QuestionViewMode | null>(null);
   // 单题模式当前显示的题号；null=取第一题
   const [qActive, setQActive] = useState<number | null>(null);
@@ -369,12 +369,10 @@ const Bubble = memo(function Bubble({
   // 流式期间不切：正文还在长、光标挂在 .bubble-ai 最后一个子元素上，写完再按偏好落位。
   const qSplit = useMemo(() => splitQuestionMarkdown(shownFinal), [shownFinal]);
   const qDual = !m.streaming && qSections.length >= 2 && qSplit.blocks.length >= 2;
-  // 默认规则：超过两道题（≥3）先不把回答排在一起，给单题；两道仍连排（兼容旧行为）。
+  // 默认规则：多题回答一律先给单题（不把回答一次性排在一起），用户点了切换才看连排。
   // 用户手动切过（qPref）就按他的偏好，两类用户都留得住。
   const qMode: QuestionViewMode =
-    qDual && (qPref ?? (qSections.length >= 3 ? "single" : "long")) === "single"
-      ? "single"
-      : "long";
+    qDual && (qPref ?? "single") === "single" ? "single" : "long";
   const qCurrent =
     qActive != null && qSplit.blocks.some((b) => b.num === qActive)
       ? qActive

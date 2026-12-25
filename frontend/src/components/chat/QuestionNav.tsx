@@ -9,7 +9,7 @@
  * 两种阅读方式都保留（2026-12-25）：
  *   · 连排 long   —— 全部题解排成一整串，点题号滚到对应分节，滚到哪儿亮到哪儿；
  *   · 单题 single —— 一次只渲染一道题，点题号（或底部上一题/下一题）切换。
- *   默认规则在 Bubble：≥3 题先用单题（“超过两道不要排在一起”），2 题仍连排；
+ *   默认规则在 Bubble：多题回答一律先给单题（用户点了切换才看连排）；
  *   用户点过切换后按本地偏好走（baomi.qmode），两个习惯都留得住。
  *
  * 两个刻意的边界：
@@ -158,7 +158,7 @@ interface Props {
   onSelect?: (num: number) => void;
   /** 切换阅读方式时回调，num 是切换后应该落在的题号 */
   onModeChange?: (mode: QuestionViewMode, num: number) => void;
-  /** 是否显示「连排 / 单题」切换（流式期间不切，避免正文跳动） */
+  /** 是否显示「单题 / 连排」切换（流式期间不切，避免正文跳动） */
   canToggle?: boolean;
 }
 
@@ -308,15 +308,7 @@ export default function QuestionNav({
         <span className="qnav-lead">共识别并解决了 {sections.length} 道题</span>
         {canToggle && (
           <div className="qnav-mode" role="group" aria-label="阅读方式">
-            <button
-              type="button"
-              className="qnav-mode-btn"
-              aria-pressed={mode === "long"}
-              title="所有题解排成一长串，点题号跳转"
-              onClick={() => switchMode("long")}
-            >
-              连排
-            </button>
+            {/* 顺序跟默认值走：默认单题，选中项（实心）落在第一个按钮上 */}
             <button
               type="button"
               className="qnav-mode-btn"
@@ -325,6 +317,15 @@ export default function QuestionNav({
               onClick={() => switchMode("single")}
             >
               单题
+            </button>
+            <button
+              type="button"
+              className="qnav-mode-btn"
+              aria-pressed={mode === "long"}
+              title="所有题解排成一长串，点题号跳转"
+              onClick={() => switchMode("long")}
+            >
+              连排
             </button>
           </div>
         )}
