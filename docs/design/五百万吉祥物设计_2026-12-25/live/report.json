@@ -1,0 +1,1048 @@
+{
+ "base": "http://127.0.0.1:3100",
+ "build": "AGZdjJ04aQzpSa3aZgWn4",
+ "cases": {
+  "A0_corn_greet": {
+   "pet": "corn",
+   "pose": "wave",
+   "cls": "zs-buddy",
+   "bg": "url(\"http://127.0.0.1:3100/study/buddy-wave.svg\")",
+   "imgSrc": null,
+   "imgNat": null,
+   "imgAnim": null,
+   "imgFilter": null,
+   "blink": null,
+   "label": "让小玉米趴回框上",
+   "row": {
+    "x": 341.59,
+    "y": 910,
+    "w": 1220.81,
+    "h": 150,
+    "right": 1562.41,
+    "bottom": 1060
+   },
+   "slot": {
+    "x": 1422.41,
+    "y": 858,
+    "w": 105,
+    "h": 62,
+    "right": 1527.41,
+    "bottom": 920
+   },
+   "img": null,
+   "hit": {
+    "x": 1422.41,
+    "y": 858,
+    "w": 68,
+    "h": 62,
+    "right": 1490.41,
+    "bottom": 920
+   },
+   "overlap": null,
+   "rightOffset": null,
+   "tools": [
+    {
+     "w": 24,
+     "h": 26,
+     "label": "学习伙伴选项",
+     "text": "⋯",
+     "exp": "false"
+    },
+    {
+     "w": 24,
+     "h": 26,
+     "label": "隐藏学习伙伴",
+     "text": "×",
+     "exp": null
+    }
+   ],
+   "imgsOk": true,
+   "dark": false,
+   "vw": 1920,
+   "dpr": 1,
+   "hidden": false,
+   "menuItems": []
+  },
+  "A1_corn_peek": {
+   "pet": "corn",
+   "pose": "peek",
+   "cls": "zs-buddy",
+   "bg": "url(\"http://127.0.0.1:3100/study/buddy-peek.svg\")",
+   "imgSrc": null,
+   "imgNat": null,
+   "imgAnim": null,
+   "imgFilter": null,
+   "blink": null,
+   "label": "和小玉米打个招呼",
+   "row": {
+    "x": 341.59,
+    "y": 910,
+    "w": 1220.81,
+    "h": 150,
+    "right": 1562.41,
+    "bottom": 1060
+   },
+   "slot": {
+    "x": 1422.41,
+    "y": 858,
+    "w": 105,
+    "h": 62,
+    "right": 1527.41,
+    "bottom": 920
+   },
+   "img": null,
+   "hit": {
+    "x": 1422.41,
+    "y": 858,
+    "w": 68,
+    "h": 62,
+    "right": 1490.41,
+    "bottom": 920
+   },
+   "overlap": null,
+   "rightOffset": null,
+   "tools": [
+    {
+     "w": 24,
+     "h": 26,
+     "label": "学习伙伴选项",
+     "text": "⋯",
+     "exp": "false"
+    },
+    {
+     "w": 24,
+     "h": 26,
+     "label": "隐藏学习伙伴",
+     "text": "×",
+     "exp": null
+    }
+   ],
+   "imgsOk": true,
+   "dark": false,
+   "vw": 1920,
+   "dpr": 1,
+   "hidden": false,
+   "menuItems": []
+  },
+  "A2_cat_greet_desktop": {
+   "pet": "cat",
+   "pose": "greet",
+   "cls": "zs-buddy",
+   "bg": null,
+   "imgSrc": "/study/wubaiwan-greet.webp",
+   "imgNat": [
+    338,
+    520
+   ],
+   "imgAnim": "wbGreet",
+   "imgFilter": "drop-shadow(rgba(92, 60, 24, 0.1) 0px 3px 3px)",
+   "blink": null,
+   "label": "五百万在打招呼",
+   "row": {
+    "x": 341.59,
+    "y": 910,
+    "w": 1220.81,
+    "h": 150,
+    "right": 1562.41,
+    "bottom": 1060
+   },
+   "slot": {
+    "x": 1439.41,
+    "y": 838,
+    "w": 78,
+    "h": 78,
+    "right": 1517.41,
+    "bottom": 916
+   },
+   "img": {
+    "x": 1452.69,
+    "y": 831.22,
+    "w": 55.72,
+    "h": 81.93,
+    "right": 1508.4,
+    "bottom": 913.15
+   },
+   "hit": {
+    "x": 1433.41,
+    "y": 832,
+    "w": 90,
+    "h": 90,
+    "right": 1523.41,
+    "bottom": 922
+   },
+   "overlap": 3.15,
+   "rightOffset": 54.01,
+   "tools": [
+    {
+     "w": 24,
+     "h": 24,
+     "label": "学习伙伴选项",
+     "text": "⋯",
+     "exp": "false"
+    },
+    {
+     "w": 24,
+     "h": 24,
+     "label": "隐藏学习伙伴",
+     "text": "×",
+     "exp": null
+    }
+   ],
+   "imgsOk": true,
+   "dark": false,
+   "vw": 1920,
+   "dpr": 1,
+   "hidden": false,
+   "menuItems": []
+  },
+  "A3_cat_peek_desktop": {
+   "pet": "cat",
+   "pose": "peek",
+   "cls": "zs-buddy",
+   "bg": null,
+   "imgSrc": "/study/wubaiwan-peek.webp",
+   "imgNat": [
+    448,
+    520
+   ],
+   "imgAnim": "wbBreath, wbTilt",
+   "imgFilter": "drop-shadow(rgba(92, 60, 24, 0.1) 0px 3px 3px)",
+   "blink": {
+    "anim": "wbBlink",
+    "op": "0",
+    "display": "block"
+   },
+   "label": "和五百万打个招呼",
+   "row": {
+    "x": 341.59,
+    "y": 910,
+    "w": 1220.81,
+    "h": 150,
+    "right": 1562.41,
+    "bottom": 1060
+   },
+   "slot": {
+    "x": 1439.41,
+    "y": 838,
+    "w": 78,
+    "h": 78,
+    "right": 1517.41,
+    "bottom": 916
+   },
+   "img": {
+    "x": 1445.58,
+    "y": 840.31,
+    "w": 65.65,
+    "h": 75.69,
+    "right": 1511.23,
+    "bottom": 916
+   },
+   "hit": {
+    "x": 1433.41,
+    "y": 832,
+    "w": 90,
+    "h": 90,
+    "right": 1523.41,
+    "bottom": 922
+   },
+   "overlap": 6,
+   "rightOffset": 51.18,
+   "tools": [
+    {
+     "w": 24,
+     "h": 24,
+     "label": "学习伙伴选项",
+     "text": "⋯",
+     "exp": "false"
+    },
+    {
+     "w": 24,
+     "h": 24,
+     "label": "隐藏学习伙伴",
+     "text": "×",
+     "exp": null
+    }
+   ],
+   "imgsOk": true,
+   "dark": false,
+   "vw": 1920,
+   "dpr": 1,
+   "hidden": false,
+   "menuItems": []
+  },
+  "A_errors": [],
+  "A_study_reqs": [
+   [
+    200,
+    "/study/course2.svg"
+   ],
+   [
+    200,
+    "/study/course1.svg"
+   ],
+   [
+    200,
+    "/study/buddy-wave.svg"
+   ],
+   [
+    200,
+    "/study/buddy-peek.svg"
+   ],
+   [
+    200,
+    "/study/wubaiwan-greet.webp"
+   ],
+   [
+    200,
+    "/study/wubaiwan-peek.webp"
+   ],
+   [
+    200,
+    "/study/wubaiwan-peek-blink.webp"
+   ]
+  ],
+  "B_dark_desktop": {
+   "pet": "cat",
+   "pose": "peek",
+   "cls": "zs-buddy",
+   "bg": null,
+   "imgSrc": "/study/wubaiwan-peek.webp",
+   "imgNat": [
+    448,
+    520
+   ],
+   "imgAnim": "wbBreath, wbTilt",
+   "imgFilter": "brightness(1.04) saturate(1.03) drop-shadow(rgba(0, 0, 0, 0.5) 0px 2px 4px)",
+   "blink": {
+    "anim": "wbBlink",
+    "op": "0",
+    "display": "block"
+   },
+   "label": "和五百万打个招呼",
+   "row": {
+    "x": 329.59,
+    "y": 910,
+    "w": 1244.81,
+    "h": 150,
+    "right": 1574.41,
+    "bottom": 1060
+   },
+   "slot": {
+    "x": 1451.41,
+    "y": 838,
+    "w": 78,
+    "h": 78,
+    "right": 1529.41,
+    "bottom": 916
+   },
+   "img": {
+    "x": 1457.58,
+    "y": 840.32,
+    "w": 65.65,
+    "h": 75.68,
+    "right": 1523.23,
+    "bottom": 916
+   },
+   "hit": {
+    "x": 1445.41,
+    "y": 832,
+    "w": 90,
+    "h": 90,
+    "right": 1535.41,
+    "bottom": 922
+   },
+   "overlap": 6,
+   "rightOffset": 51.18,
+   "tools": [
+    {
+     "w": 24,
+     "h": 24,
+     "label": "学习伙伴选项",
+     "text": "⋯",
+     "exp": "false"
+    },
+    {
+     "w": 24,
+     "h": 24,
+     "label": "隐藏学习伙伴",
+     "text": "×",
+     "exp": null
+    }
+   ],
+   "imgsOk": true,
+   "dark": true,
+   "vw": 1920,
+   "dpr": 1,
+   "hidden": false,
+   "menuItems": []
+  },
+  "C_mobile_cat": {
+   "pet": "cat",
+   "pose": "peek",
+   "cls": "zs-buddy",
+   "bg": null,
+   "imgSrc": "/study/wubaiwan-peek.webp",
+   "imgNat": [
+    448,
+    520
+   ],
+   "imgAnim": "wbBreath, wbTilt",
+   "imgFilter": "drop-shadow(rgba(92, 60, 24, 0.1) 0px 3px 3px)",
+   "blink": {
+    "anim": "wbBlink",
+    "op": "0",
+    "display": "block"
+   },
+   "label": "和五百万打个招呼",
+   "row": {
+    "x": 14,
+    "y": 751.61,
+    "w": 362,
+    "h": 60.39,
+    "right": 376,
+    "bottom": 812
+   },
+   "slot": {
+    "x": 305,
+    "y": 699.61,
+    "w": 58,
+    "h": 56,
+    "right": 363,
+    "bottom": 755.61
+   },
+   "img": {
+    "x": 310.71,
+    "y": 701.71,
+    "w": 46.57,
+    "h": 53.9,
+    "right": 357.29,
+    "bottom": 755.61
+   },
+   "hit": {
+    "x": 299,
+    "y": 693.61,
+    "w": 70,
+    "h": 68,
+    "right": 369,
+    "bottom": 761.61
+   },
+   "overlap": 4,
+   "rightOffset": 18.71,
+   "tools": [
+    {
+     "w": 24,
+     "h": 24,
+     "label": "学习伙伴选项",
+     "text": "⋯",
+     "exp": "false"
+    },
+    {
+     "w": 24,
+     "h": 24,
+     "label": "隐藏学习伙伴",
+     "text": "×",
+     "exp": null
+    }
+   ],
+   "imgsOk": true,
+   "dark": false,
+   "vw": 390,
+   "dpr": 3,
+   "hidden": false,
+   "menuItems": []
+  },
+  "C_mobile_cat_greet": {
+   "pet": "cat",
+   "pose": "greet",
+   "cls": "zs-buddy",
+   "bg": null,
+   "imgSrc": "/study/wubaiwan-greet.webp",
+   "imgNat": [
+    338,
+    520
+   ],
+   "imgAnim": "wbGreet",
+   "imgFilter": "drop-shadow(rgba(92, 60, 24, 0.1) 0px 3px 3px)",
+   "blink": null,
+   "label": "五百万在打招呼",
+   "row": {
+    "x": 14,
+    "y": 751.61,
+    "w": 362,
+    "h": 60.39,
+    "right": 376,
+    "bottom": 812
+   },
+   "slot": {
+    "x": 305,
+    "y": 699.61,
+    "w": 58,
+    "h": 56,
+    "right": 363,
+    "bottom": 755.61
+   },
+   "img": {
+    "x": 315.85,
+    "y": 695.23,
+    "w": 39.08,
+    "h": 57.66,
+    "right": 354.93,
+    "bottom": 752.89
+   },
+   "hit": {
+    "x": 299,
+    "y": 693.61,
+    "w": 70,
+    "h": 68,
+    "right": 369,
+    "bottom": 761.61
+   },
+   "overlap": 1.28,
+   "rightOffset": 21.07,
+   "tools": [
+    {
+     "w": 24,
+     "h": 24,
+     "label": "学习伙伴选项",
+     "text": "⋯",
+     "exp": "false"
+    },
+    {
+     "w": 24,
+     "h": 24,
+     "label": "隐藏学习伙伴",
+     "text": "×",
+     "exp": null
+    }
+   ],
+   "imgsOk": true,
+   "dark": false,
+   "vw": 390,
+   "dpr": 3,
+   "hidden": false,
+   "menuItems": []
+  }
+ },
+ "shots": [
+  "E:\\项目资料\\苞米agent\\.oil-ui\\mascot-wubaiwan-1225\\out\\live\\a_d_corn_greet.png",
+  "E:\\项目资料\\苞米agent\\.oil-ui\\mascot-wubaiwan-1225\\out\\live\\a_d_corn_menu.png",
+  "E:\\项目资料\\苞米agent\\.oil-ui\\mascot-wubaiwan-1225\\out\\live\\a_d_cat_greet.png",
+  "E:\\项目资料\\苞米agent\\.oil-ui\\mascot-wubaiwan-1225\\out\\live\\a_d_cat_peek.png",
+  "E:\\项目资料\\苞米agent\\.oil-ui\\mascot-wubaiwan-1225\\out\\live\\a_d_cat_hidden.png",
+  "E:\\项目资料\\苞米agent\\.oil-ui\\mascot-wubaiwan-1225\\out\\live\\b_dark_d_cat.png",
+  "E:\\项目资料\\苞米agent\\.oil-ui\\mascot-wubaiwan-1225\\out\\live\\c_m_cat_peek.png",
+  "E:\\项目资料\\苞米agent\\.oil-ui\\mascot-wubaiwan-1225\\out\\live\\c_m_cat_greet.png",
+  "E:\\项目资料\\苞米agent\\.oil-ui\\mascot-wubaiwan-1225\\out\\live\\c_m_cat_menu.png",
+  "E:\\项目资料\\苞米agent\\.oil-ui\\mascot-wubaiwan-1225\\out\\live\\d_settings_open.png",
+  "E:\\项目资料\\苞米agent\\.oil-ui\\mascot-wubaiwan-1225\\out\\live\\d_settings_picked.png",
+  "E:\\项目资料\\苞米agent\\.oil-ui\\mascot-wubaiwan-1225\\out\\live\\e_reduced_motion.png"
+ ],
+ "checks": [
+  {
+   "name": "A1 默认伙伴是小玉米",
+   "ok": true,
+   "detail": "corn"
+  },
+  {
+   "name": "A2 默认首帧打招呼（buddy-wave.svg）",
+   "ok": true,
+   "detail": [
+    "wave",
+    "100/study/buddy-wave.svg\")"
+   ]
+  },
+  {
+   "name": "A3 小玉米 aria-label 未改",
+   "ok": true,
+   "detail": "让小玉米趴回框上"
+  },
+  {
+   "name": "A4 小玉米按钮 68×62 未变",
+   "ok": true,
+   "detail": [
+    68,
+    62
+   ]
+  },
+  {
+   "name": "A5 1.8s 后小玉米落回 peek",
+   "ok": true,
+   "detail": [
+    "peek",
+    "100/study/buddy-peek.svg\")"
+   ]
+  },
+  {
+   "name": "A6 小玉米 peek aria-label",
+   "ok": true,
+   "detail": "和小玉米打个招呼"
+  },
+  {
+   "name": "A7 伙伴右上角有 ⋯ 与 × 两个按钮",
+   "ok": true,
+   "detail": [
+    {
+     "w": 24,
+     "h": 26,
+     "label": "学习伙伴选项",
+     "text": "⋯",
+     "exp": "false"
+    },
+    {
+     "w": 24,
+     "h": 26,
+     "label": "隐藏学习伙伴",
+     "text": "×",
+     "exp": null
+    }
+   ]
+  },
+  {
+   "name": "A8 ⋯ 初始 aria-expanded=false",
+   "ok": true,
+   "detail": "false"
+  },
+  {
+   "name": "A9 小玉米菜单三项",
+   "ok": true,
+   "detail": [
+    "换成五百万",
+    "打个招呼",
+    "先隐藏伙伴"
+   ]
+  },
+  {
+   "name": "A10 ⋯ 展开后 aria-expanded=true",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A11 Esc 收起菜单",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A12 菜单换伙伴后 data-pet=cat",
+   "ok": true,
+   "detail": "cat"
+  },
+  {
+   "name": "A13 换过去先打招呼（wubaiwan-greet.webp）",
+   "ok": true,
+   "detail": [
+    "greet",
+    "/study/wubaiwan-greet.webp"
+   ]
+  },
+  {
+   "name": "A14 greet 动画 = wbGreet",
+   "ok": true,
+   "detail": "wbGreet"
+  },
+  {
+   "name": "A15 猫 greet aria-label",
+   "ok": true,
+   "detail": "五百万在打招呼"
+  },
+  {
+   "name": "A16 选择写入 localStorage.zs.buddy=cat",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A17 素材 img 已加载（naturalWidth>0）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A18 1.8s 后落回 peek",
+   "ok": true,
+   "detail": [
+    "cat",
+    "peek"
+   ]
+  },
+  {
+   "name": "A19 peek 素材 = wubaiwan-peek.webp",
+   "ok": true,
+   "detail": "/study/wubaiwan-peek.webp"
+  },
+  {
+   "name": "A20 peek 动画 = wbBreath + wbTilt",
+   "ok": true,
+   "detail": "wbBreath, wbTilt"
+  },
+  {
+   "name": "A21 眨眼帧挂 wbBlink",
+   "ok": true,
+   "detail": {
+    "anim": "wbBlink",
+    "op": "0",
+    "display": "block"
+   }
+  },
+  {
+   "name": "A22 猫 peek aria-label",
+   "ok": true,
+   "detail": "和五百万打个招呼"
+  },
+  {
+   "name": "A23 浅色五百万纸底环境",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A24 桌面贴纸高 76",
+   "ok": true,
+   "detail": 75.69
+  },
+  {
+   "name": "A25 桌面 peek 宽 65.5",
+   "ok": true,
+   "detail": 65.65
+  },
+  {
+   "name": "A26 桌面压输入框上沿 6",
+   "ok": true,
+   "detail": 6
+  },
+  {
+   "name": "A27 桌面槽位 78×78",
+   "ok": true,
+   "detail": [
+    78,
+    78
+   ]
+  },
+  {
+   "name": "A28 桌面点击热区 90×90",
+   "ok": true,
+   "detail": [
+    90,
+    90
+   ]
+  },
+  {
+   "name": "A29 桌面图右缘距输入框右 51.3",
+   "ok": true,
+   "detail": 51.18
+  },
+  {
+   "name": "A30 浅色投影 = rgba(92,60,24,.10)",
+   "ok": true,
+   "detail": "drop-shadow(rgba(92, 60, 24, 0.1) 0px 3px 3px)"
+  },
+  {
+   "name": "A31 浅色不加提亮滤镜",
+   "ok": true,
+   "detail": "drop-shadow(rgba(92, 60, 24, 0.1) 0px 3px 3px)"
+  },
+  {
+   "name": "A32 点击猫重播打招呼",
+   "ok": true,
+   "detail": [
+    "greet",
+    "wbGreet"
+   ]
+  },
+  {
+   "name": "A33 read 姿态 CSS 动画 = wbRead",
+   "ok": true,
+   "detail": "wbRead"
+  },
+  {
+   "name": "A34 × 隐藏后出现「显示伙伴」",
+   "ok": true,
+   "detail": [
+    true
+   ]
+  },
+  {
+   "name": "A35 隐藏键仍写 zhisui.buddy.hidden.<uid>=1",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A36 恢复后猫打招呼",
+   "ok": true,
+   "detail": [
+    "cat",
+    "greet"
+   ]
+  },
+  {
+   "name": "A37 猫菜单显示「换回小玉米」",
+   "ok": true,
+   "detail": [
+    "换回小玉米",
+    "打个招呼",
+    "先隐藏伙伴"
+   ]
+  },
+  {
+   "name": "A38 换回小玉米（buddy-wave.svg）",
+   "ok": true,
+   "detail": [
+    "corn",
+    "0/study/buddy-wave.svg\")"
+   ]
+  },
+  {
+   "name": "A39 localStorage.zs.buddy 回写 corn",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A40 换回后小玉米尺寸仍 68",
+   "ok": true,
+   "detail": 68
+  },
+  {
+   "name": "A41 桌面浅色无 console/page 错误",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "A42 猫素材请求全 200",
+   "ok": true,
+   "detail": [
+    [
+     200,
+     "/study/course2.svg"
+    ],
+    [
+     200,
+     "/study/course1.svg"
+    ],
+    [
+     200,
+     "/study/buddy-wave.svg"
+    ],
+    [
+     200,
+     "/study/buddy-peek.svg"
+    ],
+    [
+     200,
+     "/study/wubaiwan-greet.webp"
+    ],
+    [
+     200,
+     "/study/wubaiwan-peek.webp"
+    ],
+    [
+     200,
+     "/study/wubaiwan-peek-blink.webp"
+    ]
+   ]
+  },
+  {
+   "name": "B1 深色环境 html.dark 生效",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B2 深色下读回 zs.buddy=cat 并落回 peek",
+   "ok": true,
+   "detail": [
+    "cat",
+    "peek"
+   ]
+  },
+  {
+   "name": "B3 深色滤镜 = brightness(1.04) saturate(1.03) drop-shadow(0 2px 4px rgba(0,0,0,.5))",
+   "ok": true,
+   "detail": "brightness(1.04) saturate(1.03) drop-shadow(rgba(0, 0, 0, 0.5) 0px 2px 4px)"
+  },
+  {
+   "name": "B4 深色没有描边（无 text-stroke）",
+   "ok": true,
+   "detail": "brightness(1.04) saturate(1.03) drop-shadow(rgba(0, 0, 0, 0.5) 0px 2px 4px)"
+  },
+  {
+   "name": "B5 深色尺寸不变 76 / 压 6 / 距右 51.3",
+   "ok": true,
+   "detail": [
+    75.68,
+    6,
+    51.18
+   ]
+  },
+  {
+   "name": "B6 深色无 console/page 错误",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "C1 手机浅色猫 peek",
+   "ok": true,
+   "detail": [
+    "cat",
+    "peek"
+   ]
+  },
+  {
+   "name": "C2 手机贴纸高 54",
+   "ok": true,
+   "detail": 53.9
+  },
+  {
+   "name": "C3 手机 peek 宽 46.5",
+   "ok": true,
+   "detail": 46.57
+  },
+  {
+   "name": "C4 手机压上沿 4",
+   "ok": true,
+   "detail": 4
+  },
+  {
+   "name": "C5 手机槽位 58×56",
+   "ok": true,
+   "detail": [
+    58,
+    56
+   ]
+  },
+  {
+   "name": "C6 手机热区 70×68",
+   "ok": true,
+   "detail": [
+    70,
+    68
+   ]
+  },
+  {
+   "name": "C7 手机图右缘距输入框右 18.7",
+   "ok": true,
+   "detail": 18.71
+  },
+  {
+   "name": "C8 手机点猫打招呼",
+   "ok": true,
+   "detail": [
+    "greet",
+    "wbGreet"
+   ]
+  },
+  {
+   "name": "C9 手机菜单三项可展开",
+   "ok": true,
+   "detail": [
+    "换回小玉米",
+    "打个招呼",
+    "先隐藏伙伴"
+   ]
+  },
+  {
+   "name": "C10 手机浅色无 console/page 错误",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "C11 手机小玉米回归 46×46 peek",
+   "ok": true,
+   "detail": [
+    "corn",
+    "peek",
+    46,
+    46
+   ]
+  },
+  {
+   "name": "D1 设置页有「学习伙伴」行，当前值=小玉米",
+   "ok": true,
+   "detail": "学习伙伴 | 对话页输入框沿上的那只贴纸 | 小玉米"
+  },
+  {
+   "name": "D2 点开出现学习伙伴面板",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D3 面板两张卡（小玉米 / 五百万）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D4 初始选中=小玉米",
+   "ok": true,
+   "detail": "小玉米 现役 · 趴在输入框沿上的玉米小人"
+  },
+  {
+   "name": "D5 点选五百万 → localStorage.zs.buddy=cat",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D6 面板内状态文案：已换成五百万",
+   "ok": true,
+   "detail": "已换成五百万 · 回到对话页看看它"
+  },
+  {
+   "name": "D7 行右侧当前值变=五百万",
+   "ok": true,
+   "detail": "学习伙伴 对话页输入框沿上的那只贴纸 五百万"
+  },
+  {
+   "name": "D8 aria-pressed 切到五百万",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D9 回对话页直接是猫（打招呼）",
+   "ok": true,
+   "detail": [
+    "cat",
+    "greet"
+   ]
+  },
+  {
+   "name": "D10a 本机环境的 security-email 503 已识别为基线噪声",
+   "ok": true,
+   "detail": [
+    "/api/auth/security-email"
+   ]
+  },
+  {
+   "name": "D10 设置页无其他 console/page 错误",
+   "ok": true,
+   "detail": [
+    "503 噪声 1 条"
+   ]
+  },
+  {
+   "name": "E1 减弱动效下仍显示猫（静态 peek）",
+   "ok": true,
+   "detail": [
+    "cat",
+    "peek"
+   ]
+  },
+  {
+   "name": "E2 减弱动效：猫主帧 animation none",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "name": "E3 减弱动效：闭眼帧隐藏",
+   "ok": true,
+   "detail": {
+    "anim": "wbBlink",
+    "op": "0",
+    "display": "none"
+   }
+  },
+  {
+   "name": "F1 ?buddy=corn 覆盖本地 cat（预览）",
+   "ok": true,
+   "detail": "corn"
+  },
+  {
+   "name": "F2 预览参数不落盘（本地仍 cat）",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "fails": []
+}
