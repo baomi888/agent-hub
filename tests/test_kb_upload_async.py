@@ -155,6 +155,44 @@ def test_append_keeps_previous_index_on_failure(monkeypatch, failure):
     assert pipelines.get_files(OWNER, kb_id) == records
 
 
+def test_append_retry_skips_only_complete_matching_sources(monkeypatch):
+    kb_id, _ = pipelines.create_kb(OWNER, "重试库")
+    first = _save(kb_id, "a.txt", "相同的资料" * 45)
+    other = _save(kb_id, "b.txt", "新增文件")
+    pipe = pipelines.get_or_create(OWNER, kb_id)
+
+    def append(saved, size=100):
+        return kb_upload.index_sources(OWNER, kb_id, saved, "append", size, 20)[0]
+
+    count = append([first])
+    assert count > 1
+    collection = pipe._vs._collection
+
+    def ids():
+        return set(collection.get(where={"source": "a.txt"}, include=[])["ids"])
+
+    before = ids()
+    calls = []
+    original = DeterministicFakeEmbedding.embed_documents
+
+    def record(self, texts):
+        calls.extend(texts)
+        return original(self, texts)
+
+    monkeypatch.setattr(DeterministicFakeEmbedding, "embed_documents", record)
+    assert append([first]) == count
+    assert not calls and ids() == before
+    assert append([first, other]) == count + 1
+    assert calls == ["新增文件"] and ids() == before
+
+    collection.delete(ids=[next(iter(before))])
+    assert append([first]) == count
+    assert len(ids()) == count and ids().isdisjoint(before)
+    repaired = ids()
+    append([first], size=80)
+    assert ids().isdisjoint(repaired)
+
+
 def test_submit_run_get_job_roundtrip(monkeypatch):
     """异步任务闭环：submit → run_one → get_job 反映 done 与 chunks。"""
     monkeypatch.setattr(kb_upload.quota, "bump_usage", lambda *a, **k: None)

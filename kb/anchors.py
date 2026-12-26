@@ -1,6 +1,7 @@
 """按解析后的 Unicode 文本定位。PDF 每页独立计数，其他格式按整篇计数。"""
 
 import hashlib
+import json
 import re
 
 
@@ -12,6 +13,18 @@ def text_digest(docs):
         digest.update(len(data).to_bytes(8, "big"))
         digest.update(data)
     return digest.hexdigest()
+
+
+def index_key(chunk, chunk_size, chunk_overlap, embedding):
+    """只用于同库同来源的重试判断。涵盖切片内容、位置、参数和向量空间。"""
+    meta = chunk.metadata
+    fields = ("text_digest", "page", "chunk_index", "section_path", "char_start", "char_end")
+    payload = [
+        "kb-index-v1", chunk_size, chunk_overlap, embedding,
+        [meta.get(key) for key in fields], chunk.page_content,
+    ]
+    data = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
 def sections(text):

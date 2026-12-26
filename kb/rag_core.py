@@ -1623,15 +1623,35 @@ class RagPipeline:
         vs = self._ensure_vs()
         # 同步和异步上传共用此路径。只替换本次明确提供的来源，不触碰其他文件。
         old_ids = []
+        groups = defaultdict(list)
+        embedding = embed_guard.fingerprint()
+        for chunk in chunks:
+            chunk.metadata["index_key"] = anchors.index_key(
+                chunk, chunk_size, chunk_overlap, embedding
+            )
+            groups[chunk.metadata.get("source")].append(chunk)
+        unchanged = set()
         if mode == "append":
-            for source in {c.metadata.get("source") for c in chunks}:
-                if source:
-                    found = vs._collection.get(where={"source": source}, include=[])
+            for source, group in groups.items():
+                if not source:
+                    continue
+                found = vs._collection.get(where={"source": source}, include=["metadatas"])
+                previous = found.get("metadatas") or []
+                # Chroma 返回顺序不固定。核对全部片段及重复次数，缺片和旧库均重新入库。
+                if len(found["ids"]) == len(previous) == len(group) and Counter(
+                    (m or {}).get("index_key") for m in previous
+                ) == Counter(c.metadata["index_key"] for c in group):
+                    unchanged.add(source)
+                else:
                     old_ids.extend(found["ids"])
+        pending = [c for c in chunks if c.metadata.get("source") not in unchanged]
+        if not pending:
+            # 返回值是文件清单中的片段总数，重试不能把已有记录改成零。
+            return len(chunks)
         attempted: list[str] = []
         try:
             dim = _embed_and_store(
-                vs, chunks, defer_topics=defer_topics, attempted_ids=attempted
+                vs, pending, defer_topics=defer_topics, attempted_ids=attempted
             )
             embed_guard.invalidate(self.collection_name)
             embed_guard.stamp(self.collection_name, dim)
