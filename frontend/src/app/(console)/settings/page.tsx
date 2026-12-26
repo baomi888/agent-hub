@@ -562,7 +562,7 @@ export default function SettingsPage() {
                           type="button"
                           className={`skin-option${skin === o.value ? " is-active" : ""}`}
                           aria-pressed={skin === o.value}
-                          title={o.hint}
+                          title={o.artist ? `${o.hint} · 画师 ${o.artist}` : o.hint}
                           onClick={() => onSkinChange(o.value)}
                         >
                           <span
@@ -573,11 +573,19 @@ export default function SettingsPage() {
                           />
                           <span className="skin-option-text">
                             <span className="skin-option-label">{o.label}</span>
-                            <span className="skin-option-hint">{o.hint}</span>
+                            <span className="skin-option-meta">
+                              <span className="skin-option-hint">{o.hint}</span>
+                              {o.artist && (
+                                <span className="skin-option-artist">画师 · {o.artist}</span>
+                              )}
+                            </span>
                           </span>
                           {skin === o.value && <CornIcon name="check" className="skin-option-check" />}
                         </button>
                       ))}
+                      <p className="zs-anime-credit">
+                        主题插画版权归原作者所有，仅供学习交流；画师署名见各主题。
+                      </p>
                     </div>
                   ) : series === "pet" ? (
                     <div className="zs-anime zs-pet">

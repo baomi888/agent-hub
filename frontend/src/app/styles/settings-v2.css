@@ -560,6 +560,26 @@
   --sw-paper: #F8F3EA;
   --sw-accent: #4678AE;
 }
+.skin-swatch[data-skin-preview="miku"] {
+  --sw-paper: #EDF6FC;
+  --sw-accent: #1B7FA3;
+}
+.skin-swatch[data-skin-preview="madoka"] {
+  --sw-paper: #F8F1F9;
+  --sw-accent: #A63A69;
+}
+.skin-swatch[data-skin-preview="bocchi"] {
+  --sw-paper: #FCF1E7;
+  --sw-accent: #BB4658;
+}
+.skin-swatch[data-skin-preview="lemon"] {
+  --sw-paper: #F5F6E3;
+  --sw-accent: #4E7A2E;
+}
+.skin-swatch[data-skin-preview="seabed"] {
+  --sw-paper: #F1F3FB;
+  --sw-accent: #B65730;
+}
 .skin-option-text {
   display: flex;
   flex-direction: column;
@@ -572,10 +592,26 @@
   font-weight: 600;
   line-height: 1.3;
 }
+.skin-option-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 8px;
+  min-width: 0;
+}
 .skin-option-hint {
   font-size: var(--fs-xs);
   color: var(--text-3);
   line-height: 1.35;
+}
+/* 画师署名（2026-12-25）：二次元专区新主题的插画原画师，和风格提示同一行，窄面板会自然换行 */
+.skin-option-artist {
+  flex: none;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--accent-ink);
+  font-weight: 500;
+  white-space: nowrap;
 }
 .skin-option-check {
   flex: 0 0 auto;
@@ -696,7 +732,7 @@
   border-radius: var(--r-pill);
   background: var(--accent-soft);
   color: var(--accent-ink);
-  font-size: 10px;
+  font-size: var(--fs-badge);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -720,6 +756,14 @@
 .zs-anime-head b {
   color: var(--text-2);
   font-weight: 600;
+}
+/* 专区底部版权声明：整行占满卡片网格 */
+.zs-anime-credit {
+  grid-column: 1 / -1;
+  margin: 2px 2px 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-3);
 }
 
 /* ---------- 萌宠专区 · 特别主题「五百万」（2026-12-24）----------

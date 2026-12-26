@@ -57,6 +57,32 @@ SKINS = {
         "ink": "#43342A", "text-2": "#665547", "text-3": "#78624F",
         "accent": "#4678AE", "accent-ink": "#2F5B8A", "on-accent": "#FFFFFF",
     },
+    # 2026-12-25 二次元专区扩到 7 款：新增 初音未来 / 魔法少女小圆 / 孤独摇滚 / 柠檬树下 / 海底午后
+    "miku": {
+        "paper": ("#DDEDF8", "#EDF6FC", "#F9FDFF"),
+        "ink": "#123449", "text-2": "#2C5269", "text-3": "#40687F",
+        "accent": "#1B7FA3", "accent-ink": "#125E7C", "on-accent": "#FFFFFF",
+    },
+    "madoka": {
+        "paper": ("#ECE3EE", "#F8F1F9", "#FFFBFE"),
+        "ink": "#2A1B33", "text-2": "#4E3A58", "text-3": "#67526F",
+        "accent": "#A63A69", "accent-ink": "#84284F", "on-accent": "#FFFFFF",
+    },
+    "bocchi": {
+        "paper": ("#F4E4D7", "#FCF1E7", "#FFFBF5"),
+        "ink": "#3D2A23", "text-2": "#66483C", "text-3": "#7B5F50",
+        "accent": "#BB4658", "accent-ink": "#93303F", "on-accent": "#FFFFFF",
+    },
+    "lemon": {
+        "paper": ("#ECEDD5", "#F5F6E3", "#FEFEFB"),
+        "ink": "#26331C", "text-2": "#44512E", "text-3": "#586646",
+        "accent": "#4E7A2E", "accent-ink": "#365C1D", "on-accent": "#FFFFFF",
+    },
+    "seabed": {
+        "paper": ("#E5E8F5", "#F1F3FB", "#FBFBFF"),
+        "ink": "#1F2547", "text-2": "#3C4468", "text-3": "#535A7E",
+        "accent": "#B65730", "accent-ink": "#8C3F20", "on-accent": "#FFFFFF",
+    },
 }
 
 # 写死色值、刻意不随皮肤覆盖的功能色；覆盖率断言要把它们排除
@@ -104,12 +130,15 @@ def _token(block: str, name: str) -> str:
 
 def test_three_skins_exist():
     css = TOKENS.read_text(encoding="utf-8")
-    # 2026-12-24：三套纸张皮肤 + 二次元专区两款（nahida / elaina）各自成块
-    found = set(re.findall(r'\[data-skin="(mint|blue|rose|nahida|elaina)"\] \{', css))
-    assert found == {"mint", "blue", "rose", "nahida", "elaina"}, (
+    # 2026-12-24：三套纸张皮肤 + 二次元专区两款（nahida / elaina）各自成块；
+    # 2026-12-25：二次元专区再扩 5 款（miku / madoka / bocchi / lemon / seabed），共 10 块
+    found = set(re.findall(
+        r'\[data-skin="(mint|blue|rose|nahida|elaina|miku|madoka|bocchi|lemon|seabed)"\] \{', css
+    ))
+    assert found == {"mint", "blue", "rose", "nahida", "elaina", "miku", "madoka", "bocchi", "lemon", "seabed"}, (
         f"皮肤块应恰好各 1 个，实际 {sorted(found)}"
     )
-    assert len(list(re.finditer(r"\[data-skin=", css))) == 5, "皮肤块总数应为 5，防止重复定义"
+    assert len(list(re.finditer(r"\[data-skin=", css))) == 10, "皮肤块总数应为 10，防止重复定义"
 
 
 def test_every_skin_text_clears_aa_on_all_three_papers():
@@ -210,9 +239,9 @@ def test_timeline_ticks_use_theme_aware_axis_token():
     assert "rgba(var(--axis-ink)" in block, "时间轴没改用 --axis-ink 令牌"
 
     css = TOKENS.read_text(encoding="utf-8")
-    # :root 暖墨 / .dark 米白 / 三皮肤各自 ink / 二次元两款 / 特别主题五百万，共 8 处定义
+    # :root 暖墨 / .dark 米白 / 三套纸张 / 二次元七款 / 特别主题五百万，共 13 处定义
     defs = re.findall(r"--axis-ink:\s*([\d,\s]+);", css)
-    assert len(defs) == 8, f"--axis-ink 应有 8 处定义（浅/深/三皮肤/两套二次元/五百万），实际 {len(defs)}"
+    assert len(defs) == 13, f"--axis-ink 应有 13 处定义（浅/深/三纸张/七款二次元/五百万），实际 {len(defs)}"
     dark = re.search(r"^\.dark \{.*?--axis-ink:\s*([\d,\s]+);", css, re.S | re.M)
     assert dark and "237" in dark.group(1), "深色 axis-ink 应是米白 237,224,196"
 

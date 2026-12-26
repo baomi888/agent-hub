@@ -96,6 +96,8 @@ export function patchPrefs(patch: Record<string, unknown>): void {
  * 主题皮肤（2026-12-13）。存 localStorage.theme，取值：
  *   light 暖米纸（默认）/ mint 薄荷纸 / blue 雾蓝纸 / rose 藕粉纸 / dark 深色
  *   2026-12-24 新增二次元专区两款独立皮肤：nahida 小草神 / elaina 伊蕾娜。
+ *   2026-12-25 二次元专区扩到 7 款：新增 miku 初音未来 / madoka 魔法少女小圆 /
+ *   bocchi 孤独摇滚 / lemon 柠檬树下 / seabed 海底午后，各自一套插画与配色。
  *   它们不走「纸张 × 系列」组合：各自的插画与配色是成对的一套，根节点同时打
  *   data-series="anime"，让原系列专属的缩放/滤镜规则不落到它们身上。
  *
@@ -110,12 +112,24 @@ export type Skin =
   | "rose"
   | "dark"
   | "nahida"
-  | "elaina";
+  | "elaina"
+  | "miku"
+  | "madoka"
+  | "bocchi"
+  | "lemon"
+  | "seabed";
 
 /** 二次元专区：独立于三档纸张的五套皮肤之外，收在「更多 → 二次元」里 */
-export const ANIME_SKINS: { value: Skin; label: string; hint: string; thumb: string }[] = [
+// artist：主题插画的原画师署名（2026-12-25，按每张原画在交接聊天里的先后顺序对应）；
+// 专区卡片逐款展示并在专区底部声明版权归原作者，避免无署名使用带来侵权风险。
+export const ANIME_SKINS: { value: Skin; label: string; hint: string; thumb: string; artist?: string }[] = [
   { value: "nahida", label: "小草神", hint: "二次元 · 林间薄荷与暖光", thumb: "/themes/nahida/face.webp" },
   { value: "elaina", label: "伊蕾娜", hint: "二次元 · 奶油纸与灰蓝", thumb: "/themes/elaina/face.webp" },
+  { value: "miku", label: "初音未来", hint: "二次元 · 晴空青与雪白", thumb: "/themes/miku/face.webp", artist: "シャオ" },
+  { value: "madoka", label: "魔法少女小圆", hint: "二次元 · 星夜羽与蔷薇粉", thumb: "/themes/madoka/face.webp", artist: "鵺こころ（nueco）" },
+  { value: "bocchi", label: "孤独摇滚", hint: "二次元 · 夕阳电车与暖红", thumb: "/themes/bocchi/face.webp", artist: "中柴" },
+  { value: "lemon", label: "柠檬树下", hint: "二次元 · 柠檬黄与叶影绿", thumb: "/themes/lemon/face.webp", artist: "Ashima" },
+  { value: "seabed", label: "海底午后", hint: "二次元 · 靛蓝海水与橘色晚霞", thumb: "/themes/seabed/face.webp", artist: "いちご" },
 ];
 
 export const SKINS: { value: Skin; label: string; hint: string }[] = [
@@ -126,11 +140,15 @@ export const SKINS: { value: Skin; label: string; hint: string }[] = [
   { value: "dark", label: "深色", hint: "夜间 · 暗底亮字" },
 ];
 
-const SKIN_VALUES: Skin[] = ["light", "mint", "blue", "rose", "dark", "nahida", "elaina"];
+const SKIN_VALUES: Skin[] = [
+  "light", "mint", "blue", "rose", "dark",
+  "nahida", "elaina", "miku", "madoka", "bocchi", "lemon", "seabed",
+];
 
-/** 是否二次元专区皮肤（小草神 / 伊蕾娜） */
+/** 二次元专区皮肤（7 款：现有插画主题各自独立，不参与「纸张 × 系列」） */
+const ANIME_VALUES: string[] = ANIME_SKINS.map((o) => o.value);
 export function isAnimeSkin(skin: string | null | undefined): boolean {
-  return skin === "nahida" || skin === "elaina";
+  return !!skin && ANIME_VALUES.includes(skin);
 }
 
 /**

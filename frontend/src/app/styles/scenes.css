@@ -127,10 +127,20 @@ html.dark .zs-home :is(.zs-ask,.zs-recent,.zs-day,.zs-services>a,.zs-shortcuts b
    通用控制台页顶部一张主题横幅 banner.webp；独立页右下角人物主画；手机/电脑都成立。 */
 html[data-skin="nahida"]{--an-scene:url('/themes/nahida/scene.webp');--an-side:url('/themes/nahida/side.webp');--an-wash:url('/themes/nahida/wash.webp');--an-banner:url('/themes/nahida/banner.webp');--an-band:url('/themes/nahida/band.webp');--an-soft:url('/themes/nahida/soft-character.webp');--an-soft-ar:620/876;--an-soft-w:min(290px,27vw);--an-veil:238,249,245}
 html[data-skin="elaina"]{--an-scene:url('/themes/elaina/scene.webp');--an-side:url('/themes/elaina/side.webp');--an-wash:url('/themes/elaina/wash.webp');--an-banner:url('/themes/elaina/banner.webp');--an-band:url('/themes/elaina/band.webp');--an-soft:url('/themes/elaina/soft-character.webp');--an-soft-ar:800/634;--an-soft-w:min(350px,31vw);--an-veil:252,247,240}
+html[data-skin="miku"]{--an-scene:url('/themes/miku/scene.webp');--an-side:url('/themes/miku/side.webp');--an-wash:url('/themes/miku/wash.webp');--an-banner:url('/themes/miku/banner.webp');--an-band:url('/themes/miku/band.webp');--an-soft:url('/themes/miku/soft-character.webp');--an-soft-ar:620/720;--an-soft-w:min(290px,27vw);--an-veil:237,246,252;--an-scene-pos:50% 50%;--an-art:url('/themes/miku/art.webp')}
+html[data-skin="madoka"]{--an-scene:url('/themes/madoka/scene.webp');--an-side:url('/themes/madoka/side.webp');--an-wash:url('/themes/madoka/wash.webp');--an-banner:url('/themes/madoka/banner.webp');--an-band:url('/themes/madoka/band.webp');--an-soft:url('/themes/madoka/soft-character.webp');--an-soft-ar:620/793;--an-soft-w:min(290px,27vw);--an-veil:248,241,249;--an-scene-pos:50% 50%;--an-art:url('/themes/madoka/art.webp')}
+html[data-skin="bocchi"]{--an-scene:url('/themes/bocchi/scene.webp');--an-side:url('/themes/bocchi/side.webp');--an-wash:url('/themes/bocchi/wash.webp');--an-banner:url('/themes/bocchi/banner.webp');--an-band:url('/themes/bocchi/band.webp');--an-soft:url('/themes/bocchi/soft-character.webp');--an-soft-ar:620/813;--an-soft-w:min(290px,27vw);--an-veil:252,241,231;--an-scene-pos:50% 50%;--an-art:url('/themes/bocchi/art.webp')}
+html[data-skin="lemon"]{--an-scene:url('/themes/lemon/scene.webp');--an-side:url('/themes/lemon/side.webp');--an-wash:url('/themes/lemon/wash.webp');--an-banner:url('/themes/lemon/banner.webp');--an-band:url('/themes/lemon/band.webp');--an-soft:url('/themes/lemon/soft-character.webp');--an-soft-ar:620/793;--an-soft-w:min(290px,27vw);--an-veil:245,246,227;--an-scene-pos:50% 50%;--an-art:url('/themes/lemon/art.webp')}
+html[data-skin="seabed"]{--an-scene:url('/themes/seabed/scene.webp');--an-side:url('/themes/seabed/side.webp');--an-wash:url('/themes/seabed/wash.webp');--an-banner:url('/themes/seabed/banner.webp');--an-band:url('/themes/seabed/band.webp');--an-soft:url('/themes/seabed/soft-character.webp');--an-soft-ar:620/590;--an-soft-w:min(320px,29vw);--an-veil:241,243,251;--an-scene-pos:50% 50%;--an-art:url('/themes/seabed/art.webp')}
 html[data-skin=nahida]{--scene-art:url('/themes/nahida/scene.webp')}
 html[data-skin=elaina]{--scene-art:url('/themes/elaina/scene.webp')}
+html[data-skin=miku]{--scene-art:url('/themes/miku/scene.webp')}
+html[data-skin=madoka]{--scene-art:url('/themes/madoka/scene.webp')}
+html[data-skin=bocchi]{--scene-art:url('/themes/bocchi/scene.webp')}
+html[data-skin=lemon]{--scene-art:url('/themes/lemon/scene.webp')}
+html[data-skin=seabed]{--scene-art:url('/themes/seabed/scene.webp')}
 
-html:is([data-skin="nahida"],[data-skin="elaina"]){
+html[data-series=anime]{
   --an-paper:
     linear-gradient(180deg,rgba(var(--an-veil),.72) 0%,rgba(var(--an-veil),.44) 42%,rgba(var(--an-veil),.64) 100%),
     var(--an-wash) center/cover no-repeat,
@@ -138,14 +148,14 @@ html:is([data-skin="nahida"],[data-skin="elaina"]){
   --an-artband:clamp(86px,12vh,118px);
 }
 /* 全站纸底：纸底铺到 html/body/滚动容器；外壳透明，圆角与留白之间不再有色差 */
-html:is([data-skin="nahida"],[data-skin="elaina"]){background-color:var(--step-1)!important}
-html:is([data-skin="nahida"],[data-skin="elaina"]) body{background:var(--an-paper)!important}
-html:is([data-skin="nahida"],[data-skin="elaina"]) .console-scroll{position:relative;isolation:isolate;background:var(--an-paper)!important}
-html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:transparent!important}
+html[data-series=anime]{background-color:var(--step-1)!important}
+html[data-series=anime] body{background:var(--an-paper)!important}
+html[data-series=anime] .console-scroll{position:relative;isolation:isolate;background:var(--an-paper)!important}
+html[data-series=anime] .console-shell{background:transparent!important}
 
 @media(min-width:741px){
   /* 首页：整页一张主画 */
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home{
+  html[data-series=anime] .zs-home{
     position:relative;isolation:isolate;overflow:hidden;
     background-color:var(--step-1)!important;
     background-image:
@@ -154,9 +164,9 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:tra
       var(--an-scene);
     background-repeat:no-repeat;
     background-size:100% 140px,62% 100%,cover;
-    background-position:center top,left top,0% 0%;
+    background-position:center top,left top,var(--an-scene-pos,0% 0%);
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home::before{display:none!important}
+  html[data-series=anime] .zs-home::before{display:none!important}
   /* 伊蕾娜：整页 wash 柔光 + 四边羽化 page.webp 贴右出血，左侧/底部渐融奶油纸 */
   html[data-skin="elaina"] .zs-home{
     background-color:#F8F3EA!important;
@@ -170,26 +180,26 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:tra
     background-size:100% 146px,100% 100%,100% 100%,auto 60%,cover;
     background-position:center top,left top,center top,right -10px top 12px,center center;
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home::after{
+  html[data-series=anime] .zs-home::after{
     content:"";position:absolute;inset:auto 0 0 0;height:32%;z-index:-1;pointer-events:none;
     background:linear-gradient(180deg,rgba(var(--an-veil),0) 0%,rgba(var(--an-veil),.30) 42%,rgba(var(--an-veil),.82) 100%);
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-scene,
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-scroll::after{display:none!important}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-scroll{position:relative;z-index:1;background:transparent}
+  html[data-series=anime] .zs-scene,
+  html[data-series=anime] .zs-scroll::after{display:none!important}
+  html[data-series=anime] .zs-home .zs-scroll{position:relative;z-index:1;background:transparent}
 
   /* 问候语：直接落在画的晨雾上 */
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field{
+  html[data-series=anime] .zs-home .zs-field{
     background:none!important;border:0;border-radius:0;box-shadow:none!important;
     padding-left:36px;
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field::before{display:none!important}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field h1{color:var(--ink);text-shadow:0 1px 0 rgba(255,255,255,.32)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field p{color:var(--text-2)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-greeting-label{color:var(--accent-ink)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-scroll>header strong{color:var(--ink)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-scroll>header time{color:var(--text-2)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-scroll>header :is(a,button){
+  html[data-series=anime] .zs-home .zs-field::before{display:none!important}
+  html[data-series=anime] .zs-home .zs-field h1{color:var(--ink);text-shadow:0 1px 0 rgba(255,255,255,.32)}
+  html[data-series=anime] .zs-home .zs-field p{color:var(--text-2)}
+  html[data-series=anime] .zs-home .zs-greeting-label{color:var(--accent-ink)}
+  html[data-series=anime] .zs-home .zs-scroll>header strong{color:var(--ink)}
+  html[data-series=anime] .zs-home .zs-scroll>header time{color:var(--text-2)}
+  html[data-series=anime] .zs-home .zs-scroll>header :is(a,button){
     background:rgba(var(--an-veil),.84)!important;
     border:1px solid color-mix(in srgb,var(--accent) 18%,transparent);border-radius:50%;
     box-shadow:0 6px 16px -10px rgba(20,40,40,.38);
@@ -197,58 +207,58 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:tra
   }
 
   /* 首页浮层：干净的半透明纸面卡片 */
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-ask{
+  html[data-series=anime] .zs-home .zs-ask{
     background:color-mix(in srgb,var(--step-2) 93%,transparent)!important;
     border:1px solid color-mix(in srgb,var(--accent) 22%,transparent)!important;
     box-shadow:0 26px 54px -32px rgba(var(--an-ink),.42),0 1px 0 rgba(255,255,255,.72) inset;
     -webkit-backdrop-filter:blur(16px) saturate(1.04);backdrop-filter:blur(16px) saturate(1.04);
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-ask:focus-within{
+  html[data-series=anime] .zs-home .zs-ask:focus-within{
     border-color:color-mix(in srgb,var(--accent) 52%,transparent)!important;
     box-shadow:0 0 0 3px var(--accent-soft),0 26px 54px -32px rgba(var(--an-ink),.46);
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-ask textarea::placeholder{color:var(--text-3)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-send{background:var(--accent)!important;color:var(--on-accent)!important}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-send:hover{background:var(--accent-ink)!important}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-ask :is(.zs-scope,.cap-chip,.zs-plus button,.zs-voice-control){
+  html[data-series=anime] .zs-home .zs-ask textarea::placeholder{color:var(--text-3)}
+  html[data-series=anime] .zs-home .zs-send{background:var(--accent)!important;color:var(--on-accent)!important}
+  html[data-series=anime] .zs-home .zs-send:hover{background:var(--accent-ink)!important}
+  html[data-series=anime] .zs-home .zs-ask :is(.zs-scope,.cap-chip,.zs-plus button,.zs-voice-control){
     background:color-mix(in srgb,var(--step-2) 78%,transparent)!important;
     border-color:color-mix(in srgb,var(--accent) 20%,transparent)!important;color:var(--text-1);
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-ask .cap-chip.on,
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-ask .cap-chip[aria-pressed="true"]{
+  html[data-series=anime] .zs-home .zs-ask .cap-chip.on,
+  html[data-series=anime] .zs-home .zs-ask .cap-chip[aria-pressed="true"]{
     background:color-mix(in srgb,var(--accent) 16%,var(--step-2))!important;
     border-color:color-mix(in srgb,var(--accent) 34%,transparent)!important;color:var(--accent-ink);
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home :is(.zs-recent,.zs-day,.zs-services>a,.zs-shortcuts button){
+  html[data-series=anime] .zs-home :is(.zs-recent,.zs-day,.zs-services>a,.zs-shortcuts button){
     background:color-mix(in srgb,var(--step-2) 86%,transparent)!important;
     border:1px solid color-mix(in srgb,var(--accent) 17%,transparent)!important;
     box-shadow:0 20px 44px -32px rgba(var(--an-ink),.40);
     -webkit-backdrop-filter:blur(10px) saturate(1.03);backdrop-filter:blur(10px) saturate(1.03);
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button:nth-child(n){
+  html[data-series=anime] .zs-home .zs-courses button:nth-child(n){
     background:linear-gradient(160deg,color-mix(in srgb,var(--step-2) 90%,transparent) 0%,color-mix(in srgb,var(--step-1) 76%,transparent) 100%)!important;
     border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:none;color:var(--ink);
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button:hover{
+  html[data-series=anime] .zs-home .zs-courses button:hover{
     border-color:color-mix(in srgb,var(--accent) 40%,transparent);
     background:color-mix(in srgb,var(--step-2) 94%,transparent)!important;
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button b{color:var(--ink)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button span{color:var(--text-2)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button > i{filter:saturate(.88)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-day h2 a,
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-recent h2 button{color:var(--accent-ink)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-services>a b{color:var(--ink)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-services>a small{color:var(--text-2)}
+  html[data-series=anime] .zs-home .zs-courses button b{color:var(--ink)}
+  html[data-series=anime] .zs-home .zs-courses button span{color:var(--text-2)}
+  html[data-series=anime] .zs-home .zs-courses button > i{filter:saturate(.88)}
+  html[data-series=anime] .zs-home .zs-day h2 a,
+  html[data-series=anime] .zs-home .zs-recent h2 button{color:var(--accent-ink)}
+  html[data-series=anime] .zs-home .zs-services>a b{color:var(--ink)}
+  html[data-series=anime] .zs-home .zs-services>a small{color:var(--text-2)}
 }
 
 @media(min-width:1024px){
   /* 两侧栏：磨砂纸面板；底部留出插画带，列表滚到插画带上方，不再压住插画 */
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left:not(.overlay){
+  html[data-series=anime] .console-shell aside.side-left:not(.overlay){
     margin:12px 0 12px 12px;top:0!important;
     height:calc(100dvh - 24px)!important;max-height:calc(100dvh - 24px)!important;
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right){
+  html[data-series=anime] .console-shell aside:is(.side-left,.side-right){
     border-radius:var(--r-card);
     border:1px solid color-mix(in srgb,var(--accent) 16%,transparent)!important;
     box-shadow:0 18px 36px -30px rgba(var(--an-ink),.32)!important;
@@ -264,32 +274,32 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:tra
    手机/平板抽屉只铺主题纸底，不动定位。 */
 @media(min-width:1024px){
   /* ★ 2026-12-25 v7：右栏在 1024~1279 是 fx.css 的浮层抽屉，不能拉回文档流（会把中间栏挤窄） */
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left{position:relative;isolation:isolate}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left > nav[aria-label="会话列表"],
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-right > div[class*="overflow-y-auto"]{
+  html[data-series=anime] .console-shell aside.side-left{position:relative;isolation:isolate}
+  html[data-series=anime] .console-shell aside.side-left > nav[aria-label="会话列表"],
+  html[data-series=anime] .console-shell aside.side-right > div[class*="overflow-y-auto"]{
     margin-bottom:var(--an-artband)!important;
   }
   /* 2026-12-25 v6：侧栏底部改用带 alpha 羽化的 band.webp（顶部/左右渐隐，人物是慢慢浮出来，不再硬边贴图） */
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right)::before{
+  html[data-series=anime] .console-shell aside:is(.side-left,.side-right)::before{
     content:"";position:absolute;left:-10px;right:-10px;bottom:10px;top:auto;height:var(--an-artband);z-index:-1;pointer-events:none;
     background:var(--an-band) center bottom/auto 100% no-repeat;
     opacity:.92;mix-blend-mode:normal;filter:saturate(.94) brightness(1.03);
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left::before{bottom:98px}
+  html[data-series=anime] .console-shell aside.side-left::before{bottom:98px}
   /* 底部人物插画带正落在 .rail-foot 上缘，去掉这条 1px 横线，避免横穿角色面部 */
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-left .rail-foot{border-top-color:transparent!important}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right)::after{display:none!important}
+  html[data-series=anime] .console-shell aside.side-left .rail-foot{border-top-color:transparent!important}
+  html[data-series=anime] .console-shell aside:is(.side-left,.side-right)::after{display:none!important}
 }
 @media(min-width:1280px){
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-right{position:relative;isolation:isolate}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside.side-right:not(.overlay){
+  html[data-series=anime] .console-shell aside.side-right{position:relative;isolation:isolate}
+  html[data-series=anime] .console-shell aside.side-right:not(.overlay){
     margin:12px 12px 12px 0;top:0!important;
     height:calc(100dvh - 24px)!important;max-height:calc(100dvh - 24px)!important;
   }
 }
 @media(max-width:1023px){
   /* 手机抽屉 / 平板图标轨：只换主题纸底，定位完全交还 fx.css / console.css */
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell aside:is(.side-left,.side-right){
+  html[data-series=anime] .console-shell aside:is(.side-left,.side-right){
     background:var(--an-paper)!important;
   }
 }
@@ -297,22 +307,22 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell{background:tra
 /* 通用控制台页（设置/待办/工具/打卡/报告…）：2026-12-25 v9 整页铺同一张水彩氛围底，
    再把人物头图拉高、铺满页宽，左缘/下缘长羽化，人物与背景连成一体，不再像贴在一边。
    --an-hero-fade = 插画左侧羽化宽度（占页面宽）。 */
-html:is([data-skin="nahida"],[data-skin="elaina"]){
+html[data-series=anime]{
   --an-hero-h:clamp(180px,23vh,240px);
   --an-hero-fade:46%;
 }
-html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap){
+html[data-series=anime] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap){
   position:relative;isolation:isolate;
 }
 /* 整页水彩氛围底（与各自主题首页同源） */
-html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::after{
+html[data-series=anime] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::after{
   content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;
   background:var(--an-wash) center bottom/cover no-repeat;
   opacity:.62;
   -webkit-mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.70) 52%,rgba(0,0,0,.36) 100%);
   mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.70) 52%,rgba(0,0,0,.36) 100%);
 }
-html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::before{
+html[data-series=anime] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::before{
   content:"";position:absolute;z-index:-1;pointer-events:none;
   top:0;right:0;left:24px;bottom:auto;
   height:var(--an-hero-h);
@@ -327,7 +337,7 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-h
     linear-gradient(180deg,#000 0%,#000 62%,rgba(0,0,0,.52) 82%,transparent 100%);
   mask-composite:intersect;
 }
-html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head{
+html[data-series=anime] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head{
   position:relative;z-index:1;
   min-height:calc(var(--an-hero-h) - 36px);
   flex-direction:column;flex-wrap:nowrap;
@@ -336,116 +346,116 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-h
   padding:13px clamp(140px,38%,440px) 4px 0;
   border-bottom:0;
 }
-html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head .pg-actions{
+html[data-series=anime] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head .pg-actions{
   margin-left:0;justify-content:flex-start;
 }
 /* 对话 / 资料库：纸底，内容区不出现重复人物 */
-html:is([data-skin="nahida"],[data-skin="elaina"]) .console-scroll:has(.zs-conversation,.library-bar){
+html[data-series=anime] .console-scroll:has(.zs-conversation,.library-bar){
   background:
     radial-gradient(900px 680px at 94% -8%,rgba(var(--an-veil),.92) 0%,rgba(var(--an-veil),0) 70%),
     radial-gradient(760px 620px at 0% 104%,color-mix(in srgb,var(--accent) 10%,transparent) 0%,transparent 72%),
     linear-gradient(180deg,var(--step-1) 0%,var(--step-0) 100%)!important;
 }
-html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell > .console-page,
-html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell .workbench-main{background:transparent!important}
-html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-conversation{background:transparent}
-html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-thread-landscape{background:transparent}
-html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-thread-landscape::before,
-html:is([data-skin="nahida"],[data-skin="elaina"]) .pg-wrap:has(.library-bar)::before{display:none!important}
-html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-conversation .chat-topbar{
+html[data-series=anime] .console-shell > .console-page,
+html[data-series=anime] .console-shell .workbench-main{background:transparent!important}
+html[data-series=anime] .zs-conversation{background:transparent}
+html[data-series=anime] .zs-thread-landscape{background:transparent}
+html[data-series=anime] .zs-thread-landscape::before,
+html[data-series=anime] .pg-wrap:has(.library-bar)::before{display:none!important}
+html[data-series=anime] .zs-conversation .chat-topbar{
   background:color-mix(in srgb,var(--step-2) 78%,transparent)!important;
   border-bottom:1px solid color-mix(in srgb,var(--accent) 14%,transparent)!important;
   -webkit-backdrop-filter:blur(14px) saturate(1.03);backdrop-filter:blur(14px) saturate(1.03);
 }
-html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-conversation .chat-dock{
+html[data-series=anime] .zs-conversation .chat-dock{
   background:linear-gradient(180deg,rgba(var(--an-veil),0) 0%,rgba(var(--an-veil),.82) 32%,var(--step-1) 100%)!important;
 }
-html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-conversation .bubble.user > *,
-html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-conversation .bubble.is-user > *{
+html[data-series=anime] .zs-conversation .bubble.user > *,
+html[data-series=anime] .zs-conversation .bubble.is-user > *{
   background:color-mix(in srgb,var(--accent) 12%,var(--step-2))!important;
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
 }
-html:is([data-skin="nahida"],[data-skin="elaina"]) .pg-wrap{background:transparent}
-html:is([data-skin="nahida"],[data-skin="elaina"]) .pg-head h1,
-html:is([data-skin="nahida"],[data-skin="elaina"]) .pg-head .pg-title{color:var(--ink)}
-html:is([data-skin="nahida"],[data-skin="elaina"]) .library-bar .lib-tabs button{color:var(--text-2)}
-html:is([data-skin="nahida"],[data-skin="elaina"]) .library-bar .lib-tabs button.is-on{color:var(--ink);border-bottom-color:var(--accent)}
-html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-item.zs-course,
-html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-item.zs-course[aria-current="true"]{
+html[data-series=anime] .pg-wrap{background:transparent}
+html[data-series=anime] .pg-head h1,
+html[data-series=anime] .pg-head .pg-title{color:var(--ink)}
+html[data-series=anime] .library-bar .lib-tabs button{color:var(--text-2)}
+html[data-series=anime] .library-bar .lib-tabs button.is-on{color:var(--ink);border-bottom-color:var(--accent)}
+html[data-series=anime] .kbp-item.zs-course,
+html[data-series=anime] .kbp-item.zs-course[aria-current="true"]{
   background:linear-gradient(155deg,color-mix(in srgb,var(--step-2) 86%,transparent) 0%,color-mix(in srgb,var(--step-1) 74%,transparent) 100%)!important;
   color:var(--ink);border-color:color-mix(in srgb,var(--accent) 15%,transparent);
   -webkit-backdrop-filter:blur(10px) saturate(1.03);backdrop-filter:blur(10px) saturate(1.03);
 }
-html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-item.zs-course[aria-current="true"]{
+html[data-series=anime] .kbp-item.zs-course[aria-current="true"]{
   background:color-mix(in srgb,var(--accent) 14%,var(--step-2))!important;
   outline:1px solid color-mix(in srgb,var(--accent) 45%,transparent);
 }
-html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-main,
-html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-side{
+html[data-series=anime] .kbp-main,
+html[data-series=anime] .kbp-side{
   background:color-mix(in srgb,var(--step-2) 84%,transparent)!important;
   border-color:color-mix(in srgb,var(--accent) 15%,transparent);
   -webkit-backdrop-filter:blur(12px) saturate(1.02);backdrop-filter:blur(12px) saturate(1.02);
 }
-html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-title{color:var(--ink)}
+html[data-series=anime] .kbp-title{color:var(--ink)}
 
 @media(max-width:740px){
   /* 手机首页：顶部满幅插画，按 100% 宽整幅横铺（草神 63vw / 伊蕾娜 70vw 露出头到咖啡杯），无白边 */
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home{
+  html[data-series=anime] .zs-home{
     position:relative;isolation:isolate;
     background:linear-gradient(180deg,var(--step-0) 0%,var(--step-1) 26%,var(--step-1) 100%)!important;
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home::before{display:none!important}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home::after{display:none!important}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-scene{
+  html[data-series=anime] .zs-home::before{display:none!important}
+  html[data-series=anime] .zs-home::after{display:none!important}
+  html[data-series=anime] .zs-scene{
     display:block!important;position:absolute;inset:0 0 auto 0;height:min(63vw,300px);overflow:hidden;z-index:-1;
     -webkit-mask-image:none!important;mask-image:none!important;
   }
   html[data-skin="elaina"] .zs-scene{height:min(70vw,330px)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-scene::before{
+  html[data-series=anime] .zs-scene::before{
     background:var(--an-scene) center top/100% auto no-repeat!important;
     -webkit-mask-image:none!important;mask-image:none!important;
   }
   html[data-skin="elaina"] .zs-scene::before{
     background-position:center top!important;background-size:100% auto!important;
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-scene::after{
+  html[data-series=anime] .zs-scene::after{
     content:"";display:block;position:absolute;inset:0;
     background:
-      linear-gradient(90deg,rgba(var(--an-veil),.78) 0%,rgba(var(--an-veil),.58) 22%,rgba(var(--an-veil),.26) 40%,rgba(var(--an-veil),.04) 56%,rgba(var(--an-veil),0) 66%),
+      linear-gradient(90deg,rgba(var(--an-veil),.86) 0%,rgba(var(--an-veil),.72) 24%,rgba(var(--an-veil),.44) 44%,rgba(var(--an-veil),.12) 62%,rgba(var(--an-veil),0) 74%),
       linear-gradient(180deg,rgba(var(--an-veil),.50) 0%,rgba(var(--an-veil),.08) 9%,rgba(var(--an-veil),0) 16%,rgba(var(--an-veil),0) 76%,rgba(var(--an-veil),.55) 90%,var(--step-1) 100%)!important;
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field{background:none!important;border:0!important;box-shadow:none!important;padding-left:18px;padding-right:18px;margin:0}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field h1{max-width:56%;font-size:22px;line-height:1.3;color:var(--ink)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field p{color:var(--text-2);padding-left:0}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-field time{color:var(--text-2)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-greeting-label{color:var(--accent-ink)}
+  html[data-series=anime] .zs-home .zs-field{background:none!important;border:0!important;box-shadow:none!important;padding-left:18px;padding-right:18px;margin:0}
+  html[data-series=anime] .zs-home .zs-field h1{max-width:56%;font-size:22px;line-height:1.3;color:var(--ink)}
+  html[data-series=anime] .zs-home .zs-field p{color:var(--text-2);padding-left:0}
+  html[data-series=anime] .zs-home .zs-field time{color:var(--text-2)}
+  html[data-series=anime] .zs-home .zs-greeting-label{color:var(--accent-ink)}
   /* 输入区几乎不透：滚动内容不再透出来压住字 */
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-ask{
+  html[data-series=anime] .zs-home .zs-ask{
     background:color-mix(in srgb,var(--step-2) 97%,transparent)!important;
     border:1px solid color-mix(in srgb,var(--accent) 22%,transparent)!important;
     box-shadow:0 18px 40px -28px rgba(var(--an-ink),.44),0 1px 0 rgba(255,255,255,.7) inset!important;
     -webkit-backdrop-filter:blur(16px) saturate(1.04);backdrop-filter:blur(16px) saturate(1.04);
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home :is(.zs-recent,.zs-day,.zs-services>a,.zs-shortcuts button){border:1px solid color-mix(in srgb,var(--accent) 14%,transparent)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button:nth-child(n){
+  html[data-series=anime] .zs-home :is(.zs-recent,.zs-day,.zs-services>a,.zs-shortcuts button){border:1px solid color-mix(in srgb,var(--accent) 14%,transparent)}
+  html[data-series=anime] .zs-home .zs-courses button:nth-child(n){
     background:linear-gradient(160deg,color-mix(in srgb,var(--step-2) 90%,transparent) 0%,color-mix(in srgb,var(--step-1) 76%,transparent) 100%)!important;
     border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink);
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button b{color:var(--ink)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home .zs-courses button span{color:var(--text-2)}
+  html[data-series=anime] .zs-home .zs-courses button b{color:var(--ink)}
+  html[data-series=anime] .zs-home .zs-courses button span{color:var(--text-2)}
   /* 手机通用页：插画仍贴右满幅，层宽放宽到 78%、羽化缩短到 30%，人物在小屏也完整露脸；
      页头文字与按钮在左侧（右留 29% 让开人物），没有独立横幅卡 */
-  html:is([data-skin="nahida"],[data-skin="elaina"]){--an-hero-h:clamp(130px,36vw,175px);--an-hero-fade:42%}
+  html[data-series=anime]{--an-hero-h:clamp(130px,36vw,175px);--an-hero-fade:42%}
   /* 手机长页上 wash.webp 顶部深色会在顶栏露一条暗带：顶缘加同色纸雾盖掉 */
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-scroll{
+  html[data-series=anime] .console-scroll{
     background:linear-gradient(180deg,rgba(var(--an-veil),.98) 0%,rgba(var(--an-veil),.78) 7%,rgba(var(--an-veil),.44) 42%,rgba(var(--an-veil),.64) 100%),var(--an-wash) center/cover no-repeat,var(--step-1)!important;
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::after{
+  html[data-series=anime] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::after{
     -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.45) 6%,#000 20%,rgba(0,0,0,.70) 52%,rgba(0,0,0,.36) 100%);
     mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.45) 6%,#000 20%,rgba(0,0,0,.70) 52%,rgba(0,0,0,.36) 100%);
   }
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::before{left:0;background-position:right top}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head{
+  html[data-series=anime] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::before{left:0;background-position:right top}
+  html[data-series=anime] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap) .pg-head{
     min-height:calc(var(--an-hero-h) - 24px);justify-content:flex-start;
     padding:8px clamp(96px,32%,160px) 2px 0;gap:6px;
   }
@@ -453,21 +463,173 @@ html:is([data-skin="nahida"],[data-skin="elaina"]) .kbp-title{color:var(--ink)}
 
 /* ══════════ 全站覆盖：独立页（论坛 / 公开知识库 / 模板 / 写作 / 装到桌面 / 登录等不在 console 外壳里的页面）══════════
    纸底统一来自 body；根容器透明，右下角放一张带 alpha 羽化的整幅人物（soft-character.webp，四周渐隐、慢慢浮现） */
-html:is([data-skin="nahida"],[data-skin="elaina"]) :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage){
+html[data-series=anime] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage){
   position:relative;isolation:isolate;background:transparent!important;
 }
-html:is([data-skin="nahida"],[data-skin="elaina"]) :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::after{
+html[data-series=anime] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::after{
   content:"";position:fixed;right:-2px;bottom:-2px;width:var(--an-soft-w);height:auto;aspect-ratio:var(--an-soft-ar);z-index:-1;pointer-events:none;
   background:var(--an-soft) right bottom/100% 100% no-repeat;
   opacity:.84;
 }
 @media(max-width:740px){
-  html[data-skin="nahida"],html[data-skin="elaina"]{--an-soft-w:min(210px,48vw)}
-  html:is([data-skin="nahida"],[data-skin="elaina"]) :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::after{
+  html[data-series=anime]{--an-soft-w:min(210px,48vw)}
+  html[data-series=anime] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::after{
     position:fixed;opacity:.78;
   }
 }
 
+
+/* ── 二次元专区新 5 款的轻量环境动效（2026-12-25）──────────────────────────
+   用户口径：5 款主题都要有动态效果，但不能抢眼、不能影响注意力。
+   做法：只在首页主视觉区挂一层极低对比的「空气」粒子（阳光微尘 / 星光羽毛 / 晚霞微尘 /
+   叶影光斑 / 海底气泡），透明度 ≤ .34、周期 7~36s、只动 transform / opacity；
+   通用页仅让整页柔光底缓慢呼吸（.56 ↔ .68）。设置「首页动效」关闭（data-motion=off）
+   或系统减弱动效时整层隐藏 / 停帧。 */
+@keyframes an-fx-rise{
+  0%{transform:translate3d(0,14px,0) scale(.92);opacity:0}
+  12%{opacity:var(--o,.28)}
+  82%{opacity:var(--o,.28)}
+  100%{transform:translate3d(var(--dx,12px),-150px,0) scale(1.04);opacity:0}
+}
+@keyframes an-fx-fall{
+  0%{transform:translate3d(0,-24px,0) rotate(0deg);opacity:0}
+  12%{opacity:var(--o,.24)}
+  86%{opacity:var(--o,.24)}
+  100%{transform:translate3d(var(--dx,-44px),150px,0) rotate(var(--rot,72deg));opacity:0}
+}
+@keyframes an-fx-drift{
+  0%,100%{transform:translate3d(0,0,0);opacity:var(--o1,.10)}
+  50%{transform:translate3d(var(--dx,18px),var(--dy,-8px),0);opacity:var(--o2,.24)}
+}
+@keyframes an-fx-twinkle{
+  0%,100%{opacity:.06;transform:scale(.82)}
+  50%{opacity:var(--o,.32);transform:scale(1.06)}
+}
+@keyframes an-fx-breathe{
+  0%,100%{opacity:.56}
+  50%{opacity:.68}
+}
+.zs-anime-fx,
+.zs-anime-fx i{display:none}
+.zs-anime-fx i{position:absolute;border-radius:50%;opacity:0;pointer-events:none;will-change:transform,opacity}
+html:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-anime-fx{
+  display:block;position:absolute;left:0;right:0;top:0;height:clamp(280px,68vh,720px);z-index:-1;
+  overflow:hidden;pointer-events:none;
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 58%,transparent 100%);
+  mask-image:linear-gradient(180deg,#000 0%,#000 58%,transparent 100%);
+}
+
+/* 初音未来：晴空里的细碎光点闪烁 + 两片高虚化云影缓慢漂移 */
+html[data-skin="miku"] .zs-anime-fx i:nth-child(-n+5){
+  display:block;width:6px;height:6px;--o:.32;
+  background:radial-gradient(circle,#fff 0%,rgba(186,236,250,.9) 46%,rgba(186,236,250,0) 74%);
+  filter:blur(.4px);animation:an-fx-twinkle 7s ease-in-out infinite;
+}
+html[data-skin="miku"] .zs-anime-fx i:nth-child(1){left:56%;top:16%}
+html[data-skin="miku"] .zs-anime-fx i:nth-child(2){left:66%;top:30%;width:5px;height:5px;animation-duration:8s;animation-delay:-2.4s}
+html[data-skin="miku"] .zs-anime-fx i:nth-child(3){left:48%;top:42%;width:4px;height:4px;animation-duration:7.2s;animation-delay:-4.1s}
+html[data-skin="miku"] .zs-anime-fx i:nth-child(4){left:78%;top:12%;width:5px;height:5px;animation-duration:9s;animation-delay:-1.2s}
+html[data-skin="miku"] .zs-anime-fx i:nth-child(5){left:61%;top:56%;width:4px;height:4px;animation-duration:7.8s;animation-delay:-3s}
+html[data-skin="miku"] .zs-anime-fx i:nth-child(6),
+html[data-skin="miku"] .zs-anime-fx i:nth-child(7){
+  display:block;width:260px;height:150px;filter:blur(38px);
+  background:radial-gradient(ellipse at center,rgba(255,255,255,.8) 0%,rgba(255,255,255,0) 70%);
+  --dx:24px;--dy:6px;--o1:.12;--o2:.3;animation:an-fx-drift 28s ease-in-out infinite;
+}
+html[data-skin="miku"] .zs-anime-fx i:nth-child(6){left:30%;top:8%}
+html[data-skin="miku"] .zs-anime-fx i:nth-child(7){left:70%;top:44%;--dx:-20px;--dy:-4px;animation-duration:34s;animation-delay:-9s}
+
+/* 魔法少女小圆：星夜里的星点明灭 + 两片羽毛缓慢飘落 */
+html[data-skin="madoka"] .zs-anime-fx i:nth-child(-n+3){
+  display:block;width:5px;height:5px;--o:.34;
+  background:radial-gradient(circle,#fff 0%,rgba(255,224,244,.92) 42%,rgba(255,224,244,0) 74%);
+  filter:blur(.3px);animation:an-fx-twinkle 6.4s ease-in-out infinite;
+}
+html[data-skin="madoka"] .zs-anime-fx i:nth-child(1){left:52%;top:14%}
+html[data-skin="madoka"] .zs-anime-fx i:nth-child(2){left:72%;top:38%;animation-duration:7.6s;animation-delay:-3.4s}
+html[data-skin="madoka"] .zs-anime-fx i:nth-child(3){left:84%;top:24%;width:4px;height:4px;animation-duration:5.8s;animation-delay:-1.2s}
+html[data-skin="madoka"] .zs-anime-fx i:nth-child(4),
+html[data-skin="madoka"] .zs-anime-fx i:nth-child(5){
+  display:block;width:14px;height:5px;filter:blur(.4px);
+  background:linear-gradient(90deg,rgba(255,236,246,.15),rgba(255,244,250,.88) 55%,rgba(255,220,240,.2));
+  --dx:-46px;--rot:64deg;--o:.24;animation:an-fx-fall 30s linear infinite;
+}
+html[data-skin="madoka"] .zs-anime-fx i:nth-child(4){left:72%;top:2%;animation-delay:-6s}
+html[data-skin="madoka"] .zs-anime-fx i:nth-child(5){left:86%;top:12%;width:11px;height:4px;--dx:-30px;--rot:-52deg;animation-duration:36s;animation-delay:-22s}
+
+/* 孤独摇滚：夕阳电车里的金色微尘缓缓上浮 + 一片暖色光晕呼吸 */
+html[data-skin="bocchi"] .zs-anime-fx i:nth-child(-n+5){
+  display:block;width:6px;height:6px;--o:.3;
+  background:radial-gradient(circle,#fff7e4 0%,rgba(255,198,128,.9) 48%,rgba(255,198,128,0) 74%);
+  filter:blur(.5px);animation:an-fx-rise 26s linear infinite;
+}
+html[data-skin="bocchi"] .zs-anime-fx i:nth-child(1){left:40%;top:74%;width:5px;height:5px;--dx:16px;animation-duration:24s;animation-delay:-3s}
+html[data-skin="bocchi"] .zs-anime-fx i:nth-child(2){left:55%;top:82%;width:7px;height:7px;--dx:-14px;animation-duration:30s;animation-delay:-11s}
+html[data-skin="bocchi"] .zs-anime-fx i:nth-child(3){left:68%;top:70%;--dx:14px;animation-duration:26s;animation-delay:-18s}
+html[data-skin="bocchi"] .zs-anime-fx i:nth-child(4){left:79%;top:86%;width:5px;height:5px;--dx:-16px;animation-duration:32s;animation-delay:-7s}
+html[data-skin="bocchi"] .zs-anime-fx i:nth-child(5){left:48%;top:88%;--dx:12px;animation-duration:28s;animation-delay:-21s}
+html[data-skin="bocchi"] .zs-anime-fx i:nth-child(6){
+  display:block;width:300px;height:180px;filter:blur(42px);
+  background:radial-gradient(ellipse at center,rgba(255,206,150,.55) 0%,rgba(255,206,150,0) 70%);
+  --dx:22px;--dy:8px;--o1:.08;--o2:.22;animation:an-fx-drift 30s ease-in-out infinite;left:42%;top:6%;
+}
+
+/* 柠檬树下：叶影里的暖光斑缓慢游移 + 几粒花粉微光上浮 */
+html[data-skin="lemon"] .zs-anime-fx i:nth-child(-n+3){
+  display:block;filter:blur(26px);
+  background:radial-gradient(ellipse at center,rgba(255,247,176,.62) 0%,rgba(255,247,176,0) 70%);
+  --dx:20px;--dy:-10px;--o1:.10;--o2:.26;animation:an-fx-drift 22s ease-in-out infinite;
+}
+html[data-skin="lemon"] .zs-anime-fx i:nth-child(1){left:26%;top:10%;width:120px;height:88px}
+html[data-skin="lemon"] .zs-anime-fx i:nth-child(2){left:58%;top:30%;width:96px;height:72px;animation-duration:28s;animation-delay:-8s}
+html[data-skin="lemon"] .zs-anime-fx i:nth-child(3){left:80%;top:52%;width:110px;height:80px;animation-duration:25s;animation-delay:-14s}
+html[data-skin="lemon"] .zs-anime-fx i:nth-child(n+4){
+  display:block;width:5px;height:5px;--o:.3;
+  background:radial-gradient(circle,#fffef0 0%,rgba(246,238,170,.9) 50%,rgba(246,238,170,0) 76%);
+  filter:blur(.4px);animation:an-fx-rise 26s linear infinite;
+}
+html[data-skin="lemon"] .zs-anime-fx i:nth-child(4){left:44%;top:66%;--dx:18px;animation-duration:24s;animation-delay:-5s}
+html[data-skin="lemon"] .zs-anime-fx i:nth-child(5){left:62%;top:78%;width:4px;height:4px;--dx:-16px;animation-duration:30s;animation-delay:-13s}
+html[data-skin="lemon"] .zs-anime-fx i:nth-child(6){left:74%;top:62%;--dx:14px;animation-duration:27s;animation-delay:-19s}
+html[data-skin="lemon"] .zs-anime-fx i:nth-child(7){left:34%;top:82%;width:4px;height:4px;--dx:-12px;animation-duration:32s;animation-delay:-9s}
+
+/* 海底午后：串串气泡缓慢上浮 + 窗外橘色晚霞光晕呼吸 */
+html[data-skin="seabed"] .zs-anime-fx i:nth-child(-n+6){
+  display:block;--o:.34;filter:blur(.35px);
+  background:radial-gradient(circle at 34% 30%,rgba(255,255,255,.92) 0 18%,rgba(206,234,255,.34) 26%,rgba(198,228,255,.26) 68%,rgba(198,228,255,0) 72%);
+  animation:an-fx-rise 26s linear infinite;
+}
+html[data-skin="seabed"] .zs-anime-fx i:nth-child(1){left:52%;top:66%;width:8px;height:8px;--dx:14px;animation-duration:24s;animation-delay:-4s}
+html[data-skin="seabed"] .zs-anime-fx i:nth-child(2){left:61%;top:74%;width:12px;height:12px;--dx:-18px;animation-duration:30s;animation-delay:-12s}
+html[data-skin="seabed"] .zs-anime-fx i:nth-child(3){left:69%;top:58%;width:6px;height:6px;--dx:12px;animation-duration:22s;animation-delay:-18s}
+html[data-skin="seabed"] .zs-anime-fx i:nth-child(4){left:77%;top:70%;width:10px;height:10px;--dx:-10px;animation-duration:28s;animation-delay:-7s}
+html[data-skin="seabed"] .zs-anime-fx i:nth-child(5){left:44%;top:80%;width:7px;height:7px;--dx:16px;animation-duration:26s;animation-delay:-21s}
+html[data-skin="seabed"] .zs-anime-fx i:nth-child(6){left:84%;top:82%;width:9px;height:9px;--dx:-14px;animation-duration:32s;animation-delay:-15s}
+html[data-skin="seabed"] .zs-anime-fx i:nth-child(7){
+  display:block;width:300px;height:200px;filter:blur(44px);
+  background:radial-gradient(ellipse at center,rgba(255,190,144,.5) 0%,rgba(255,190,144,0) 70%);
+  --dx:16px;--dy:8px;--o1:.08;--o2:.22;animation:an-fx-drift 30s ease-in-out infinite;left:55%;top:6%;
+}
+
+/* 通用页整页柔光底缓慢呼吸（只改透明度，不动位置） */
+html:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::after{
+  animation:an-fx-breathe 16s ease-in-out infinite;
+}
+@media(max-width:740px){
+  html:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-anime-fx{
+    height:min(63vw,300px);
+  }
+}
+html[data-motion="off"] .zs-anime-fx{display:none!important}
+html[data-motion="off"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::after{
+  animation:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+  .zs-anime-fx{display:none!important}
+  html:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::after{
+    animation:none!important;
+  }
+}
 
 /* ══════════ 特别主题「五百万」（wubaiwan，2026-12-24；2026-12-25 v5 全站适配）══════════
    根节点 html[data-special="wubaiwan"]，与 data-skin / data-series / .dark 全部互斥。
@@ -957,4 +1119,97 @@ html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.l
   html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::after{
     left:-2px;bottom:-2px;width:min(240px,60vw);opacity:.74;
   }
+}
+
+/* Five panoramic skins. Keep the environment separate from the subject. */
+html[data-series=anime][data-skin=miku] { --an-wash:url('/themes/miku/sky.webp'); --an-band:var(--an-wash); --an-scene-pos:48% 24%; }
+html[data-series=anime][data-skin=madoka] { --an-wash:url('/themes/madoka/sky.webp'); --an-band:var(--an-wash); --an-scene-pos:47% 50%; }
+html[data-series=anime][data-skin=bocchi] { --an-wash:url('/themes/bocchi/sky.webp'); --an-band:var(--an-wash); --an-scene-pos:68% 38%; }
+html[data-series=anime][data-skin=lemon] { --an-wash:url('/themes/lemon/sky.webp'); --an-band:var(--an-wash); --an-scene-pos:63% 40%; }
+html[data-series=anime][data-skin=seabed] { --an-wash:url('/themes/seabed/sky.webp'); --an-band:var(--an-wash); --an-scene-pos:55% 52%; }
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) {
+  --an-artband:0px;
+}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home {
+  --an-hero-h:clamp(255px,min(40cqi,42dvh),490px);
+}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home {
+  background:var(--step-1)!important;
+}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home::before,html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home::after {display:none!important}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-scroll {isolation:isolate}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-scene {
+  display:block!important;position:absolute;inset:0 0 auto;height:var(--an-hero-h);z-index:-1;
+  background:linear-gradient(90deg,rgba(var(--an-veil),.67),transparent 65%),var(--an-wash) center/cover no-repeat;
+  mask-image:linear-gradient(black 68%,transparent)!important;
+}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-scene::before {
+  content:"";position:absolute;inset:0 0 0 auto;width:65%;
+  background:var(--an-art) var(--an-scene-pos)/cover no-repeat!important;
+  mask-image:linear-gradient(90deg,transparent,#000 36%)!important;
+}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-scene::after {display:none!important}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-scroll::after {
+  display:block!important;content:"";inset:auto 0 0;height:36%;transform:none;
+  background:var(--an-wash) center bottom/cover no-repeat;opacity:.26;mask-image:linear-gradient(transparent,black);
+}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .console-shell aside:is(.side-left,.side-right)::before {
+  bottom:0;height:32%;background:var(--an-wash) left bottom/auto 100% no-repeat;opacity:.19;mask-image:linear-gradient(transparent,black)
+}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .console-shell aside.side-right::before {background-position:right bottom}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-center::after {display:none!important}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-field h1 {max-width:50%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(min-width:741px){
+  html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-center > :is(.zs-shortcuts,.zs-tools){margin-top:0!important}
+  html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-field {height:calc(var(--an-hero-h) * .79 - 60px);padding-left:3%}
+}
+@media(max-width:740px){
+  html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-scene {height:clamp(210px,60vw,315px)}
+  html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-scene::before {width:68%;mask-image:linear-gradient(90deg,transparent,black 43%)!important}
+  html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-field h1 {max-width:53%;font-size:clamp(18px,5vw,22px)}
+  html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-field p {font-size:13px}
+}
+@media(max-width:740px){
+ html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-shortcuts button{border:0!important;box-shadow:none!important}
+ html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-recent{border-radius:var(--r-card);margin-inline:4%;width:92%}
+}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-anime-fx {height:var(--an-hero-h);mask-image:linear-gradient(90deg,transparent 28%,black 53%),linear-gradient(black 70%,transparent);mask-composite:intersect}
+@media(max-width:740px){html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-anime-fx {height:clamp(210px,60vw,315px)}}
+
+html[data-series=anime]:is([data-skin=madoka],[data-skin=bocchi],[data-skin=seabed]) .zs-home .zs-scene::before {
+  width:80%;background-position:right center!important;
+  mask-image:linear-gradient(90deg,transparent 1%,#0002 14%,#000 42%)!important;
+}
+html[data-series=anime][data-skin=seabed] .zs-home .zs-scene::before {width:78%;background-position:54% 57%!important}
+@media(min-width:741px){
+ html[data-series=anime][data-skin=bocchi] .zs-home .zs-scene::before {top:24px;background-position:right 25%!important;mask-image:linear-gradient(90deg,transparent 1%,#0002 14%,#000 42%),linear-gradient(transparent,#000 12%)!important;mask-composite:intersect}
+}
+@media(max-width:740px){
+  html[data-series=anime]:is([data-skin=madoka],[data-skin=bocchi],[data-skin=seabed]) .zs-home {
+    & .zs-scene {height:clamp(228px,64vw,340px);mask-image:linear-gradient(black 78%,transparent)!important}
+    & .zs-scene::before {width:94%;top:8%;height:92%;background-size:cover!important;background-position:61% center!important;
+      mask-image:linear-gradient(90deg,transparent 2%,#0003 20%,#000 53%),linear-gradient(transparent,#000 18%)!important;mask-composite:intersect!important}
+    & .zs-field{padding-top:9px}
+    & .zs-field h1{max-width:47%}
+  }
+  html[data-series=anime][data-skin=seabed] .zs-home .zs-scene::before {width:91%;background-position:55% 57%!important}
+}
+
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-thread-landscape::before,
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .pg-wrap:has(.library-bar)::before {
+  display:block!important; background:var(--an-wash) center bottom/cover no-repeat;
+  opacity:.18;pointer-events:none;
+}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .pg-wrap:has(.library-bar)::before {
+  height:clamp(160px,22vw,340px);opacity:.34;
+  background:var(--an-art) right 40%/auto 100% no-repeat,var(--an-wash) center/cover no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#0002 10%,black 88%,transparent),linear-gradient(transparent,#000 15%,transparent);
+  mask-composite:intersect;
+}
+@media(max-width:740px){
+ html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-scene::after{
+   display:block!important;content:"";position:absolute;inset:0;
+   background:linear-gradient(90deg,rgba(var(--an-veil),.8),transparent 52%)!important;
+ }
+ html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .pg-wrap:has(.library-bar)::before{opacity:.24}
 }

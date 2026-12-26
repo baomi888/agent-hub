@@ -8,6 +8,7 @@
 // 900×1500 的竖版海报（同设计稿 poster.html）一起导出 PNG。
 // 页面数据从 DOM 采集（问候、今日安排、继续学习卡）+ html[data-skin] 取皮肤。
 import QRCode from "qrcode";
+import { isAnimeSkin } from "./consolePrefs";
 
 export const SHARE_URL = "https://myzhisui.cn/?from=share";
 export const POSTER_W = 900;
@@ -24,7 +25,18 @@ export type HomeSnapshot = {
   dateText: string;
   tasks: ShareTask[];
   recent: { title: string; caption: string } | null;
-  skin: "light" | "mint" | "blue" | "rose" | "nahida" | "elaina";
+  skin:
+    | "light"
+    | "mint"
+    | "blue"
+    | "rose"
+    | "nahida"
+    | "elaina"
+    | "miku"
+    | "madoka"
+    | "bocchi"
+    | "lemon"
+    | "seabed";
   series: "real" | "layer";
   dark: boolean;
   /** 特别主题（萌宠 · 五百万）：激活时根节点 data-special=wubaiwan，海报沿用它的主画与纸色 */
@@ -47,8 +59,8 @@ const sans = (weight: number, size: number) =>
 export function sceneArtUrl(s: Pick<HomeSnapshot, "skin" | "series" | "dark" | "special">): string {
   // 特别主题「五百万」：首页主画是蓝花被上的五百万（hero-mobile），不参与系列切换
   if (s.special === "wubaiwan") return "/themes/wubaiwan/hero-mobile.webp";
-  // 二次元专区两款皮肤各自只有一张横构图场景图，不参与系列切换
-  if (s.skin === "nahida" || s.skin === "elaina") return `/themes/${s.skin}/scene.webp`;
+  // 二次元专区皮肤各自只有一张横构图场景图，不参与系列切换
+  if (isAnimeSkin(s.skin)) return `/themes/${s.skin}/scene.webp`;
   const kind = s.series === "layer" ? "wash" : "real";
   if (s.dark) return `/scenes/${kind}-dark.webp`;
   if (s.skin === "light") return `/scenes/${kind}-light.webp`;
@@ -67,7 +79,12 @@ export function collectHomeSnapshot(greeting: string, name: string): HomeSnapsho
     skinAttr === "blue" ||
     skinAttr === "rose" ||
     skinAttr === "nahida" ||
-    skinAttr === "elaina"
+    skinAttr === "elaina" ||
+    skinAttr === "miku" ||
+    skinAttr === "madoka" ||
+    skinAttr === "bocchi" ||
+    skinAttr === "lemon" ||
+    skinAttr === "seabed"
       ? skinAttr
       : "light";
   const series: HomeSnapshot["series"] = root?.dataset.series === "layer" ? "layer" : "real";
@@ -372,9 +389,22 @@ function drawShortcutGlyph(ctx: Ctx, kind: number, cx: number, cy: number) {
   ctx.restore();
 }
 
+/** 二次元专区七套皮肤的纸色 / 墨色 / 次级文字（与 tokens.css 同名皮肤一致；海报是 canvas 离屏重绘，读不到 CSS 变量） */
+const ANIME_SKIN_TONES: Record<string, { bg: string; ink: string; sub: string }> = {
+  nahida: { bg: "#EDF8F4", ink: "#143F36", sub: "#2E5F54" },
+  elaina: { bg: "#F8F3EA", ink: "#43342A", sub: "#665547" },
+  miku: { bg: "#EDF6FC", ink: "#123449", sub: "#2C5269" },
+  madoka: { bg: "#F8F1F9", ink: "#2A1B33", sub: "#4E3A58" },
+  bocchi: { bg: "#FCF1E7", ink: "#3D2A23", sub: "#66483C" },
+  lemon: { bg: "#F5F6E3", ink: "#26331C", sub: "#44512E" },
+  seabed: { bg: "#F1F3FB", ink: "#1F2547", sub: "#3C4468" },
+};
+
 function drawHomeSnapshot(ctx: Ctx, snap: HomeSnapshot, art: HTMLImageElement | null, mascot: HTMLImageElement | null) {
   const { dark } = snap;
   const wubaiwan = !dark && snap.special === "wubaiwan";
+  // 二次元专区七套皮肤的纸色 / 墨色 / 次级文字（与 tokens.css 同名皮肤一致）
+  const tone = !dark && !wubaiwan ? ANIME_SKIN_TONES[snap.skin] : undefined;
   const bg = dark
     ? "#2A241D"
     : wubaiwan
@@ -385,29 +415,9 @@ function drawHomeSnapshot(ctx: Ctx, snap: HomeSnapshot, art: HTMLImageElement | 
         ? "#EEF4FA"
         : snap.skin === "rose"
           ? "#FBF1F0"
-          : snap.skin === "nahida"
-            ? "#EDF8F4"
-            : snap.skin === "elaina"
-              ? "#F8F3EA"
-              : "#F8F3E6";
-  const ink = dark
-    ? "#F3EAD7"
-    : wubaiwan
-      ? "#403329"
-      : snap.skin === "nahida"
-      ? "#143F36"
-      : snap.skin === "elaina"
-        ? "#43342A"
-        : "#33291C";
-  const sub = dark
-    ? "#CFC2A8"
-    : wubaiwan
-      ? "#786653"
-      : snap.skin === "nahida"
-      ? "#2E5F54"
-      : snap.skin === "elaina"
-        ? "#665547"
-        : "#6C5D47";
+          : (tone?.bg ?? "#F8F3E6");
+  const ink = dark ? "#F3EAD7" : wubaiwan ? "#403329" : (tone?.ink ?? "#33291C");
+  const sub = dark ? "#CFC2A8" : wubaiwan ? "#786653" : (tone?.sub ?? "#6C5D47");
   const card = dark ? "#3A3329" : "#FFFDF8";
   const cardLine = dark ? "rgba(255,248,231,0.16)" : "#E3D6BB";
   const gold = dark ? "#E0A03A" : "#875B10";

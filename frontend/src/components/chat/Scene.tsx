@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { readSkin } from "@/lib/consolePrefs";
+import { isAnimeSkin, readSkin } from "@/lib/consolePrefs";
 
 /** 特别主题（五百万）的窗边光影：只在有动效且未开启减弱动效时挂载这一层 */
 function ambientOn(): boolean {
@@ -14,13 +14,19 @@ function ambientOn(): boolean {
 
 export default function Scene() {
  const ref=useRef<HTMLCanvasElement>(null);
+ const [animeFx, setAnimeFx] = useState(false);
  const [ambient, setAmbient] = useState(false);
  useEffect(()=>{
    const root = document.documentElement;
    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-   const sync = () => setAmbient(ambientOn());
+   const sync = () => {
+     setAmbient(ambientOn());
+     const {skin, motion, series} = root.dataset;
+     setAnimeFx(series === "anime" && motion !== "off" && !reduced.matches &&
+       ["miku", "madoka", "bocchi", "lemon", "seabed"].includes(skin ?? ""));
+   };
    const observer = new MutationObserver(sync);
-   observer.observe(root, { attributes: true, attributeFilter: ["data-special", "data-motion"] });
+   observer.observe(root, { attributes: true, attributeFilter: ["data-special", "data-motion", "data-series", "data-skin"] });
    reduced.addEventListener("change", sync);
    // 首帧后再同步一次（同设置页做法：避免在 effect 里同步 setState）
    const timer = window.setTimeout(sync, 0);
@@ -64,9 +70,10 @@ if(k===3){const u=t%12;if(u<1.7){g.save();g.globalAlpha=Math.sin(Math.PI*u/1.7);
     // 轻微窗边光影由独立的 .zs-ambient 层负责（见下方 ambient 状态 + scenes.css）
     if(root.getAttribute("data-special")==="wubaiwan") return;
     const skinNow = readSkin();
-    // 二次元专区（小草神 / 伊蕾娜）：这套麦穗、花瓣、星光属于水彩系列，落在人物插画
-    // 上只会变成噪点；它们本身已是满幅场景插画，画布保持空白即可。
-    if (skinNow === "nahida" || skinNow === "elaina") return;
+    // 二次元专区（小草神 / 伊蕾娜 / 初音未来 / 魔法少女小圆 / 孤独摇滚 / 柠檬树下 / 海底午后）：
+    // 这套麦穗、花瓣、星光属于水彩系列，落在人物插画上只会变成噪点；
+    // 它们本身已是满幅场景插画，画布保持空白即可。
+    if (isAnimeSkin(skinNow)) return;
     k=["mint","blue","rose","dark","light"].indexOf(skinNow);
     if(!reduced.matches && root.dataset.motion!=="off") frame=requestAnimationFrame(tick);
   }
@@ -77,9 +84,16 @@ if(k===3){const u=t%12;if(u<1.7){g.save();g.globalAlpha=Math.sin(Math.PI*u/1.7);
   return ()=>{observer.disconnect();cancelAnimationFrame(frame);reduced.removeEventListener("change",update)};
  },[]);
  return (
-  <div aria-hidden="true" className="zs-scene">
-   <canvas ref={ref} width={2100} height={700}/>
-   {ambient && <div className="zs-ambient" aria-hidden="true" />}
-  </div>
+  <>
+   <div aria-hidden="true" className="zs-scene">
+    <canvas ref={ref} width={2100} height={700}/>
+    {ambient && <div className="zs-ambient" aria-hidden="true" />}
+   </div>
+   {/* 二次元专区新 5 款的轻量环境动效层（初音未来 / 魔法少女小圆 / 孤独摇滚 / 柠檬树下 / 海底午后）：
+       纯 CSS 粒子（光点 / 羽毛 / 微尘 / 气泡），只在对应皮肤显示，动效关闭或减弱动效时整层隐藏 */}
+   {animeFx && <div aria-hidden="true" className="zs-anime-fx">
+    {Array.from({ length: 8 }, (_, i) => <i key={i} />)}
+   </div>}
+  </>
  );
 }

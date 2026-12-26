@@ -556,6 +556,196 @@ html:root {
   --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.38 0 0 0 0 0.30 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
+/* 二次元专区 · 初音未来（miku，2026-12-25）：纸底取原画的晴空雪白，主色取双马尾的青蓝，
+   墨色是制服与长袖的深海蓝；同为独立皮肤，根节点带 data-series="anime"。 */
+[data-skin="miku"] {
+  --axis-ink: 18, 52, 73;
+  --step-0: #DDEDF8;
+  --step-1: #EDF6FC;
+  --step-2: #F9FDFF;
+  --desk-0: #E3F0FA;
+  --desk-1: #CFE2F0;
+  --fill-1: rgba(18, 52, 73, 0.12);
+  --fill-2: rgba(18, 52, 73, 0.07);
+  --fill-3: rgba(18, 52, 73, 0.035);
+  --fill-4: rgba(18, 52, 73, 0.018);
+  --line: rgba(18, 52, 73, 0.10);
+  --line-strong: rgba(18, 52, 73, 0.25);
+  --scrollbar: rgba(18, 52, 73, 0.20);
+  --ink: #123449;
+  --text-2: #2C5269;
+  --text-3: #40687F;
+  --on-accent: #FFFFFF;
+  --accent: #1B7FA3;
+  --accent-ink: #125E7C;
+  --accent-soft: rgba(27, 127, 163, 0.10);
+  --accent-tint: rgba(27, 127, 163, 0.18);
+  --accent-line: rgba(27, 127, 163, 0.15);
+  --accent-line-soft: rgba(27, 127, 163, 0.12);
+  --glow: rgba(27, 127, 163, 0.18);
+  --ring-accent: 0 0 0 3px rgba(27, 127, 163, 0.35);
+  --input-border: #B9D3E4;
+  --veil: rgba(249, 253, 255, 0.72);
+  --veil-strong: rgba(249, 253, 255, 0.88);
+  --canvas-light: rgba(249, 253, 255, 0.85);
+  --shadow-1: 0 1px 2px rgba(18, 52, 73, 0.06);
+  --shadow-2: 0 2px 8px rgba(18, 52, 73, 0.10);
+  --knob-shadow: 0 1px 2px rgba(18, 52, 73, 0.30), 0 0 0 1px rgba(18, 52, 73, 0.10);
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.07 0 0 0 0 0.20 0 0 0 0 0.29 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 二次元专区 · 魔法少女小圆（madoka，2026-12-25）：纸底取原画夜空与羽毛之间的淡紫粉白，
+   主色取蔷薇粉，墨色取星夜的深紫黑。 */
+[data-skin="madoka"] {
+  --axis-ink: 42, 27, 51;
+  --step-0: #ECE3EE;
+  --step-1: #F8F1F9;
+  --step-2: #FFFBFE;
+  --desk-0: #F0E8F2;
+  --desk-1: #DED2E2;
+  --fill-1: rgba(42, 27, 51, 0.12);
+  --fill-2: rgba(42, 27, 51, 0.07);
+  --fill-3: rgba(42, 27, 51, 0.035);
+  --fill-4: rgba(42, 27, 51, 0.018);
+  --line: rgba(42, 27, 51, 0.10);
+  --line-strong: rgba(42, 27, 51, 0.25);
+  --scrollbar: rgba(42, 27, 51, 0.20);
+  --ink: #2A1B33;
+  --text-2: #4E3A58;
+  --text-3: #67526F;
+  --on-accent: #FFFFFF;
+  --accent: #A63A69;
+  --accent-ink: #84284F;
+  --accent-soft: rgba(166, 58, 105, 0.10);
+  --accent-tint: rgba(166, 58, 105, 0.18);
+  --accent-line: rgba(166, 58, 105, 0.15);
+  --accent-line-soft: rgba(166, 58, 105, 0.12);
+  --glow: rgba(166, 58, 105, 0.18);
+  --ring-accent: 0 0 0 3px rgba(166, 58, 105, 0.35);
+  --input-border: #D5C4DA;
+  --veil: rgba(255, 251, 254, 0.72);
+  --veil-strong: rgba(255, 251, 254, 0.88);
+  --canvas-light: rgba(255, 251, 254, 0.85);
+  --shadow-1: 0 1px 2px rgba(42, 27, 51, 0.06);
+  --shadow-2: 0 2px 8px rgba(42, 27, 51, 0.10);
+  --knob-shadow: 0 1px 2px rgba(42, 27, 51, 0.30), 0 0 0 1px rgba(42, 27, 51, 0.10);
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.16 0 0 0 0 0.11 0 0 0 0 0.20 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 二次元专区 · 孤独摇滚（bocchi，2026-12-25）：纸底取夕阳电车的暖杏色，主色取吉他手的珊瑚红，
+   墨色取暖棕木座。 */
+[data-skin="bocchi"] {
+  --axis-ink: 61, 42, 35;
+  --step-0: #F4E4D7;
+  --step-1: #FCF1E7;
+  --step-2: #FFFBF5;
+  --desk-0: #F7E9DD;
+  --desk-1: #EBD8C7;
+  --fill-1: rgba(61, 42, 35, 0.12);
+  --fill-2: rgba(61, 42, 35, 0.07);
+  --fill-3: rgba(61, 42, 35, 0.035);
+  --fill-4: rgba(61, 42, 35, 0.018);
+  --line: rgba(61, 42, 35, 0.10);
+  --line-strong: rgba(61, 42, 35, 0.25);
+  --scrollbar: rgba(61, 42, 35, 0.20);
+  --ink: #3D2A23;
+  --text-2: #66483C;
+  --text-3: #7B5F50;
+  --on-accent: #FFFFFF;
+  --accent: #BB4658;
+  --accent-ink: #93303F;
+  --accent-soft: rgba(187, 70, 88, 0.10);
+  --accent-tint: rgba(187, 70, 88, 0.18);
+  --accent-line: rgba(187, 70, 88, 0.15);
+  --accent-line-soft: rgba(187, 70, 88, 0.12);
+  --glow: rgba(187, 70, 88, 0.18);
+  --ring-accent: 0 0 0 3px rgba(187, 70, 88, 0.35);
+  --input-border: #DBC3B2;
+  --veil: rgba(255, 251, 245, 0.72);
+  --veil-strong: rgba(255, 251, 245, 0.88);
+  --canvas-light: rgba(255, 251, 245, 0.85);
+  --shadow-1: 0 1px 2px rgba(61, 42, 35, 0.06);
+  --shadow-2: 0 2px 8px rgba(61, 42, 35, 0.10);
+  --knob-shadow: 0 1px 2px rgba(61, 42, 35, 0.30), 0 0 0 1px rgba(61, 42, 35, 0.10);
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.16 0 0 0 0 0.14 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 二次元专区 · 柠檬树下（lemon，2026-12-25）：纸底取阳光下的柠檬奶油白，主色取叶影的草绿，
+   墨色取枝叶深处的橄榄墨。 */
+[data-skin="lemon"] {
+  --axis-ink: 38, 51, 28;
+  --step-0: #ECEDD5;
+  --step-1: #F5F6E3;
+  --step-2: #FEFEFB;
+  --desk-0: #F0F1DC;
+  --desk-1: #DFE1C6;
+  --fill-1: rgba(38, 51, 28, 0.12);
+  --fill-2: rgba(38, 51, 28, 0.07);
+  --fill-3: rgba(38, 51, 28, 0.035);
+  --fill-4: rgba(38, 51, 28, 0.018);
+  --line: rgba(38, 51, 28, 0.10);
+  --line-strong: rgba(38, 51, 28, 0.25);
+  --scrollbar: rgba(38, 51, 28, 0.20);
+  --ink: #26331C;
+  --text-2: #44512E;
+  --text-3: #586646;
+  --on-accent: #FFFFFF;
+  --accent: #4E7A2E;
+  --accent-ink: #365C1D;
+  --accent-soft: rgba(78, 122, 46, 0.10);
+  --accent-tint: rgba(78, 122, 46, 0.18);
+  --accent-line: rgba(78, 122, 46, 0.15);
+  --accent-line-soft: rgba(78, 122, 46, 0.12);
+  --glow: rgba(78, 122, 46, 0.18);
+  --ring-accent: 0 0 0 3px rgba(78, 122, 46, 0.35);
+  --input-border: #C9CDAA;
+  --veil: rgba(254, 254, 251, 0.72);
+  --veil-strong: rgba(254, 254, 251, 0.88);
+  --canvas-light: rgba(254, 254, 251, 0.85);
+  --shadow-1: 0 1px 2px rgba(38, 51, 28, 0.06);
+  --shadow-2: 0 2px 8px rgba(38, 51, 28, 0.10);
+  --knob-shadow: 0 1px 2px rgba(38, 51, 28, 0.30), 0 0 0 1px rgba(38, 51, 28, 0.10);
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.15 0 0 0 0 0.20 0 0 0 0 0.11 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 二次元专区 · 海底午后（seabed，2026-12-25）：纸底取水下的靛蓝雾光，主色取窗外橘色晚霞，
+   墨色取深海蓝紫。 */
+[data-skin="seabed"] {
+  --axis-ink: 31, 37, 71;
+  --step-0: #E5E8F5;
+  --step-1: #F1F3FB;
+  --step-2: #FBFBFF;
+  --desk-0: #EAECF8;
+  --desk-1: #D4D9EE;
+  --fill-1: rgba(31, 37, 71, 0.12);
+  --fill-2: rgba(31, 37, 71, 0.07);
+  --fill-3: rgba(31, 37, 71, 0.035);
+  --fill-4: rgba(31, 37, 71, 0.018);
+  --line: rgba(31, 37, 71, 0.10);
+  --line-strong: rgba(31, 37, 71, 0.25);
+  --scrollbar: rgba(31, 37, 71, 0.20);
+  --ink: #1F2547;
+  --text-2: #3C4468;
+  --text-3: #535A7E;
+  --on-accent: #FFFFFF;
+  --accent: #B65730;
+  --accent-ink: #8C3F20;
+  --accent-soft: rgba(182, 87, 48, 0.10);
+  --accent-tint: rgba(182, 87, 48, 0.18);
+  --accent-line: rgba(182, 87, 48, 0.15);
+  --accent-line-soft: rgba(182, 87, 48, 0.12);
+  --glow: rgba(182, 87, 48, 0.18);
+  --ring-accent: 0 0 0 3px rgba(182, 87, 48, 0.35);
+  --input-border: #C0C7E2;
+  --veil: rgba(251, 251, 255, 0.72);
+  --veil-strong: rgba(251, 251, 255, 0.88);
+  --canvas-light: rgba(251, 251, 255, 0.85);
+  --shadow-1: 0 1px 2px rgba(31, 37, 71, 0.06);
+  --shadow-2: 0 2px 8px rgba(31, 37, 71, 0.10);
+  --knob-shadow: 0 1px 2px rgba(31, 37, 71, 0.30), 0 0 0 1px rgba(31, 37, 71, 0.10);
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.15 0 0 0 0 0.28 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
 /* 特别主题「五百万」（wubaiwan，2026-12-24，萌宠类别）：只由 html[data-special="wubaiwan"]
    触发——与「纸张 × 系列」及 data-skin 皮肤全部正交，退出即整块失效。
    暖纸取自原画的奶油纸面与晨光，卡面更白一档；按钮/墨色 #403329 + #FFFDF8，
