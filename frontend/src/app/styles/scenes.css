@@ -959,9 +959,15 @@ html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.l
   }
 }
 
-/* 原图局部网格动效。界面与原有纸色渐变保持静止。 */
+/* 原画分区动画：静止原画、局部刚性图层及独立环境光。GSAP 管理全部动画和清理。 */
 .zs-anime-motion{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-2}
-.zs-anime-motion>canvas{position:absolute;display:block;max-width:none;max-height:none}
+.zs-rig-picture{position:absolute;overflow:hidden;background-size:100% 100%;background-repeat:no-repeat}
+.zs-rig-aperture{position:absolute;overflow:hidden;mask-image:radial-gradient(ellipse closest-side,black 53%,rgba(0,0,0,.95) 67%,transparent 100%);pointer-events:none}
+.zs-rig-texture{position:absolute;background-repeat:no-repeat;will-change:transform;pointer-events:none}
+.zs-rig-light{position:absolute;pointer-events:none;mix-blend-mode:screen;will-change:opacity,transform;opacity:0}
+.zs-rig-water{background:radial-gradient(ellipse,rgba(201,255,228,.56),rgba(193,254,220,.17) 40%,transparent 71%)}
+.zs-rig-glow{background:radial-gradient(ellipse,rgba(255,241,182,.25),rgba(255,248,214,.08) 45%,transparent 72%)}
+.zs-rig-mote{position:absolute;width:4px;height:4px;border-radius:50%;background:#fff3bd;box-shadow:0 0 7px #fff2ac;pointer-events:none;will-change:opacity,transform;opacity:0}
 @media(min-width:741px){
   html[data-skin="nahida"] .zs-home[data-anime-rig]{background-image:none}
   html[data-skin="elaina"] .zs-home[data-anime-rig]{background-image:var(--an-wash);background-size:cover;background-position:center}
@@ -984,18 +990,3 @@ html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.l
   .zs-home[data-anime-rig] .zs-scene::after{z-index:1}
 }
 
-.zs-anime-fallback{position:absolute;background-size:100% 100%;background-repeat:no-repeat}
-.zs-anime-patch{position:absolute;inset:0;background-image:inherit;background-size:100% 100%;background-repeat:no-repeat;animation:zs-local-bend ease-in-out infinite alternate}
-@keyframes zs-local-bend{from{transform:translate3d(calc(-.5 * var(--dx)),calc(-.5 * var(--dy)),0)}to{transform:translate3d(var(--dx),var(--dy),0)}}
-
-/* Separate drifting light motes, behind the stationary foreground UI. */
-.zs-anime-motion::before{
-  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
-  background:
-    radial-gradient(5px 5px at 28% 43%,rgba(255,250,207,.85),transparent),
-    radial-gradient(4px 4px at 76% 24%,rgba(255,250,207,.8),transparent),
-    radial-gradient(6px 6px at 91% 35%,rgba(255,250,207,.75),transparent),
-    radial-gradient(3px 3px at 81% 51%,rgba(255,250,207,.8),transparent);
-  animation:zs-rig-motes 7.6s ease-in-out infinite;z-index:1
-}
-@keyframes zs-rig-motes{0%{opacity:0;transform:translate3d(-4px,14px,0)}36%{opacity:.8}70%{opacity:.5}100%{opacity:0;transform:translate3d(8px,-22px,0)}}
