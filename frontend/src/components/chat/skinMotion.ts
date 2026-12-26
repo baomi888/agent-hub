@@ -140,11 +140,17 @@ function buildScene(picture: HTMLElement, url: string, forest: boolean) {
       const leaf=/leaf|leaves|canopy/.test(part.name);
       const delay=hair?.12+part.phase*.52:cloth?.52+part.phase*.68:leaf?.1+part.phase*.45:.62+part.phase*.3;
       const wave=breeze(t-delay),follow=breeze(t-delay-.32);
-      const breath=cloth?Math.sin(t*Math.PI/2)*.18:0;
-      // Wind travels in one direction across both sides of the character.
-      const x=Math.abs(part.x)*wave*(hair?.36:cloth?.43:.72);
-      const y=part.y*(follow*.34+breath);
-      const rotation=(leaf?Math.abs(part.rotation):-Math.abs(part.rotation))*(follow*(hair?1.15:1.0));
+      const nearFace=/upper fringe|^fringe tip$/.test(part.name);
+      const loose=/ponytail|long lock|braid|tassel|skirt|left fringe tip/.test(part.name);
+      // A little faster secondary motion occurs at loose ends during a gust.
+      // The common wind still determines the direction; the face-adjacent
+      // fringe stays restrained so the eyes and facial contour remain stable.
+      const flutter=loose?.105*Math.sin((t-delay)*Math.PI+part.phase*6.28)*Math.abs(wave):0;
+      const breath=cloth?Math.sin(t*Math.PI/2)*.22:0;
+      const x=Math.abs(part.x)*(wave+flutter)*(hair?(nearFace?.43:.64):cloth?.69:leaf?1.08:.85);
+      const y=part.y*(follow*(nearFace?.39:.51)+breath);
+      const turn=nearFace?1.30:hair?(loose?1.88:1.65):cloth?1.65:leaf?(part.name==="umbrella leaf"?1.45:1.8):1.15;
+      const rotation=(leaf?Math.abs(part.rotation):-Math.abs(part.rotation))*((follow+flutter)*turn);
       moving.style.transform=`translate3d(${x}%,${y}%,0) rotate(${rotation}deg)`;
     }
   };
@@ -155,8 +161,8 @@ function buildScene(picture: HTMLElement, url: string, forest: boolean) {
     light.style.cssText=`left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%`;
     picture.append(light);
     const tl=gsap.timeline({repeat:-1,paused:true,delay});
-    tl.fromTo(light,{xPercent:-13,yPercent:11,opacity:0},{xPercent:0,yPercent:0,opacity:1,duration:duration*.32,ease:"sine.inOut"})
-      .to(light,{xPercent:17,yPercent:-15,opacity:0,duration:duration*.68,ease:"sine.inOut"});
+    tl.fromTo(light,{xPercent:-18,yPercent:12,opacity:0},{xPercent:0,yPercent:0,opacity:1,duration:duration*.32,ease:"sine.inOut"})
+      .to(light,{xPercent:24,yPercent:-16,opacity:0,duration:duration*.68,ease:"sine.inOut"});
     tweens.push(tl);
   };
   if(forest){
@@ -179,8 +185,8 @@ function buildScene(picture: HTMLElement, url: string, forest: boolean) {
     picture.append(mote);
     const tl=gsap.timeline({repeat:-1,paused:true});
     const d=4.4+i*.57;
-    tl.fromTo(mote,{x:0,y:9,opacity:0},{x:8,y:-5,opacity:.58,duration:d*.42,ease:"sine.out"})
-      .to(mote,{x:18,y:-27,opacity:0,duration:d*.58,ease:"sine.in"});
+    tl.fromTo(mote,{x:0,y:9,opacity:0},{x:13,y:-5,opacity:.68,duration:d*.42,ease:"sine.out"})
+      .to(mote,{x:32,y:-29,opacity:0,duration:d*.58,ease:"sine.in"});
     tl.progress((i*.189+.13)%1);tweens.push(tl);
   }
   tweens.push(makeBlink(picture,forest));
