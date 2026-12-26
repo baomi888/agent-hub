@@ -5,6 +5,7 @@ type Part = {
   box: [number, number, number, number]; // normalized source-image x/y/width/height
   origin: string; // anatomical attachment point in the mask
   mask?: string;
+  clip?: string; // optional contour guard for face-adjacent locks
   x: number; y: number; rotation: number; seconds: number; phase: number;
 };
 
@@ -16,6 +17,7 @@ const forestParts: Part[] = [
   {name:"left fringe tip",box:[.398,.226,.066,.119],origin:"92% 9%",x:-2.6,y:1.25,rotation:-1.6,seconds:4.3,phase:.18},
   {name:"right ponytail",box:[.536,.212,.061,.206],origin:"27% 2%",x:2.9,y:1.25,rotation:1.4,seconds:4.8,phase:.62},
   {name:"upper fringe",box:[.451,.164,.093,.090],origin:"50% 5%",x:1.3,y:2.0,rotation:.7,seconds:3.9,phase:.31},
+  {name:"center fringe tip",box:[.475,.220,.0384,.088],origin:"30% 4%",mask:"radial-gradient(ellipse 57% 54% at 55% 48%,black 0 52%,rgba(0,0,0,.86) 68%,transparent 100%)",clip:"polygon(0 0,88% 0,94% 43%,78% 62%,100% 95%,92% 100%,54% 89%,32% 69%,18% 49%,0 24%)",x:2.5,y:1.0,rotation:1.55,seconds:4.2,phase:.39},
   {name:"left sleeve",box:[.377,.391,.093,.112],origin:"84% 11%",x:-2.3,y:1.5,rotation:-.8,seconds:5.0,phase:.39},
   {name:"right sleeve",box:[.543,.400,.090,.129],origin:"16% 8%",x:2.2,y:1.3,rotation:1.1,seconds:5.3,phase:.55},
   {name:"left floating skirt",box:[.307,.495,.15,.236],origin:"86% 8%",x:-2.1,y:-1.0,rotation:-1.15,seconds:5.7,phase:.11},
@@ -29,6 +31,7 @@ const forestParts: Part[] = [
 const witchParts: Part[] = [
   {name:"ahoge",box:[.374,0,.145,.103],origin:"72% 89%",x:2.2,y:-1.3,rotation:2.5,seconds:3.9,phase:.35},
   {name:"fringe tip",box:[.466,.193,.085,.149],origin:"42% 10%",x:1.9,y:1.0,rotation:.75,seconds:4.4,phase:.17},
+  {name:"center fringe tip",box:[.455,.255,.093,.165],origin:"38% 3%",mask:"radial-gradient(ellipse 57% 53% at 53% 49%,black 0 52%,rgba(0,0,0,.86) 68%,transparent 100%)",clip:"polygon(3% 0,91% 0,95% 44%,80% 64%,95% 96%,85% 100%,53% 92%,31% 75%,10% 52%,0 25%)",x:2.45,y:1.0,rotation:1.4,seconds:4.3,phase:.37},
   {name:"left temple lock",box:[.284,.261,.104,.31],origin:"78% 8%",x:-2.1,y:.7,rotation:-1.05,seconds:4.8,phase:.21},
   {name:"right temple lock",box:[.645,.279,.102,.33],origin:"18% 6%",x:2.2,y:.7,rotation:1.1,seconds:4.6,phase:.61},
   {name:"left long lock",box:[.173,.503,.168,.356],origin:"84% 8%",x:-2.55,y:1.1,rotation:-1.25,seconds:5.6,phase:.45},
@@ -123,6 +126,7 @@ function buildScene(picture: HTMLElement, url: string, forest: boolean) {
     const moving=createNode("zs-rig-texture");
     aperture.dataset.part=part.name;
     if(part.mask)aperture.style.maskImage=part.mask;
+    if(part.clip)aperture.style.clipPath=part.clip;
     aperture.append(moving);picture.append(aperture);
     moving.style.transformOrigin=part.origin;
     return {part,aperture,moving};
@@ -140,16 +144,17 @@ function buildScene(picture: HTMLElement, url: string, forest: boolean) {
       const leaf=/leaf|leaves|canopy/.test(part.name);
       const delay=hair?.12+part.phase*.52:cloth?.52+part.phase*.68:leaf?.1+part.phase*.45:.62+part.phase*.3;
       const wave=breeze(t-delay),follow=breeze(t-delay-.32);
-      const nearFace=/upper fringe|^fringe tip$/.test(part.name);
-      const loose=/ponytail|long lock|braid|tassel|skirt|left fringe tip/.test(part.name);
+      const nearFace=/upper fringe|^fringe tip$|center fringe tip/.test(part.name);
+      const fringeEnd=part.name==="center fringe tip";
+      const loose=/ponytail|long lock|braid|tassel|skirt|left fringe tip|center fringe tip/.test(part.name);
       // A little faster secondary motion occurs at loose ends during a gust.
       // The common wind still determines the direction; the face-adjacent
       // fringe stays restrained so the eyes and facial contour remain stable.
       const flutter=loose?.105*Math.sin((t-delay)*Math.PI+part.phase*6.28)*Math.abs(wave):0;
       const breath=cloth?Math.sin(t*Math.PI/2)*.22:0;
-      const x=Math.abs(part.x)*(wave+flutter)*(hair?(nearFace?.43:.64):cloth?.69:leaf?1.08:.85);
-      const y=part.y*(follow*(nearFace?.39:.51)+breath);
-      const turn=nearFace?1.30:hair?(loose?1.88:1.65):cloth?1.65:leaf?(part.name==="umbrella leaf"?1.45:1.8):1.15;
+      const x=Math.abs(part.x)*(wave+flutter)*(hair?(nearFace?(fringeEnd?.68:.52):.64):cloth?.69:leaf?1.08:.85);
+      const y=part.y*(follow*(nearFace?(fringeEnd?.48:.43):.51)+breath);
+      const turn=nearFace?(fringeEnd?1.95:1.6):hair?(loose?1.88:1.65):cloth?1.65:leaf?(part.name==="umbrella leaf"?1.45:1.8):1.15;
       const rotation=(leaf?Math.abs(part.rotation):-Math.abs(part.rotation))*((follow+flutter)*turn);
       moving.style.transform=`translate3d(${x}%,${y}%,0) rotate(${rotation}deg)`;
     }
