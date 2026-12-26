@@ -803,6 +803,24 @@ def fork_public(owner: str, src_kb_id: str, name: str | None = None) -> dict:
     src_files = list_files_view(src_owner, src_kb_id, src_pipe)
     ensure_source_dir(kid)
 
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    from service.kb_storage import publish
+
+    with TemporaryDirectory(dir=config.DATA_DIR) as folder:
+        staged = []
+        for item in src_files:
+            for filename in (item.get("name"), item.get("preview")):
+                if not filename:
+                    continue
+                original = Path(source_path(src_kb_id, filename))
+                if original.is_file() and not original.is_symlink():
+                    copy = Path(folder) / str(len(staged))
+                    shutil.copyfile(original, copy)
+                    staged.append((copy, filename))
+        publish(owner, kid, staged, charge=False)
+
     records: list[dict] = []
     chunks_total = 0
     for rec in src_files:
@@ -813,18 +831,7 @@ def fork_public(owner: str, src_kb_id: str, name: str | None = None) -> dict:
         if not os.path.exists(src_path):
             continue
         dest = source_path(kid, rel)
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        shutil.copy2(src_path, dest)
-
-        # 原版 PDF 预览件一起带过来：不带的话，复制出来的库点预览只能看抽出来的
-        # 纯文字，公式全是〔公式〕占位 —— 用户会以为复制丢了东西。
         preview = rec.get("preview") or ""
-        if preview:
-            src_prev = source_path(src_kb_id, preview)
-            if os.path.exists(src_prev):
-                dprev = source_path(kid, preview)
-                os.makedirs(os.path.dirname(dprev), exist_ok=True)
-                shutil.copy2(src_prev, dprev)
 
         try:
             with kb_lock(kid):

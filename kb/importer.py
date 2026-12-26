@@ -203,8 +203,9 @@ def import_url(
     name = _safe_name(title or url, ".txt")
     dest = pipelines.source_path(kb_id, name)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    with open(dest, "w", encoding="utf-8") as f:
-        f.write(f"来源URL: {url}\n标题: {title}\n\n{text}")
+    from service.kb_storage import import_bytes
+
+    import_bytes(owner, kb_id, name, f"来源URL: {url}\n标题: {title}\n\n{text}".encode())
 
     n = _index_into_kb(owner, kb_id, dest, name, chunk_size, chunk_overlap, "URL 内容切片为空")
     if n == 0:
@@ -341,8 +342,9 @@ def download_and_index(
     # 下载件留档到知识库原始目录，之后才能单独删除或跟着重建
     dest = pipelines.source_path(kb_id, info["filename"])
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    with open(dest, "wb") as out:
-        out.write(Path(info["path"]).read_bytes())
+    from service.kb_storage import import_bytes
+
+    import_bytes(owner, kb_id, info["filename"], Path(info["path"]).read_bytes())
 
     n = _index_into_kb(
         owner,

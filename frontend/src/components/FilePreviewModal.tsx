@@ -5,12 +5,15 @@
 // transform 会成为 fixed 定位的包含块，弹层不 portal 就会被裁进 300px 的抽屉里。
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import OriginalReader, { readOriginal } from "./OriginalReader";
+import "./original-reader.css";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
 import type { FilePreview } from "@/lib/types";
 import { copyText } from "@/lib/useCopy";
 
 interface Props {
+  onAskPage?: (file:File, prompt:string)=>Promise<void>;
   fromChat?: boolean;
   initialData?: FilePreview;
   kbId: string;
@@ -38,7 +41,12 @@ const subscribe = () => () => {};
 const mountedSnapshot = () => true;
 const serverSnapshot = () => false;
 
-export default function FilePreviewModal({ kbId, name, chunks, onClose, fromChat = false, initialData }: Props) {
+export default function FilePreviewModal(props: Props) {
+  const id = useAuth().me?.user.id;
+  return id ? <Reader key={JSON.stringify([id,props.kbId,props.name])} {...props}/> : null;
+}
+
+function Reader({ onAskPage, kbId, name, chunks, onClose, fromChat = false, initialData }: Props) {
   const authedId = useAuth().me?.user.id;
   const [expanded, setExpanded] = useState(false);
   const reqKey = `${authedId ?? ""}::${kbId}::${name}`;
@@ -46,6 +54,22 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose, fromChat
   // 不用在 effect 里同步 setState（会触发 react-hooks/set-state-in-effect）
   const [state, setState] = useState<PreviewState>(initialData ? { key: reqKey, status: "ok", data: initialData } : { key: reqKey, status: "loading" });
   if (state.key !== reqKey) setState(initialData ? { key: reqKey, status: "ok", data: initialData } : { key: reqKey, status: "loading" });
+
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  const native = ["doc","ppt","pptx"].includes(ext) ? "print" :
+    ["png","jpg","jpeg","webp","gif","bmp"].includes(ext) ? "image" :
+    ["pdf","docx"].includes(ext) ? ext : "text";
+  const base = `/api/kb/${encodeURIComponent(kbId)}/original?name=${encodeURIComponent(name)}&view=`;
+  const [available,setAvailable] = useState<boolean>();
+  const [mode,setMode] = useState(native);
+  const textMode = mode === "text" || available === false;
+  useEffect(()=>{
+    if (!authedId) return;
+    const ctrl = new AbortController();
+    readOriginal(base+"info",ctrl.signal).then(()=>setAvailable(true))
+      .catch(()=>{if(!ctrl.signal.aborted) setAvailable(false);});
+    return ()=>ctrl.abort();
+  },[base,authedId]);
 
   const [copied, setCopied] = useState(false);
   // 复制失败单独存，不覆盖正文：正文还在就照常显示
@@ -67,7 +91,7 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose, fromChat
   );
 
   useEffect(() => {
-    if (!authedId || initialData) return;
+    if (!authedId || initialData || !textMode) return;
     let alive = true;
     api.getFileContent(kbId, name).then(
       (data) => alive && setState({ key: reqKey, status: "ok", data }),
@@ -82,7 +106,7 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose, fromChat
     return () => {
       alive = false;
     };
-  }, [kbId, name, reqKey, authedId, initialData]);
+  }, [kbId, name, reqKey, authedId, initialData, textMode]);
 
   // Esc 关闭 + Tab 锁在弹层内
   useEffect(() => {
@@ -142,7 +166,7 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose, fromChat
     >
       <div
         ref={cardRef}
-        className={"pv-card zs-document-modal" + (expanded ? " is-expanded" : "")}
+        className={"pv-card zs-document-modal zr-reader" + (expanded ? " is-expanded" : "")}
         role="dialog"
         aria-modal="true"
         aria-label={`预览文件：${title}`}
@@ -150,16 +174,8 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose, fromChat
         <div className="zs-sheet-handle" aria-hidden="true"/>
         <header className="pv-head zs-document-head">
           <div className="min-w-0">
-            <h2 className="pv-title" title={name}>
-              {fromChat ? "课件原文" : "文件原文"}
-            </h2>
-            <p className="pv-meta">
-              <span className="pv-badge">
-                {data ? (data.origin === "archive" ? "原文" : "片段拼回") : "读取中"}
-              </span>
-              {chunks != null && <span>{chunks} 片段</span>}
-              {data && <span>{data.content.length.toLocaleString()} 字</span>}
-            </p>
+            <h2 className="pv-title" title={name}>{title}</h2>
+            <p className="zr-meta">{fromChat ? "课件原文" : "我的资料库"}{chunks != null && ` · ${chunks} 个片段`}</p>
           </div>
           <button className="pv-close" aria-label={expanded ? "还原预览大小" : "展开预览"} aria-pressed={expanded} onClick={() => setExpanded(v => !v)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={expanded ? "M8 3v5H3m13-5v5h5M8 21v-5H3m13 5v-5h5" : "M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5"}/></svg>
@@ -177,7 +193,17 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose, fromChat
           </button>
         </header>
 
-        <div className="zs-document-info"><span className="zs-document-kind">{isPdf ? "PDF" : "文"}</span><div><strong>{title}</strong><p>{data?.origin === "chunks" ? "由已入库的片段整理" : "文件正文"}</p></div></div>
+        <div className="zr-tabs">
+          {native !== "text" && available !== false && <>
+            <button aria-pressed={mode===native} onClick={()=>setMode(native)}>原文预览</button>
+            {native==="docx" && <button aria-pressed={mode==="print"} onClick={()=>setMode("print")}>打印版</button>}
+          </>}
+          <button aria-pressed={textMode} onClick={()=>setMode("text")}>提取正文</button>
+          {available && <a href={base+"download"} download={title}>下载原件</a>}
+        </div>
+        {!textMode ? (available ? <OriginalReader key={base+mode} title={title} onAskPage={onAskPage} kind={mode}
+          url={base+(mode==="docx"?"download":mode==="print"?"print":"inline")}/> :
+          <div className="zr-message">正在检查原件…</div>) : <>
         {error ? (
           <div className="pv-body">
             <p className="pv-error">{error}</p>
@@ -229,7 +255,7 @@ export default function FilePreviewModal({ kbId, name, chunks, onClose, fromChat
           <button onClick={onClose} className="pv-btn primary">
             {fromChat ? "返回回答" : "关闭预览"}
           </button>
-        </footer>
+        </footer></>}
       </div>
     </div>,
     document.body

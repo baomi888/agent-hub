@@ -114,25 +114,24 @@ async def _validate_and_save(
             )
         upload.check_declared_size(f, limit)
 
-    try:
-        for f in files:
+    import tempfile
+    from pathlib import Path
+
+    from service import kb_storage
+
+    with tempfile.TemporaryDirectory(dir=config.DATA_DIR) as folder:
+        staged = []
+        seen = set()
+        for i, f in enumerate(files):
             ext = os.path.splitext(f.filename or "")[1].lower()
             name = pipelines.safe_source_name(f.filename or "", fallback_ext=ext)
-            dest = pipelines.source_path(kb_id, name)
-            await upload.save_stream(f, dest, limit)
-            saved.append((dest, name))
-    except Exception:
-        upload.cleanup(p for p, _ in saved)
-        raise
-
-    upload_bytes = sum(os.path.getsize(p) for p, _ in saved)
-    if upload_bytes:
-        upload_mb = max(1, (upload_bytes + 1024 * 1024 - 1) // (1024 * 1024))
-        try:
-            await asyncio.to_thread(quota.consume, uid, "upload", upload_mb)
-        except quota.QuotaExceeded:
-            upload.cleanup(p for p, _ in saved)
-            raise
+            if name in seen:
+                raise HTTPException(409, "一次上传中有同名文件，请先改名")
+            seen.add(name)
+            src = Path(folder) / str(i)
+            await upload.save_stream(f, str(src), limit)
+            staged.append((src, name))
+        saved = await asyncio.to_thread(kb_storage.publish, uid, kb_id, staged)
     return saved, now
 
 
@@ -290,7 +289,10 @@ async def query_kb(
 async def list_kbs(uid: str = Depends(get_current_user)) -> dict:
     """列出**当前用户**的知识库。别人的库（含改造前的无主库）不出现。"""
     # 扫磁盘 + 逐个打开 collection，全是同步 I/O，不能留在事件循环里
-    return {"kbs": await asyncio.to_thread(pipelines.list_all, uid)}
+    from service.kb_storage import storage
+
+    return {"kbs": await asyncio.to_thread(pipelines.list_all, uid),
+            "storage": await asyncio.to_thread(storage, uid)}
 
 
 class CreateKbRequest(BaseModel):
@@ -580,6 +582,8 @@ async def fork_public_kb(
     （`pipelines.create_kb` 的语义），别人收藏的卡片也还指向同一个 kb_id。
     """
     owner, _meta = await asyncio.to_thread(_public_detail_or_404, kb_id)
+    if not _meta.get("official") and _meta.get("access") != "download":
+        raise HTTPException(403, "这个资料库仅允许预览，无法复制原件")
     # 复制要重新算一遍向量，按"嵌入"计费，防止有人一键把几十个库复制成自己的
     await asyncio.to_thread(quota.guard, uid, "embed")
     if owner == uid:
@@ -1609,3 +1613,35 @@ async def delete_board_post(
     if not removed:
         raise HTTPException(status_code=404, detail="这条留言不存在")
     return {"ok": True, "id": post_id, "removed": removed, "root_id": post.get("root_id") or 0}
+
+
+@router.get("/{kb_id}/original")
+def private_original(kb_id: str, name: str, view: str = "download",
+                     uid: str = Depends(get_current_user)):
+    """仅库主能读取已登记原件。独立于公开库的预览权限。"""
+    from pathlib import Path
+
+    from service.kb_preview import office_pdf
+
+    _must_own(uid, kb_id)
+    if not name or name not in pipelines.get_file_names(uid, kb_id):
+        raise HTTPException(404, "原件未留档")
+    source = Path(pipelines.source_path(kb_id, name))
+    if not source.is_file() or source.is_symlink():
+        raise HTTPException(404, "原件未留档")
+    ext = source.suffix.lower()
+    headers = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
+    if view == "info":
+        return Response('{"available":true}', media_type="application/json", headers=headers)
+    filename = name.replace("\\", "/").split("/")[-1]
+    mime = "application/octet-stream"
+    if view == "print" and ext in {".doc", ".docx", ".ppt", ".pptx"}:
+        source = office_pdf(uid, kb_id, source)
+        mime = "application/pdf"
+        filename += ".pdf"
+    elif view == "inline" and ext in (*_INLINE_EXT, ".bmp"):
+        mime = "application/pdf" if ext == ".pdf" else "image/" + ext[1:].replace("jpg", "jpeg")
+    elif view != "download":
+        raise HTTPException(400, "暂不支持此预览格式")
+    return FileResponse(source, filename=filename, media_type=mime, headers=headers,
+                        content_disposition_type="attachment" if view == "download" else "inline")

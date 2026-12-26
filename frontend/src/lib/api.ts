@@ -466,7 +466,7 @@ export const api = {
     ),
 
   // ---------- 知识库 ----------
-  listKbs: () => request<{ kbs: KbInfo[] }>("/api/kb/"),
+  listKbs: () => request<{ kbs: KbInfo[]; storage?: {used:number;limit:number|null} }>("/api/kb/"),
   // 设置公开状态（仅库主）。公开只放开「他人只读检索」，文件清单与写操作仍私有
   // 公开状态与广场简介。desc 不传 = 不动已有简介（收回时前端就不传）；传空串 = 清空
   /**

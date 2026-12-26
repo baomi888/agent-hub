@@ -1,4 +1,5 @@
 "use client";
+import { takePage } from "@/lib/pageQuestion";
 
 // 中央对话区：书本打开效果 + 欢迎页 + 底部输入框
 // 视觉：暖米黄书本风格 · 大圆角 · 柔阴影 · 金色点缀
@@ -1112,6 +1113,15 @@ export default function ChatArea({
     );
     if (addedImages.length > 0) void saveRecentImages(addedImages);
   };
+
+  useEffect(() => {
+    if (!sessionId || !userId) return;
+    const item = takePage(userId, sessionId);
+    if (item) {
+      addFiles([item.file]);
+      setInput(item.prompt);
+    }
+  }, [sessionId, userId, addFiles]);
 
   const chooseAttachments = (ref: RefObject<HTMLInputElement | null>) => {
     setAttachMenuOpen(false);

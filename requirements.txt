@@ -79,3 +79,4 @@ pywebpush>=2.0,<3
 
 # 支付宝官方 SDK：复用 RSA2 签名、同步响应验签和 OpenAPI 请求模型。
 alipay-sdk-python>=3.7.1467,<4
+filelock>=3.13,<5

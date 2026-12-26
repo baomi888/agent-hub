@@ -17,6 +17,7 @@ import Link from "next/link";
 import BuildProgress from "@/components/console/BuildProgress";
 import PageShell from "@/components/console/PageShell";
 import CornIcon from "@/components/CornIcon";
+import { preparePage } from "@/lib/pageQuestion";
 import FilePreviewModal from "@/components/FilePreviewModal";
 import LibraryPicker from "@/components/knowledge/LibraryPicker";
 import UploadFilesDialog from "@/components/knowledge/UploadFilesDialog";
@@ -37,7 +38,7 @@ import { fmtNum, fmtWhen } from "@/lib/time";
 import { CHUNK_PROFILES, nearestProfileId, profileParams, type ChunkProfileId } from "@/lib/chunkProfiles";
 import { loadKbChunks, saveKbChunks, type KbChunkMap } from "@/lib/kbChunkPrefs";
 import { UPLOAD_ACCEPT, validateUpload } from "@/lib/uploadLimits";
-import type { AccessMode, Defaults, FavoriteKbInfo, FilePreview, KbFile, KbInfo } from "@/lib/types";
+import type { AccessMode, Defaults, FavoriteKbInfo, KbFile, KbInfo } from "@/lib/types";
 
 /** 文件类型标：只区分"读得出来的三类 + 其它"，不追求完整 MIME */
 function kindOf(name: string): "pdf" | "doc" | "slides" | "text" | "other" {
@@ -79,6 +80,7 @@ export default function KnowledgePage() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [fileQuery, setFileQuery] = useState("");
   const [fileOrder, setFileOrder] = useState("recent");
+  const [space,setSpace] = useState<{used:number;limit:number|null}>();
   const [kbs, setKbs] = useState<KbInfo[]>([]);
   /**
    * 我收藏的公开库。
@@ -139,10 +141,7 @@ export default function KnowledgePage() {
   const [url, setUrl] = useState("");
   // 从对话里收几条：这一页进来时不知道是哪段对话，弹层第一步会让用户挑
   const [sedimentOpen, setSedimentOpen] = useState(false);
-  /** 正在预览的资料正文；previewBusy 是"正在读哪一条"，两者独立：
-      卡片上要能立刻显示"在读"，而弹层只在拿到正文后才出现（避免空壳闪一下） */
-  const [preview, setPreview] = useState<FilePreview | null>(null);
-  const [previewBusy, setPreviewBusy] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{kbId:string;name:string} | null>(null);
   const detailRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -172,7 +171,8 @@ export default function KnowledgePage() {
   const refresh = useCallback(
     async (select?: string) => {
       try {
-        const { kbs: list } = await api.listKbs();
+        const { kbs: list, storage } = await api.listKbs();
+        setSpace(storage);
         setKbs(list);
         // 选中项：优先用刚建的，其次保留原选中，最后退回第一个
         setActiveId((prev) => {
@@ -310,11 +310,12 @@ export default function KnowledgePage() {
   };
 
   /** 新建关联此库的对话：详情头按钮与手机底部「选资料提问」共用 */
-  const askWithActive = async () => {
+  const askWithActive = async (file?:File, prompt?:string) => {
     if (!active) return;
     setBusy("ask");
     try {
       const conv = await api.createSession("新对话", active.kb_id);
+      if (file && prompt && authedId) preparePage(authedId,conv.id,file,prompt);
       setSessions(prev => [conv, ...prev.filter(item => item.id !== conv.id)]);
       router.push("/?sid=" + encodeURIComponent(conv.id) + "&fromKb=1&kbname=" + encodeURIComponent(active.name));
     } catch (e) {
@@ -507,20 +508,7 @@ export default function KnowledgePage() {
 
   /** 看正文：以前这一页只能看到文件名和段数，对话沉淀进来的东西更是连条目都没有。
    *  后端 /file-content 对两种来源都兜得住 —— 有留档读原始文件，没有就从向量片段拼回来。 */
-  const openPreview = async (name: string) => {
-    if (!active || previewBusy) return;
-    setPreviewBusy(name);
-    try {
-      const data = await api.getFileContent(active.kb_id, name);
-      setPreview(data);
-    } catch (e) {
-      showToast("error", errMsg(e, "这份资料的正文读不出来，可能还没入库完整"));
-    } finally {
-      setPreviewBusy(null);
-    }
-  };
-
-
+  const openPreview = (name: string) => { if (active) setPreview({kbId:active.kb_id,name}); };
 
   const files: KbFile[] = active?.files ?? [];
   // 保持前三个库的位置稳定，从全部库选中其他库时替换第三张。
@@ -686,7 +674,7 @@ export default function KnowledgePage() {
                   <span>{recentFiles.length} 份最新资料</span>
                 </div>
                 {recentFiles.map((f) => (
-                  <button key={`${f.kb_id}:${f.name}`} type="button" className="kbp-recent-row" onClick={() => pickKb(f.kb_id)}>
+                  <button key={`${f.kb_id}:${f.name}`} type="button" className="kbp-recent-row" onClick={() => { pickKb(f.kb_id); setPreview({kbId:f.kb_id,name:f.name}); }}>
                     <i className="kbp-recent-ext" data-kind={kindOf(f.name)}>{extOf(f.name)}</i>
                     <span>
                       <b title={f.name}>{f.name}</b>
@@ -961,12 +949,12 @@ export default function KnowledgePage() {
                   <div className="zs-file-table-wrap"><table className="zs-file-table">
                     <thead><tr><th>文件名</th><th>文件类型</th><th>状态</th><th>添加时间</th><th><span className="sr-only">文件操作</span></th></tr></thead>
                     <tbody>{shownFiles.map(f => <tr key={f.name}>
-                      <td><button className="zs-file-name" disabled={previewBusy === f.name} onClick={() => void openPreview(f.name)} title={f.name}>
+                      <td><button className="zs-file-name" onClick={() => void openPreview(f.name)} title={f.name}>
                         <i className="zs-file-icon" data-kind={kindOf(f.name)}>{f.origin === "dialogue" ? "对话" : extOf(f.name)}</i>
                         <span>{f.name}<small className="zs-file-origin">{f.origin === "web" ? "来自网页" : f.origin === "dialogue" ? "来自对话" : "上传文件"}</small><small className="zs-file-mobile-meta">{f.origin === "web" ? "网页" : f.origin === "dialogue" ? "对话" : extOf(f.name)}{f.added_at ? ` · ${fmtWhen(f.added_at)}` : ""}</small></span>
                       </button></td>
                       <td className="zs-file-type">{f.origin === "web" ? "网页" : f.origin === "dialogue" ? "对话" : ({doc:"Word 文档",slides:"演示文稿",pdf:"PDF 文档",text:"文本",other:extOf(f.name)})[kindOf(f.name)]}</td>
-                      <td className="zs-file-state" data-ready={f.chunks !== 0 && previewBusy !== f.name}>{previewBusy === f.name ? "正在读取…" : f.chunks === 0 ? "未识别到正文" : "已收录"}</td>
+                      <td className="zs-file-state" data-ready={f.chunks !== 0}>{f.chunks === 0 ? "未识别到正文" : "已收录"}</td>
                       <td className="zs-file-date">{f.added_at ? fmtWhen(f.added_at) : "时间未记录"}</td>
                       <td className="zs-file-actions">{confirmDelFile === f.name ? <div>
                         <button className="btn btn-danger btn-sm" disabled={busy === "delete"} onClick={() => void removeFile(f.name)}>确认删除</button>
@@ -974,7 +962,7 @@ export default function KnowledgePage() {
                       </div> : <details><summary aria-label={`文件操作：${f.name}`}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></summary><button onClick={() => setConfirmDelFile(f.name)}>删除文件</button></details>}</td>
                     </tr>)}</tbody>
                   </table>{!shownFiles.length && <p className="zs-file-empty">没有找到“{fileQuery}”，换个文件名试试。</p>}
-                  <p className="zs-file-count">{fileQuery ? `找到 ${shownFiles.length} / ${files.length} 份资料` : `共 ${files.length} 份资料`}</p></div>}
+                  <p className="zs-file-count">{fileQuery ? `找到 ${shownFiles.length} / ${files.length} 份资料` : `共 ${files.length} 份资料`}{space && <span> · 全部资料已用 {(space.used / 1048576).toFixed(1)} MB{space.limit ? ` / ${space.limit / 1048576} MB` : ""}</span>}</p></div>}
               </>
             ) : (
               <div className="kbp-empty">
@@ -1012,8 +1000,8 @@ export default function KnowledgePage() {
         />
       )}
 
-      {preview && active && <FilePreviewModal kbId={active.kb_id} name={preview.name}
-        initialData={preview} onClose={() => setPreview(null)}/>}
+      {preview && active?.kb_id === preview.kbId && <FilePreviewModal kbId={preview.kbId} name={preview.name} onAskPage={sending || busy ? undefined : askWithActive}
+        onClose={() => setPreview(null)}/>}
         </>
       ) : (
         <PlazaPane embedded />
