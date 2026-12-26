@@ -22,6 +22,7 @@ export function watchSkinMotion(scene: HTMLElement) {
     const y = h * (forest ? .33 : .43) + (small.matches || forest ? 0 : 12);
     const rx = w * (forest ? .155 : .335);
     const ry = h * (forest ? .34 : .55);
+    art.style.setProperty("--portrait-origin", `${x}px ${y + ry * .55}px`);
     art.style.setProperty("--portrait", `${rx}px ${ry}px at ${x}px ${y}px`);
   }
 

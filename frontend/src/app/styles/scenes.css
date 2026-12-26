@@ -959,31 +959,51 @@ html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.l
   }
 }
 
-/* 复用原画和渐变。背景与人物分别合成，只动画 transform。 */
+/* 保持原画与纸色渐变。只在合成层上做位移、呼吸和透光变化。 */
 .zs-anime-motion {
   position:absolute;inset:0;z-index:-2;pointer-events:none;
   background:inherit;
-  --sway:1.5px;--lift:2px;--breath:5.8s;
-  animation:zs-anime-drift 13s ease-in-out infinite;
+  --sway:4px;--lift:6px;--breath:4.4s;--glow:255,255,194;
+  animation:zs-anime-drift 9s ease-in-out -2.25s infinite;
 }
-html[data-skin="elaina"] .zs-anime-motion {--breath:6.4s}
+html[data-skin="elaina"] .zs-anime-motion {--breath:4.8s;--glow:255,228,177}
 .zs-anime-motion::before {
   content:"";position:absolute;inset:0;background:inherit;
-  --fade:radial-gradient(ellipse var(--portrait),black 54%,transparent 100%);
+  --fade:radial-gradient(ellipse var(--portrait),black 56%,transparent 100%);
   -webkit-mask-image:var(--fade);mask-image:var(--fade);
-  animation:zs-anime-breathe var(--breath) ease-in-out infinite;
+  transform-origin:var(--portrait-origin);
+  animation:zs-anime-breathe var(--breath) ease-in-out -1s infinite;
+}
+.zs-anime-motion::after {
+  content:"";position:absolute;inset:0;
+  --mote:rgba(var(--glow),.94) 0 22%,rgba(var(--glow),.45) 35%,transparent 100%;
+  background:
+    radial-gradient(6px 6px at 33% 29%,var(--mote)),
+    radial-gradient(4px 4px at 38% 15%,var(--mote)),
+    radial-gradient(5px 5px at 69% 33%,var(--mote)),
+    radial-gradient(7px 7px at 86% 18%,var(--mote)),
+    radial-gradient(4px 4px at 91% 30%,var(--mote)),
+    radial-gradient(4px 4px at 58% 11%,var(--mote)),
+    radial-gradient(ellipse 19% 32% at 82% 20%,rgba(var(--glow),.25),transparent);
+  animation:zs-anime-light 5.6s ease-in-out -1.6s infinite;
 }
 @media (max-width:740px) {
   .zs-scene > .zs-anime-motion {
     z-index:auto;background:var(--an-scene) center top/100% auto no-repeat;
-    --sway:.75px;--lift:1.25px;
+    --sway:2.5px;--lift:3.75px;
   }
 }
 @keyframes zs-anime-drift {
-  0%,100% {transform:translate3d(calc(-1 * var(--sway)),0,0) scale(1.006)}
-  50% {transform:translate3d(var(--sway),0,0) scale(1.006)}
+  0%,100% {transform:translate3d(calc(-1 * var(--sway)),0,0) scale(1.018)}
+  50% {transform:translate3d(var(--sway),0,0) scale(1.018)}
 }
 @keyframes zs-anime-breathe {
-  0%,100% {transform:translate3d(0,0,0)}
-  50% {transform:translate3d(.45px,calc(-1 * var(--lift)),0)}
+  0%,100% {transform:translate3d(0,0,0) rotate(-.35deg)}
+  50% {transform:translate3d(1px,calc(-1 * var(--lift)),0) rotate(.45deg)}
+}
+@keyframes zs-anime-light {
+  0% {opacity:0;transform:translate3d(-6px,20px,0)}
+  35% {opacity:.92}
+  68% {opacity:.58}
+  100% {opacity:0;transform:translate3d(10px,-24px,0)}
 }
