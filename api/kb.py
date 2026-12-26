@@ -125,13 +125,15 @@ async def _validate_and_save(
         for i, f in enumerate(files):
             ext = os.path.splitext(f.filename or "")[1].lower()
             name = pipelines.safe_source_name(f.filename or "", fallback_ext=ext)
-            if name in seen:
+            if mode == "rebuild" and name in seen:
                 raise HTTPException(409, "一次上传中有同名文件，请先改名")
             seen.add(name)
             src = Path(folder) / str(i)
             await upload.save_stream(f, str(src), limit)
             staged.append((src, name))
-        saved = await asyncio.to_thread(kb_storage.publish, uid, kb_id, staged)
+        saved = await asyncio.to_thread(
+            kb_storage.publish, uid, kb_id, staged, keep_both=mode == "append"
+        )
     return saved, now
 
 
