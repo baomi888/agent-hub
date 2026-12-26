@@ -152,9 +152,9 @@ function buildScene(picture: HTMLElement, url: string, forest: boolean) {
       // fringe stays restrained so the eyes and facial contour remain stable.
       const flutter=loose?.105*Math.sin((t-delay)*Math.PI+part.phase*6.28)*Math.abs(wave):0;
       const breath=cloth?Math.sin(t*Math.PI/2)*.22:0;
-      const x=Math.abs(part.x)*(wave+flutter)*(hair?(nearFace?(fringeEnd?.68:.52):.64):cloth?.69:leaf?1.08:.85);
+      const x=Math.abs(part.x)*(wave+flutter)*(hair?(nearFace?(fringeEnd?.56:.52):.64):cloth?.69:leaf?1.08:.85);
       const y=part.y*(follow*(nearFace?(fringeEnd?.48:.43):.51)+breath);
-      const turn=nearFace?(fringeEnd?1.95:1.6):hair?(loose?1.88:1.65):cloth?1.65:leaf?(part.name==="umbrella leaf"?1.45:1.8):1.15;
+      const turn=nearFace?(fringeEnd?1.7:1.6):hair?(loose?1.88:1.65):cloth?1.65:leaf?(part.name==="umbrella leaf"?1.45:1.8):1.15;
       const rotation=(leaf?Math.abs(part.rotation):-Math.abs(part.rotation))*((follow+flutter)*turn);
       moving.style.transform=`translate3d(${x}%,${y}%,0) rotate(${rotation}deg)`;
     }
@@ -194,6 +194,16 @@ function buildScene(picture: HTMLElement, url: string, forest: boolean) {
       .to(mote,{x:32,y:-29,opacity:0,duration:d*.58,ease:"sine.in"});
     tl.progress((i*.189+.13)%1);tweens.push(tl);
   }
+  // Restore the exact, stationary original eye band over every moving
+  // texture. Protect the whole lash contour, eye corners and the fringe
+  // crossing between the eyes, not only the irises. The soft outer band
+  // leaves the upper fringe free to move; blinking stays above this guard.
+  const eyeGuard=createNode("zs-rig-eye-guard");
+  eyeGuard.style.cssText="position:absolute;inset:0;background-image:inherit;background-size:100% 100%;background-repeat:no-repeat;pointer-events:none";
+  eyeGuard.style.maskImage=forest
+    ?"radial-gradient(ellipse 5.5% 4.4% at 49.8% 29%,black 0 86%,transparent 100%)"
+    :"radial-gradient(ellipse 16% 7.4% at 50.2% 38.4%,black 0 86%,transparent 100%)";
+  picture.append(eyeGuard);
   tweens.push(makeBlink(picture,forest));
   function fit(w:number,h:number){
     // Render a padded crop in each aperture, with enough extra source to
