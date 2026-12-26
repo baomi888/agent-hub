@@ -47,6 +47,73 @@ function createNode(className: string) {
   return node;
 }
 
+// Eyelids are transient overlays traced to the source eye contours.
+// They never change the image file or stretch the face.
+let eyeSerial=0;
+function makeBlink(picture:HTMLElement,forest:boolean){
+  const ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg");
+  svg.setAttribute("class","zs-rig-eyelids");
+  svg.setAttribute("viewBox",forest?"0 0 2400 1498":"0 0 1500 1125");
+  svg.setAttribute("preserveAspectRatio","none");
+  svg.style.cssText="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0";
+  const group=document.createElementNS(ns,"g");
+  group.setAttribute("transform",forest?"translate(1080 385) scale(.5)":"translate(555 360) scale(.5)");
+  const defs=document.createElementNS(ns,"defs");
+  svg.append(defs,group);
+  const eyes=forest?[
+    {outline:"M59 100 C76 70 104 53 133 55 C163 55 184 80 198 106 C181 121 156 138 130 139 C102 139 74 122 59 100 Z",top:"M59 100 C76 70 104 53 133 55 C163 55 184 80 198 106",left:[59,100],right:[198,106],open:[175,69,105,62],closed:[161,140,95,138],colors:["#bac6b6","#b9c5b7"],ink:"#4d695b"},
+    {outline:"M271 100 C287 68 310 54 337 55 C366 54 389 80 401 103 C379 125 356 139 333 139 C306 140 286 122 271 100 Z",top:"M271 100 C287 68 310 54 337 55 C366 54 389 80 401 103",left:[271,100],right:[401,103],open:[379,65,307,65],closed:[370,141,305,139],colors:["#c3c6b2","#c2c7b0"],ink:"#4d6255"}
+  ]:[
+    {outline:"M54 151 C88 124 104 96 149 84 C205 72 262 86 287 119 L310 151 C275 185 269 215 239 222 L176 225 C115 222 74 192 54 151 Z",top:"M54 151 C88 124 104 96 149 84 C205 72 262 86 310 151",left:[54,151],right:[310,151],open:[266,82,134,84],closed:[250,218,116,211],colors:["#f8e8df","#fbe4de"],ink:"#4c2b2b"},
+    {outline:"M500 139 C536 97 552 77 597 76 C651 78 703 112 739 151 C719 198 677 222 633 224 L548 224 C527 211 514 184 500 139 Z",top:"M500 139 C536 97 552 77 597 76 C651 78 703 112 739 151",left:[500,139],right:[739,151],open:[692,84,550,78],closed:[672,213,550,208],colors:["#f8e2da","#fbe6df"],ink:"#4c282b"}
+  ];
+  const layers=eyes.map((eye,i)=>{
+    const id="zs-eye-"+(++eyeSerial)+"-"+i;
+    const grad=document.createElementNS(ns,"linearGradient");
+    grad.setAttribute("id",id);grad.setAttribute("x1","0");grad.setAttribute("y1","0");grad.setAttribute("x2","0");grad.setAttribute("y2","1");
+    eye.colors.forEach((color,j)=>{const stop=document.createElementNS(ns,"stop");stop.setAttribute("offset",String(j));stop.setAttribute("stop-color",color);grad.append(stop)});
+    const clip=document.createElementNS(ns,"clipPath");
+    clip.setAttribute("id",id+"-clip");
+    const bound=document.createElementNS(ns,"path");
+    bound.setAttribute("d",eye.outline);clip.append(bound);defs.append(grad,clip);
+    const lid=document.createElementNS(ns,"path");
+    lid.setAttribute("fill","url(#"+id+")");lid.setAttribute("clip-path","url(#"+id+"-clip)");
+    const lash=document.createElementNS(ns,"path");
+    lash.setAttribute("fill","none");lash.setAttribute("stroke",eye.ink);
+    lash.setAttribute("stroke-width",forest?"5.2":"9.2");lash.setAttribute("stroke-linecap","round");
+    lash.setAttribute("clip-path","url(#"+id+"-clip)");
+    group.append(lid,lash);return {eye,lid,lash};
+  });
+  picture.append(svg);
+  const blink={amount:0};
+  const paint=()=>{
+    const p=blink.amount;
+    svg.style.opacity=p<.015?"0":String(Math.min(1,p*9));
+    for(const {eye,lid,lash} of layers){
+      const c=eye.open.map((v,i)=>v+(eye.closed[i]-v)*p);
+      const end=eye.right.join(" "),start=eye.left.join(" ");
+      const overshoot=Math.max(0,(p-.67)/.33)*(forest?25:52);
+      const cover=c.map((v,i)=>i%2?v+overshoot:v);
+      const d=eye.top+" C "+cover.join(" ")+" "+start+" Z";
+      lid.setAttribute("d",d);
+      lash.setAttribute("d","M "+end+" C "+c.join(" ")+" "+start);
+      lash.setAttribute("stroke-width",String((forest?5.2:9.2)*(1-.38*p)));
+    }
+  };
+  const timeline=gsap.timeline({repeat:-1,paused:true});
+  const close=()=>timeline.to(blink,{amount:1,duration:.115,ease:"power2.in",onUpdate:paint})
+    .to(blink,{amount:1,duration:.042,onUpdate:paint})
+    .to(blink,{amount:0,duration:.18,ease:"power2.out",onUpdate:paint});
+  timeline.to(blink,{amount:0,duration:2.7});close();
+  timeline.to(blink,{amount:0,duration:4.15});close();
+  timeline.to(blink,{amount:0,duration:2.8});close();
+  timeline.to(blink,{amount:0,duration:.24});close();
+  timeline.to(blink,{amount:0,duration:4.9});
+  paint();
+  return timeline;
+}
+
 function buildScene(picture: HTMLElement, url: string, forest: boolean) {
   const tweens: gsap.core.Animation[]=[];
   // Each stationary soft aperture covers the original location; only the
@@ -57,16 +124,32 @@ function buildScene(picture: HTMLElement, url: string, forest: boolean) {
     aperture.dataset.part=part.name;
     if(part.mask)aperture.style.maskImage=part.mask;
     aperture.append(moving);picture.append(aperture);
-    gsap.set(moving,{transformOrigin:part.origin});
-    const tween=gsap.timeline({repeat:-1,paused:true,defaults:{ease:"sine.inOut",force3D:true}});
-    // A small wind impulse, delayed recovery and softer reverse swing.
-    tween.to(moving,{xPercent:part.x,yPercent:part.y,rotation:part.rotation,duration:part.seconds*.36})
-      .to(moving,{xPercent:-part.x*.36,yPercent:-part.y*.28,rotation:-part.rotation*.36,duration:part.seconds*.44})
-      .to(moving,{xPercent:0,yPercent:0,rotation:0,duration:part.seconds*.20});
-    tween.progress(part.phase);
-    tweens.push(tween);
+    moving.style.transformOrigin=part.origin;
     return {part,aperture,moving};
   });
+  // All parts feel the same breeze. The roots move first; longer hair and
+  // fabric lag behind and settle more slowly. Use a 60-second seamless
+  // score with several non-synchronous waves instead of short identical loops.
+  const clock={t:0};
+  const breeze=(t:number)=>.55*Math.sin(t*Math.PI/3)+.32*Math.sin(t*Math.PI/5+.78)+.13*Math.sin(t*Math.PI/10-1.4);
+  const paintWind=()=>{
+    const t=clock.t;
+    for(const {part,moving} of parts){
+      const hair=/hair|fringe|lock|braid|ponytail|ahoge|ornament/.test(part.name);
+      const cloth=/sleeve|skirt|tassel/.test(part.name);
+      const leaf=/leaf|leaves|canopy/.test(part.name);
+      const delay=hair?.12+part.phase*.52:cloth?.52+part.phase*.68:leaf?.1+part.phase*.45:.62+part.phase*.3;
+      const wave=breeze(t-delay),follow=breeze(t-delay-.32);
+      const breath=cloth?Math.sin(t*Math.PI/2)*.18:0;
+      // Wind travels in one direction across both sides of the character.
+      const x=Math.abs(part.x)*wave*(hair?.36:cloth?.43:.72);
+      const y=part.y*(follow*.34+breath);
+      const rotation=(leaf?Math.abs(part.rotation):-Math.abs(part.rotation))*(follow*(hair?1.15:1.0));
+      moving.style.transform=`translate3d(${x}%,${y}%,0) rotate(${rotation}deg)`;
+    }
+  };
+  const gust=gsap.to(clock,{t:60,duration:60,ease:"none",repeat:-1,paused:true,onUpdate:paintWind});
+  tweens.push(gust);
   const addLight=(x:number,y:number,w:number,h:number,delay:number,duration:number,kind:string)=>{
     const light=createNode("zs-rig-light "+kind);
     light.style.cssText=`left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%`;
@@ -100,6 +183,7 @@ function buildScene(picture: HTMLElement, url: string, forest: boolean) {
       .to(mote,{x:18,y:-27,opacity:0,duration:d*.58,ease:"sine.in"});
     tl.progress((i*.189+.13)%1);tweens.push(tl);
   }
+  tweens.push(makeBlink(picture,forest));
   function fit(w:number,h:number){
     // Render a padded crop in each aperture, with enough extra source to
     // accommodate the rigid movement. The base and crop align at rest.
@@ -109,6 +193,8 @@ function buildScene(picture: HTMLElement, url: string, forest: boolean) {
       Object.assign(aperture.style,{left:px+"px",top:py+"px",width:pw+"px",height:ph+"px"});
       Object.assign(moving.style,{left:-pad+"px",top:-pad+"px",width:(pw+2*pad)+"px",height:(ph+2*pad)+"px",
         backgroundImage:`url("${url}")`,backgroundSize:`${w}px ${h}px`,backgroundPosition:`${pad-px}px ${pad-py}px`});
+      const [ox,oy]=part.origin.split(" ").map(v=>parseFloat(v)/100);
+      moving.style.transformOrigin=`${pad+pw*ox}px ${pad+ph*oy}px`;
     }
   }
   return {fit,play(){tweens.forEach(t=>t.play())},dispose(){tweens.forEach(t=>t.kill())}};
