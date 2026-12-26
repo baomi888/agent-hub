@@ -685,7 +685,7 @@ export default function SettingsPage() {
                       </button>
                     ))}
                   </div>
-                  <p className="buddy-note">换伙伴只换贴纸与动效（打招呼 / 读课件 / 探个头），锚点与尺寸不变；隐藏后在对话页点「显示伙伴」恢复。</p>
+                  <p className="buddy-note">换伙伴只换贴纸与动效，主题不变；五百万可以点它切换六个动作，在「⋯」里调形象大小；隐藏后在对话页点「显示伙伴」恢复。</p>
                   {buddyNote && <p className="buddy-status" role="status">{buddyNote}</p>}
                 </div>
               )}

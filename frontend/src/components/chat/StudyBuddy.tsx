@@ -3,24 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { readBuddy, writeBuddy, BUDDY_EVENT, type BuddyPet } from "@/lib/buddy";
 
-/**
- * 学习伙伴（对话输入框右上沿的贴纸）：两只可选，三态状态机共用。
- *
- *   小玉米 corn（默认，现役）：/study/buddy-{wave,read,peek}.svg —— 背景图，CSS 尺寸沿用旧值。
- *   五百万 cat（第二只，2026-12-26）：/study/wubaiwan-{greet,read,peek,peek-blink}.webp，
- *     槽位 78×78（≤740 手机 58×56）、right 44/12、底边压过输入框上沿 6/4（实测见
- *     docs/design/五百万吉祥物设计_2026-12-25/）。探个头叠一张闭眼帧做慢眨眼；
- *     深色模式在 workspace.css 里用一条滤镜提亮（不描边、不重画）。
- *
- * 状态（与小玉米原逻辑一致）：
- *   挂载 / 点击伙伴「打个招呼」→ 打招呼 1.8s 后自动落回「探个头」
- *   reading（发送中且流式尚无正文）→ 读课件（循环，出字/停止/失败即复位）
- *   平时 → 探个头
- *
- * 选项菜单（伙伴右上角「⋯」）：换成另一只 / 打个招呼 / 先隐藏伙伴；
- * 「×」仍然是隐藏。选择存 zs.buddy（见 lib/buddy.ts），隐藏仍按账号存
- * zhisui.buddy.hidden.<owner>（不改旧键语义）。
- */
+import CatMotion, { poses } from "./CatMotion";
 
 const CORN_SRC: Record<string, string> = {
   wave: "/study/buddy-wave.svg",
@@ -28,16 +11,7 @@ const CORN_SRC: Record<string, string> = {
   peek: "/study/buddy-peek.svg",
 };
 
-const CAT_SRC: Record<"greet" | "read" | "peek", string> = {
-  greet: "/study/wubaiwan-greet.webp",
-  read: "/study/wubaiwan-read.webp",
-  peek: "/study/wubaiwan-peek.webp",
-};
-const CAT_BLINK = "/study/wubaiwan-peek-blink.webp";
-
 const CORN_LABEL = { reading: "正在查阅资料库", greet: "让小玉米趴回框上", peek: "和小玉米打个招呼" };
-const CAT_LABEL = { reading: "五百万正在查阅资料库", greet: "五百万在打招呼", peek: "和五百万打个招呼" };
-
 export default function StudyBuddy({ reading, owner }: { reading: boolean; owner: string }) {
   const key = "zhisui.buddy.hidden." + owner;
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -46,7 +20,15 @@ export default function StudyBuddy({ reading, owner }: { reading: boolean; owner
   });
   const [pet, setPet] = useState<BuddyPet>(() => readBuddy());
   const [greet, setGreet] = useState(true);
-  // 每次重新打招呼 +1：既是计时器依赖，也给猫的 <img> 换 key 让入场动画能重播
+  const [chosen, setChosen] = useState(0);
+  const sizeKey = "zhisui.buddy.size." + owner;
+  const [size,setSize] = useState(()=>{
+    try {
+      const saved = Number(localStorage.getItem(sizeKey));
+      if (saved >= 70 && saved <= 150) return saved;
+    } catch { /* 仅当前页面 */ }
+    return 100;
+  });
   const [nonce, setNonce] = useState(0);
   const [menu, setMenu] = useState(false);
 
@@ -105,20 +87,23 @@ export default function StudyBuddy({ reading, owner }: { reading: boolean; owner
   }
   if (hidden) return <button type="button" className="zs-restore" onClick={restore}>显示伙伴</button>;
 
-  const pose = reading ? "read" : greet ? (pet === "cat" ? "greet" : "wave") : "peek";
-  const label = reading
-    ? (pet === "cat" ? CAT_LABEL.reading : CORN_LABEL.reading)
-    : greet
-      ? (pet === "cat" ? CAT_LABEL.greet : CORN_LABEL.greet)
-      : (pet === "cat" ? CAT_LABEL.peek : CORN_LABEL.peek);
+  const pose = reading ? "read" : greet ? "wave" : "peek";
+  const catPose = reading ? 5 : greet ? 3 : chosen;
+  const label = pet === "cat" ? "五百万 · " + poses[catPose] + "，点击切换动作"
+    : reading ? CORN_LABEL.reading : greet ? CORN_LABEL.greet : CORN_LABEL.peek;
+  function selectPose(i: number) {
+    setGreet(false);
+    setChosen(i);
+    setMenu(false);
+  }
   const other: BuddyPet = pet === "cat" ? "corn" : "cat";
 
   return (
-    <div ref={rootRef} className={`zs-buddy${menu ? " menu-open" : ""}`} data-pet={pet} data-pose={pose}>
+    <div ref={rootRef} className={`zs-buddy${menu ? " menu-open" : ""}`} data-pet={pet} data-pose={pet === "cat" ? poses[catPose] : pose}
+      style={pet === "cat" ? {width: `clamp(${size*.70}px, ${size*.085}vw, ${size*.98}px)`,height:"auto",aspectRatio:"5 / 4"} : undefined}>
       {pet === "cat" ? (
-        <button type="button" className="buddy-main" aria-label={label} title={label} disabled={reading} onClick={greetNow}>
-          <img key={`main-${pose}-${nonce}`} className="cat-main" src={CAT_SRC[pose as "greet" | "read" | "peek"]} alt="" draggable={false} />
-          {pose === "peek" && <img key={`blink-${nonce}`} className="cat-blink" src={CAT_BLINK} alt="" draggable={false} />}
+        <button type="button" className="buddy-main" aria-label={label} title={label} disabled={reading} onClick={()=>selectPose((catPose+1)%poses.length)}>
+          <CatMotion pose={catPose}/>
         </button>
       ) : (
         <button type="button" className="buddy-main" aria-label={label} title={label} disabled={reading}
@@ -131,6 +116,18 @@ export default function StudyBuddy({ reading, owner }: { reading: boolean; owner
       </div>
       {menu && (
         <div className="buddy-menu" role="menu" aria-label="学习伙伴选项">
+          {pet === "cat" && <>
+            <label className="cat-size">形象大小　{size}%
+              <input type="range" aria-label="五百万形象大小" min="70" max="150" step="5" value={size}
+                onChange={e=>{
+                  setSize(Number(e.target.value));
+                  try { localStorage.setItem(sizeKey,e.target.value); } catch { /* 仅当前页面 */ }
+                }}/>
+            </label>
+            <div className="cat-poses">{poses.map((name,i)=>
+              <button type="button" key={name} role="menuitemradio" disabled={reading}
+                aria-checked={catPose===i} onClick={()=>selectPose(i)}>{name}</button>)}</div>
+          </>}
           <button type="button" role="menuitem" onClick={() => pickPet(other)}>
             {other === "cat" ? "换成五百万" : "换回小玉米"}
           </button>

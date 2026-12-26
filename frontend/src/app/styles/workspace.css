@@ -188,7 +188,7 @@ html:not(.dark):not([data-skin]) {
 .dots i.today:not(.on){background:transparent;border:2px solid var(--accent-ink)}
 @media(max-width:900px){
   body:has(.tabbar) .ann-page:has(.ann-tip){bottom:calc(14px + max(58px, var(--tabbar-h,60px)))}
-  body:has(.console-shell--chat) .ann-page:has(.ann-tip){top:calc(66px + env(safe-area-inset-top));bottom:auto}
+  body:has(.console-shell--chat) .ann-page:has(.ann-tip){top:calc(66px + var(--app-safe-top));bottom:auto}
 }
 
 .zs-home .zs-controls .zs-add{border:0;border-radius:var(--r-ctl);white-space:nowrap}
@@ -376,11 +376,11 @@ body:has(.zs-source-dialog[open],.zs-document-mask){overflow:hidden}
 .zs-chat-subtitle{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.76rem;color:var(--text-2);font-weight:400;margin-top:3px}
 .zs-conversation .chat-topbar>.zs-more .zs-pop{top:calc(100% + 10px);bottom:auto;z-index:40}
 @media(max-width:900px){
- .zs-source-dialog[open]{inset:auto 0 0;width:100%;height:84dvh;max-height:calc(100dvh - env(safe-area-inset-top));border-radius:var(--r-card) var(--r-card) 0 0;border-bottom:0}
- .zs-source-dialog.is-expanded[open]{inset:0;width:100%;height:100dvh;border-radius:0;padding-top:env(safe-area-inset-top)}
+ .zs-source-dialog[open]{inset:auto 0 0;width:100%;height:84dvh;max-height:calc(100dvh - var(--app-safe-top));border-radius:var(--r-card) var(--r-card) 0 0;border-bottom:0}
+ .zs-source-dialog.is-expanded[open]{inset:0;width:100%;height:100dvh;border-radius:0;padding-top:var(--app-safe-top)}
  .zs-document-mask{align-items:flex-end;justify-content:center;padding:0}
- .zs-document-mask .zs-document-modal{width:100%;height:84dvh;max-height:calc(100dvh - env(safe-area-inset-top));border-radius:var(--r-card) var(--r-card) 0 0}
- .zs-document-mask .zs-document-modal.is-expanded{height:100dvh;max-height:100dvh;border-radius:0;padding-top:env(safe-area-inset-top)}
+ .zs-document-mask .zs-document-modal{width:100%;height:84dvh;max-height:calc(100dvh - var(--app-safe-top));border-radius:var(--r-card) var(--r-card) 0 0}
+ .zs-document-mask .zs-document-modal.is-expanded{height:100dvh;max-height:100dvh;border-radius:0;padding-top:var(--app-safe-top)}
  .zs-sheet-handle{display:block;width:40px;height:5px;flex:none;border-radius:var(--r-ctl);background:var(--line-strong);margin:10px auto 0}
  .zs-document-head,.zs-document-modal .pv-head{padding:10px 18px 12px}
  .zs-document-info{padding:16px 18px}
@@ -1228,67 +1228,48 @@ body:has(.zs-tpl-mask){overflow:hidden}
   .pg-wrap:has(.dash-page) .pg-actions .btn-sm{padding:7px 6px}
 }
 
-/* ── 学习伙伴 · 五百万（对话输入框沿上的贴纸猫，2026-12-26）──────────────
-   实测（真实构建 · 1920×1080@1x / 390×844@3x，见 docs/design/五百万吉祥物设计_2026-12-25/）：
-     桌面：贴纸高 76、宽随姿态 49.4 / 75.4 / 65.5、槽位 78×78、热区 90×90、right 44、压输入框上沿 6
-     手机（≤740）：高 54、宽 35.1 / 53.6 / 46.5、槽位 58×56、热区 70×68、right 12、压沿 4
-   `.input-row` 有 1px 边框，所以 bottom 用 calc(100% - 5px) / calc(100% - 3px)（写 -6 会变成压 7 / 5）。
+/* ── 学习伙伴 · 五百万（对话输入框沿上的贴纸猫，2026-12-26 v2 六动作设定稿）────
+   素材：public/study/wubaiwan-v2.png（1536×1024 六状态设定稿）；CatMotion 逐帧切片、
+   抠掉纸底后画进 <canvas>（320×256，5:4），宽度由 StudyBuddy 内联
+   width:clamp(size×0.70px, size×0.085vw, size×0.98px)，随「形象大小」滑块 70–150% 缩放。
+   这里只管挂在输入框右沿外侧的位置：桌面 right 44、压沿 6；手机（≤740）right 12、压沿 4
+   （`.input-row` 有 1px 边框，所以 bottom 用 calc(100% - 5px) / calc(100% - 3px)）。
    小玉米完全不动：下面所有规则都限定在 data-pet="cat"。 */
 .zs-buddy .buddy-main:focus-visible,
 .zs-buddy .buddy-tools button:focus-visible,
 .zs-buddy .buddy-menu button:focus-visible{outline:2px dashed var(--accent-ink);outline-offset:2px}
-.buddy-menu{position:absolute;right:0;bottom:calc(100% + 6px);z-index:40;min-width:132px;padding:6px;display:grid;gap:2px;background:var(--step-1);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 26px rgba(64,44,20,.18)}
-.buddy-menu button{display:block;width:100%;padding:7px 10px;border:0;border-radius:8px;background:none;color:var(--text-1);font-size:.85rem;text-align:left;white-space:nowrap}
+.buddy-menu{position:absolute;right:0;bottom:calc(100% + 6px);z-index:40;min-width:132px;padding:6px;display:grid;gap:2px;background:var(--step-1);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:0 10px 26px rgba(64,44,20,.18)}
+.buddy-menu button{display:block;width:100%;padding:7px 10px;border:0;border-radius:var(--r-ctl);background:none;color:var(--text-1);font-size:.85rem;text-align:left;white-space:nowrap}
 .buddy-menu button:hover{background:var(--fill-2)}
 
-.zs-conversation .input-row .zs-buddy[data-pet="cat"]{right:44px;top:auto;bottom:calc(100% - 5px);width:78px;height:78px;margin:0;display:block;align-items:initial}
-.zs-buddy[data-pet="cat"] .buddy-main{position:absolute;left:-6px;right:-6px;top:-6px;bottom:-6px;width:auto;height:auto;padding:0;border:0;border-radius:14px;background:none;cursor:pointer}
+.zs-conversation .input-row .zs-buddy[data-pet="cat"]{right:44px;top:auto;bottom:calc(100% - 5px);margin:0;display:block;align-items:initial}
+.zs-buddy[data-pet="cat"] .buddy-main{position:absolute;left:0;right:0;top:0;bottom:0;width:auto;height:auto;padding:0;border:0;border-radius:var(--r-card);background:none;cursor:pointer}
 .zs-buddy[data-pet="cat"] .buddy-main:disabled{cursor:default}
-.zs-buddy[data-pet="cat"] .cat-main,
-.zs-buddy[data-pet="cat"] .cat-blink{position:absolute;left:50%;bottom:6px;height:76px;width:auto;transform:translateX(-50%);transform-origin:50% 100%;pointer-events:none;user-select:none;filter:drop-shadow(0 3px 3px rgba(92,60,24,.10))}
-.zs-buddy[data-pet="cat"] .cat-blink{opacity:0}
+.zs-buddy[data-pet="cat"] canvas{display:block;filter:drop-shadow(0 2px 3px rgba(92,60,24,.14))}
 .zs-buddy[data-pet="cat"] .buddy-tools{position:absolute;right:0;bottom:calc(100% + 2px);display:flex;gap:2px;align-items:center;z-index:3}
 .zs-buddy[data-pet="cat"] .buddy-tools button{width:24px;height:24px;margin:0;padding:0;border-radius:50%;color:var(--text-2);font-size:15px;line-height:1;display:grid;place-items:center}
 .zs-buddy[data-pet="cat"] .buddy-tools button:hover{background:var(--fill-2);color:var(--text-1)}
 .zs-buddy[data-pet="cat"] .buddy-menu{bottom:calc(100% + 30px)}
 
-/* 三态：greet 播一次 1.8s / read 2.8s 循环 / peek 呼吸 4.2s + 歪头 7.6s + 眨眼 5.6s */
-.zs-buddy[data-pet="cat"][data-pose="greet"] .cat-main{animation:wbGreet 1.8s cubic-bezier(.34,1.3,.5,1) both}
-.zs-buddy[data-pet="cat"][data-pose="read"] .cat-main{animation:wbRead 2.8s ease-in-out infinite}
-.zs-buddy[data-pet="cat"][data-pose="peek"] .cat-main{animation:wbBreath 4.2s ease-in-out infinite,wbTilt 7.6s ease-in-out infinite}
-.zs-buddy[data-pet="cat"][data-pose="peek"] .cat-blink{animation:wbBlink 5.6s step-end infinite}
-@keyframes wbGreet{
-  0%{opacity:0;transform:translateX(-50%) translateY(14px) scale(.82) rotate(-4deg)}
-  30%{opacity:1;transform:translateX(-50%) translateY(-4px) scale(1.04) rotate(3deg)}
-  48%{transform:translateX(-50%) translateY(0) scale(.99) rotate(-2.5deg)}
-  66%{transform:translateX(-50%) translateY(0) scale(1) rotate(2.5deg)}
-  82%{transform:translateX(-50%) translateY(0) scale(1) rotate(-1.2deg)}
-  100%{transform:translateX(-50%) translateY(0) scale(1) rotate(0)}
-}
-@keyframes wbBreath{0%,100%{transform:translateX(-50%) scale(1,1)}50%{transform:translateX(-50%) scale(1.012,.982)}}
-@keyframes wbTilt{0%,62%,100%{rotate:0deg}72%{rotate:-1.6deg}86%{rotate:1.2deg}}
-@keyframes wbRead{0%,100%{transform:translateX(-50%) translateY(0) rotate(-1.5deg)}50%{transform:translateX(-50%) translateY(1.6px) rotate(1.5deg)}}
-@keyframes wbBlink{0%,91%,97%,100%{opacity:0}92%,96%{opacity:1}}
-
-/* 深色（html.dark）：只提亮 1.04 + 略加饱和 + 黑色贴地投影；不描边、不光晕、不重画 */
-.dark .zs-buddy[data-pet="cat"] .cat-main,
-.dark .zs-buddy[data-pet="cat"] .cat-blink{filter:brightness(1.04) saturate(1.03) drop-shadow(0 2px 4px rgba(0,0,0,.5))}
+/* 深色（html.dark）：只略提亮 + 略加饱和 + 黑色贴地投影；不描边、不光晕、不重画 */
+.dark .zs-buddy[data-pet="cat"] canvas{filter:brightness(1.05) saturate(1.03) drop-shadow(0 2px 4px rgba(0,0,0,.5))}
 
 @media(max-width:740px){
-  .zs-conversation .input-row .zs-buddy[data-pet="cat"]{right:12px;bottom:calc(100% - 3px);width:58px;height:56px}
-  .zs-buddy[data-pet="cat"] .cat-main,
-  .zs-buddy[data-pet="cat"] .cat-blink{height:54px}
-}
-@media (prefers-reduced-motion: reduce){
-  .zs-buddy[data-pet="cat"] .cat-main{animation:none!important}
-  .zs-buddy[data-pet="cat"] .cat-blink{display:none}
+  .zs-conversation .input-row .zs-buddy[data-pet="cat"]{right:12px;bottom:calc(100% - 3px)}
 }
 
 /* 设置页 · 学习伙伴选择卡（复用 .skin-option 骨架） */
 .buddy-picker .skin-option{gap:12px}
 .buddy-thumb{flex:0 0 auto;width:44px;height:44px;border-radius:var(--r-ctl);border:1px solid var(--line-strong);background:#FBE8CE center bottom/contain no-repeat}
 .buddy-thumb[data-buddy-thumb="corn"]{background-color:#F7EFE2;background-image:url(/study/buddy-peek.svg)}
-.buddy-thumb[data-buddy-thumb="cat"]{background-image:url(/study/wubaiwan-peek.webp)}
+.buddy-thumb[data-buddy-thumb="cat"]{background-image:url(/study/wubaiwan-v2.png);background-size:333% auto;background-position:0 0}
 .dark .buddy-thumb[data-buddy-thumb="cat"]{background-color:#2A2218}
 .buddy-note{margin:2px 2px 0;font-size:11px;line-height:1.5;color:var(--text-3)}
 .buddy-status{margin:4px 2px 0;font-size:12px;color:var(--accent-ink);font-weight:600}
+
+.zs-buddy[data-pet="cat"] .buddy-menu{width:218px;max-height:min(310px,45dvh);overflow:auto}
+.zs-buddy .cat-size{display:grid;gap:6px;padding:8px 10px;color:var(--text-1);font-size:14px}
+.zs-buddy .cat-size input{width:100%;margin:0;accent-color:var(--accent-ink)}
+.zs-buddy .cat-poses{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.zs-buddy .cat-poses button{text-align:center;padding:9px 3px}
+.zs-buddy .cat-poses button[aria-checked=true]{color:var(--accent-ink);background:var(--fill-2)}

@@ -1,17 +1,20 @@
-"""第二只学习伙伴「五百万」（贴纸猫，2026-12-26）：接入产品的静态守卫。
+"""第二只学习伙伴「五百万」（贴纸猫，2026-12-26 v2 六动作设定稿）：接入产品的静态守卫。
 
 落地范围（仅前端）：
-  · 素材：public/study/wubaiwan-{greet,read,peek,peek-blink}.webp（520h，41/51/45/45KB）
-  · 选择：localStorage.zs.buddy ∈ {"corn","cat"}（默认 corn），?buddy= 预览；
-    与主题 zs.special 解耦（换主题不换伙伴）
-  · 组件：StudyBuddy.tsx 按 data-pet 渲染两只贴纸，共用三态状态机；
-    「⋯」菜单：换成另一只 / 打个招呼 / 先隐藏伙伴；「×」仍隐藏
-  · 样式：workspace.css 末尾，槽位 78×78 / 58×56、right 44 / 12、压沿 6 / 4（真机实测值），
-    深色只加一条滤镜（不描边、不光晕）；prefers-reduced-motion 全停
+  · 素材：public/study/wubaiwan-v2.png（1536×1024 六状态设定稿，与设计交付
+    docs/design/五百万吉祥物二版_2026-12-26/五百万六状态第二版.png 字节一致）
+  · 渲染：CatMotion.tsx 从设定稿按六帧切片、自动抠掉纸底、耳朵/尾巴枢轴微动、
+    定时眨眼，<canvas> 320×256（5:4）绘出；prefers-reduced-motion 只画静帧
+  · 组件：StudyBuddy.tsx 默认仍是小玉米（三张 svg）；猫态点一下循环六个动作，
+    「⋯」菜单含大小滑块 70–150%（zhisui.buddy.size.<owner>）+ 六个动作按钮 + 换伙伴/打招呼/隐藏
+  · 选择：localStorage.zs.buddy ∈ {"corn","cat"}（默认 corn），?buddy= 预览不落盘
+  · 样式：workspace.css 末尾，猫的槽位挂在输入框右沿（桌面 right 44 / 压沿 6，
+    手机 right 12 / 压沿 4），深色只在 .dark 给 canvas 一条滤镜（不描边、不光晕）
   · 设置页：使用偏好 → 学习伙伴（两张卡，点选即生效）
+  · /buddy-preview 仅 development 可看（生产 notFound）
 
-真实页面行为（三态、尺寸、深色）由本机真实构建 + 浏览器走查验收，这里钉住
-「文件在 / 选择键在 / 尺寸数字对 / 暗色只在 .dark 里 / 猫的规则不碰小玉米」。
+真实页面行为（六动作、大小、深色）由本机真实构建 + 浏览器走查验收；这里钉住
+「文件在 / 切片在 / 选择键在 / 位置与尺寸在 / 暗色只作用在 .dark 的 canvas 上」。
 """
 
 from __future__ import annotations
@@ -22,14 +25,30 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "frontend" / "src"
 STUDY = ROOT / "frontend" / "public" / "study"
+DESIGN = ROOT / "docs" / "design" / "五百万吉祥物二版_2026-12-26"
 BUDDY = SRC / "lib" / "buddy.ts"
 COMP = SRC / "components" / "chat" / "StudyBuddy.tsx"
+CAT = SRC / "components" / "chat" / "CatMotion.tsx"
 WS = SRC / "app" / "styles" / "workspace.css"
 SETTINGS = SRC / "app" / "(console)" / "settings" / "page.tsx"
+PREVIEW_PAGE = SRC / "app" / "buddy-preview" / "page.tsx"
+PREVIEW_UI = SRC / "app" / "buddy-preview" / "Preview.tsx"
+OLD_ASSETS = (
+    "wubaiwan-greet.webp",
+    "wubaiwan-read.webp",
+    "wubaiwan-peek.webp",
+    "wubaiwan-peek-blink.webp",
+)
 
 
 def _read(p: Path) -> str:
     return p.read_text(encoding="utf-8")
+
+
+def _cat_block(css: str) -> str:
+    """workspace.css 末尾「学习伙伴 · 五百万」整段（先剥注释，测试只认真实规则）。"""
+    start = css.index("/* ── 学习伙伴 · 五百万")
+    return re.sub(r"/\*.*?\*/", "", css[start:], flags=re.S)
 
 
 def _rule(css: str, selector: str, nth: int = 0) -> str | None:
@@ -43,14 +62,34 @@ def _rule(css: str, selector: str, nth: int = 0) -> str | None:
     return hits[nth] if len(hits) > nth else None
 
 
-def test_cat_assets_are_real_webp_with_reasonable_weight():
-    # 520h WebP：太小=空图/占位，太大=没压过（上限 80KB，设计稿 41/51/45/45KB）
-    for name in ("wubaiwan-greet.webp", "wubaiwan-read.webp", "wubaiwan-peek.webp", "wubaiwan-peek-blink.webp"):
-        p = STUDY / name
-        assert p.is_file(), f"缺学习伙伴素材 {p}"
-        b = p.read_bytes()
-        assert b[:4] == b"RIFF" and b[8:12] == b"WEBP", f"{name} 不是 WebP（首字节 {b[:12]!r}）"
-        assert 30_000 <= len(b) <= 80_000, f"{name} 体积 {len(b)} 不在合理区间（30–80KB）"
+def test_cat_sheet_is_real_png_and_in_sync_with_design_source():
+    p = STUDY / "wubaiwan-v2.png"
+    assert p.is_file(), f"缺学习伙伴素材 {p}"
+    b = p.read_bytes()
+    assert b[:8] == b"\x89PNG\r\n\x1a\n", "wubaiwan-v2.png 不是 PNG（首字节不对）"
+    # 1536×1024 RGB 设定稿：太小=空图/占位，太大=没压过；设计源文件 2.21MB
+    assert 1_800_000 <= len(b) <= 3_000_000, f"设定稿体积 {len(b)} 不在合理区间（1.8–3.0MB）"
+    from PIL import Image
+
+    im = Image.open(p)
+    assert im.size == (1536, 1024), f"设定稿尺寸应为 1536×1024，实际 {im.size}"
+    src = DESIGN / "五百万六状态第二版.png"
+    assert src.is_file(), f"设计交付缺源图 {src}"
+    assert src.read_bytes() == b, "产品里的设定稿与设计交付源图字节不一致（被二次压缩/替换过？）"
+
+
+def test_old_sticker_assets_and_rules_removed():
+    # v1（三态 webp 贴纸）已被 v2 六动作设定稿取代：素材、旧 CSS 动画、旧引用一并清掉
+    for name in OLD_ASSETS:
+        assert not (STUDY / name).exists(), f"旧版贴纸素材 {name} 还留在 public/study"
+    srcs = list(SRC.rglob("*.ts")) + list(SRC.rglob("*.tsx")) + list(SRC.rglob("*.css"))
+    for path in srcs:
+        txt = path.read_text(encoding="utf-8")
+        for name in OLD_ASSETS:
+            assert name not in txt, f"{path.relative_to(ROOT)} 还在引用旧贴纸 {name}"
+    css = _read(WS)
+    for token in (".cat-main", ".cat-blink", "wbGreet", "wbRead", "wbBreath", "wbTilt", "wbBlink"):
+        assert token not in css, f"workspace.css 还留着旧版贴纸的样式/关键帧 {token}"
 
 
 def test_buddy_module_owns_zs_buddy_key_and_preview_param():
@@ -69,121 +108,147 @@ def test_buddy_module_owns_zs_buddy_key_and_preview_param():
     )
 
 
-def test_studybuddy_renders_two_pets_with_shared_state_machine():
+def test_catmotion_slices_six_poses_from_sheet():
+    src = _read(CAT)
+    assert '"/study/wubaiwan-v2.png"' in src, "CatMotion 没读 public/study/wubaiwan-v2.png"
+    assert 'export const poses = ["探头", "趴睡", "伸懒腰", "坐好", "飞机耳", "陪读"]' in src, (
+        "六个动作的顺序/名称被改了（菜单、aria-label、验收脚本都依赖它）"
+    )
+    frames = src.split("const frames = [", 1)[1].split("];", 1)[0]
+    assert len(re.findall(r"\[\d+,\s*\d+,\s*\d+,\s*\d+\]", frames)) == 6, (
+        f"切片必须正好 6 帧（六动作各一帧），实际：{frames.strip()[:120]}"
+    )
+    # 抠纸底 + 只动耳朵/尾巴/眨眼，不改整张脸的比例
+    assert "getImageData" in src and "putImageData" in src, "缺纸底抠图（会留下一块白纸背景）"
+    assert "clip(shape)" in src and "rotate(angle)" in src, "缺枢轴局部微动（耳朵/尾巴）"
+    assert 'matchMedia("(prefers-reduced-motion: reduce)")' in src, "缺减弱动效判断"
+    assert "requestAnimationFrame" in src and "cancelAnimationFrame" in src, "缺 RAF 循环与卸载清理"
+    assert 'aria-hidden="true"' in src, "装饰画布应 aria-hidden（读屏走按钮 aria-label）"
+
+
+def test_studybuddy_renders_two_pets_with_action_controls():
     src = _read(COMP)
     assert "readBuddy" in src and "writeBuddy" in src, "组件没接 lib/buddy.ts"
-    assert 'data-pet={pet}' in src and "data-pose={pose}" in src, "根节点要同时标出伙伴与姿态（CSS 靠它分家）"
-    for fn in ("wubaiwan-greet.webp", "wubaiwan-read.webp", "wubaiwan-peek.webp", "wubaiwan-peek-blink.webp"):
-        assert fn in src, f"猫的素材缺 {fn}"
+    assert 'import CatMotion, { poses } from "./CatMotion"' in src, "没接 CatMotion"
+    assert 'data-pet={pet}' in src, "根节点没标出伙伴（CSS 靠 data-pet 分家）"
+    assert 'data-pose={pet === "cat" ? poses[catPose] : pose}' in src, (
+        "根节点要标出当前动作名（猫=中文动作名，玉米=greet/read/peek）"
+    )
+    assert "<CatMotion pose={catPose}/>" in src, "猫态没挂 CatMotion"
+    assert "const catPose = reading ? 5 : greet ? 3 : chosen" in src, (
+        "陪读=5 / 打招呼=3（坐好）/ 其他=chosen 的映射被改了"
+    )
+    assert "(catPose+1)%poses.length" in src, "点猫应循环切换六个动作"
     for fn in ("buddy-wave.svg", "buddy-read.svg", "buddy-peek.svg"):
         assert fn in src, f"小玉米的素材缺 {fn}（不能因为接猫把现役换掉）"
-    # 三态文案：猫有自己的读屏名，小玉米的原话不能丢
-    for s in ("和五百万打个招呼", "五百万正在查阅资料库", "五百万在打招呼"):
-        assert s in src, f"缺猫的 aria-label：{s}"
-    for s in ("和小玉米打个招呼", "正在查阅资料库", "让小玉米趴回框上"):
-        assert s in src, f"小玉米原 aria-label 被改没了：{s}"
-    # 1.8s 自动落回 + 菜单三项 + 隐藏键不改语义
-    assert "1800" in src, "打招呼 1.8s 自动回落丢了"
-    for s in ("换成五百万", "换回小玉米", "打个招呼", "先隐藏伙伴", "显示伙伴", "隐藏学习伙伴"):
+    for s in ("和小玉米打个招呼", "正在查阅资料库", "让小玉米趴回框上", "五百万 · ", "点击切换动作"):
+        assert s in src, f"缺读屏文案：{s}"
+    # 形象大小：70–150，存 zhisui.buddy.size.<owner>；头像槽位与玉米解耦
+    assert 'const sizeKey = "zhisui.buddy.size." + owner' in src, "大小键必须是 zhisui.buddy.size.<owner>"
+    assert "saved >= 70 && saved <= 150" in src, "读回大小要夹在 70–150，非法值回 100"
+    assert 'min="70" max="150" step="5"' in src, "滑块范围应为 70–150 步进 5"
+    assert "localStorage.setItem(sizeKey,e.target.value)" in src, "拖滑块要落盘"
+    assert "poses.map" in src, "菜单里要列出六个动作按钮"
+    # 1.8s 自动落回 + 菜单各项 + 隐藏键不改语义
+    assert "1800" in src, "打个招呼 1.8s 自动回落丢了"
+    for s in ("换成五百万", "换回小玉米", "打个招呼", "先隐藏伙伴", "显示伙伴", "隐藏学习伙伴", "形象大小"):
         assert s in src, f"菜单/按钮缺文案：{s}"
     assert '"zhisui.buddy.hidden." + owner' in src, "隐藏键必须沿用 zhisui.buddy.hidden.<owner>"
     assert "aria-expanded={menu}" in src, "「⋯」按钮要有 aria-expanded"
+    # Esc 必须挂在 window 捕获阶段：页面别处会在 document 捕获层吞掉 Esc（2026-12-26 实测）
+    assert 'window.addEventListener("keydown", onKey, true)' in src, (
+        "菜单 Esc 监听必须在 window 捕获阶段，否则被页面别处 stopPropagation 吞掉"
+    )
 
 
-def test_cat_slot_css_matches_measured_geometry():
+def test_cat_slot_css_matches_layout_and_scales_with_canvas():
     css = _read(WS)
     slot = _rule(css, '.zs-conversation .input-row .zs-buddy[data-pet="cat"]')
     assert slot, "缺猫的桌面对话页槽位规则"
-    for token in ("right:44px", "bottom:calc(100% - 5px)", "width:78px", "height:78px", "top:auto"):
-        assert token in slot, f"猫的桌面槽位缺 {token}（真机实测 right 44 / 压沿 6 / 槽位 78×78）"
-    img = _rule(css, '.zs-buddy[data-pet="cat"] .cat-main')
-    assert img, "缺猫的贴纸规则"
-    for token in ("height:76px", "bottom:6px", "transform:translateX(-50%)", "transform-origin:50% 100%"):
-        assert token in img, f"猫的贴纸规则缺 {token}（实测高 76、底边对齐槽位底）"
-    # 手机 ≤740：槽位 58×56、贴纸高 54、right 12、压沿 4（calc(100%-3px) 已含 1px 边框）
-    m = re.search(r"@media\(max-width:740px\)\s*\{(.*?)\n\}", css[css.rindex("学习伙伴 · 五百万"):], re.S)
+    for token in ("right:44px", "top:auto", "bottom:calc(100% - 5px)", "display:block"):
+        assert token in slot, f"猫的桌面槽位缺 {token}（right 44 / 压沿 6）"
+    # 手机 ≤740：right 12、压沿 4（calc(100%-3px) 已含 1px 边框）；宽高由内联 clamp + 5:4 自适应
+    tail = _cat_block(css)
+    m = re.search(r"@media\(max-width:740px\)\s*\{(.*?)\n\}", tail, re.S)
     assert m, "找不到猫的手机断点段"
     mobile = m.group(1)
-    for token in ("right:12px", "bottom:calc(100% - 3px)", "width:58px", "height:56px"):
+    for token in ("right:12px", "bottom:calc(100% - 3px)"):
         assert token in mobile, f"猫的手机槽位缺 {token}"
-    assert "height:54px" in mobile, "猫的手机贴纸高必须是 54px"
+    # 按钮占满整个槽位作热区，圆角走卡片档（圆角守卫要求引用令牌，不写字面量）
+    btn = _rule(css, '.zs-buddy[data-pet="cat"] .buddy-main')
+    assert btn, "缺猫的主按钮规则"
+    for token in ("left:0", "right:0", "top:0", "bottom:0", "border-radius:var(--r-card)"):
+        assert token in btn, f"猫的主按钮缺 {token}"
+    # 画布铺满、浅色只有暖棕淡投影
+    canvas = _rule(css, '.zs-buddy[data-pet="cat"] canvas')
+    assert canvas and "display:block" in canvas, "缺猫的画布规则"
+    assert "drop-shadow(0 2px 3px rgba(92,60,24,.14))" in canvas, "浅色画布投影被改动了"
+    assert "brightness" not in canvas, "浅色不该有提亮（深色专属）"
+    # 菜单：加宽可滚动 + 滑块 + 三列动作网格
+    menu_rules = re.findall(
+        r'(\.zs-buddy\[data-pet="cat"\] \.buddy-menu)\{([^}]*)\}', css
+    )
+    assert any("bottom:calc(100% + 30px)" in d for _, d in menu_rules), "猫菜单没抬到工具行上方"
+    assert any("width:218px" in d and "max-height:min(310px,45dvh)" in d and "overflow:auto" in d for _, d in menu_rules), (
+        "猫菜单需要 218px 宽、限高 45dvh 可滚动（否则小屏被裁）"
+    )
+    poses = _rule(css, ".zs-buddy .cat-poses")
+    assert poses and "grid-template-columns:repeat(3,1fr)" in poses, "六个动作应排三列"
+    assert ".zs-buddy .cat-size{" in css, "缺大小滑块布局"
 
 
 def test_cat_rules_do_not_touch_corn_selectors():
     css = _read(WS)
-    assert ".zs-buddy button:first-child" not in css, "旧的位置选择器会误伤菜单按钮，必须改成 .buddy-main / .buddy-hide 类"
-    assert ".zs-buddy button:last-child" not in css, "旧的位置选择器会误伤菜单按钮，必须改成 .buddy-main / .buddy-hide 类"
+    assert ".zs-buddy button:first-child" not in css, "旧的位置选择器会误伤菜单按钮，必须用 .buddy-main / .buddy-hide 类"
+    assert ".zs-buddy button:last-child" not in css, "旧的位置选择器会误伤菜单按钮，必须用 .buddy-main / .buddy-hide 类"
     corn = _rule(css, ".zs-buddy .buddy-main")
     assert corn and "width:68px" in corn and "height:62px" in corn, "小玉米桌面尺寸（68×62）被改动了"
-    # 猫的所有规则必须带 data-pet="cat"，避免溢到小玉米身上
-    block_start = css.index("学习伙伴 · 五百万")
-    block = css[block_start:]
-    cat_rules = re.findall(r"([^{}]+)\{([^{}]*)\}", block.split("/* 设置页 · 学习伙伴选择卡")[0])
-    assert cat_rules, "猫的样式段是空的"
-    for sel, decl in cat_rules:
-        sel = sel.strip()
-        if sel.startswith("@") or sel.startswith(".") is False:
-            continue
-        if sel.startswith(".zs-buddy .buddy-main:focus-visible") or sel.startswith(".zs-buddy .buddy-tools button:focus-visible") or sel.startswith(".zs-buddy .buddy-menu") or sel.startswith(".buddy-menu"):
-            continue
-        if "keyframes" in sel:
-            continue
-        for part in sel.split(","):
-            part = part.strip()
-            if not part or part.startswith("0%") or part.startswith("30%") or part.startswith("48%") or part.startswith("66%") or part.startswith("82%") or part.startswith("100%"):
+    # 猫的样式段里，除了共享的菜单/设置卡/滑块，所有规则选择器必须限定 data-pet="cat"
+    block = _cat_block(css)
+    shared = (
+        ".buddy-menu",
+        ".buddy-picker",
+        ".buddy-thumb",
+        ".dark .buddy-thumb",
+        ".buddy-note",
+        ".buddy-status",
+        ".zs-buddy .buddy-main:focus-visible",
+        ".zs-buddy .buddy-tools button:focus-visible",
+        ".zs-buddy .buddy-menu button:focus-visible",
+        ".zs-buddy .cat-size",
+        ".zs-buddy .cat-poses",
+    )
+    for sel, _decl in re.findall(r"([^{}]+)\{([^{}]*)\}", block):
+        for part in (p.strip() for p in sel.split(",")):
+            if not part or part.startswith("@"):
                 continue
-            assert 'data-pet="cat"' in part or part.endswith("%") or part in ("from", "to"), (
+            if any(part.startswith(prefix) for prefix in shared):
+                continue
+            assert 'data-pet="cat"' in part, (
                 f"猫的样式段里出现没限定 data-pet=cat 的选择器：{part}"
             )
 
 
-def test_dark_mode_is_one_filter_scoped_to_dark_and_never_outlined():
+def test_dark_mode_is_one_filter_scoped_to_dark_canvas():
     css = _read(WS)
     dark_rule = re.search(
-        r"\.dark \.zs-buddy\[data-pet=\"cat\"\] \.cat-main,\s*\.dark \.zs-buddy\[data-pet=\"cat\"\] \.cat-blink\s*\{([^}]*)\}",
-        css,
+        r'\.dark \.zs-buddy\[data-pet="cat"\] canvas\{([^}]*)\}', css
     )
-    assert dark_rule, "缺深色猫贴纸的滤镜规则（.dark .zs-buddy[data-pet=cat] .cat-*）"
+    assert dark_rule, "缺深色猫画布的滤镜规则（.dark .zs-buddy[data-pet=cat] canvas）"
     decl = dark_rule.group(1)
-    assert "filter:brightness(1.04) saturate(1.03) drop-shadow(0 2px 4px rgba(0,0,0,.5))" in decl, (
-        "深色滤镜必须与设计稿/实测一致：brightness(1.04) saturate(1.03) drop-shadow(0 2px 4px rgba(0,0,0,.5))"
+    assert "filter:brightness(1.05) saturate(1.03) drop-shadow(0 2px 4px rgba(0,0,0,.5))" in decl, (
+        "深色滤镜应为 brightness(1.05) saturate(1.03) drop-shadow(0 2px 4px rgba(0,0,0,.5))"
     )
-    # 反证：不能把滤镜写到浅色规则里（浅色只留暖棕淡投影）
-    light = _rule(css, '.zs-buddy[data-pet="cat"] .cat-main')
-    assert light and "rgba(92,60,24,.10)" in light, "浅色投影被改动了"
-    assert "brightness" not in light, "浅色不该有提亮（深色专属）"
-    # 不加描边 / 光晕：猫的样式段里不许出现 -webkit-text-stroke / outline: 光晕类属性,
-    # 也不许给 img 加 border / box-shadow 描边
-    start = css.index("学习伙伴 · 五百万")
-    block = css[start:]
+    light = _rule(css, '.zs-buddy[data-pet="cat"] canvas')
+    assert light and "brightness" not in light, "浅色不该有提亮（深色专属）"
+    # 不加描边 / 光晕：猫的样式段里不许出现 -webkit-text-stroke / box-shadow 描边
+    block = _cat_block(css)
     assert "text-stroke" not in block, "猫的贴纸不许加描边"
-    cat_img_decls = [d for s, d in re.findall(r"([^{}]+)\{([^{}]*)\}", block) if ".cat-main" in s and "keyframes" not in s]
-    for d in cat_img_decls:
-        assert "border" not in d and "box-shadow" not in d, "猫的贴纸不许用 border/box-shadow 描边或光晕"
-
-
-def test_three_states_and_reduced_motion():
-    css = _read(WS)
-    start = css.index("学习伙伴 · 五百万")
-    block = css[start:]
-    for sel, anim in (
-        ('.zs-buddy[data-pet="cat"][data-pose="greet"] .cat-main', "wbGreet 1.8s"),
-        ('.zs-buddy[data-pet="cat"][data-pose="read"] .cat-main', "wbRead 2.8s"),
-        ('.zs-buddy[data-pet="cat"][data-pose="peek"] .cat-main', "wbBreath 4.2s"),
-        ('.zs-buddy[data-pet="cat"][data-pose="peek"] .cat-main', "wbTilt 7.6s"),
-        ('.zs-buddy[data-pet="cat"][data-pose="peek"] .cat-blink', "wbBlink 5.6s"),
-    ):
-        decl = _rule(block, sel)
-        assert decl and anim in decl, f"{sel} 缺动画 {anim}"
-    for name in ("wbGreet", "wbBreath", "wbTilt", "wbRead", "wbBlink"):
-        assert re.search(r"@keyframes\s+" + name + r"\s*\{", block), f"缺关键帧 {name}"
-    # 眨眼帧默认不可见：不当成常驻叠图
-    assert ".zs-buddy[data-pet=\"cat\"] .cat-blink{opacity:0}" in block, "闭眼帧默认必须 opacity:0"
-    # 减弱动效：停动画 + 藏闭眼帧
-    rm = re.search(r"@media \(prefers-reduced-motion: reduce\)\s*\{(.*?)\n\}", block, re.S)
-    assert rm, "缺 prefers-reduced-motion 段"
-    assert ".zs-buddy[data-pet=\"cat\"] .cat-main{animation:none!important}" in rm.group(1), "减弱动效没停猫的主帧动画"
-    assert ".zs-buddy[data-pet=\"cat\"] .cat-blink{display:none}" in rm.group(1), "减弱动效没藏闭眼帧"
+    for sel, d in re.findall(r"([^{}]+)\{([^{}]*)\}", block):
+        if ("canvas" in sel or ".buddy-main" in sel) and "keyframes" not in sel:
+            assert "box-shadow" not in d, f"猫的 canvas/按钮不许用 box-shadow 描边或光晕：{sel.strip()}"
+            for prop in re.findall(r"(?:^|;)\s*(border(?:-(?:top|right|bottom|left))?)\s*:\s*([^;]+)", d):
+                assert prop[1].strip() in ("0", "none"), f"猫的 canvas/按钮不许加边框：{sel.strip()} {prop}"
 
 
 def test_settings_has_study_buddy_picker():
@@ -195,16 +260,18 @@ def test_settings_has_study_buddy_picker():
     assert 'data-buddy-thumb={o.value}' in page, "选择卡缺预览缩略图"
     assert 'type Panel = "font" | "skin" | "buddy"' in page, "Panel 类型里没加 buddy 面板"
     assert 'aria-pressed={buddy === o.value}' in page, "选择卡缺 aria-pressed 选中态"
-
-
-def test_mascot_design_doc_assets_in_sync():
-    # 产品里的 4 张 webp 必须与设计交付的 -520.webp 字节一致（别把旧版/白边版带上线）
-    design = ROOT / "docs" / "design" / "五百万吉祥物设计_2026-12-25" / "assets"
-    pairs = (
-        ("wubaiwan-greet.webp", "wubaiwan-greet-520.webp"),
-        ("wubaiwan-read.webp", "wubaiwan-read-520.webp"),
-        ("wubaiwan-peek.webp", "wubaiwan-peek-520.webp"),
-        ("wubaiwan-peek-blink.webp", "wubaiwan-peek-blink-520.webp"),
+    # 缩略图取六状态设定稿的首格（x15..447 / 1536 ≈ 28%，所以 background-size 333%）
+    css = _read(WS)
+    thumb = _rule(css, '.buddy-thumb[data-buddy-thumb="cat"]')
+    assert thumb and "url(/study/wubaiwan-v2.png)" in thumb and "background-size:333% auto" in thumb, (
+        "设置页五百万缩略图应指向 wubaiwan-v2.png 并放大到首格"
     )
-    for prod, src in pairs:
-        assert (STUDY / prod).read_bytes() == (design / src).read_bytes(), f"{prod} 与设计交付 {src} 不一致"
+
+
+def test_buddy_preview_is_dev_only():
+    page = _read(PREVIEW_PAGE)
+    assert "process.env.NODE_ENV" in page and 'notFound()' in page, "预览页生产环境必须 notFound（不能公开）"
+    assert '"development"' in page, "预览页只在 development 打开"
+    ui = _read(PREVIEW_UI)
+    assert 'owner="local-preview"' in ui and "<Buddy owner=" in ui, "预览页没挂 StudyBuddy"
+    assert "ssr:false" in ui, "预览页动态挂载应关 SSR（避免 localStorage 首屏水合差异）"
