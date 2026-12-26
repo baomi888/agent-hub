@@ -267,8 +267,14 @@ def test_extraction_hard_limits(tmp_path):
 
 
 def test_kb_upload_accepts_new_formats_without_count_limit(monkeypatch, tmp_path):
+    # 2026-12-26 起（4af294f3）上传走 kb_storage.publish：强校验库归属（假 id 404）、
+    # 落盘用硬链接去重（跨卷会失败）。所以 DATA_DIR 与 source_path 都指到 tmp_path，
+    # 既同卷又自动清理；owner_of 放行为测试 owner。
+    monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
     monkeypatch.setattr(kb_api.quota, "guard", lambda *a, **k: None)
-    monkeypatch.setattr(kb_api.quota, "consume", lambda *a, **k: 0)
+    monkeypatch.setattr(kb_api.quota, "consume", lambda *a, **k: None)
+    monkeypatch.setattr(kb_api.quota, "bump_usage", lambda *a, **k: None)
+    monkeypatch.setattr(kb_api.pipelines, "owner_of", lambda kb_id: OWNER)
     monkeypatch.setattr(kb_api.pipelines, "ensure_source_dir", lambda kb_id: str(tmp_path))
     monkeypatch.setattr(
         kb_api.pipelines, "safe_source_name", lambda name, fallback_ext="": name

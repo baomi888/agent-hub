@@ -56,6 +56,7 @@ from starlette.background import BackgroundTask
 
 from api.practice import PracticeReviewRef
 from api.sse_protocol import sse as _sse
+from kb.page_index import fill_doc_pages
 from core import (
     approval_store,
     config,
@@ -1912,6 +1913,10 @@ async def _chat_stream_impl(
                     if docs_scores:
                         refs_md = pipe._format_refs(docs_scores)
                         sources = pipe.build_sources(docs_scores)
+                        # ★ ima 式引用（2026-12-26）：docx/pptx 片段没有页码，
+                        #   从已缓存的转换 PDF 反查（cache-only，零延迟）；
+                        #   没缓存就后台补转，下次引用有页码。失败静默降级。
+                        await asyncio.to_thread(fill_doc_pages, sources, uid, kb_id)
                         yield _sse("sources", {"items": sources})
                         # 图片理解也走同一套依据判定，提示条口径保持一致
                         g = assess_grounding(docs_scores)
@@ -2321,7 +2326,10 @@ async def _chat_stream_impl(
                         yield _sse("status", {"text": f"知识库检索不可用：{describe_api_error(e)}"})
                     if docs_scores:
                         refs_md = pipe._format_refs(docs_scores)
-                        yield _sse("sources", {"items": pipe.build_sources(docs_scores)})
+                        sources = pipe.build_sources(docs_scores)
+                        # 页码反查：同 1914 行的说明（cache-only + 后台补转）
+                        await asyncio.to_thread(fill_doc_pages, sources, uid, kb_id)
+                        yield _sse("sources", {"items": sources})
                         # grounding 帧必须赶在正文前：前端要在回答上方挂"依据较弱"提示条
                         grounding = assess_grounding(docs_scores)
                         yield _sse("grounding", grounding)
@@ -2579,6 +2587,8 @@ async def _chat_stream_impl(
             if docs_scores:
                 refs_md = pipe._format_refs(docs_scores)
                 sources = pipe.build_sources(docs_scores)
+                # 页码反查：同 1914 行的说明（cache-only + 后台补转）
+                await asyncio.to_thread(fill_doc_pages, sources, uid, kb_id)
                 yield _sse("sources", {"items": sources})
                 # 依据强度单独发一帧：前端要在回答上方挂"依据较弱"的提示条，
                 # 不能等 done——用户是边流边读的，提示必须赶在正文前面出现。
