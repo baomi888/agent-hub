@@ -1,8 +1,8 @@
 """第二只学习伙伴「五百万」（贴纸猫，2026-12-26 v2 六动作设定稿）：接入产品的静态守卫。
 
 落地范围（仅前端）：
-  · 素材：public/study/wubaiwan-v2.png（1536×1024 六状态设定稿，与设计交付
-    docs/design/五百万吉祥物二版_2026-12-26/五百万六状态第二版.png 字节一致）
+  · 素材：public/study/wubaiwan-v2.webp（1536×1024 六状态设定稿的无损 WebP，
+    逐像素一致地对应设计交付 docs/design/五百万吉祥物二版_2026-12-26/五百万六状态第二版.png）
   · 渲染：CatMotion.tsx 从设定稿按六帧切片、自动抠掉纸底、耳朵/尾巴枢轴微动、
     定时眨眼，<canvas> 320×256（5:4）绘出；prefers-reduced-motion 只画静帧
   · 组件：StudyBuddy.tsx 默认仍是小玉米（三张 svg）；猫态点一下循环六个动作，
@@ -38,6 +38,7 @@ OLD_ASSETS = (
     "wubaiwan-read.webp",
     "wubaiwan-peek.webp",
     "wubaiwan-peek-blink.webp",
+    "wubaiwan-v2.png",  # 2026-12-26 起改为无损 WebP（wubaiwan-v2.webp），PNG 不再进产品
 )
 
 
@@ -62,20 +63,26 @@ def _rule(css: str, selector: str, nth: int = 0) -> str | None:
     return hits[nth] if len(hits) > nth else None
 
 
-def test_cat_sheet_is_real_png_and_in_sync_with_design_source():
-    p = STUDY / "wubaiwan-v2.png"
+def test_cat_sheet_is_lossless_webp_and_pixel_identical_to_design_source():
+    # 产品里用无损 WebP（1.33MB，比设计源 PNG 的 2.21MB 小 37%）：
+    # 解码后的像素必须与设计交付源图逐字节一致——无损格式，质感和清晰度不许变
+    p = STUDY / "wubaiwan-v2.webp"
     assert p.is_file(), f"缺学习伙伴素材 {p}"
     b = p.read_bytes()
-    assert b[:8] == b"\x89PNG\r\n\x1a\n", "wubaiwan-v2.png 不是 PNG（首字节不对）"
-    # 1536×1024 RGB 设定稿：太小=空图/占位，太大=没压过；设计源文件 2.21MB
-    assert 1_800_000 <= len(b) <= 3_000_000, f"设定稿体积 {len(b)} 不在合理区间（1.8–3.0MB）"
+    assert b[:4] == b"RIFF" and b[8:12] == b"WEBP", "wubaiwan-v2.webp 不是 WebP（文件头不对）"
+    assert 1_000_000 <= len(b) <= 1_600_000, f"设定稿体积 {len(b)} 不在合理区间（1.0–1.6MB，变大说明压坏了）"
     from PIL import Image
 
     im = Image.open(p)
     assert im.size == (1536, 1024), f"设定稿尺寸应为 1536×1024，实际 {im.size}"
+    assert im.info.get("lossless") is not False and not getattr(im, "is_animated", False), (
+        "设定稿必须是无损单帧 WebP"
+    )
     src = DESIGN / "五百万六状态第二版.png"
     assert src.is_file(), f"设计交付缺源图 {src}"
-    assert src.read_bytes() == b, "产品里的设定稿与设计交付源图字节不一致（被二次压缩/替换过？）"
+    ours = im.convert("RGB").tobytes()
+    design = Image.open(src).convert("RGB").tobytes()
+    assert ours == design, "产品里的设定稿与设计交付源图像素不一致（被有损压缩/替换过？）"
 
 
 def test_old_sticker_assets_and_rules_removed():
@@ -110,7 +117,7 @@ def test_buddy_module_owns_zs_buddy_key_and_preview_param():
 
 def test_catmotion_slices_six_poses_from_sheet():
     src = _read(CAT)
-    assert '"/study/wubaiwan-v2.png"' in src, "CatMotion 没读 public/study/wubaiwan-v2.png"
+    assert '"/study/wubaiwan-v2.webp"' in src, "CatMotion 没读 public/study/wubaiwan-v2.webp"
     assert 'export const poses = ["探头", "趴睡", "伸懒腰", "坐好", "飞机耳", "陪读"]' in src, (
         "六个动作的顺序/名称被改了（菜单、aria-label、验收脚本都依赖它）"
     )
@@ -263,8 +270,8 @@ def test_settings_has_study_buddy_picker():
     # 缩略图取六状态设定稿的首格（x15..447 / 1536 ≈ 28%，所以 background-size 333%）
     css = _read(WS)
     thumb = _rule(css, '.buddy-thumb[data-buddy-thumb="cat"]')
-    assert thumb and "url(/study/wubaiwan-v2.png)" in thumb and "background-size:333% auto" in thumb, (
-        "设置页五百万缩略图应指向 wubaiwan-v2.png 并放大到首格"
+    assert thumb and "url(/study/wubaiwan-v2.webp)" in thumb and "background-size:333% auto" in thumb, (
+        "设置页五百万缩略图应指向 wubaiwan-v2.webp 并放大到首格"
     )
 
 

@@ -1229,7 +1229,9 @@ body:has(.zs-tpl-mask){overflow:hidden}
 }
 
 /* ── 学习伙伴 · 五百万（对话输入框沿上的贴纸猫，2026-12-26 v2 六动作设定稿）────
-   素材：public/study/wubaiwan-v2.png（1536×1024 六状态设定稿）；CatMotion 逐帧切片、
+   素材：public/study/wubaiwan-v2.webp（1536×1024 六状态设定稿的无损 WebP，
+   与设计交付 docs/design/五百万吉祥物二版_2026-12-26/五百万六状态第二版.png
+   逐像素一致；CatMotion 逐帧切片、
    抠掉纸底后画进 <canvas>（320×256，5:4），宽度由 StudyBuddy 内联
    width:clamp(size×0.70px, size×0.085vw, size×0.98px)，随「形象大小」滑块 70–150% 缩放。
    这里只管挂在输入框右沿外侧的位置：桌面 right 44、压沿 6；手机（≤740）right 12、压沿 4
@@ -1262,7 +1264,7 @@ body:has(.zs-tpl-mask){overflow:hidden}
 .buddy-picker .skin-option{gap:12px}
 .buddy-thumb{flex:0 0 auto;width:44px;height:44px;border-radius:var(--r-ctl);border:1px solid var(--line-strong);background:#FBE8CE center bottom/contain no-repeat}
 .buddy-thumb[data-buddy-thumb="corn"]{background-color:#F7EFE2;background-image:url(/study/buddy-peek.svg)}
-.buddy-thumb[data-buddy-thumb="cat"]{background-image:url(/study/wubaiwan-v2.png);background-size:333% auto;background-position:0 0}
+.buddy-thumb[data-buddy-thumb="cat"]{background-image:url(/study/wubaiwan-v2.webp);background-size:333% auto;background-position:0 0}
 .dark .buddy-thumb[data-buddy-thumb="cat"]{background-color:#2A2218}
 .buddy-note{margin:2px 2px 0;font-size:11px;line-height:1.5;color:var(--text-3)}
 .buddy-status{margin:4px 2px 0;font-size:12px;color:var(--accent-ink);font-weight:600}

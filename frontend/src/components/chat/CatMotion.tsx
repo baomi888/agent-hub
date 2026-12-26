@@ -17,7 +17,7 @@ let artwork: Promise<HTMLCanvasElement[]> | undefined;
 function sprites() {
   if (artwork) return artwork;
   const sheet = new Image();
-  sheet.src = "/study/wubaiwan-v2.png";
+  sheet.src = "/study/wubaiwan-v2.webp";
   artwork = sheet.decode().then(() => frames.map(([x,y,r,b], pose) => {
     const el = document.createElement("canvas");
     const w = el.width = r-x, h = el.height = b-y;
