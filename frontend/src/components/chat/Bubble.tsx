@@ -25,7 +25,7 @@ import MapAspectAsk from "./MapAspectAsk";
 import { stripLegacyBlocks } from "./legacyBlocks";
 import PracticeCard from "./PracticeCard";
 import QuestionNav, { parseQuestionSections } from "./QuestionNav";
-import { QuestionPager, splitQuestionMarkdown, type QuestionViewMode } from "./QuestionNav";
+import { QuestionPager, QuestionSwap, splitQuestionMarkdown, type QuestionViewMode } from "./QuestionNav";
 import type { KbInfo, PracticeAttempt } from "@/lib/types";
 
 /** 多题回答的阅读方式偏好：用户手动切过就连排/单题一直按他的来 */
@@ -120,6 +120,8 @@ const Bubble = memo(function Bubble({
   const qaBodyRef = useRef<HTMLDivElement | null>(null);
   // 整条 AI 消息的根节点：单题模式切换题目后把题号导航条滚回眼前用
   const qaMsgRef = useRef<HTMLDivElement | null>(null);
+  // 切题后延时检查题号条是否在屏幕里的定时器（等高度过渡播完再决定）
+  const qScrollTimer = useRef(0);
   // 多题阅读方式：null=还没选过（默认规则：单题，点了切换才连排）
   const [qPref, setQPref] = useState<QuestionViewMode | null>(null);
   // 单题模式当前显示的题号；null=取第一题
@@ -388,9 +390,29 @@ const Bubble = memo(function Bubble({
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   };
+  // 切题后不立刻滚动：题号条本来就在眼前时，再 scrollIntoView 会让整条横幅
+  // 往上跳一下（这也是"上下跳动"的一半来源）。等高度过渡播完（260ms）再看：
+  // 题号条完整露出就不动；只有被滚出屏幕（长题底部点下一题）才平滑滚回它。
+  const revealQNavIfOffscreen = () => {
+    window.clearTimeout(qScrollTimer.current);
+    qScrollTimer.current = window.setTimeout(() => {
+      const nav = qaMsgRef.current?.querySelector<HTMLElement>(".qnav");
+      if (!nav) return;
+      let scroller: HTMLElement | null = nav.parentElement;
+      while (scroller && scroller.scrollHeight <= scroller.clientHeight + 20) {
+        scroller = scroller.parentElement;
+      }
+      const box = scroller ? scroller.getBoundingClientRect() : null;
+      const top = box ? box.top : 0;
+      const bottom = box ? box.bottom : window.innerHeight;
+      const r = nav.getBoundingClientRect();
+      if (r.top >= top + 4 && r.bottom <= bottom) return;
+      nav.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 260);
+  };
   const pickQuestion = (num: number) => {
     setQActive(num);
-    scrollToQNav();
+    revealQNavIfOffscreen();
   };
   const changeQMode = (next: QuestionViewMode, num: number) => {
     if (num) setQActive(num);
@@ -605,7 +627,10 @@ const Bubble = memo(function Bubble({
                 {qMode === "single" && qBlock ? (
                   <>
                     {qSplit.intro && renderMarkdown(qSplit.intro, false, cites, knownUrls, refAnchor)}
-                    {renderMarkdown(qBlock.text, false, cites, knownUrls, refAnchor)}
+                    {/* 正文高度平滑过渡；翻页条放在容器外，随高度一起滑动而不瞬移 */}
+                    <QuestionSwap qkey={qBlock.num}>
+                      {renderMarkdown(qBlock.text, false, cites, knownUrls, refAnchor)}
+                    </QuestionSwap>
                     <QuestionPager sections={qSplit.blocks} activeNum={qBlock.num} onSelect={pickQuestion} />
                   </>
                 ) : (

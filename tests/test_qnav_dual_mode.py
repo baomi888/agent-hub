@@ -177,3 +177,68 @@ def test_css_mode_toggle_pager_and_touch_expansion():
     # 圆角一律纯令牌，不许带 fallback（历史回归）
     assert re.search(r"border-radius:\s*var\(--r-ctl,\s*", css) is None
     assert re.search(r"border-radius:\s*var\(--r-pill,\s*", css) is None
+
+
+# ==================== 单题切题平滑过渡（2026-12-26） ====================
+
+
+def test_single_switch_animates_height_and_keeps_pager_outside():
+    bubble = _read(BUBBLE_TSX)
+    branch = bubble[bubble.index('qMode === "single" && qBlock'):]
+    branch = branch[: branch.index(") : (")]
+    # 正文包进 QuestionSwap；翻页条必须在动画容器外面，才能跟着高度一起滑
+    assert "<QuestionSwap qkey={qBlock.num}>" in branch
+    assert branch.index("<QuestionSwap") < branch.index("renderMarkdown(qBlock.text") < branch.index("</QuestionSwap>") < branch.index("<QuestionPager")
+
+    nav = _read(QNAV_TS)
+    swap = nav[nav.index("export function QuestionSwap("): nav.index("export function QuestionPager")]
+    assert "useLayoutEffect" in swap
+    # 量旧/新高度，钉住旧高再过渡到新高度；动画期间 overflow:hidden 防溢出
+    assert "el.getBoundingClientRect().height" in swap
+    assert 'el.style.overflow = "hidden"' in swap
+    assert "height 240ms cubic-bezier(0.22, 0.61, 0.36, 1)" in swap
+    # 连点切题从当前视觉高度接着走，不闪回旧高度
+    assert "animating.current ? el.getBoundingClientRect().height : oldH" in swap
+    # 淡入靠 qkey 重挂载触发，并尊重减弱动态
+    assert "key={qkey}" in swap
+    assert "(prefers-reduced-motion: reduce)" in swap
+    # 初始挂载不播动画（首屏看到回答不该淡入）
+    assert "const changed = oldKey !== null && oldKey !== qkey;" in swap
+
+    css = _read(QNAV_CSS)
+    assert ".qswap {" in css and "display: flow-root;" in css
+    assert '.qswap[data-swap="1"] > .qswap-in' in css
+    assert "@keyframes qswap-in" in css
+    assert "prefers-reduced-motion: reduce" in css
+    # 过渡是高度动画，不是靠 display:none 硬切
+    assert "transition" in swap or "style.transition" in swap
+
+
+def test_single_switch_avoids_scroll_clamp_and_nav_recenter():
+    """换题时别跟滚动条抢：先钉旧高度再量新内容；题号条可见就别重定位。"""
+    bubble = _read(BUBBLE_TSX)
+    nav = _read(QNAV_TS)
+
+    # 1) 量的必须是“先钉住旧高度 → 再量内层新高度”，不能先还原 auto：
+    #    新题更短时那一下会把 .chat-scroll 的 scrollHeight 压塌、scrollTop 夹到顶，整页猛跳。
+    swap = nav[nav.index("export function QuestionSwap("): nav.index("export function QuestionPager")]
+    pin = swap.index("el.style.height = `${from}px`")
+    measure = swap.index("const to = inner ? inner.getBoundingClientRect().height")
+    assert pin < measure, "必须先钉住旧高度再量新内容，否则滚动容器会被夹回顶部"
+    assert 'el.style.height = "auto"' not in swap
+    # 内层也建 BFC，量到的高度才包含子元素 margin，动画收尾不会抖
+    css = _read(QNAV_CSS)
+    inner_css = css[css.index(".qswap-in {") : css.index("}", css.index(".qswap-in {"))]
+    assert "display: flow-root;" in inner_css
+
+    # 2) 切题不立刻 scrollToQNav：点题号时题号条本来就在眼前，滚一下反而像横幅在跳；
+    #    等高度过渡结束（260ms），只有题号条被滚出屏幕才平滑滚回它。
+    pick = bubble[bubble.index("const pickQuestion"):][:300]
+    assert "setQActive(num);" in pick
+    assert "revealQNavIfOffscreen();" in pick
+    assert "scrollToQNav()" not in pick
+    reveal = bubble[bubble.index("const revealQNavIfOffscreen"): bubble.index("const pickQuestion")]
+    assert "window.setTimeout" in reveal and "260" in reveal
+    assert 'qaMsgRef.current?.querySelector<HTMLElement>(".qnav")' in reveal
+    assert "if (r.top >= top + 4 && r.bottom <= bottom) return;" in reveal
+    assert 'nav.scrollIntoView({ behavior: "smooth", block: "start" })' in reveal

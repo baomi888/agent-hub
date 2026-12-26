@@ -21,7 +21,16 @@
  * 单题模式用 splitQuestionMarkdown 按同一套标题规则切原文，只渲染当前那一节。
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 export interface QuestionSection {
   /** 题号（如 6） */
@@ -346,6 +355,120 @@ export default function QuestionNav({
         ))}
       </div>
     </nav>
+  );
+}
+
+/**
+ * 单题模式的切题容器：把内容高度从旧题平滑过渡到新题，新题淡入。
+ *
+ * 为什么翻页条要放在这个容器**外面**：两题篇幅常常差很多（一题 3 行、一题
+ * 两屏），如果只是直接换掉内部 DOM，翻页条会在切题瞬间被拽到另一个高度，
+ * 看上去就是"横幅上下跳"。这里把正文单独包一层、动画它的 height，翻页条
+ * 作为兄弟节点随容器高度一起滑动，就不会瞬移。切题途中 overflow:hidden，
+ * 过渡结束还原成 auto，后续内容（图片/公式）变高不会被裁。
+ */
+export function QuestionSwap({ qkey, children }: { qkey: number; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const prevKey = useRef<number | null>(null);
+  const prevH = useRef(0);
+  const animating = useRef(false);
+  const heightTimer = useRef(0);
+  const fadeTimer = useRef(0);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const inner = el.firstElementChild as HTMLElement | null;
+    const reduce =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const oldKey = prevKey.current;
+    const oldH = prevH.current;
+    const changed = oldKey !== null && oldKey !== qkey;
+    // ★ 切题时先把外层高度钉在旧值，再去量新内容。
+    //   如果先让外层变回 auto（新内容更短时 scrollHeight 立刻塌掉），浏览器会
+    //   在这一步就把 .chat-scroll 的 scrollTop 夹回顶部——整页猛跳一下，
+    //   翻页条也被甩到另一个位置，正是用户说的"横幅上下跳"。
+    let from = 0;
+    if (changed) {
+      // 连点切题时上一次动画还没结束：从当前视觉高度接着走，不闪回旧题高度
+      from = animating.current ? el.getBoundingClientRect().height : oldH;
+      window.clearTimeout(heightTimer.current);
+      heightTimer.current = 0;
+      animating.current = false;
+      el.style.transition = "none";
+      el.style.height = `${from}px`;
+      el.style.overflow = "hidden";
+    }
+    window.clearTimeout(fadeTimer.current);
+    // 新题的自然高度从内层量（外层此刻钉着旧高度，不影响 inner 的自然排版）
+    const to = inner ? inner.getBoundingClientRect().height : el.getBoundingClientRect().height;
+    prevKey.current = qkey;
+    prevH.current = to;
+
+    if (!changed) {
+      if (el.style.height) {
+        el.style.transition = "none";
+        el.style.height = "";
+        el.style.overflow = "";
+      }
+      return;
+    }
+    // 触发新题内容的淡入（inner 以 qkey 为 key，切题即重新挂载）
+    el.dataset.swap = "1";
+    fadeTimer.current = window.setTimeout(() => {
+      delete el.dataset.swap;
+    }, 260);
+    if (reduce || Math.abs(to - from) < 1) {
+      el.style.transition = "";
+      el.style.height = "";
+      el.style.overflow = "";
+      return;
+    }
+
+    // 旧高度已经写进去了，强制应用后再过渡到新高度
+    void el.offsetHeight;
+    el.style.transition = "height 240ms cubic-bezier(0.22, 0.61, 0.36, 1)";
+    el.style.height = `${to}px`;
+    animating.current = true;
+    heightTimer.current = window.setTimeout(() => {
+      animating.current = false;
+      // 动画期间若又切了题，新一次 layout effect 已经把定时器清掉并接管
+      el.style.transition = "";
+      el.style.height = "";
+      el.style.overflow = "";
+      prevH.current = el.getBoundingClientRect().height;
+      heightTimer.current = 0;
+    }, 280);
+  }, [qkey]);
+
+  // 未动画时（字体/公式/图片晚到）保持记录的高度最新，下次切题起点才准
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (animating.current) return;
+      if (el.style.height) return;
+      prevH.current = el.getBoundingClientRect().height;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(heightTimer.current);
+      window.clearTimeout(fadeTimer.current);
+    },
+    []
+  );
+
+  return (
+    <div ref={ref} className="qswap">
+      <div key={qkey} className="qswap-in">
+        {children}
+      </div>
+    </div>
   );
 }
 

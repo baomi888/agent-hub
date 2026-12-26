@@ -80,6 +80,35 @@
   color: var(--solid-text);
 }
 
+/* 单题模式切题：正文高度由 QuestionSwap 用 JS 过渡，翻页条在外层跟着一起滑，
+   不再因两题篇幅不同瞬间上下跳。display:flow-root 防止内部标题 margin 折叠
+   导致动画前后量到的高度不一致（收尾时会抖一下）。 */
+.qswap {
+  display: flow-root;
+}
+.qswap-in {
+  display: flow-root;
+  min-height: 0;
+}
+.qswap[data-swap="1"] > .qswap-in {
+  animation: qswap-in 220ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+@keyframes qswap-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qswap[data-swap="1"] > .qswap-in {
+    animation: none;
+  }
+}
+
 /* 单题模式底部翻页条：上一题 / 位置 / 下一题。长答案看完不用滚回顶部切题 */
 .qnav-pager {
   display: flex;
