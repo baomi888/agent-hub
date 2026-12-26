@@ -738,7 +738,8 @@ const Bubble = memo(function Bubble({
                 preview: s.preview,
               }))).map((r) => {
                 const idxNum = Number(r.idx);
-                const full = srcMap.get(idxNum)?.text;
+                const citation = srcMap.get(idxNum);
+                const full = citation?.text;
                 const open = openSrc === idxNum;
                 // 取不带页码的纯文件名：老消息只有 refs 文本，里面的 source 带着「 第N页」
                 const fileSource =
@@ -811,6 +812,15 @@ const Bubble = memo(function Bubble({
                               </svg>
                             </button>
                           )}
+                        </div>
+                      )}
+                      {citation?.section_path && (
+                        <div className="ref-meta">章节 · {citation.section_path}</div>
+                      )}
+                      {citation?.char_start != null && citation.char_end != null && (
+                        <div className="ref-meta">
+                          {citation.page ? `第${citation.page}页内` : "解析文本"}
+                          第 {citation.char_start + 1}–{citation.char_end} 个字符
                         </div>
                       )}
                       {full && open && (

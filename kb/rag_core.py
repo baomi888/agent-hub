@@ -34,7 +34,7 @@ from pypdf import PdfReader
 
 from core import config, embed_guard, metrics, prompt_store
 from core.llm import get_embeddings, get_llm
-from kb import math_text
+from kb import anchors, math_text
 
 # ==================== Chroma 客户端单例 ====================
 
@@ -1276,12 +1276,15 @@ def load_document(file_path: str, source_name: str | None = None):
         fixed = math_text.clean_text(d.page_content or "", mt_codes=mt_codes)
         if fixed != d.page_content:
             d.page_content = fixed
+    digest = anchors.text_digest(docs)
+    for d in docs:
+        d.metadata["text_digest"] = digest
     return docs
 
 
 def split_documents(docs, chunk_size: int, chunk_overlap: int):
     """RecursiveCharacterTextSplitter 切片（切分器按参数复用，见 _splitter）。"""
-    return _splitter(chunk_size, chunk_overlap).split_documents(docs)
+    return list(anchors.split_with_anchors(docs, _splitter(chunk_size, chunk_overlap)))
 
 
 # ==================== 主题标签（方案 C · A 块）====================
@@ -1413,6 +1416,7 @@ def _splitter(chunk_size: int, chunk_overlap: int) -> RecursiveCharacterTextSpli
                 chunk_size=chunk_size,
                 chunk_overlap=chunk_overlap,
                 separators=["\n\n", "\n", "。", "！", "？", "；", "，", " ", ""],
+                add_start_index=True,
                 length_function=len,
             )
             _SPLITTER_CACHE[key] = got
@@ -1976,6 +1980,11 @@ class RagPipeline:
                     "strength": m["strength"],
                     "preview": d.page_content.replace("\n", " ")[:80],
                     "text": d.page_content[:1500],
+                    **{
+                        key: d.metadata[key]
+                        for key in ("section_path", "char_start", "char_end", "text_digest")
+                        if key in d.metadata
+                    },
                 }
             )
         return out
