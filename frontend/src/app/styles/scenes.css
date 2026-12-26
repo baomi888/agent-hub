@@ -959,51 +959,43 @@ html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.l
   }
 }
 
-/* 保持原画与纸色渐变。只在合成层上做位移、呼吸和透光变化。 */
-.zs-anime-motion {
-  position:absolute;inset:0;z-index:-2;pointer-events:none;
-  background:inherit;
-  --sway:4px;--lift:6px;--breath:4.4s;--glow:255,255,194;
-  animation:zs-anime-drift 9s ease-in-out -2.25s infinite;
-}
-html[data-skin="elaina"] .zs-anime-motion {--breath:4.8s;--glow:255,228,177}
-.zs-anime-motion::before {
-  content:"";position:absolute;inset:0;background:inherit;
-  --fade:radial-gradient(ellipse var(--portrait),black 56%,transparent 100%);
-  -webkit-mask-image:var(--fade);mask-image:var(--fade);
-  transform-origin:var(--portrait-origin);
-  animation:zs-anime-breathe var(--breath) ease-in-out -1s infinite;
-}
-.zs-anime-motion::after {
-  content:"";position:absolute;inset:0;
-  --mote:rgba(var(--glow),.94) 0 22%,rgba(var(--glow),.45) 35%,transparent 100%;
-  background:
-    radial-gradient(6px 6px at 33% 29%,var(--mote)),
-    radial-gradient(4px 4px at 38% 15%,var(--mote)),
-    radial-gradient(5px 5px at 69% 33%,var(--mote)),
-    radial-gradient(7px 7px at 86% 18%,var(--mote)),
-    radial-gradient(4px 4px at 91% 30%,var(--mote)),
-    radial-gradient(4px 4px at 58% 11%,var(--mote)),
-    radial-gradient(ellipse 19% 32% at 82% 20%,rgba(var(--glow),.25),transparent);
-  animation:zs-anime-light 5.6s ease-in-out -1.6s infinite;
-}
-@media (max-width:740px) {
-  .zs-scene > .zs-anime-motion {
-    z-index:auto;background:var(--an-scene) center top/100% auto no-repeat;
-    --sway:2.5px;--lift:3.75px;
+/* 原图局部网格动效。界面与原有纸色渐变保持静止。 */
+.zs-anime-motion{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-2}
+.zs-anime-motion>canvas{position:absolute;display:block;max-width:none;max-height:none}
+@media(min-width:741px){
+  html[data-skin="nahida"] .zs-home[data-anime-rig]{background-image:none}
+  html[data-skin="elaina"] .zs-home[data-anime-rig]{background-image:var(--an-wash);background-size:cover;background-position:center}
+  .zs-home[data-anime-rig]>.zs-anime-motion::after{content:"";position:absolute;inset:0;pointer-events:none}
+  html[data-skin="nahida"] .zs-home[data-anime-rig]>.zs-anime-motion::after{
+    background-image:linear-gradient(180deg,rgba(var(--an-veil),.62) 0%,rgba(var(--an-veil),.34) 54px,rgba(var(--an-veil),0) 140px),
+      linear-gradient(90deg,rgba(var(--an-veil),.80) 0%,rgba(var(--an-veil),.64) 10%,rgba(var(--an-veil),.38) 26%,rgba(var(--an-veil),.12) 42%,rgba(var(--an-veil),0) 56%);
+    background-size:100% 140px,62% 100%;background-position:center top,left top;background-repeat:no-repeat;
+  }
+  html[data-skin="elaina"] .zs-home[data-anime-rig]>.zs-anime-motion::after{
+    background-image:linear-gradient(180deg,rgba(252,247,240,.90) 0%,rgba(252,247,240,.48) 72px,rgba(252,247,240,0) 146px),
+      linear-gradient(90deg,rgba(252,247,240,.97) 0%,rgba(252,247,240,.93) 22%,rgba(252,247,240,.74) 38%,rgba(252,247,240,.38) 52%,rgba(252,247,240,.08) 64%,rgba(252,247,240,0) 72%),
+      linear-gradient(180deg,rgba(252,247,240,0) 42%,rgba(252,247,240,.30) 56%,rgba(252,247,240,.72) 70%,rgba(252,247,240,.94) 82%,#F8F3EA 100%);
+    background-size:100% 146px,100% 100%,100% 100%;background-repeat:no-repeat;
   }
 }
-@keyframes zs-anime-drift {
-  0%,100% {transform:translate3d(calc(-1 * var(--sway)),0,0) scale(1.018)}
-  50% {transform:translate3d(var(--sway),0,0) scale(1.018)}
+@media(max-width:740px){
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home[data-anime-rig] .zs-scene::before{visibility:hidden}
+  .zs-scene>.zs-anime-motion{z-index:auto}
+  .zs-home[data-anime-rig] .zs-scene::after{z-index:1}
 }
-@keyframes zs-anime-breathe {
-  0%,100% {transform:translate3d(0,0,0) rotate(-.35deg)}
-  50% {transform:translate3d(1px,calc(-1 * var(--lift)),0) rotate(.45deg)}
+
+.zs-anime-fallback{position:absolute;background-size:100% 100%;background-repeat:no-repeat}
+.zs-anime-patch{position:absolute;inset:0;background-image:inherit;background-size:100% 100%;background-repeat:no-repeat;animation:zs-local-bend ease-in-out infinite alternate}
+@keyframes zs-local-bend{from{transform:translate3d(calc(-.5 * var(--dx)),calc(-.5 * var(--dy)),0)}to{transform:translate3d(var(--dx),var(--dy),0)}}
+
+/* Separate drifting light motes, behind the stationary foreground UI. */
+.zs-anime-motion::before{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(5px 5px at 28% 43%,rgba(255,250,207,.85),transparent),
+    radial-gradient(4px 4px at 76% 24%,rgba(255,250,207,.8),transparent),
+    radial-gradient(6px 6px at 91% 35%,rgba(255,250,207,.75),transparent),
+    radial-gradient(3px 3px at 81% 51%,rgba(255,250,207,.8),transparent);
+  animation:zs-rig-motes 7.6s ease-in-out infinite;z-index:1
 }
-@keyframes zs-anime-light {
-  0% {opacity:0;transform:translate3d(-6px,20px,0)}
-  35% {opacity:.92}
-  68% {opacity:.58}
-  100% {opacity:0;transform:translate3d(10px,-24px,0)}
-}
+@keyframes zs-rig-motes{0%{opacity:0;transform:translate3d(-4px,14px,0)}36%{opacity:.8}70%{opacity:.5}100%{opacity:0;transform:translate3d(8px,-22px,0)}}
