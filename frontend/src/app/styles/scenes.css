@@ -1216,3 +1216,37 @@ html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi
  }
  html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .pg-wrap:has(.library-bar)::before{opacity:.24}
 }
+
+.zs-wind{position:absolute;inset:0;pointer-events:none;overflow:hidden;left:auto;width:100%}
+.zs-wind canvas{display:block;width:100%;height:100%}
+.zs-scene[data-wind-ready]::before{visibility:hidden}
+.zs-home>.zs-wind{z-index:-1}
+.zs-home>.zs-wind::after{content:"";position:absolute;inset:0;background-repeat:no-repeat}
+html[data-skin=nahida] .zs-home>.zs-wind::after{
+  background-image:linear-gradient(180deg,rgba(var(--an-veil),.62),rgba(var(--an-veil),.34) 54px,transparent 140px),
+  linear-gradient(90deg,rgba(var(--an-veil),.80),rgba(var(--an-veil),.64) 10%,rgba(var(--an-veil),.38) 26%,rgba(var(--an-veil),.12) 42%,transparent 56%);
+  background-size:100% 140px,62% 100%
+}
+html[data-skin=elaina] .zs-home>.zs-wind::after{
+  background-image:linear-gradient(180deg,rgba(252,247,240,.90),rgba(252,247,240,.48) 72px,transparent 146px),
+  linear-gradient(90deg,rgba(252,247,240,.97),rgba(252,247,240,.93) 22%,rgba(252,247,240,.74) 38%,rgba(252,247,240,.38) 52%,rgba(252,247,240,.08) 64%,transparent 72%),
+  linear-gradient(180deg,transparent 42%,rgba(252,247,240,.30) 56%,rgba(252,247,240,.72) 70%,rgba(252,247,240,.94) 82%,#F8F3EA);
+  background-size:100% 146px,100% 100%,100% 100%
+}
+html[data-skin=elaina] .zs-home[data-wind-ready=elaina]{background-image:var(--an-wash);background-size:cover;background-position:center}
+.zs-home .zs-scroll>header .zs-wind-toggle{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;color:var(--ink);background:var(--step-1);border:1px solid var(--line);cursor:pointer}
+.zs-wind-toggle:disabled{opacity:.5;cursor:default}
+.zs-wind-settings{display:grid;gap:9px;padding:12px 14px;margin:8px 0 14px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--step-1);color:var(--ink);font-size:14px}
+.zs-wind-settings label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.zs-wind-settings input{accent-color:var(--accent-ink)}
+.zs-wind-settings input[type=range]{min-width:55px;width:42%;margin-left:auto}
+.zs-wind-settings input[type=checkbox]{width:20px;height:20px}
+.zs-wind-settings select{color:inherit;background:transparent;border:1px solid var(--line);padding:4px 9px;border-radius:var(--r-ctl)}
+.zs-wind-settings small{color:var(--text-2)}
+.zs-wind-reduced{display:none}
+@media(prefers-reduced-motion:reduce){.zs-wind-reduced{display:block}}
+@media(max-width:740px){.zs-home .zs-scroll>header .zs-wind-toggle{width:32px;height:32px}}
+
+.zs-wind-light{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 24% 38% at 74% 23%,#fff9bb59,transparent),radial-gradient(ellipse 13% 2% at 31% 83%,#ffffd996,transparent),radial-gradient(ellipse 12% 1.7% at 65% 86%,#eeffce80,transparent);animation:zs-wind-sun 9s ease-in-out infinite alternate}
+html[data-skin=elaina] .zs-wind-light{background:radial-gradient(ellipse 15% 30% at 93% 16%,#ffecb257,transparent),radial-gradient(ellipse 12% 32% at 65% 42%,#fff6cd44,transparent)}
+@keyframes zs-wind-sun{from{opacity:.14;transform:translateX(-3%)}to{opacity:.81;transform:translateX(3%)}}

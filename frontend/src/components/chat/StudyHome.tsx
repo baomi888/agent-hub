@@ -1,6 +1,7 @@
 "use client";
 
 import AnnounceSlot from "@/components/announce/AnnounceSlot";
+import AnimeMotion from "./AnimeMotion";
 import Scene from "./Scene";
 import NavIcon from "@/components/NavIcon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -144,6 +145,7 @@ export default function StudyHome(p:Props){
           <Icon name="right"/>
         </button>}
         {/* 分享主页入口：手机替换右上角原头像位，宽屏由样式排到资料库开关左侧 */}
+        <AnimeMotion />
         <ShareHome greeting={p.greeting} name={name || ""} />
       </header>
       <div className="zs-center">

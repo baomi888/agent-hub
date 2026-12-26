@@ -1,5 +1,7 @@
 "use client";
 
+import {WindSettings} from "@/components/chat/AnimeMotion";
+
 // P7 · 设置
 //
 // 页面任务：把「我是谁、我这台怎么响、我还剩多少、我的数据在哪」一次讲清楚。
@@ -556,6 +558,7 @@ export default function SettingsPage() {
                   {series === "anime" ? (
                     <div className="zs-anime">
                       <div className="zs-anime-head"><span>二次元专区</span><b>{ANIME_SKINS.length} 款主题</b></div>
+                      <WindSettings enabled={motion} toggle={value=>saveScene(series,value)} />
                       {ANIME_SKINS.map((o) => (
                         <button
                           key={o.value}
@@ -644,10 +647,10 @@ export default function SettingsPage() {
                       </button>
                     ))
                   )}
-                  <label className="scene-motion">
+                  {series !== "anime" && <label className="scene-motion">
                     <input type="checkbox" checked={motion} onChange={e => saveScene(series, e.target.checked)} />
                     首页动效
-                  </label>
+                  </label>}
                 </div>
               )}
 
