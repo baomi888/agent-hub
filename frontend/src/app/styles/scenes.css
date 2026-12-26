@@ -958,3 +958,14 @@ html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.l
     left:-2px;bottom:-2px;width:min(240px,60vw);opacity:.74;
   }
 }
+
+/* 动效只作用于主画。桌面沿用首页原有的背景、定位与渐变，手机沿用场景图层。 */
+@media (min-width:741px) {
+  html:is([data-skin="nahida"],[data-skin="elaina"]) .zs-home[data-anime-motion]::before {
+    content:"";display:block!important;position:absolute;inset:0;z-index:-2;
+    pointer-events:none;background:inherit;filter:var(--anime-filter);
+  }
+}
+@media (max-width:740px) {
+  .zs-home[data-anime-motion] .zs-scene::before {filter:var(--anime-filter)}
+}

@@ -1,3 +1,4 @@
+import { watchSkinMotion } from "./skinMotion";
 import { useEffect, useRef, useState } from "react";
 import { readSkin } from "@/lib/consolePrefs";
 
@@ -14,6 +15,10 @@ function ambientOn(): boolean {
 
 export default function Scene() {
  const ref=useRef<HTMLCanvasElement>(null);
+ useEffect(() => {
+   const scene = ref.current?.parentElement;
+   if (scene) return watchSkinMotion(scene);
+ }, []);
  const [ambient, setAmbient] = useState(false);
  useEffect(()=>{
    const root = document.documentElement;
