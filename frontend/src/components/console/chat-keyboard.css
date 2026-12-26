@@ -1,0 +1,24 @@
+/* 键盘打开时以可视视口底边为准，同时处理 Safari 聚焦后向上平移页面。
+   临时隐藏导航，不改变用户原有的折叠设置。 */
+html[data-chat-keyboard="open"] .console-scroll--chat .console-page--chat main.workbench-main {
+  --chat-top: max(var(--app-safe-top), var(--chat-visible-top));
+  margin-top: var(--chat-top);
+  height: calc(var(--chat-visible-height) + var(--chat-visible-top) - var(--chat-top));
+}
+html[data-chat-keyboard="open"] .console-scroll--chat :is(nav.tabbar--dock, button.tab-handle) {
+  display: none;
+}
+html[data-chat-keyboard="open"] .chat-dock {
+  flex-shrink: 0;
+  padding-bottom: 8px;
+}
+html[data-chat-keyboard="open"] .composer-input {
+  max-height: min(10rem, calc(var(--chat-visible-height) * 0.3));
+}
+
+/* 首页未进入会话时，提问框独立固定在布局视口底部。 */
+@media (max-width: 740px) {
+  html[data-chat-keyboard="open"] .console-page--chat .zs-home .zs-ask {
+    bottom: calc(var(--chat-bottom-gap) + 10px);
+  }
+}
