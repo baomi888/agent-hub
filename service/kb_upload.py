@@ -17,7 +17,7 @@ kb_upload_jobs 记录业务参数与进度（uid/kb_id/路径/参数/chunks/erro
 """
 from __future__ import annotations
 
-import hashlib
+
 import json
 import logging
 import os
@@ -25,7 +25,7 @@ import time
 
 from core import quota
 from core import scheduler as sched
-from kb import pipelines
+from kb import anchors, pipelines
 
 _log = logging.getLogger(__name__)
 
@@ -77,16 +77,6 @@ def collect_warnings(saved: list[tuple[str, str]]) -> list[str]:
 # ==================== 共用的入库核心 ====================
 
 
-def _original_digest(path: str) -> str:
-    """流式读取原件，避免相同文件名、大小或修改时间造成误判。"""
-    if os.path.islink(path):
-        raise ValueError("原件路径已变化，请重新上传")
-    digest = hashlib.sha256()
-    with open(path, "rb") as stream:
-        for block in iter(lambda: stream.read(256 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
 
 def _check_upload(uid, kb_id, saved, digests):
     if pipelines.owner_of(kb_id) != uid:
@@ -96,7 +86,7 @@ def _check_upload(uid, kb_id, saved, digests):
     for (path, name), expected in zip(saved, digests, strict=True):
         if os.path.abspath(path) != os.path.abspath(pipelines.source_path(kb_id, name)):
             raise ValueError("原件位置不属于本次上传，请重新上传")
-        if _original_digest(path) != expected:
+        if anchors.original_digest(path) != expected:
             raise ValueError(f"原件「{name}」已变化，旧任务已停止，请重新上传")
 
 
@@ -181,7 +171,7 @@ def submit_upload(
         {
             "paths": [p for p, _ in saved],
             "names": [n for _, n in saved],
-            "digests": [_original_digest(path) for path, _ in saved],
+            "digests": [anchors.original_digest(path) for path, _ in saved],
             "mode": mode,
             "chunk_size": int(chunk_size),
             "chunk_overlap": int(chunk_overlap),

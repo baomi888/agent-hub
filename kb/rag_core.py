@@ -1277,8 +1277,10 @@ def load_document(file_path: str, source_name: str | None = None):
         if fixed != d.page_content:
             d.page_content = fixed
     digest = anchors.text_digest(docs)
+    original = anchors.original_digest(file_path)
     for d in docs:
         d.metadata["text_digest"] = digest
+        d.metadata["original_digest"] = original
     return docs
 
 
@@ -2030,7 +2032,7 @@ class RagPipeline:
                     "text": d.page_content[:1500],
                     **{
                         key: d.metadata[key]
-                        for key in ("section_path", "char_start", "char_end", "text_digest")
+                        for key in ("section_path", "char_start", "char_end", "text_digest", "original_digest")
                         if key in d.metadata
                     },
                 }

@@ -66,7 +66,7 @@ const Bubble = memo(function Bubble({
    *  comment 是「踩」时可选的改进原因，留空则只记评分。 */
   onFeedback?: (msgDbId: number, rating: "up" | "down", comment?: string) => void;
   /** 打开该文件全文预览（未绑定资料库时不传，入口就不显示） */
-  onPreviewFile?: (source: string, page?: number | null, text?: string | null) => void;
+  onPreviewFile?: (source: string, page?: number | null, text?: string | null, version?: string) => void;
   /** 点开用户消息里的附件预览（图片放大 / 文档抽正文） */
   onPreviewAttachment?: (a: ChatAttachment) => void;
   /** 删除该消息及其所在的一轮对话 */
@@ -813,7 +813,7 @@ const Bubble = memo(function Bubble({
                               type="button"
                               className="ref-more"
                               title={`打开「${fileSource}」全文预览${refPage ? `（第 ${refPage} 页）` : ""}`}
-                              onClick={() => onPreviewFile(fileSource, refPage, hlText)}
+                              onClick={() => onPreviewFile(fileSource, refPage, hlText, live?.original_digest)}
                             >
                               {full ? "查看全文" : "查看原文"}
                               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -837,7 +837,7 @@ const Bubble = memo(function Bubble({
                       {full && open && (
                         <SourcePreview id={`ref-full-${m.id}-${r.idx}`} source={fileSource} page={srcMap.get(idxNum)?.page}
                           text={full} onClose={() => setOpenSrc(null)}
-                          onFull={onPreviewFile && fileSource ? () => {setOpenSrc(null);onPreviewFile(fileSource, refPage, hlText);} : undefined}/>
+                          onFull={onPreviewFile && fileSource ? () => {setOpenSrc(null);onPreviewFile(fileSource, refPage, hlText, live?.original_digest);} : undefined}/>
                       )}
                     </div>
                   </div>

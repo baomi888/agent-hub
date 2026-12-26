@@ -2,7 +2,19 @@
 
 import hashlib
 import json
+import os
 import re
+
+
+def original_digest(path: str) -> str:
+    """流式读取原件，避免相同文件名、大小或修改时间造成误判。"""
+    if os.path.islink(path):
+        raise ValueError("原件路径已变化，请重新上传")
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(256 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def text_digest(docs):
@@ -18,7 +30,7 @@ def text_digest(docs):
 def index_key(chunk, chunk_size, chunk_overlap, embedding):
     """只用于同库同来源的重试判断。涵盖切片内容、位置、参数和向量空间。"""
     meta = chunk.metadata
-    fields = ("text_digest", "page", "chunk_index", "section_path", "char_start", "char_end")
+    fields = ("original_digest", "text_digest", "page", "chunk_index", "section_path", "char_start", "char_end")
     payload = [
         "kb-index-v1", chunk_size, chunk_overlap, embedding,
         [meta.get(key) for key in fields], chunk.page_content,

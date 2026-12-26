@@ -55,6 +55,9 @@ def test_file_preview_modal_passes_page_and_highlight():
     assert "initialPage={initialPage}" in src and "highlight={highlightText}" in src
     # key 必须带上页码/高亮：同文件不同引用要重挂阅读器，否则停留旧页
     assert "initialPage||" in src
+    assert "getFileContent(kbId, name, version)" in src
+    assert "&version=${encodeURIComponent(version)}" in src
+    assert "props.name,props.version" in src
     assert "按页提问" in src, "docx tab 名改为「按页提问」"
     assert "打印版" not in src, "「打印版」不允许残留"
 
@@ -64,13 +67,14 @@ def test_chat_area_state_carries_page_and_text():
     assert "PreviewTarget" in src, "previewFile 状态必须带页码与原文，不能再是裸文件名"
     assert "initialPage={previewFile.page}" in src
     assert "highlightText={previewFile.text}" in src
+    assert "version={previewFile.version}" in src
     assert "page: page ?? null" in src, "openPreviewFile 必须接收并保存页码"
 
 
 def test_bubble_passes_ref_page_and_quote():
     src = BUBBLE.read_text(encoding="utf-8")
     assert "quoteForRef" in src, "角标点击必须走摘句匹配"
-    assert "onPreviewFile(fileSource, refPage, hlText)" in src
+    assert src.count("onPreviewFile(fileSource, refPage, hlText, live?.original_digest)") == 2
     # 摘句匹配不上必须降级为整段片段（?? full），不能传空
     assert "?? full" in src
     # 历史消息没有 sources 帧：页码要从落库 refs 文本的「 第N页」里兜出来
