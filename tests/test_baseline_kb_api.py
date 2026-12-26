@@ -83,12 +83,19 @@ def test_upload_response_shape_and_records(monkeypatch):
 
 
 def test_upload_same_name_replaces_record(monkeypatch):
-    """同名再上传不产生重复记录（覆盖语义是 kb_files.json 既有约定）。"""
+    """同名再上传不产生重复记录。
+
+    2026-12-26 起（4af294f3）上传统一走 kb_storage.publish：同名且内容不同
+    直接 409 提示改名（防误覆盖），同名且内容相同幂等成功。不变量不变——
+    无论哪种路径，库里同名记录始终只有一条。
+    """
     _no_quota(monkeypatch)
     kb_id, _ = pipelines.create_kb(OWNER, "重名库")
 
     _upload(kb_id, [_uf("same.txt", "第一版内容" * 40)])
-    _upload(kb_id, [_uf("same.txt", "第二版内容" * 40)])
+    with pytest.raises(HTTPException) as e:
+        _upload(kb_id, [_uf("same.txt", "第二版内容" * 40)])
+    assert e.value.status_code == 409, "同名不同内容必须拒绝而不是悄悄覆盖"
 
     recs = pipelines.get_files(OWNER, kb_id)
     assert [r["name"] for r in recs] == ["same.txt"]

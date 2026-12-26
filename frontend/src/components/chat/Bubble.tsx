@@ -8,6 +8,7 @@ import type { ChatAttachment, UiMessage } from "./types";
 import { TOOL_META, toolLabel } from "./constants";
 import { parseRefs, renderContent, renderMarkdown } from "./content";
 import { stripPhantomCitations } from "@/lib/citations";
+import { quoteForRef } from "@/lib/quoteMatch";
 import { MAP_PENDING_HINT, mkExtract, mkStrip, stripMapJson } from "@/lib/mindmapJson";
 import CornIcon from "../CornIcon";
 import PlanCard, { detectPlanTopic, isPlanRequest, parsePlan } from "./plan";
@@ -65,7 +66,7 @@ const Bubble = memo(function Bubble({
    *  comment 是「踩」时可选的改进原因，留空则只记评分。 */
   onFeedback?: (msgDbId: number, rating: "up" | "down", comment?: string) => void;
   /** 打开该文件全文预览（未绑定资料库时不传，入口就不显示） */
-  onPreviewFile?: (source: string) => void;
+  onPreviewFile?: (source: string, page?: number | null, text?: string | null) => void;
   /** 点开用户消息里的附件预览（图片放大 / 文档抽正文） */
   onPreviewAttachment?: (a: ChatAttachment) => void;
   /** 删除该消息及其所在的一轮对话 */
@@ -738,7 +739,18 @@ const Bubble = memo(function Bubble({
                 preview: s.preview,
               }))).map((r) => {
                 const idxNum = Number(r.idx);
-                const full = srcMap.get(idxNum)?.text;
+                const live = srcMap.get(idxNum);
+                const full = live?.text;
+                // ★ ima 式引用（2026-12-26）：点「查看全文」不只打开文件，
+                //   还带上页码与要高亮的原文——优先用回答句在片段里匹配出的
+                //   摘句（句级精度），匹配不上降级为整段片段高亮。
+                // 历史消息没有 sources 帧（srcMap 空），但落库 refs 文本里的
+                // 来源带「 第N页」、预览有 60 字片段头——照样能跳页+标注。
+                const histPage = Number(/第(\d+)页/.exec(r.source)?.[1] ?? 0) || null;
+                const refPage = live?.page ?? histPage;
+                const hlText = full
+                  ? (quoteForRef(m.content, idxNum, full) ?? full)
+                  : (r.preview || null);
                 const open = openSrc === idxNum;
                 // 取不带页码的纯文件名：老消息只有 refs 文本，里面的 source 带着「 第N页」
                 const fileSource =
@@ -800,8 +812,8 @@ const Bubble = memo(function Bubble({
                             <button
                               type="button"
                               className="ref-more"
-                              title={`打开「${fileSource}」全文预览`}
-                              onClick={() => onPreviewFile(fileSource)}
+                              title={`打开「${fileSource}」全文预览${refPage ? `（第 ${refPage} 页）` : ""}`}
+                              onClick={() => onPreviewFile(fileSource, refPage, hlText)}
                             >
                               {full ? "查看全文" : "查看原文"}
                               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -816,7 +828,7 @@ const Bubble = memo(function Bubble({
                       {full && open && (
                         <SourcePreview id={`ref-full-${m.id}-${r.idx}`} source={fileSource} page={srcMap.get(idxNum)?.page}
                           text={full} onClose={() => setOpenSrc(null)}
-                          onFull={onPreviewFile && fileSource ? () => {setOpenSrc(null);onPreviewFile(fileSource);} : undefined}/>
+                          onFull={onPreviewFile && fileSource ? () => {setOpenSrc(null);onPreviewFile(fileSource, refPage, hlText);} : undefined}/>
                       )}
                     </div>
                   </div>

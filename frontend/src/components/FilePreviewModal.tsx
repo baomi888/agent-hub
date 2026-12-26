@@ -21,6 +21,10 @@ interface Props {
   name: string;
   /** 该文件在库里的片段数，展示用 */
   chunks?: number | null;
+  /** ima 式引用跳页：打开后直接落到这一页（页数超出范围时夹取） */
+  initialPage?: number | null;
+  /** 荧光标注原文：引用条目的原文片段（或其摘句），画布上会高亮命中文字 */
+  highlightText?: string | null;
   onClose: () => void;
 }
 
@@ -46,7 +50,7 @@ export default function FilePreviewModal(props: Props) {
   return id ? <Reader key={JSON.stringify([id,props.kbId,props.name])} {...props}/> : null;
 }
 
-function Reader({ onAskPage, kbId, name, chunks, onClose, fromChat = false, initialData }: Props) {
+function Reader({ onAskPage, kbId, name, chunks, onClose, fromChat = false, initialData, initialPage, highlightText }: Props) {
   const authedId = useAuth().me?.user.id;
   const [expanded, setExpanded] = useState(false);
   const reqKey = `${authedId ?? ""}::${kbId}::${name}`;
@@ -61,7 +65,9 @@ function Reader({ onAskPage, kbId, name, chunks, onClose, fromChat = false, init
     ["pdf","docx"].includes(ext) ? ext : "text";
   const base = `/api/kb/${encodeURIComponent(kbId)}/original?name=${encodeURIComponent(name)}&view=`;
   const [available,setAvailable] = useState<boolean>();
-  const [mode,setMode] = useState(native);
+  // ima 式引用带页码进来时，docx 直接落到「按页提问」tab——Word 连续视图
+  // 没有分页概念，落页/荧光标注只在转换 PDF 的分页视图里有意义
+  const [mode,setMode] = useState(initialPage && native==="docx" ? "print" : native);
   const textMode = mode === "text" || available === false;
   useEffect(()=>{
     if (!authedId) return;
@@ -196,13 +202,14 @@ function Reader({ onAskPage, kbId, name, chunks, onClose, fromChat = false, init
         <div className="zr-tabs">
           {native !== "text" && available !== false && <>
             <button aria-pressed={mode===native} onClick={()=>setMode(native)}>原文预览</button>
-            {native==="docx" && <button aria-pressed={mode==="print"} onClick={()=>setMode("print")}>打印版</button>}
+            {native==="docx" && <button aria-pressed={mode==="print"} onClick={()=>setMode("print")}>按页提问</button>}
           </>}
           <button aria-pressed={textMode} onClick={()=>setMode("text")}>提取正文</button>
           {available && <a href={base+"download"} download={title}>下载原件</a>}
         </div>
-        {!textMode ? (available ? <OriginalReader key={base+mode} title={title} onAskPage={onAskPage} kind={mode}
-          url={base+(mode==="docx"?"download":mode==="print"?"print":"inline")}/> :
+        {!textMode ? (available ? <OriginalReader key={base+mode+"::"+(initialPage||"")+"::"+(highlightText||"")} title={title} onAskPage={onAskPage} kind={mode}
+          url={base+(mode==="docx"?"download":mode==="print"?"print":"inline")}
+          initialPage={initialPage} highlight={highlightText}/> :
           <div className="zr-message">正在检查原件…</div>) : <>
         {error ? (
           <div className="pv-body">
