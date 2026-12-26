@@ -101,10 +101,7 @@ def index_sources(
         pending: list[dict] = []
         try:
             for path, name in saved:
-                # P1-3 同名覆盖：append 模式先删该来源旧片段，避免重传叠加。
-                # rebuild 模式会整库清空，无需单个删。
-                if mode == "append" and pipe.has_source(name):
-                    pipe.delete_by_source(name)
+                # 先解析，store_chunks 写完新批次才按旧 ID 清理同名片段。
                 chunks, _counter = pipe.prepare_chunks(
                     chunk_size, chunk_overlap, [path], [name]
                 )

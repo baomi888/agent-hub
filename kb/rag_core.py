@@ -1439,7 +1439,9 @@ def _embed_pool() -> ThreadPoolExecutor:
         return _EMBED_POOL
 
 
-def _embed_and_store(vs, chunks, *, defer_topics: bool = False) -> int | None:
+def _embed_and_store(
+    vs, chunks, *, defer_topics: bool = False, attempted_ids: list[str] | None = None
+) -> int | None:
     """并发 embedding + 串行 upsert（分窗，峰值内存受限）。返回向量维度（拿不到为 None）。
 
     返回值是给 core/embed_guard.py 用的：向量空间指纹里记的 dim 要来自
@@ -1497,6 +1499,11 @@ def _embed_and_store(vs, chunks, *, defer_topics: bool = False) -> int | None:
             if dim is None and vecs and vecs[0]:
                 # 维度取自**真实向量**而不是模型文档：文档与实际不一致的情况真会发生
                 dim = len(vecs[0])
+            if len(vecs) != len(ids) or not dim or any(len(v) != dim for v in vecs):
+                raise ValueError("向量数量或维度不一致，已中止写入")
+            if attempted_ids is not None:
+                # 写库可能先落盘后报错，提交前就要记下本批 UUID。
+                attempted_ids.extend(ids)
             vs._collection.upsert(ids=ids, embeddings=vecs, documents=texts, metadatas=metadatas)
     return dim
 
@@ -1614,11 +1621,32 @@ class RagPipeline:
                 pass  # 首次不存在时忽略
             self._vs = None
         vs = self._ensure_vs()
-        dim = _embed_and_store(vs, chunks, defer_topics=defer_topics)
-        embed_guard.invalidate(self.collection_name)
-        embed_guard.stamp(self.collection_name, dim)
+        # 同步和异步上传共用此路径。只替换本次明确提供的来源，不触碰其他文件。
+        old_ids = []
+        if mode == "append":
+            for source in {c.metadata.get("source") for c in chunks}:
+                if source:
+                    found = vs._collection.get(where={"source": source}, include=[])
+                    old_ids.extend(found["ids"])
+        attempted: list[str] = []
+        try:
+            dim = _embed_and_store(
+                vs, chunks, defer_topics=defer_topics, attempted_ids=attempted
+            )
+            embed_guard.invalidate(self.collection_name)
+            embed_guard.stamp(self.collection_name, dim)
+            if old_ids:
+                vs._collection.delete(ids=old_ids)
+        except Exception:
+            if attempted:
+                # 只清理本次生成的 ID，按写入批大小限制单次删除量。
+                size = max(1, config.EMBED_BATCH_SIZE)
+                for i in range(0, len(attempted), size):
+                    vs._collection.delete(ids=attempted[i : i + size])
+            raise
+        finally:
+            _cache_invalidate(self.collection_name)
         self._params = (chunk_size, chunk_overlap)
-        _cache_invalidate(self.collection_name)
         return len(chunks)
 
     def build_index(
@@ -1635,7 +1663,7 @@ class RagPipeline:
 
         mode:
           rebuild —— 先删掉整个 collection 再重建（换切片参数时用，会重新付费 embedding）
-          append  —— 追加到已有库，不动旧数据（日常上传走这条）
+          append  —— 追加新来源，同名来源在新片段写完后替换（日常上传走这条）
         """
         # 组合两步：prepare 做加载/切分/编号，store 做清库/合批 embed/写库。
         # 拆开是为了让上传路径能"逐文件 prepare（失败隔离）+ 一次 store（合批 embed）"，
