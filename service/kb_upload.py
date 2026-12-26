@@ -17,7 +17,6 @@ kb_upload_jobs 记录业务参数与进度（uid/kb_id/路径/参数/chunks/erro
 """
 from __future__ import annotations
 
-
 import json
 import logging
 import os
