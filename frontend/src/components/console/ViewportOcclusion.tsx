@@ -14,17 +14,19 @@
  * 它随栏的收放实时变，等于"问系统，不猜"。
  *
  * 三道闸门，缺一条就会误伤：
- *   ① PWA（standalone）里没有浏览器栏 → 直接写 0，别让 iPad 的窗口模式捣乱；
+ *   ① PWA（standalone）里没有浏览器栏，但仍要响应聊天键盘；
  *   ② 小于 MIN 当噪声（圆角、亚像素、缩放），大于 MAX 当键盘 —— 键盘弹起时
  *      这个差值会飙到 300+，照着它抬 tab 会把导航顶到屏幕中间；
  *   ③ 只在值真的变了才写 CSS 变量，避免滚动时每帧触发样式重算。
  */
 
+import "./chat-keyboard.css";
 import { useEffect } from "react";
 import { isInstalled } from "@/lib/pwa";
 
 const MIN_PX = 24;
 const MAX_PX = 140;
+
 /** 安卓底部系统手势条/三键导航的典型高度。env() 取不到时按这个兜底。 */
 const ANDROID_NAV_FALLBACK = 24;
 
@@ -50,30 +52,44 @@ export default function ViewportOcclusion() {
   useEffect(() => {
     const root = document.documentElement;
     const vv = window.visualViewport;
-    if (!vv) return;
-
-    // ① PWA / 原生壳：iOS 这里确实没有浏览器底栏可躲，直接 0。
-    //    ★ 2026-12-03 修：安卓装了 PWA 之后**仍有系统手势条/三键导航**，
-    //    而安卓的 env(safe-area-inset-bottom) 多数机型返回 0，
-    //    于是 .tabbar 的 padding-bottom 只剩 3px，导航条直接压在上面
-    //    （用户截图：底部一排图标被系统导航栏盖住）。
-    //    所以安卓不走"直接 0"这条早退，改由下面按实测补 --android-nav-h。
-    if (isInstalled() && !isAndroid()) {
-      root.style.setProperty("--vv-occlusion", "0px");
-      root.style.setProperty("--android-nav-h", "0px");
-      return () => {
-        root.style.removeProperty("--vv-occlusion");
-        root.style.removeProperty("--android-nav-h");
-      };
-    }
+    const android = isAndroid();
+    const installed = isInstalled() && !android;
+    let width = window.innerWidth;
+    let restingHeight = window.innerHeight;
+    let keyboard = false;
 
     let raf = 0;
     let last = -1;
 
     const apply = () => {
       raf = 0;
-      const overlap = Math.round(window.innerHeight - (vv.height + (vv.offsetTop || 0)));
-      const px = overlap >= MIN_PX && overlap <= MAX_PX ? overlap : 0;
+      const height = vv?.height ?? window.innerHeight;
+      const top = Math.max(0, vv?.offsetTop ?? 0);
+      const focused = document.activeElement?.matches("textarea.composer-input");
+      // 有些 WebView 会连布局视口一起缩小。保留聚焦前的高度用于识别，
+      // 实际布局直接用当前可视高度，避免重复减去键盘。
+      if (width !== window.innerWidth || !focused) {
+        width = window.innerWidth;
+        restingHeight = window.innerHeight;
+      }
+      const open = focused && (vv?.scale ?? 1) === 1 &&
+        Math.max(restingHeight, window.innerHeight) - height > MAX_PX;
+      if (open) {
+        // 仅在布局收缩前已位于底部时跟随，保留上翻中的阅读位置。
+        const list = document.activeElement?.closest(".zs-conversation")?.querySelector(".chat-scroll");
+        const pinned = list && list.scrollHeight - list.clientHeight - list.scrollTop <= 2;
+        root.style.setProperty("--chat-visible-height", `${height}px`);
+        root.style.setProperty("--chat-visible-top", `${top}px`);
+        root.style.setProperty("--chat-bottom-gap", `${Math.max(0, window.innerHeight - height - top)}px`);
+        if (!keyboard) root.dataset.chatKeyboard = "open";
+        keyboard = true;
+        if (list && pinned) list.scrollTop = list.scrollHeight;
+      } else if (keyboard) {
+        clearKeyboard();
+      }
+
+      const overlap = Math.round(window.innerHeight - height - top);
+      const px = !installed && !open && overlap >= MIN_PX && overlap <= MAX_PX ? overlap : 0;
       if (px !== last) {
         last = px;
         root.style.setProperty("--vv-occlusion", `${px}px`);
@@ -85,7 +101,7 @@ export default function ViewportOcclusion() {
          系统手势条/三键栏直接盖住「对话/论坛/打卡/更多」那一排。
          这里自己算：能测到遮挡就按实测补，测不到就按典型值兜底。
          已有 env 真值的机型（iOS、少数安卓）不参与，避免叠加两次。 */
-      if (isAndroid()) {
+      if (android && !open) {
         const safe = readSafeBottom();
         const nav =
           safe > 0 ? 0 : px > 0 ? Math.min(px, MAX_PX) : ANDROID_NAV_FALLBACK;
@@ -93,22 +109,36 @@ export default function ViewportOcclusion() {
       }
     };
 
+    const clearKeyboard = () => {
+      keyboard = false;
+      delete root.dataset.chatKeyboard;
+      root.style.removeProperty("--chat-visible-height");
+      root.style.removeProperty("--chat-visible-top");
+      root.style.removeProperty("--chat-bottom-gap");
+    };
+
     const schedule = () => {
       if (!raf) raf = window.requestAnimationFrame(apply);
     };
 
     apply();
-    vv.addEventListener("resize", schedule);
-    vv.addEventListener("scroll", schedule);
+    document.addEventListener("focusin", schedule);
+    document.addEventListener("focusout", schedule);
+    vv?.addEventListener("resize", schedule);
+    vv?.addEventListener("scroll", schedule);
     window.addEventListener("resize", schedule);
     window.addEventListener("orientationchange", schedule);
 
     return () => {
-      vv.removeEventListener("resize", schedule);
-      vv.removeEventListener("scroll", schedule);
+      document.removeEventListener("focusin", schedule);
+      document.removeEventListener("focusout", schedule);
+      vv?.removeEventListener("resize", schedule);
+      vv?.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("orientationchange", schedule);
       if (raf) window.cancelAnimationFrame(raf);
+      clearKeyboard();
+      root.style.removeProperty("--android-nav-h");
       root.style.removeProperty("--vv-occlusion");
     };
   }, []);
