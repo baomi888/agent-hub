@@ -449,7 +449,7 @@ export default function ChatArea({
   // 从引用角标打开的全文预览（文件名来自 RefSource，kb 用当前会话绑定的）。
   // ★ 2026-12-26 ima 式引用：除文件名外带上页码与原文片段——
   //   预览打开后直接落到引用那一页，并把命中的原文用荧光标出来。
-  interface PreviewTarget { name: string; page: number | null; text: string | null }
+  interface PreviewTarget { name: string; page: number | null; text: string | null; version?: string }
   const [previewFile, setPreviewFile] = useState<PreviewTarget | null>(null);
   /** 待发送 / 已发消息里的附件：点开走本地图片放大或后端临时抽正文 */
   const [previewAttachment, setPreviewAttachment] = useState<ChatAttachment | null>(null);
@@ -1405,8 +1405,8 @@ export default function ChatArea({
   );
   // 从引用角标跳到全文预览：引用块只给文件名，kb 用当前会话绑定的那个
   const openPreviewFile = useCallback(
-    (source: string, page?: number | null, text?: string | null) =>
-      setPreviewFile({ name: source, page: page ?? null, text: text ?? null }),
+    (source: string, page?: number | null, text?: string | null, version?: string) =>
+      setPreviewFile({ name: source, version, page: page ?? null, text: text ?? null }),
     [setPreviewFile]
   );
 
@@ -2817,6 +2817,7 @@ export default function ChatArea({
           kbId={boundKb}
           fromChat
           name={previewFile.name}
+          version={previewFile.version}
           initialPage={previewFile.page}
           highlightText={previewFile.text}
           onClose={() => setPreviewFile(null)}

@@ -125,13 +125,15 @@ async def _validate_and_save(
         for i, f in enumerate(files):
             ext = os.path.splitext(f.filename or "")[1].lower()
             name = pipelines.safe_source_name(f.filename or "", fallback_ext=ext)
-            if name in seen:
+            if mode == "rebuild" and name in seen:
                 raise HTTPException(409, "一次上传中有同名文件，请先改名")
             seen.add(name)
             src = Path(folder) / str(i)
             await upload.save_stream(f, str(src), limit)
             staged.append((src, name))
-        saved = await asyncio.to_thread(kb_storage.publish, uid, kb_id, staged)
+        saved = await asyncio.to_thread(
+            kb_storage.publish, uid, kb_id, staged, keep_both=mode == "append"
+        )
     return saved, now
 
 
@@ -920,7 +922,9 @@ def _resolve_source(pipe, owner: str, kb_id: str, name: str) -> str:
 
 
 @router.get("/{kb_id}/file-content")
-async def get_file_content(kb_id: str, name: str, uid: str = Depends(get_current_user)):
+async def get_file_content(
+    kb_id: str, name: str, uid: str = Depends(get_current_user), version: str | None = None
+):
     """预览库内文件正文。
 
     优先读留档的原始文件（txt/md 直读，pdf 抽文字层）；
@@ -936,6 +940,27 @@ async def get_file_content(kb_id: str, name: str, uid: str = Depends(get_current
         pipe = pipelines.get_or_create(uid, kb_id)
         # 名字可能对不上：老库把临时绝对路径写进了 source，调用方手里往往只有文件名。
         # 先按原名找，找不到再拿末段去 Chroma 里比对。
+        if version is not None:
+            from pathlib import Path
+
+            from service.kb_citations import verified_copy
+
+            if name not in pipelines.get_file_names(uid, kb_id):
+                raise HTTPException(404, "引用原件已移除")
+            folder, snapshot = verified_copy(Path(pipelines.source_path(kb_id, name)), version)
+            with folder:
+                try:
+                    docs = load_document(str(snapshot), source_name=name)
+                except Exception as exc:
+                    raise HTTPException(422, "无法读取引用版本的正文") from exc
+                text = "\n\n".join(d.page_content or "" for d in docs)
+                return {
+                    "name": name,
+                    "origin": "archive",
+                    "truncated": len(text) > PREVIEW_MAX_CHARS,
+                    "content": text[:PREVIEW_MAX_CHARS],
+                }
+
         resolved = _resolve_source(pipe, uid, kb_id, name)
 
         # 1) 留档的原始文件
@@ -1617,11 +1642,9 @@ async def delete_board_post(
 
 @router.get("/{kb_id}/original")
 def private_original(kb_id: str, name: str, view: str = "download",
-                     uid: str = Depends(get_current_user)):
+                     uid: str = Depends(get_current_user), version: str | None = None):
     """仅库主能读取已登记原件。独立于公开库的预览权限。"""
     from pathlib import Path
-
-    from service.kb_preview import office_pdf
 
     _must_own(uid, kb_id)
     if not name or name not in pipelines.get_file_names(uid, kb_id):
@@ -1629,6 +1652,24 @@ def private_original(kb_id: str, name: str, view: str = "download",
     source = Path(pipelines.source_path(kb_id, name))
     if not source.is_file() or source.is_symlink():
         raise HTTPException(404, "原件未留档")
+    if version is None:
+        return _serve_original(uid, kb_id, name, view, source)
+    from starlette.background import BackgroundTask
+
+    from service.kb_citations import verified_copy
+
+    # FileResponse 在端点返回后才读文件。只发送校验过的快照，避免换名竞态。
+    folder, snapshot = verified_copy(source, version)
+    try:
+        response = _serve_original(uid, kb_id, name, view, snapshot)
+        response.background = BackgroundTask(folder.cleanup)
+        return response
+    except BaseException:
+        folder.cleanup()
+        raise
+
+
+def _serve_original(uid, kb_id, name, view, source):
     ext = source.suffix.lower()
     headers = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
     if view == "info":
@@ -1636,6 +1677,8 @@ def private_original(kb_id: str, name: str, view: str = "download",
     filename = name.replace("\\", "/").split("/")[-1]
     mime = "application/octet-stream"
     if view == "print" and ext in {".doc", ".docx", ".ppt", ".pptx"}:
+        from service.kb_preview import office_pdf
+
         source = office_pdf(uid, kb_id, source)
         mime = "application/pdf"
         filename += ".pdf"

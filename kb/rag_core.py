@@ -34,7 +34,7 @@ from pypdf import PdfReader
 
 from core import config, embed_guard, metrics, prompt_store
 from core.llm import get_embeddings, get_llm
-from kb import math_text
+from kb import anchors, math_text
 
 # ==================== Chroma 客户端单例 ====================
 
@@ -1142,7 +1142,8 @@ def _image_text(file_path: str) -> str:
     except Exception:  # noqa: BLE001 —— 转写模块本身出问题也不影响入库
         body = None
     if body:
-        return f"【图片】{os.path.basename(file_path)}（{max(1, (os.path.getsize(file_path) + 1023) // 1024)} KB）\n{body}"
+        size_kb = max(1, (os.path.getsize(file_path) + 1023) // 1024)
+        return f"【图片】{os.path.basename(file_path)}（{size_kb} KB）\n{body}"
 
     # ---- 以下为视觉转写不可用时的原有卡片逻辑 ----
     name = os.path.basename(file_path)
@@ -1276,12 +1277,17 @@ def load_document(file_path: str, source_name: str | None = None):
         fixed = math_text.clean_text(d.page_content or "", mt_codes=mt_codes)
         if fixed != d.page_content:
             d.page_content = fixed
+    digest = anchors.text_digest(docs)
+    original = anchors.original_digest(file_path)
+    for d in docs:
+        d.metadata["text_digest"] = digest
+        d.metadata["original_digest"] = original
     return docs
 
 
 def split_documents(docs, chunk_size: int, chunk_overlap: int):
     """RecursiveCharacterTextSplitter 切片（切分器按参数复用，见 _splitter）。"""
-    return _splitter(chunk_size, chunk_overlap).split_documents(docs)
+    return list(anchors.split_with_anchors(docs, _splitter(chunk_size, chunk_overlap)))
 
 
 # ==================== 主题标签（方案 C · A 块）====================
@@ -1413,6 +1419,7 @@ def _splitter(chunk_size: int, chunk_overlap: int) -> RecursiveCharacterTextSpli
                 chunk_size=chunk_size,
                 chunk_overlap=chunk_overlap,
                 separators=["\n\n", "\n", "。", "！", "？", "；", "，", " ", ""],
+                add_start_index=True,
                 length_function=len,
             )
             _SPLITTER_CACHE[key] = got
@@ -1435,7 +1442,9 @@ def _embed_pool() -> ThreadPoolExecutor:
         return _EMBED_POOL
 
 
-def _embed_and_store(vs, chunks, *, defer_topics: bool = False) -> int | None:
+def _embed_and_store(
+    vs, chunks, *, defer_topics: bool = False, attempted_ids: list[str] | None = None
+) -> int | None:
     """并发 embedding + 串行 upsert（分窗，峰值内存受限）。返回向量维度（拿不到为 None）。
 
     返回值是给 core/embed_guard.py 用的：向量空间指纹里记的 dim 要来自
@@ -1493,6 +1502,11 @@ def _embed_and_store(vs, chunks, *, defer_topics: bool = False) -> int | None:
             if dim is None and vecs and vecs[0]:
                 # 维度取自**真实向量**而不是模型文档：文档与实际不一致的情况真会发生
                 dim = len(vecs[0])
+            if len(vecs) != len(ids) or not dim or any(len(v) != dim for v in vecs):
+                raise ValueError("向量数量或维度不一致，已中止写入")
+            if attempted_ids is not None:
+                # 写库可能先落盘后报错，提交前就要记下本批 UUID。
+                attempted_ids.extend(ids)
             vs._collection.upsert(ids=ids, embeddings=vecs, documents=texts, metadatas=metadatas)
     return dim
 
@@ -1610,11 +1624,52 @@ class RagPipeline:
                 pass  # 首次不存在时忽略
             self._vs = None
         vs = self._ensure_vs()
-        dim = _embed_and_store(vs, chunks, defer_topics=defer_topics)
-        embed_guard.invalidate(self.collection_name)
-        embed_guard.stamp(self.collection_name, dim)
+        # 同步和异步上传共用此路径。只替换本次明确提供的来源，不触碰其他文件。
+        old_ids = []
+        groups = defaultdict(list)
+        embedding = embed_guard.fingerprint()
+        for chunk in chunks:
+            chunk.metadata["index_key"] = anchors.index_key(
+                chunk, chunk_size, chunk_overlap, embedding
+            )
+            groups[chunk.metadata.get("source")].append(chunk)
+        unchanged = set()
+        if mode == "append":
+            for source, group in groups.items():
+                if not source:
+                    continue
+                found = vs._collection.get(where={"source": source}, include=["metadatas"])
+                previous = found.get("metadatas") or []
+                # Chroma 返回顺序不固定。核对全部片段及重复次数，缺片和旧库均重新入库。
+                if len(found["ids"]) == len(previous) == len(group) and Counter(
+                    (m or {}).get("index_key") for m in previous
+                ) == Counter(c.metadata["index_key"] for c in group):
+                    unchanged.add(source)
+                else:
+                    old_ids.extend(found["ids"])
+        pending = [c for c in chunks if c.metadata.get("source") not in unchanged]
+        if not pending:
+            # 返回值是文件清单中的片段总数，重试不能把已有记录改成零。
+            return len(chunks)
+        attempted: list[str] = []
+        try:
+            dim = _embed_and_store(
+                vs, pending, defer_topics=defer_topics, attempted_ids=attempted
+            )
+            embed_guard.invalidate(self.collection_name)
+            embed_guard.stamp(self.collection_name, dim)
+            if old_ids:
+                vs._collection.delete(ids=old_ids)
+        except Exception:
+            if attempted:
+                # 只清理本次生成的 ID，按写入批大小限制单次删除量。
+                size = max(1, config.EMBED_BATCH_SIZE)
+                for i in range(0, len(attempted), size):
+                    vs._collection.delete(ids=attempted[i : i + size])
+            raise
+        finally:
+            _cache_invalidate(self.collection_name)
         self._params = (chunk_size, chunk_overlap)
-        _cache_invalidate(self.collection_name)
         return len(chunks)
 
     def build_index(
@@ -1631,7 +1686,7 @@ class RagPipeline:
 
         mode:
           rebuild —— 先删掉整个 collection 再重建（换切片参数时用，会重新付费 embedding）
-          append  —— 追加到已有库，不动旧数据（日常上传走这条）
+          append  —— 追加新来源，同名来源在新片段写完后替换（日常上传走这条）
         """
         # 组合两步：prepare 做加载/切分/编号，store 做清库/合批 embed/写库。
         # 拆开是为了让上传路径能"逐文件 prepare（失败隔离）+ 一次 store（合批 embed）"，
@@ -1976,6 +2031,11 @@ class RagPipeline:
                     "strength": m["strength"],
                     "preview": d.page_content.replace("\n", " ")[:80],
                     "text": d.page_content[:1500],
+                    **{
+                        key: d.metadata[key]
+                        for key in ("section_path", "char_start", "char_end", "text_digest", "original_digest")
+                        if key in d.metadata
+                    },
                 }
             )
         return out
