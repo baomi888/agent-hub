@@ -260,9 +260,10 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
     assert '@media(min-width:1280px){\n  html[data-special="wubaiwan"] .console-shell aside.side-right{position:relative;isolation:isolate}' in wbw, (
         "右栏 1024~1279 是浮层抽屉，只有 ≥1280 才进文档流（否则首页被挤窄、右侧空一条）"
     )
+    # ★ 2026-12-26：抽屉/面板 overlay 态 portal 到 .drawer-layer，纸底规则前缀扩展两处宿主
     assert (
-        '@media(max-width:1023px){\n  html[data-special="wubaiwan"] .console-shell aside:is(.side-left,.side-right){\n    background:var(--wbw-paper)!important;'
-    ) in wbw, "手机抽屉/平板图标轨只应换纸底"
+        '@media(max-width:1023px){\n  /* ★ 2026-12-26：抽屉/面板 overlay 态已 portal 到 .drawer-layer，前缀扩展两处宿主通用 */\n  html[data-special="wubaiwan"] :is(.console-shell, .drawer-layer) aside:is(.side-left,.side-right){\n    background:var(--wbw-paper)!important;'
+    ) in wbw, "手机抽屉/平板图标轨只应换纸底（宿主含 .drawer-layer）"
     # 手机首页不再被实色 #FCF6EB 盖住床单底纹
     assert 'html[data-special="wubaiwan"] .zs-home{background:transparent!important}' in wbw
     # 详情面板独立纸卡明确描边，上方课程卡区透明，不再和详情连成一片

@@ -34,21 +34,24 @@ html:not(.dark):not([data-skin]) {
     max-height: calc(100dvh - var(--app-safe-top));
   }
 }
-.console-shell .side-left {
+/* ★ 2026-12-26：抽屉/面板在手机与平板 overlay 态会 portal 到 body 下 .drawer-layer
+   （脱离 .console-shell 包含块，修 iOS 26 fixed 锚定截断）。凡作用于抽屉内部的
+   规则，前缀扩展为 :is(.console-shell, .drawer-layer)，两处宿主通用。 */
+:is(.console-shell, .drawer-layer) .side-left {
   background:var(--bg-sidebar);
   border-right:1px solid var(--line);
   box-shadow:none;
 }
-.console-shell .rail-brand h1 { font-size:1.4rem; font-family: "Noto Serif SC", var(--font-serif); }
-.console-shell .side-left .rail-item { min-height:42px; gap:12px; padding-inline:13px; }
-.console-shell .rail-nav .rail-item[aria-current="page"] {background:var(--accent-soft); border-color:transparent; color:var(--accent-ink); font-weight:500}
-.console-shell .side-left .session {background:transparent;box-shadow:none;border-color:transparent;padding:9px 10px 9px 24px}
-.console-shell .side-left .session:hover {background:var(--fill-2)}
-.console-shell .side-left .session.active {background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 10%, var(--step-2)) 0%, color-mix(in srgb, var(--accent) 17%, var(--step-1)) 100%);box-shadow:none;color:var(--accent-ink)}
-.console-shell .side-left .session.active::before {background:var(--accent)}
-.console-shell .side-left .session.active .session-name {color:var(--accent-ink)}
-.console-shell .side-left .session-name {font-size:.9rem}
-.console-shell .side-left .session-kb {font-size:.78rem}
+:is(.console-shell, .drawer-layer) .rail-brand h1 { font-size:1.4rem; font-family: "Noto Serif SC", var(--font-serif); }
+:is(.console-shell, .drawer-layer) .side-left .rail-item { min-height:42px; gap:12px; padding-inline:13px; }
+:is(.console-shell, .drawer-layer) .rail-nav .rail-item[aria-current="page"] {background:var(--accent-soft); border-color:transparent; color:var(--accent-ink); font-weight:500}
+:is(.console-shell, .drawer-layer) .side-left .session {background:transparent;box-shadow:none;border-color:transparent;padding:9px 10px 9px 24px}
+:is(.console-shell, .drawer-layer) .side-left .session:hover {background:var(--fill-2)}
+:is(.console-shell, .drawer-layer) .side-left .session.active {background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 10%, var(--step-2)) 0%, color-mix(in srgb, var(--accent) 17%, var(--step-1)) 100%);box-shadow:none;color:var(--accent-ink)}
+:is(.console-shell, .drawer-layer) .side-left .session.active::before {background:var(--accent)}
+:is(.console-shell, .drawer-layer) .side-left .session.active .session-name {color:var(--accent-ink)}
+:is(.console-shell, .drawer-layer) .side-left .session-name {font-size:.9rem}
+:is(.console-shell, .drawer-layer) .side-left .session-kb {font-size:.78rem}
 @media (hover:hover) and (pointer:fine) {
   .side-left .session:not(:hover):not(:focus-within) .session-hover-acts {position:absolute;right:0}
 }

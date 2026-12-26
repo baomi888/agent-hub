@@ -4,12 +4,14 @@
 // 2026-09 重构：toast/偏好/会话/知识库各域逻辑拆到 lib/hooks/*，
 // 本文件只保留：断点与主题、抽屉管理、聊天流（SSE）、联网建库编排、布局
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import ChatArea, { type ChatAttachment } from "@/components/ChatArea";
 import LibraryPicker from "@/components/knowledge/LibraryPicker";
 import KnowledgePanel from "@/components/KnowledgePanel";
 import SedimentModal from "@/components/chat/SedimentModal";
 import { useChatStore } from "@/components/shell/ChatProvider";
 import { useShell } from "@/components/console/ConsoleLayout";
+import { useDrawerLayer } from "@/components/console/drawerLayer";
 import { api } from "@/lib/api";
 import { streamChat } from "@/lib/sse";
 import { uid } from "@/lib/id";
@@ -240,6 +242,10 @@ export default function Home() {
   // 用 useSyncExternalStore 订阅 matchMedia，避免 effect 里 setState 造成的二次渲染
   const viewport = useSyncExternalStore(subscribeViewport, getViewport, () => "wide" as const);
   const shell = useShell();
+  /* 抽屉层宿主（body 直挂）：非宽屏时资料库面板与抽屉遮罩 portal 进去。
+     iOS 26 WebKit 会把 main（overflow-hidden）里的 fixed 浮层锚到 main 的盒子
+     ——真机实测面板底部整段被裁。见 console/drawerLayer.ts 顶注。 */
+  const drawerLayer = useDrawerLayer();
   /**
    * 「存进资料库」弹层。
    *
@@ -1097,6 +1103,43 @@ export default function Home() {
     );
   }
 
+  /* 资料库面板：非宽屏（<1280）时 portal 进 body 的 .drawer-layer（2026-12-26）。
+     iOS 26 WebKit 把 main（overflow-hidden）里的 fixed 浮层锚到 main 的盒子
+     [safe-top, main底]——真机实测面板底部整段被裁、最后一张卡点不到。
+     body 层的 fixed 不受影响（tabbar 就是证据）。宽屏仍是网格原位。 */
+  const kbPanelNode = (
+    <KnowledgePanel
+      home={!messages.length}
+      kbs={kbs}
+      publicKbs={publicKbs}
+      favKbs={favKbs}
+      onToggleFavorite={(kbId, on) => void toggleFavorite(kbId, on)}
+      boundKb={boundKb}
+      onUpload={async (kbName, files, size, overlap) => {
+        const kbId = await uploadFiles(kbName, files, size, overlap);
+        // 导入成功就顺手绑上：建库的意图本来就是「要用它」，
+        // 之前让用户自己去勾方框，等于把系统分内事推给用户。
+        if (kbId) await bindKb(kbId);
+      }}
+      onSearch={searchPreview}
+      onWebImport={webImport}
+      onDeleteKb={deleteKb}
+      onDeleteFile={deleteKbFile}
+      onRebuildKb={rebuildKb}
+      kbChunkOf={chunkParamsOf}
+      onBind={bindKb}
+      containerRef={kbRef}
+      loading={booting}
+      chunkSize={chunkSize}
+      chunkOverlap={chunkOverlap}
+      onCollapse={() => setKbPanelOpen(false)}
+      overlay={viewport !== "wide"}
+      open={kbPanelOpen}
+      sid={activeSid}
+      onOpenSediment={() => setSediment({ focus: null, text: null, role: "user" })}
+    />
+  );
+
   return (
     <>
     <main className="workbench-main flex overflow-hidden">
@@ -1259,36 +1302,9 @@ export default function Home() {
       {pickLibrary && <LibraryPicker libraries={kbs} selected={boundKb}
         onPick={id => { if (id !== boundKb) void bindKb(id); }}
         onClose={() => setPickLibrary(false)} hint="选择后用于当前对话" />}
-      <KnowledgePanel
-        home={!messages.length}
-        kbs={kbs}
-        publicKbs={publicKbs}
-        favKbs={favKbs}
-        onToggleFavorite={(kbId, on) => void toggleFavorite(kbId, on)}
-        boundKb={boundKb}
-        onUpload={async (kbName, files, size, overlap) => {
-          const kbId = await uploadFiles(kbName, files, size, overlap);
-          // 导入成功就顺手绑上：建库的意图本来就是「要用它」，
-          // 之前让用户自己去勾方框，等于把系统分内事推给用户。
-          if (kbId) await bindKb(kbId);
-        }}
-        onSearch={searchPreview}
-        onWebImport={webImport}
-        onDeleteKb={deleteKb}
-        onDeleteFile={deleteKbFile}
-        onRebuildKb={rebuildKb}
-        kbChunkOf={chunkParamsOf}
-        onBind={bindKb}
-        containerRef={kbRef}
-        loading={booting}
-        chunkSize={chunkSize}
-        chunkOverlap={chunkOverlap}
-        onCollapse={() => setKbPanelOpen(false)}
-        overlay={viewport !== "wide"}
-        open={kbPanelOpen}
-        sid={activeSid}
-        onOpenSediment={() => setSediment({ focus: null, text: null, role: "user" })}
-      />
+      {viewport !== "wide" && drawerLayer
+        ? createPortal(kbPanelNode, drawerLayer)
+        : kbPanelNode}
 
       {sediment && (
         <SedimentModal
@@ -1308,12 +1324,19 @@ export default function Home() {
         />
       )}
 
-      {/* 抽屉遮罩：点击关闭浮层 */}
-      <div
-        className={`drawer-backdrop ${overlayOpen ? "show" : ""}`}
-        onClick={closeOverlays}
-        aria-hidden="true"
-      />
+      {/* 抽屉遮罩：点击关闭浮层。★ portal 进 .drawer-layer（2026-12-26，
+          iOS WebKit 会把 main 里的 fixed 遮罩锚到 main 的盒子，遮罩顶部
+          被压到状态栏下方——见 console/drawerLayer.ts 顶注）。 */}
+      {drawerLayer
+        ? createPortal(
+            <div
+              className={`drawer-backdrop ${overlayOpen ? "show" : ""}`}
+              onClick={closeOverlays}
+              aria-hidden="true"
+            />,
+            drawerLayer,
+          )
+        : null}
 
       {/* Toast 容器：role/aria-live 让屏幕阅读器能播报操作结果，
           与 console/ui.tsx 的 ToastHost 保持同一份语义（两个渲染点都要带） */}

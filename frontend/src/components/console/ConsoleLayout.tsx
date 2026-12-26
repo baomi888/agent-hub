@@ -17,6 +17,7 @@
 //     · 生成中的回答不会因为"点去论坛"而断——接收方在外壳，不在页面；
 //     · 历史列表的滚动位置、搜索词、选中态天然保留（组件没卸载）。
 import { usePathname } from "next/navigation";
+import { createPortal } from "react-dom";
 import {
   createContext,
   memo,
@@ -36,6 +37,7 @@ import Sidebar from "../Sidebar";
 import UsagePanel from "../UsagePanel";
 import ConsoleTabBar from "./ConsoleTabBar";
 import ViewportOcclusion from "./ViewportOcclusion";
+import { useDrawerLayer } from "./drawerLayer";
 import GuideModal from "../guide/GuideModal";
 import AnnounceModal from "../announce/AnnounceModal";
 import { MQ } from "@/lib/breakpoints";
@@ -247,6 +249,11 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 
   const narrow = useNarrow();
   const tablet = useTablet();
+  /* 抽屉层宿主（body 直挂）：手机/平板抽屉与遮罩 portal 进去。
+     iOS 26 WebKit 会把 .console-shell / main 里的 fixed 浮层锚到 main 的盒子
+     （真机实测：抽屉顶部被压到状态栏下、账号块整块裁掉），body 层的 fixed
+     不受影响（tabbar 就是证据）——见 console/drawerLayer.ts 顶注。 */
+  const drawerLayer = useDrawerLayer();
   /* 抽屉形态：手机（侧栏整体是抽屉）+ 平板（图标栏常驻，点展开变浮层抽屉）。
      2026-12-16：平板档原来把 sidebarPref 排除在外，64px 轨上又没有展开键，
      会话列表在 iPad 上根本没有入口（用户反馈「iPad 打不开会话列表」）。 */
@@ -376,20 +383,30 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
             }
           >
             {/* 全局唯一的左栏。窄屏下它自己变成抽屉（CSS 控制），
-                所以这里不再有"对话页渲染 / 其它页隐藏"的分支。 */}
-            {rail}
+                所以这里不再有"对话页渲染 / 其它页隐藏"的分支。
+                ★ 窄屏/平板抽屉形态下 portal 进 body 的 .drawer-layer（2026-12-26）：
+                  iOS WebKit 把 fixed 浮层锚到 main 盒子的怪癖够不着 body 层；
+                  桌面端仍在网格原位（.drawer-layer 里没有任何东西）。 */}
+            {railOverlay && drawerLayer
+              ? createPortal(rail, drawerLayer)
+              : rail}
 
             {/* 窄屏抽屉遮罩（2026-11-23）：非对话页也必须有一点击关闭的出路。
                 对话页的遮罩由页面自己渲染（它的 overlayOpen 还要管右栏资料库面板），
                 这里只补其余页面 —— 之前没有它，抽屉开着时点不到底下任何东西，
-                页面像被固定死。z-index 60 在抽屉(70)之下、内容之上，样式复用。 */}
-            {!isChat && (
-              <div
-                className={"drawer-backdrop" + (sidebarOpen ? " show" : "")}
-                onClick={closeSidebar}
-                aria-hidden="true"
-              />
-            )}
+                页面像被固定死。z-index 60 在抽屉(70)之下、内容之上，样式复用。
+                ★ 同步 portal 进 .drawer-layer（2026-12-26，理由同上）。 */}
+            {!isChat &&
+              (drawerLayer ? (
+                createPortal(
+                  <div
+                    className={"drawer-backdrop" + (sidebarOpen ? " show" : "")}
+                    onClick={closeSidebar}
+                    aria-hidden="true"
+                  />,
+                  drawerLayer,
+                )
+              ) : null)}
 
             {/* 对话页的内容区不能是 <main>：那一页自己就是 <main class="workbench-main">
                 （它承担满屏工作台的布局与层级），套起来会变成 <main><main>。 */}

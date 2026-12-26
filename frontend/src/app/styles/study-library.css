@@ -69,14 +69,17 @@
   .console-shell:has(.zs-home,.library-bar) .side-left .session:hover{background:var(--fill-2)}
 }
 
-  .console-shell:has(.zs-home) .side-right .kb-row {background:none;box-shadow:none;border:0;border-radius:var(--r-ctl);transform:none;padding:10px 5px;gap:8px;margin:2px 0}
-  .console-shell:has(.zs-home) .side-right .kb-row::before,.console-shell:has(.zs-home) .side-right .kb-row::after{content:none}
-  .console-shell:has(.zs-home) .side-right .kb-row.bound {background:var(--accent-soft)}
-  .console-shell:has(.zs-home) .kb-row:has(.kb-select:not([aria-expanded=true])) .kb-meta>.tag:nth-child(2),
-  .console-shell:has(.zs-home) .kb-row:has(.kb-select:not([aria-expanded=true])) .kb-meta>.tag:nth-child(3){display:none}
-  .console-shell:has(.zs-home) .kb-meta {gap:8px}
-  .console-shell:has(.zs-home) .feed-btn {text-align:left;padding:12px 16px;justify-content:flex-start}
-  .console-shell:has(.zs-home) .feed-btn span {gap:12px}
+  /* ★ 2026-12-26：手机/平板档 side-right（资料库面板）portal 到 .drawer-layer，
+     前缀扩展两处宿主通用；drawer-layer 分支无 :has 条件 —— 面板只在打开时
+     才会被 portal 进去，行为等价。 */
+  :is(.console-shell:has(.zs-home), .drawer-layer) .side-right .kb-row {background:none;box-shadow:none;border:0;border-radius:var(--r-ctl);transform:none;padding:10px 5px;gap:8px;margin:2px 0}
+  :is(.console-shell:has(.zs-home), .drawer-layer) .side-right .kb-row::before,:is(.console-shell:has(.zs-home), .drawer-layer) .side-right .kb-row::after{content:none}
+  :is(.console-shell:has(.zs-home), .drawer-layer) .side-right .kb-row.bound {background:var(--accent-soft)}
+  :is(.console-shell:has(.zs-home), .drawer-layer) .kb-row:has(.kb-select:not([aria-expanded=true])) .kb-meta>.tag:nth-child(2),
+  :is(.console-shell:has(.zs-home), .drawer-layer) .kb-row:has(.kb-select:not([aria-expanded=true])) .kb-meta>.tag:nth-child(3){display:none}
+  :is(.console-shell:has(.zs-home), .drawer-layer) .kb-meta {gap:8px}
+  :is(.console-shell:has(.zs-home), .drawer-layer) .feed-btn {text-align:left;padding:12px 16px;justify-content:flex-start}
+  :is(.console-shell:has(.zs-home), .drawer-layer) .feed-btn span {gap:12px}
 .library-actions,.library-updated {display:none}
 .kbp-side-label button {font-size:.85rem;color:var(--accent-ink)}
 @media(min-width:901px){

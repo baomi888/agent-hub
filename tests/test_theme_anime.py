@@ -326,8 +326,9 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     assert side_rule and "var(--an-band)" in side_rule.group(1) and "auto 100% no-repeat" in side_rule.group(1), (
         "侧栏插画带应改用带 alpha 羽化的 band.webp（顶部/左右渐隐，不再硬边）"
     )
-    assert re.search(re.escape(f"@media(max-width:1023px){{\n  /* 手机抽屉 / 平板图标轨：只换主题纸底，定位完全交还 fx.css / console.css */\n  {AN} .console-shell aside:is(.side-left,.side-right){{\n    background:var(--an-paper)!important;"), css), (
-        "手机抽屉/平板图标轨只应换主题纸底，不写定位"
+    # ★ 2026-12-26：抽屉/面板 overlay 态 portal 到 .drawer-layer，纸底规则前缀扩展两处宿主
+    assert re.search(re.escape(f"@media(max-width:1023px){{\n  /* 手机抽屉 / 平板图标轨：只换主题纸底，定位完全交还 fx.css / console.css。\n     ★ 2026-12-26：抽屉/面板 overlay 态已 portal 到 .drawer-layer，前缀扩展两处宿主通用 */\n  {AN} :is(.console-shell, .drawer-layer) aside:is(.side-left,.side-right){{\n    background:var(--an-paper)!important;"), css), (
+        "手机抽屉/平板图标轨只应换主题纸底，不写定位（宿主含 .drawer-layer）"
     )
     # 全站通用页头图：贴右满幅插画 + 左侧标题/按钮；+ 独立页右下整幅主画
     hero_sel = f"{AN} .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)"

@@ -61,11 +61,12 @@ html:not(.dark):not([data-skin])[data-series=layer] .zs-scene::before{transform:
 .zs-home .zs-scroll>header strong{color:var(--ink)}
 
 .zs-scene::before,.zs-scroll::after{background-image:var(--scene-art)}
-.console-shell:has(.zs-home,.zs-conversation,.library-bar) aside:is(.side-left,.side-right){
+/* ★ 2026-12-26：手机/平板 overlay 态抽屉/面板 portal 到 .drawer-layer，前缀扩展两处宿主通用 */
+:is(.console-shell:has(.zs-home,.zs-conversation,.library-bar), .drawer-layer) aside:is(.side-left,.side-right){
   background:linear-gradient(var(--step-1) 60%,color-mix(in srgb,var(--step-1) 68%,transparent) 87%,var(--step-1)),
     var(--scene-art) 10% bottom / auto 40% no-repeat,var(--step-1);
 }
-.console-shell:has(.zs-home,.zs-conversation,.library-bar) aside.side-right{background-position:center,90% bottom,center}
+:is(.console-shell:has(.zs-home,.zs-conversation,.library-bar), .drawer-layer) aside.side-right{background-position:center,90% bottom,center}
 .zs-thread-landscape,.pg-wrap:has(.library-bar){isolation:isolate;position:relative}
 .zs-thread-landscape::before,.pg-wrap:has(.library-bar)::before{
   content:"";
@@ -298,8 +299,9 @@ html[data-series=anime] .console-shell{background:transparent!important}
   }
 }
 @media(max-width:1023px){
-  /* 手机抽屉 / 平板图标轨：只换主题纸底，定位完全交还 fx.css / console.css */
-  html[data-series=anime] .console-shell aside:is(.side-left,.side-right){
+  /* 手机抽屉 / 平板图标轨：只换主题纸底，定位完全交还 fx.css / console.css。
+     ★ 2026-12-26：抽屉/面板 overlay 态已 portal 到 .drawer-layer，前缀扩展两处宿主通用 */
+  html[data-series=anime] :is(.console-shell, .drawer-layer) aside:is(.side-left,.side-right){
     background:var(--an-paper)!important;
   }
 }
@@ -738,7 +740,8 @@ html[data-special="wubaiwan"] .zs-scene .zs-ambient{
   html[data-special="wubaiwan"] .console-shell aside.side-right{position:relative;isolation:isolate}
 }
 @media(max-width:1023px){
-  html[data-special="wubaiwan"] .console-shell aside:is(.side-left,.side-right){
+  /* ★ 2026-12-26：抽屉/面板 overlay 态已 portal 到 .drawer-layer，前缀扩展两处宿主通用 */
+  html[data-special="wubaiwan"] :is(.console-shell, .drawer-layer) aside:is(.side-left,.side-right){
     background:var(--wbw-paper)!important;
   }
 }
@@ -1153,10 +1156,10 @@ html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi
   display:block!important;content:"";inset:auto 0 0;height:36%;transform:none;
   background:var(--an-wash) center bottom/cover no-repeat;opacity:.26;mask-image:linear-gradient(transparent,black);
 }
-html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .console-shell aside:is(.side-left,.side-right)::before {
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) :is(.console-shell, .drawer-layer) aside:is(.side-left,.side-right)::before {
   bottom:0;height:32%;background:var(--an-wash) left bottom/auto 100% no-repeat;opacity:.19;mask-image:linear-gradient(transparent,black)
 }
-html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .console-shell aside.side-right::before {background-position:right bottom}
+html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) :is(.console-shell, .drawer-layer) aside.side-right::before {background-position:right bottom}
 html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-center::after {display:none!important}
 html[data-series=anime]:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-home .zs-field h1 {max-width:50%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(min-width:741px){

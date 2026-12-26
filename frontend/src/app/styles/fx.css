@@ -129,6 +129,20 @@
   }
 }
 
+/* ★★ 2026-12-26 手机档知识库面板底部让位：形态仍是 ≤1279 的悬浮卡
+   （300px / 12px 边距 / 圆角），这里只把底缘从视口底上 12px 抬到
+   tabbar 上方 12px —— 否则面板底部最后一张卡被导航栏盖住（用户截图）。
+   iOS 26 fixed 锚定怪癖由 portal（.drawer-layer）解决，见 .side-left 注释。
+   放在 ≤1279 块之后，靠源顺序覆盖。 */
+@media (max-width: 639px) {
+  .side-right {
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px);
+  }
+  html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .side-right {
+    bottom: calc(var(--tabbar-h) + 12px);
+  }
+}
+
 /* 窄屏：左栏也变浮层抽屉，主区几乎占满 */
 @media (max-width: 639px) {
   main.workbench-main {
@@ -163,20 +177,26 @@
     height: calc(100vh - var(--app-safe-top) - var(--tabbar-h));
     height: calc(100dvh - var(--app-safe-top) - var(--tabbar-h));
   }
+  /* ★★ 2026-12-26 修「抽屉底部被 tabbar 遮住」（用户截图：账号/头像块点不到）。
+     原来的 bottom:12 让抽屉底缘停在视口底上 12px —— 而那一段正是 tabbar +
+     home 安全区（50+34px），账号块被导航栏整个盖住。
+     现在底缘停在 tabbar 上方 12px，卡片完整可见、可点。
+     形态保持悬浮卡（12px 边距 / 264 宽 / 圆角 / 阴影），不是全屏。
+     ★ 另一层修复：iOS 26 WebKit 把 main 后代上的 fixed 锚定到 main 盒子
+     （卡片 top 落在 74 而非 12、bottom 失效），React 侧已把抽屉 portal 到
+     body 下 .drawer-layer（tabbar 是 console-scroll 直接子级、锚定正常，
+     就是证据）—— portal 后这里的 top:12 / bottom 让位才能真正生效。 */
   .side-left {
     position: fixed;
     top: 12px;
     left: 12px;
-    bottom: 12px;
+    /* ★ 底缘让出 tabbar：展开态 --tabbar-h 不含安全区，要再减一次 env(bottom)；
+       与 main 高度公式（上方 134-146 行）同一套账。 */
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px);
     height: auto;
     z-index: 70;
     width: 264px;
     max-width: 84vw;
-    /* z-index 70 vs 底栏的 40：抽屉必须压住底栏（2026-11-16）。
-       注意这一条只有在**同一个层叠上下文**里才成立 —— main.workbench-main
-       自己就是上下文（z-index:1），所以底栏也得挂在 main 里面，否则 70 会被
-       整棵树一起压在底栏之下。改动前实测：抽屉底部 elementFromPoint 命中
-       .tabbar-item，抽屉最下面 73px 被切。守卫见 tests/test_console_nav.py。 */
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-lg);
     transform: translateX(calc(-100% - 24px));
@@ -186,6 +206,10 @@
     /* ★ 左滑关抽屉（2026-11-23）：把横向手势留给 JS。
        不写这条，浏览器可能把斜向拖动当滚动消费掉，抽屉拖不动。 */
     touch-action: pan-y;
+  }
+  /* ★ 收起态（手柄条）--tabbar-h 已含安全区，不能再减一次（同 162-165 行的账） */
+  html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .side-left {
+    bottom: calc(var(--tabbar-h) + 12px);
   }
   .side-left.open {
     transform: translateX(0);
