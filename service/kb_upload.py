@@ -17,6 +17,7 @@ kb_upload_jobs 记录业务参数与进度（uid/kb_id/路径/参数/chunks/erro
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -76,6 +77,29 @@ def collect_warnings(saved: list[tuple[str, str]]) -> list[str]:
 # ==================== 共用的入库核心 ====================
 
 
+def _original_digest(path: str) -> str:
+    """流式读取原件，避免相同文件名、大小或修改时间造成误判。"""
+    if os.path.islink(path):
+        raise ValueError("原件路径已变化，请重新上传")
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(256 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _check_upload(uid, kb_id, saved, digests):
+    if pipelines.owner_of(kb_id) != uid:
+        raise ValueError("资料库已删除或归属已变化，任务已停止")
+    if len(digests) != len(saved):
+        raise ValueError("上传任务文件清单不完整，请重新上传")
+    for (path, name), expected in zip(saved, digests, strict=True):
+        if os.path.abspath(path) != os.path.abspath(pipelines.source_path(kb_id, name)):
+            raise ValueError("原件位置不属于本次上传，请重新上传")
+        if _original_digest(path) != expected:
+            raise ValueError(f"原件「{name}」已变化，旧任务已停止，请重新上传")
+
+
 def index_sources(
     uid: str,
     kb_id: str,
@@ -84,6 +108,8 @@ def index_sources(
     chunk_size: int,
     chunk_overlap: int,
     now: int | None = None,
+    *,
+    digests: list[str] | None = None,
 ) -> tuple[int, list[str]]:
     """合批 + 去重 + defer_topics 入库。saved 是 (落盘路径, 原始文件名) 列表。
 
@@ -96,6 +122,8 @@ def index_sources(
     if now is None:
         now = int(time.time())
     with pipelines.kb_lock(kb_id):
+        if digests is not None:
+            _check_upload(uid, kb_id, saved, digests)
         pipe = pipelines.get_or_create(uid, kb_id)
         all_chunks: list = []
         pending: list[dict] = []
@@ -113,6 +141,9 @@ def index_sources(
             # P1-2 合批：所有成功文件只做一次 embedding（不满 10 片的小文件不再
             # 各发一次半空请求）；P1-1 主题异步：defer_topics 跳过同步 LLM 抽取。
             if all_chunks:
+                # 解析期间原件也可能被另一进程替换，写入前再次核对整批。
+                if digests is not None:
+                    _check_upload(uid, kb_id, saved, digests)
                 pipe.store_chunks(
                     all_chunks, mode, chunk_size, chunk_overlap, defer_topics=True
                 )
@@ -150,6 +181,7 @@ def submit_upload(
         {
             "paths": [p for p, _ in saved],
             "names": [n for _, n in saved],
+            "digests": [_original_digest(path) for path, _ in saved],
             "mode": mode,
             "chunk_size": int(chunk_size),
             "chunk_overlap": int(chunk_overlap),
@@ -255,17 +287,16 @@ def run_one(job_key: str, subject_id: str, planned_at: int) -> dict:
         p = json.loads(d["payload"])
         paths = list(p["paths"])
         names = list(p["names"])
-        saved = [(paths[i], names[i]) for i in range(min(len(paths), len(names)))]
+        saved = list(zip(paths, names, strict=True))
         _set_job(job_id, status="running")
-
-        # 逐文件校验原始文件还在（清理任务可能删过），缺了就当失败重试也无力回天 → FATAL
-        for path, _name in saved:
+        # 旧任务没有原件摘要，保留原有存在性检查。
+        for path, name in saved:
             if not os.path.exists(path):
-                raise FileNotFoundError(f"上传的临时文件已不存在，请重新上传：{path}")
+                raise FileNotFoundError(f"原件「{name}」已不存在，请重新上传")
 
         total, _names = index_sources(
             d["uid"], d["kb_id"], saved, p["mode"],
-            int(p["chunk_size"]), int(p["chunk_overlap"]),
+            int(p["chunk_size"]), int(p["chunk_overlap"]), digests=p.get("digests"),
         )
         if total:
             quota.bump_usage(d["uid"], "embed", total)

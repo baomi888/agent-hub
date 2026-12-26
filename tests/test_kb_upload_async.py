@@ -239,14 +239,45 @@ def test_worker_registers_kb_upload_handler():
     assert callable(getattr(ws._handlers[kb_upload.JOB_KEY], "run_one", None))
 
 
+@pytest.mark.parametrize("timing", ["queued", "parsing"])
+def test_worker_rejects_changed_original(monkeypatch, timing):
+    kb_id, _ = pipelines.create_kb(OWNER, "过期任务")
+    saved = [_save(kb_id, "task.txt", "第一份")]
+    kb_upload.index_sources(OWNER, kb_id, saved, "append", 100, 20)
+    pipe = pipelines.get_or_create(OWNER, kb_id)
+    before = pipe.get_source_chunks("task.txt")
+    job_id, _ = kb_upload.submit_upload(OWNER, kb_id, saved, "append", 100, 20)
+
+    def replace_original():
+        os.unlink(saved[0][0])
+        _save(kb_id, "task.txt", "第二份")
+
+    if timing == "queued":
+        replace_original()
+    else:
+        prepare = pipe.prepare_chunks
+
+        def changed(*args, **kwargs):
+            result = prepare(*args, **kwargs)
+            replace_original()
+            return result
+
+        monkeypatch.setattr(pipe, "prepare_chunks", changed)
+
+    with pytest.raises(ValueError, match="原件.*已变化"):
+        kb_upload.run_one(kb_upload.JOB_KEY, job_id, 0)
+    assert kb_upload.get_job(job_id, OWNER)["status"] == "error"
+    assert pipe.get_source_chunks("task.txt") == before
+
+
 def test_run_one_reports_error():
     """worker 执行失败时：job status=error 且带具体原因（失败可见）。"""
     kb_id, _ = pipelines.create_kb(OWNER, "失败库")
     saved = [_save(kb_id, "gone.txt", "内容" * 50)]
-    # 删掉落盘文件，run_one 会因文件不存在抛 FileNotFoundError
+    job_id, run_id = kb_upload.submit_upload(OWNER, kb_id, saved, "append", 100, 20)
+    # 任务排队后删除原件，执行时必须终止。
     for path, _name in saved:
         os.remove(path)
-    job_id, run_id = kb_upload.submit_upload(OWNER, kb_id, saved, "append", 100, 20)
     with pytest.raises(FileNotFoundError):
         kb_upload.run_one(kb_upload.JOB_KEY, job_id, 0)
     job = kb_upload.get_job(job_id, OWNER)
