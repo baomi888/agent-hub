@@ -115,9 +115,10 @@ def test_scope_badge_marks_exactly_the_unfiltered_cards():
         "（页头已经写明「不标的是当前区间」）。"
     )
 
-    # 角标的含义必须由页头说清楚，否则它只是个看不懂的符号。
-    assert "标「全量」的是当前快照" in src, (
-        "页头没有解释「全量」是什么意思 —— 只挂角标而不给规则，等于换了个看不懂的符号"
+    # 2026-12-24（56f3606a）：用户反馈看板页头说明占地方，整块移除（不走 InfoNote）；
+    # 口径改由卡片自身的「全量」角标 + 标题表达，这里不再要求页头有那句话。
+    assert "全量" in src and src.count('className="stat-scope">全量') == len(expect), (
+        "「全量」角标应恰好挂在三张快照卡上"
     )
 
 

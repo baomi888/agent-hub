@@ -207,10 +207,16 @@ export default function Home() {
   const applyRef = useRef<{ sid: string; q: string | null } | null>(null);
   // 从广场/详情页「挂到对话」跳过来时带 ?kbname=XX：给一条一次性的可见确认。
   // 对话页原本只有金色小图标表示绑了库、库名藏在 title 里，用户跳过来分不清挂的是哪个库。
+  // kbname 是"刚挂库跳来"的信号，也是库名的兜底显示：真实流程里它由前端
+  // encodeURIComponent 写入、就是刚点的库名；显示时优先用会话实际绑定的
+  // kbNameMap[boundKb]（最真），拿不到才回退它，最后才是 id —— 避免显示一串 id。
+  const [justAttached, setJustAttached] = useState<string | null>(null);
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
     const sid = sp.get("sid");
     if (sid) applyRef.current = { sid, q: sp.get("q") };
+    const kbname = sp.get("kbname");
+    if (kbname) setJustAttached(kbname);
     // 只跑一次：读 query 是幂等的，无需进 deps
   }, []);
   useEffect(() => {
@@ -1123,6 +1129,51 @@ export default function Home() {
             ★ 放在 ChatArea **上方**而不是浮层：它是"顺便告知"，
               不能打断正在进行的对话（浮层要人点掉才能继续，代价太大）。 */}
         <FeedbackNotice authedId={auth.me?.user.id ?? null} />
+        {/* 挂库确认条：从广场/详情页挂库跳来时一次性显示，让用户看见"办成了"。
+            放在 ChatArea 上方、可关闭，不打断对话。库名来自 URL，但必须等会话
+            真正绑上库（boundKb）才显示 —— 否则手动拼 URL/分享链接会显示
+            「已挂上」却没绑库，成了假确认。库名优先取实际绑定的 kbNameMap，
+            缺失时回退 URL 的库名，最后才是 id。 */}
+        {justAttached && boundKb && (
+          <div
+            className="kb-attached-notice"
+            role="status"
+            style={{
+              display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
+              margin: "8px 12px 0", padding: "9px 12px",
+              border: "1px solid var(--accent-line, rgba(200,137,42,.25))",
+              borderRadius: "var(--r-ctl)",
+              background: "var(--accent-soft, rgba(200,137,42,.10))",
+              color: "var(--accent-ink, #7A510D)", fontSize: "var(--fs-xs, .8125rem)",
+            }}
+          >
+            <span aria-hidden="true" style={{ fontWeight: 700 }}>✓</span>
+            <span style={{ flex: "1 1 auto", minWidth: 0 }}>
+              已挂上「{kbNameMap?.[boundKb] || justAttached || boundKb}」，下面的提问会优先查它
+            </span>
+            <button
+              type="button"
+              onClick={() => setKbPanelOpen(true)}
+              style={{
+                border: 0, background: "transparent", color: "inherit",
+                fontWeight: 600, cursor: "pointer", padding: "4px 8px", textDecoration: "underline",
+              }}
+            >
+              换个库
+            </button>
+            <button
+              type="button"
+              onClick={() => setJustAttached(null)}
+              aria-label="关闭确认"
+              style={{
+                border: 0, background: "transparent", color: "inherit",
+                cursor: "pointer", fontSize: 18, lineHeight: 1, padding: "0 4px",
+              }}
+            >
+              ×
+            </button>
+          </div>
+        )}
         <ChatArea
           messages={messages}
           sending={sending}

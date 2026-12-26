@@ -26,8 +26,12 @@ def test_chat_attachment_cap_and_notice():
 
 
 def test_chat_accepts_doc_formats():
+    # 2026-12-26：聊天框 accept 已收进 components/chat/constants.tsx（CHAT_ACCEPT），
+    # 组件只引用常量；两处都查，避免重构后断言退化成看空气。
     chat = _read("components/ChatArea.tsx")
-    assert ".pdf,.doc,.docx,.md,.txt" in chat, "聊天框 accept 没放开文档格式"
+    consts = _read("components/chat/constants.tsx")
+    assert "accept={CHAT_ACCEPT}" in chat, "聊天框没接 CHAT_ACCEPT 常量"
+    assert ".pdf,.doc,.docx,.md,.txt" in consts, "聊天框 accept 没放开文档格式"
     panel = _read("components/KnowledgePanel.tsx")
     assert ".doc,.docx,.csv,.json,.jsonl,.xlsx,.pptx" in panel, "知识库面板 accept 没放开新格式"
 

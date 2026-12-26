@@ -68,6 +68,9 @@ def _code(path: Path) -> str:
 _ALLOWED_LINES = {
     "lib/chatStatus.ts": re.compile(r"\bre:\s*/"),
     "components/chat/legacyBlocks.ts": re.compile(r"^const SRC_NAME\s*="),
+    # app/(console)/page.tsx 里这条正则同样匹配后端 status 帧原文（RAG 模式检索知识库），
+    # 不是界面文案；改名会让 readingKb 永远判 false。要改先改后端。
+    "app/(console)/page.tsx": re.compile(r"^\s*const readingKb = /RAG 模式"),
 }
 
 # 允许的整体词：**「公开知识库」与「官方知识库」两个，只有这两个**。

@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -312,8 +313,9 @@ def test_preview_manages_focus_like_usage_panel():
     关闭也不归还 —— 键盘用户被扔在原地。照搬 UsagePanel 的成熟做法。
     """
     s = _read(DETAIL)
-    # useRef 已导入
-    assert "useRef" in s.split("\n")[23], "没有导入 useRef"
+    # useRef 已导入（按 import 行查，别钉死第 24 行 —— 头部多一行注释就假红）
+    head = "\n".join(s.splitlines()[:40])
+    assert re.search(r'import \{[^}]*\buseRef\b[^}]*\} from "react"', head), "没有导入 useRef"
     # 记住触发元素
     assert "document.activeElement" in s, "没有记录打开预览前的焦点元素"
     # 打开时把焦点移进弹层容器
