@@ -872,9 +872,10 @@ export const api = {
       body: JSON.stringify({ chunk_size: chunkSize, chunk_overlap: chunkOverlap }),
     }),
   // 预览库内文件正文（老库没有留档时后端会用向量片段拼回）
-  getFileContent: (kbId: string, name: string) =>
+  getFileContent: (kbId: string, name: string, version?: string) =>
     request<FilePreview>(
-      `/api/kb/${encodeURIComponent(kbId)}/file-content?name=${encodeURIComponent(name)}`
+      `/api/kb/${encodeURIComponent(kbId)}/file-content?name=${encodeURIComponent(name)}` +
+        (version ? `&version=${encodeURIComponent(version)}` : "")
     ),
   searchPreview: (keyword: string, maxResults = 10) =>
     request<{ keyword: string; results: SearchResult[] }>(

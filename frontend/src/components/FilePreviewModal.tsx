@@ -17,6 +17,7 @@ interface Props {
   fromChat?: boolean;
   initialData?: FilePreview;
   kbId: string;
+  version?: string;
   /** 后端记录里的原始文件名（老库可能是完整临时路径，展示时只取文件名） */
   name: string;
   /** 该文件在库里的片段数，展示用 */
@@ -47,13 +48,13 @@ const serverSnapshot = () => false;
 
 export default function FilePreviewModal(props: Props) {
   const id = useAuth().me?.user.id;
-  return id ? <Reader key={JSON.stringify([id,props.kbId,props.name])} {...props}/> : null;
+  return id ? <Reader key={JSON.stringify([id,props.kbId,props.name,props.version])} {...props}/> : null;
 }
 
-function Reader({ onAskPage, kbId, name, chunks, onClose, fromChat = false, initialData, initialPage, highlightText }: Props) {
+function Reader({ onAskPage, kbId, name, version, chunks, onClose, fromChat = false, initialData, initialPage, highlightText }: Props) {
   const authedId = useAuth().me?.user.id;
   const [expanded, setExpanded] = useState(false);
-  const reqKey = `${authedId ?? ""}::${kbId}::${name}`;
+  const reqKey = `${authedId ?? ""}::${kbId}::${name}::${version ?? ""}`;
   // 请求结果跟「请求哪个文件」绑在一起存：换文件时在 render 阶段直接重置，
   // 不用在 effect 里同步 setState（会触发 react-hooks/set-state-in-effect）
   const [state, setState] = useState<PreviewState>(initialData ? { key: reqKey, status: "ok", data: initialData } : { key: reqKey, status: "loading" });
@@ -63,7 +64,8 @@ function Reader({ onAskPage, kbId, name, chunks, onClose, fromChat = false, init
   const native = ["doc","ppt","pptx"].includes(ext) ? "print" :
     ["png","jpg","jpeg","webp","gif","bmp"].includes(ext) ? "image" :
     ["pdf","docx"].includes(ext) ? ext : "text";
-  const base = `/api/kb/${encodeURIComponent(kbId)}/original?name=${encodeURIComponent(name)}&view=`;
+  const base = `/api/kb/${encodeURIComponent(kbId)}/original?name=${encodeURIComponent(name)}` +
+    (version ? `&version=${encodeURIComponent(version)}` : "") + "&view=";
   const [available,setAvailable] = useState<boolean>();
   // ima 式引用带页码进来时，docx 直接落到「按页提问」tab——Word 连续视图
   // 没有分页概念，落页/荧光标注只在转换 PDF 的分页视图里有意义
@@ -99,7 +101,7 @@ function Reader({ onAskPage, kbId, name, chunks, onClose, fromChat = false, init
   useEffect(() => {
     if (!authedId || initialData || !textMode) return;
     let alive = true;
-    api.getFileContent(kbId, name).then(
+    api.getFileContent(kbId, name, version).then(
       (data) => alive && setState({ key: reqKey, status: "ok", data }),
       (e) =>
         alive &&
@@ -112,7 +114,7 @@ function Reader({ onAskPage, kbId, name, chunks, onClose, fromChat = false, init
     return () => {
       alive = false;
     };
-  }, [kbId, name, reqKey, authedId, initialData, textMode]);
+  }, [kbId, name, version, reqKey, authedId, initialData, textMode]);
 
   // Esc 关闭 + Tab 锁在弹层内
   useEffect(() => {

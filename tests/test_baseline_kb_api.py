@@ -82,23 +82,66 @@ def test_upload_response_shape_and_records(monkeypatch):
         assert os.path.exists(pipelines.source_path(kb_id, name))
 
 
-def test_upload_same_name_replaces_record(monkeypatch):
-    """同名再上传不产生重复记录。
-
-    2026-12-26 起（4af294f3）上传统一走 kb_storage.publish：同名且内容不同
-    直接 409 提示改名（防误覆盖），同名且内容相同幂等成功。不变量不变——
-    无论哪种路径，库里同名记录始终只有一条。
-    """
+def test_upload_same_name_preserves_both_files(monkeypatch):
     _no_quota(monkeypatch)
     kb_id, _ = pipelines.create_kb(OWNER, "重名库")
+    for text in ("甲版内容", "乙版内容", "乙版内容", "甲版内容"):
+        _upload(kb_id, [_uf("讲义.txt", text)])
 
-    _upload(kb_id, [_uf("same.txt", "第一版内容" * 40)])
-    with pytest.raises(HTTPException) as e:
-        _upload(kb_id, [_uf("same.txt", "第二版内容" * 40)])
-    assert e.value.status_code == 409, "同名不同内容必须拒绝而不是悄悄覆盖"
+    pipe = pipelines.get_or_create(OWNER, kb_id)
+    assert set(pipelines.get_file_names(OWNER, kb_id)) == {"讲义.txt", "讲义 (2).txt"}
+    for name, text in [("讲义.txt", "甲版内容"), ("讲义 (2).txt", "乙版内容")]:
+        with open(pipelines.source_path(kb_id, name), encoding="utf-8") as f:
+            assert f.read() == text
+        assert [c["text"] for c in pipe.get_source_chunks(name)] == [text]
 
-    recs = pipelines.get_files(OWNER, kb_id)
-    assert [r["name"] for r in recs] == ["same.txt"]
+
+def test_upload_same_batch_and_missing_original(monkeypatch):
+    _no_quota(monkeypatch)
+    kb_id, _ = pipelines.create_kb(OWNER, "批内重名")
+    name = "课" * 80 + ".txt"
+    second = "课" * 76 + " (2).txt"
+    third = "课" * 76 + " (3).txt"
+    _upload(kb_id, [_uf(name, text) for text in ("甲", "乙", "乙", "丙")])
+    assert set(pipelines.get_file_names(OWNER, kb_id)) == {name, second, third}
+    os.unlink(pipelines.source_path(kb_id, name))
+    _upload(kb_id, [_uf(name, "丙")])
+    assert set(pipelines.get_file_names(OWNER, kb_id)) == {name, second, third}
+    _upload(kb_id, [_uf(name, "丁")])
+    pipe = pipelines.get_or_create(OWNER, kb_id)
+    assert pipe.get_source_chunks(name)[0]["text"] == "甲"
+    assert pipe.get_source_chunks("课" * 76 + " (4).txt")[0]["text"] == "丁"
+
+
+def test_async_upload_uses_distinct_names_and_never_overwrites(monkeypatch):
+    _no_quota(monkeypatch)
+    kb_id, _ = pipelines.create_kb(OWNER, "异步同名")
+    _upload(kb_id, [_uf("A.txt", "甲"), _uf("A (2).txt", "乙")])
+    saved = []
+
+    def submit(uid, kid, items, *args):
+        saved.extend(items)
+        return "job", "run"
+
+    monkeypatch.setattr(kb_api.kb_upload, "submit_upload", submit)
+    asyncio.run(kb_api.upload_and_build_async(
+        kb_id, [_uf("A.txt", "丙"), _uf("A.txt", "丙")], 500, 50, "append", OWNER
+    ))
+    assert saved == [(pipelines.source_path(kb_id, "A (3).txt"), "A (3).txt")]
+    for name, expected in [("A.txt", "甲"), ("A (2).txt", "乙"), ("A (3).txt", "丙")]:
+        with open(pipelines.source_path(kb_id, name), encoding="utf-8") as f:
+            assert f.read() == expected
+
+
+def test_rebuild_name_conflict_keeps_original(monkeypatch):
+    _no_quota(monkeypatch)
+    kb_id, _ = pipelines.create_kb(OWNER, "重建保护")
+    _upload(kb_id, [_uf("same.txt", "旧内容")])
+    with pytest.raises(HTTPException) as exc:
+        _upload(kb_id, [_uf("same.txt", "新内容")], mode="rebuild")
+    assert exc.value.status_code == 409
+    with open(pipelines.source_path(kb_id, "same.txt"), encoding="utf-8") as f:
+        assert f.read() == "旧内容"
 
 
 def test_upload_rebuild_retains_only_uploaded(monkeypatch):

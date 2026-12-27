@@ -1,7 +1,8 @@
 """Account-scoped original storage. Physical sharing never grants file access."""
-import filecmp
 import hashlib
 import os
+import re
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -26,7 +27,60 @@ def storage(owner):
     return {"used": sum(f.stat().st_size for f in originals(owner)), "limit": limit}
 
 
-def publish(owner, kid, staged, charge=True):
+def _same_bytes(left, right):
+    """按字节比较，避免同尺寸、同时间戳文件命中旧比较缓存。"""
+    if left.stat().st_size != right.stat().st_size:
+        return False
+    with left.open("rb") as a, right.open("rb") as b:
+        while True:
+            block = a.read(128 * 1024)
+            if block != b.read(128 * 1024):
+                return False
+            if not block:
+                return True
+
+
+def _resolve_uploads(owner, kid, staged):
+    """持有账号文件锁时调用。已有原件、旧索引记录和同批新文件均占用名称。"""
+    known = set(pipelines.get_file_names(owner, kid))
+    chosen = {}
+    for src, name in staged:
+        stem, ext = os.path.splitext(name)
+
+        def numbered(number, stem=stem, ext=ext):
+            suffix = "" if number == 1 else f" ({number})"
+            return stem[: pipelines.NAME_MAX_BODY - len(suffix)] + suffix + ext
+
+        # 先检查原名和现存编号，避免删掉较小编号后重试又生成一份。
+        candidates = {1}
+        for other in known | chosen.keys():
+            match = re.search(r" \(([0-9]{1,9})\)$", os.path.splitext(other)[0])
+            if match and numbered(int(match[1])) == other:
+                candidates.add(int(match[1]))
+        for number in sorted(candidates):
+            candidate = numbered(number)
+            existing = chosen.get(candidate, Path(pipelines.source_path(kid, candidate)))
+            if existing.is_symlink():
+                raise HTTPException(409, "原件路径异常，请检查资料库")
+            if existing.is_file() and _same_bytes(src, existing):
+                chosen.setdefault(candidate, src)
+                break
+        else:
+            number = 1
+            while True:
+                candidate = numbered(number)
+                dest = Path(pipelines.source_path(kid, candidate))
+                if dest.is_symlink():
+                    raise HTTPException(409, "原件路径异常，请检查资料库")
+                if candidate not in known and candidate not in chosen:
+                    if not dest.exists() or (dest.is_file() and _same_bytes(src, dest)):
+                        chosen[candidate] = src
+                        break
+                number += 1
+    return [(src, name) for name, src in chosen.items()]
+
+
+def publish(owner, kid, staged, charge=True, *, keep_both=False):
     """Commit an upload batch only after checking capacity under a cross-process lock."""
     root = Path(config.DATA_DIR)
     lock = root / ("kb-" + hashlib.sha256(owner.encode()).hexdigest() + ".lock")
@@ -36,6 +90,8 @@ def publish(owner, kid, staged, charge=True):
             if pipelines.owner_of(kid) != owner:
                 raise HTTPException(404, "资料库不存在")
             files = list(originals(owner))
+            if keep_both:
+                staged = _resolve_uploads(owner, kid, staged)
             usage = storage(owner)
             delta = total = 0
             for src, name in staged:
@@ -43,7 +99,7 @@ def publish(owner, kid, staged, charge=True):
                 size = src.stat().st_size
                 total += size
                 if dest.exists():
-                    if dest.is_symlink() or not filecmp.cmp(src, dest, shallow=False):
+                    if dest.is_symlink() or not _same_bytes(src, dest):
                         raise HTTPException(409, "已有同名文件，请改名后再上传")
                 else:
                     delta += size
@@ -57,18 +113,24 @@ def publish(owner, kid, staged, charge=True):
                 for (src, _), (path, _) in zip(staged, saved, strict=True):
                     dest = Path(path)
                     if dest.exists():
+                        if dest.is_symlink() or not _same_bytes(src, dest):
+                            raise HTTPException(409, "保存时原件已变化，请重新上传")
                         continue
-                    duplicate = next((f for f in files if f.exists() and filecmp.cmp(src, f, shallow=False)), None)
-                    if duplicate:
-                        try:
-                            os.link(duplicate, dest)
-                        except FileExistsError:
-                            raise
-                        except OSError:
-                            os.link(src, dest)
+                    duplicate = next(
+                        (f for f in files if f.is_file() and not f.is_symlink() and _same_bytes(src, f)),
+                        None,
+                    )
+                    try:
+                        os.link(duplicate or src, dest)
+                    except FileExistsError:
+                        raise
+                    except OSError:
+                        # 不支持硬链接的文件系统也只能独占新建，禁止覆盖已有原件。
+                        with src.open("rb") as reader, dest.open("xb") as writer:
+                            created.append(dest)
+                            shutil.copyfileobj(reader, writer)
                     else:
-                        os.link(src, dest)
-                    created.append(dest)
+                        created.append(dest)
                     files.append(dest)
             except Exception:
                 for f in created:
