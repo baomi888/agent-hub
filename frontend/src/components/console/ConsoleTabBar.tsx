@@ -38,6 +38,7 @@ import { haptic } from "@/lib/haptics";
 import {
   DEFAULT_NAV_SLOTS,
   isCurrentNav,
+  KNOWLEDGE_HREF,
   mobileTabCandidates,
   resolveMobileMoreNav,
   resolveMobileTabNav,
@@ -284,7 +285,7 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
         {tabs.map((it, idx) => (
           <Link
             key={it.href}
-            href={here === "/" && it.href === "/knowledge" ? knowledgeLink(chatKb) : it.href}
+            href={here === "/" && it.href === KNOWLEDGE_HREF ? knowledgeLink(chatKb) : it.href}
             className={editing === idx ? "tabbar-item is-editing" : "tabbar-item"}
             aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
             // 长按进入自定义：编辑态的 hint 交给 aria-label，读屏也知道这格可改
@@ -430,7 +431,7 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
                   {(dockCollapsed ? [...tabs, ...moreNav] : moreNav).map((it) => (
                     <Link
                       key={it.href}
-                      href={here === "/" && it.href === "/knowledge" ? knowledgeLink(chatKb) : it.href}
+                      href={here === "/" && it.href === KNOWLEDGE_HREF ? knowledgeLink(chatKb) : it.href}
                       className="tab-sheet-item"
                       aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
                       scroll={false}

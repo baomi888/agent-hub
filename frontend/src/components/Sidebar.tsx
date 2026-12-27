@@ -16,7 +16,7 @@ import MascotLogo from "./chat/MascotLogo";
 import CornIcon from "./CornIcon";
 import NavIcon from "./NavIcon";
 import UserAvatar from "./settings/UserAvatar";
-import { railPrimary, railMore, NAV, isCurrentNav } from "@/lib/nav";
+import { railPrimary, railMore, NAV, isCurrentNav, KNOWLEDGE_HREF } from "@/lib/nav";
 import MyFeedbackLink from "./MyFeedbackLink";
 import UserBadge from "./UserBadge";
 import { api } from "@/lib/api";
@@ -460,7 +460,7 @@ export default function Sidebar({
         {primary.map((it) => (
           <Link
             key={it.href}
-            href={here === "/" && it.href === "/knowledge" ? knowledgeLink(chatKb) : it.href}
+            href={here === "/" && it.href === KNOWLEDGE_HREF ? knowledgeLink(chatKb) : it.href}
             className="rail-item"
             title={it.label}
             aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
@@ -506,7 +506,7 @@ export default function Sidebar({
               {more.map((it) => (
                 <Link
                   key={it.href}
-                  href={here === "/" && it.href === "/knowledge" ? knowledgeLink(chatKb) : it.href}
+                  href={here === "/" && it.href === KNOWLEDGE_HREF ? knowledgeLink(chatKb) : it.href}
                   role="menuitem"
                   className="rail-more-item"
                   aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
