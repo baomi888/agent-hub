@@ -1,5 +1,6 @@
 """运行 python -m tools.eval_campus，输出 JSON。仅测本地 BM25，不调用模型或生产库。"""
 
+import argparse
 import hashlib
 import json
 import math
@@ -10,12 +11,15 @@ from kb import rag_core
 
 
 def evaluate(dataset, k=3, *, strategy="bm25"):
+    if k < 1 or strategy not in ("bm25", "mmr", "coverage"):
+        raise ValueError("k 必须为正整数且策略有效")
     documents = dataset["documents"]
     names = list(documents)
     index = rag_core._BM25([rag_core._tokenize(t) for t in documents.values()])
     rows = []
     for kind, query, required, expected in dataset["cases"]:
-        if not set(required).issubset(names) or (not required) != (kind == "无答案"):
+        if (len(required) != len(set(required)) or not set(required).issubset(names)
+                or (not required) != (kind == "无答案")):
             raise ValueError(f"证据标注有误：{query}")
         start = time.perf_counter_ns()
         if strategy in ("mmr", "coverage"):
@@ -55,6 +59,12 @@ def evaluate(dataset, k=3, *, strategy="bm25"):
         )
     labeled = [r for r in rows if r["required"]]
     timings = sorted(r["latency_ms"] for r in rows)
+    evidence_total = sum(len(r["required"]) for r in labeled)
+    evidence_found = evidence_total - sum(len(r["missing"]) for r in labeled)
+    reciprocal_ranks = [
+        next((1 / i for i, hit in enumerate(r["hits"], 1) if hit in r["required"]), 0.0)
+        for r in labeled
+    ]
     return {
         "mode": "offline_" + strategy,
         "k": k,
@@ -63,6 +73,8 @@ def evaluate(dataset, k=3, *, strategy="bm25"):
         "questions": len(rows),
         "with_evidence": len(labeled),
         "complete": sum(r["status"] == "找齐" for r in labeled),
+        "evidence_recall": evidence_found / evidence_total if evidence_total else None,
+        "mrr": sum(reciprocal_ranks) / len(labeled) if labeled else None,
         "unanswerable_with_hits": sum(r["status"] == "无答案但有候选" for r in rows),
         "p95_ms": timings[math.ceil(len(rows) * 0.95) - 1] if timings else None,
         "rows": rows,
@@ -70,11 +82,17 @@ def evaluate(dataset, k=3, *, strategy="bm25"):
 
 
 if __name__ == "__main__":
-    data = Path(__file__).with_name("campus_cases.json")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", type=Path, default=Path(__file__).with_name("campus_cases.json"))
+    parser.add_argument("--k", type=int, default=3)
+    args = parser.parse_args()
+    data = args.dataset
     dataset = json.loads(data.read_text(encoding="utf-8"))
-    report = evaluate(dataset)
-    report["mmr_comparison"] = evaluate(dataset, strategy="mmr")
-    report["coverage_comparison"] = evaluate(dataset, strategy="coverage")
+    report = evaluate(dataset, args.k)
+    report["mmr_comparison"] = evaluate(dataset, args.k, strategy="mmr")
+    report["coverage_comparison"] = evaluate(dataset, args.k, strategy="coverage")
+    report["dataset_note"] = dataset.get("note")
+    report["source_urls"] = dataset.get("source_urls", {})
     report["sha256"] = {
         path.name: hashlib.sha256(path.read_bytes()).hexdigest()
         for path in (data, Path(__file__), Path(rag_core.__file__))

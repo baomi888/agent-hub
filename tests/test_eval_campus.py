@@ -1,0 +1,39 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from tools.eval_campus import evaluate
+
+TOOLS = Path(__file__).resolve().parents[1] / "tools"
+
+
+def test_public_campus_evidence_regression():
+    dataset = json.loads((TOOLS / "campus_public_cases.json").read_text(encoding="utf-8"))
+    assert set(dataset["source_urls"]) == set(dataset["documents"])
+    for strategy in ("bm25", "mmr", "coverage"):
+        result = evaluate(dataset, 3, strategy=strategy)
+        assert result["complete"] == result["with_evidence"] == 13
+        assert result["evidence_recall"] == result["mrr"] == 1
+        assert result["questions"] == 16
+        assert result["model_calls"] == 0
+        assert all(len(row["hits"]) <= 3 for row in result["rows"])
+        # 候选命中不等于能回答：这三题没有标注的依据。
+        assert result["unanswerable_with_hits"] == 3
+
+
+def test_evaluation_measures_partial_coverage_and_rejects_bad_labels():
+    dataset = {"documents": {"a": "图书借阅", "b": "图书续借"}, "cases": [
+        ["跨片段", "图书借阅和续借", ["a", "b"], "示例"],
+    ]}
+    result = evaluate(dataset, 1)
+    assert result["complete"] == 0
+    assert result["evidence_recall"] == 0.5
+    assert result["mrr"] == 1
+    with pytest.raises(ValueError):
+        evaluate(dataset, 0)
+    with pytest.raises(ValueError):
+        evaluate(dataset, strategy="invalid")
+    dataset["cases"][0][2] = ["a", "a"]
+    with pytest.raises(ValueError):
+        evaluate(dataset)
