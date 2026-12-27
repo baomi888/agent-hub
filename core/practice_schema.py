@@ -87,10 +87,11 @@ _QUESTION_VALIDATORS = {
 class PracticeDraft(ClosedModel):
     title: ShortText
     introduction: BodyText
-    # 上限 10（2026-12-27 从 6 放宽）：用户实测「出 10 道题」被 6 的上限
-    # 整次拒绝（模型出 10 道 → validate 失败 → 重试也 10 道 → 出题失败）。
-    # 前端按 total 动态分题渲染，无 6 的假设。
-    questions: list[PracticeQuestion] = Field(min_length=1, max_length=10)
+    # 上限 50（2026-12-27 二次放宽，用户明确要求"想出多少题就出多少题"）：
+    # 第一版 6 的上限把「出 10 道题」整次拒绝（模型出 10 → validate 失败
+    # → 重试还是 10 → 出题失败）；50 仍保留一道滥用闸（防模型失控一次烧
+    # 几十万 token），前端按 total 动态分题渲染，无数量假设。
+    questions: list[PracticeQuestion] = Field(min_length=1, max_length=50)
 
     @model_validator(mode="after")
     def unique_questions(self):
@@ -125,6 +126,18 @@ def grade_rule(question: PracticeQuestion | dict, answer: str) -> bool | None:
 
 def public_part(artifact: dict, attempts: list[dict]) -> dict:
     draft = validate_draft(artifact["draft"])
+    # ★ 2026-12-27 修复：投影此前漏了 diagram/images —— SSE 当场出题有图，
+    #   页面刷新/历史加载走这个投影，图就没了（用户实测截图定位）。
+    #   图在投影出口统一重过两道闸，覆盖所有历史库存行（它们存的是
+    #   消毒/过滤前的原文）：
+    #   - diagram 现场消毒（core/svg_safe.py），拒绝即空串 —— 图没了题还在；
+    #   - images 只保留 src 能对上 source_snapshot 里真实 〔kbimg:...〕
+    #     标记的引用（与 api/practice_review._strip_fake_images 同一套口径），
+    #     编造的 src 不会经历史接口漏到前端去 404。
+    from core.svg_safe import sanitize_svg
+    from kb.kb_media import MATERIAL_REF_RE, REF_RE
+
+    allowed = set(MATERIAL_REF_RE.findall(str(artifact.get("source_snapshot") or "")))
     return {
         "type": "practice",
         "part_id": artifact["part_id"],
@@ -141,6 +154,12 @@ def public_part(artifact: dict, attempts: list[dict]) -> dict:
                 "rule": None
                 if q.kind == "short_answer"
                 else {"answers": q.answers, "case_sensitive": q.case_sensitive},
+                "images": [
+                    {"src": img.src}
+                    for img in q.images
+                    if (m := REF_RE.match(img.src)) and m.groups() in allowed
+                ],
+                "diagram": (sanitize_svg(q.diagram) or "") if q.diagram else "",
                 "attempts": [dict(a) for a in attempts if a["question_id"] == q.question_id],
             }
             for q in draft.questions
@@ -174,8 +193,9 @@ class PracticeBatchReview(ClosedModel):
     """整组批阅结果：一段总评 + 逐题讲解。"""
     # 老师开场白：这组整体表现、共性问题（必须能独立读懂，不依赖上下文）
     overview: BodyText
-    # 逐题讲解，顺序与题目顺序一致
-    items: list[PracticeBatchItem] = Field(min_length=1, max_length=12)
+    # 逐题讲解，顺序与题目顺序一致。上限与 PracticeDraft.questions 同步放宽
+    # （2026-12-27：题目上限 50 —— items 仍卡 12 会把大组卡在批阅入口）。
+    items: list[PracticeBatchItem] = Field(min_length=1, max_length=50)
 
 
 def validate_batch_review(payload: dict, question_ids: list[str]) -> PracticeBatchReview:

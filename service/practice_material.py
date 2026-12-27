@@ -54,6 +54,14 @@ def _topic_from_query(query: str) -> str:
 # 检索结果弱相关（low/medium）就不当材料：出题依据错了比没有依据更糟。
 # 阈值与 build_sources / grounding_note 共用 RETRIEVE_* 配置，不另设一套。
 
+# 答案邻近检索（2026-12-27）：主题检索可能把"题目"和"它的答案"切进不同块、
+# 或答案段根本没进 top_k —— 模型见不到答案原文，只能自己解，出题照抄
+# 材料标准答案的约束就落空。第二轮检索用主题词 + 答案关键词定向捞，只有
+# 真含答案标记的块才收 —— 纯向量相似度不认内容，这个正则才是主闸门。
+_ANSWER_MARK_RE = re.compile(
+    r"(参考答案|正确答案|【答案】|标准答案|答案解析|答案\s*[:：是为]|解析\s*[:：])"
+)
+
 
 def is_pure_followup(question: str) -> bool:
     return bool(_PURE_FOLLOWUP.match(question or ""))
@@ -92,6 +100,31 @@ def kb_material(uid: str, kb_id: str, query: str, top_k: int = 6) -> str:
             score_txt = f"（相关度 {sim:.2f}）" if sim is not None else ""
             # 不截片段：截断后出题模型只看到开头，出不了覆盖材料的题（kb_search 12-16 同教训）
             lines.append(f"【材料{i + 1}】{src}{loc}{score_txt}\n{doc.page_content}")
+        # 答案邻近检索：主题检索命中的块里若没有答案标记，捞答案段补进快照。
+        # 失败/无命中静默跳过 —— 增益不是必需，绝不影响主材料。
+        seen = {doc.page_content for doc, _ in docs_scores}
+        try:
+            extra = pipe.retrieve_with_score(f"{query.strip()} 参考答案 解析 答案", 4, uid)
+        except Exception as exc:  # noqa: BLE001
+            log.info("kb_material 答案补充检索失败 kb=%s: %s", kb_id, type(exc).__name__)
+            extra = []
+        added = 0
+        for doc, _score in extra:
+            content = doc.page_content or ""
+            if not content or content in seen:
+                continue
+            if not _ANSWER_MARK_RE.search(content):
+                continue  # 只收真含答案标记的块，相似度只是初筛
+            seen.add(content)
+            src = doc.metadata.get("source", "?")
+            page = doc.metadata.get("page")
+            loc = f" 第{page + 1}页" if page is not None else ""
+            added += 1
+            lines.append(f"【答案解析{added}】{src}{loc}\n{content}")
+            if added >= 3:
+                break
+        if added:
+            log.info("kb_material 答案补充 +%d 块 kb=%s q=%r", added, kb_id, query[:40])
         return "\n\n".join(lines)
     except Exception as exc:  # noqa: BLE001
         log.warning("kb_material 异常 kb=%s: %s: %s", kb_id, type(exc).__name__, exc)

@@ -146,7 +146,8 @@ def test_sanitize_diagrams_tolerates_malformed_part():
 # ==================== 题数上限放宽（2026-12-27 线上事故回归） ====================
 # 用户实测「出 10 道题」：模型出 10 道 → questions max_length=6 → validate
 # 失败 → 重试也 10 道 → 整次出题失败（线上日志 questions...not 10 实锤）。
-# 上限放宽到 10 后钉死两个边界。
+# 12-27 二次放宽到 50（用户明确要求"想出多少题就出多少题"，50 保留滥用闸）。
+# 整组批阅 items 上限与题目上限同步（旧 12 会把大组卡在批阅入口）。
 
 
 def _draft_with_n_questions(n):
@@ -169,13 +170,27 @@ def _draft_with_n_questions(n):
     )
 
 
-def test_draft_accepts_ten_questions():
-    assert len(_draft_with_n_questions(10).questions) == 10
+def test_draft_accepts_fifty_questions():
+    assert len(_draft_with_n_questions(50).questions) == 50
 
 
-def test_draft_rejects_eleven_questions():
+def test_draft_rejects_fiftyone_questions():
     import pytest as _pytest
     from pydantic import ValidationError
 
     with _pytest.raises(ValidationError):
-        _draft_with_n_questions(11)
+        _draft_with_n_questions(51)
+
+
+def test_batch_review_accepts_fifty_items():
+    from core.practice_schema import validate_batch_review
+
+    payload = {
+        "overview": "整组总评。",
+        "items": [
+            {"question_id": f"q{i}", "verdict": "correct", "feedback": f"第 {i} 题考点讲解。"}
+            for i in range(1, 51)
+        ],
+    }
+    review = validate_batch_review(payload, [f"q{i}" for i in range(1, 51)])
+    assert len(review.items) == 50

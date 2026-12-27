@@ -94,6 +94,102 @@ def test_kb_material_guards_inputs():
     assert practice_material.kb_material("u1", "kb1", "  ") == ""
 
 
+# ==================== 答案邻近检索（2026-12-27） ====================
+# 主题检索可能把"题目"和"答案"切进不同块、或答案段没进 top_k —— 模型见不到
+# 答案原文，只能自己解，"材料标准答案照抄"的约束落空。第二轮定向检索补答案段。
+
+
+class _TwoStagePipe(_FakePipe):
+    """主检索返回 main，补充检索（query 带答案关键词）返回 supplement。"""
+
+    def __init__(self, main, supplement):
+        super().__init__(main)
+        self.supplement = supplement
+
+    def retrieve_with_score(self, query, top_k, owner):
+        if "参考答案" in query:
+            return self.supplement
+        return self.docs_scores
+
+
+def test_kb_material_supplements_answer_chunk(monkeypatch):
+    pipe = _TwoStagePipe(
+        main=[(_FakeDoc("题库.pdf", 0, "1. 下列哪项是 ETL 工具？"), 0.42)],
+        supplement=[(_FakeDoc("题库.pdf", 0, "1. 题目原文……\n答案：B"), 0.35)],
+    )
+    _patch_pipe(monkeypatch, pipe, similarity=0.8)
+    text = practice_material.kb_material("u1", "kb1", "Kettle")
+    assert "【材料1】题库.pdf" in text
+    assert "【答案解析1】题库.pdf" in text
+    assert "答案：B" in text
+
+
+def test_kb_material_supplement_filters_non_answer_chunks(monkeypatch):
+    """相似度只是初筛：不含答案标记的块不收 —— 防止把噪声当成答案塞进快照。"""
+    pipe = _TwoStagePipe(
+        main=[(_FakeDoc("教程.pdf", 0, "Kettle 是 ETL 工具。"), 0.42)],
+        supplement=[
+            (_FakeDoc("教程.pdf", 1, "Kettle 的安装步骤详解，讲了很多但没有答案"), 0.33),
+            (_FakeDoc("教程.pdf", 2, "综上所述，本章正确答案为 C"), 0.32),
+        ],
+    )
+    _patch_pipe(monkeypatch, pipe, similarity=0.8)
+    text = practice_material.kb_material("u1", "kb1", "Kettle")
+    assert "答案解析1】教程.pdf 第3页" in text and "正确答案为 C" in text
+    assert "安装步骤详解" not in text  # 无标记的块被过滤
+
+
+def test_kb_material_supplement_dedupes_and_caps(monkeypatch):
+    """与主材料重复的块不重复收；最多补 3 块，快照别被答案段撑爆。"""
+    answer_chunk = "2. 题目原文……\n参考答案：A"
+    pipe = _TwoStagePipe(
+        main=[
+            (_FakeDoc("题库.pdf", 0, answer_chunk), 0.42),
+            (_FakeDoc("题库.pdf", 1, "1. 第一题"), 0.41),
+        ],
+        supplement=[(_FakeDoc("题库.pdf", 0, answer_chunk), 0.35)]
+        + [(_FakeDoc("题库.pdf", 2, f"答案：{c}"), 0.34) for c in "BCDE"],
+    )
+    _patch_pipe(monkeypatch, pipe, similarity=0.8)
+    text = practice_material.kb_material("u1", "kb1", "Kettle")
+    assert text.count("【答案解析") == 3
+    assert "答案：B" in text and "答案：D" in text and "答案：E" not in text
+
+
+def test_kb_material_supplement_failure_degrades_silently(monkeypatch):
+    """补充检索挂了不影响主材料 —— 增益不是必需。"""
+    pipe = _FakePipe([(_FakeDoc("教程.pdf", 0, "Kettle 是 ETL 工具。"), 0.42)])
+
+    def boom(query, top_k, owner):
+        if "参考答案" in query:
+            raise RuntimeError("chroma down")
+        return pipe.docs_scores
+
+    pipe.retrieve_with_score = boom
+    _patch_pipe(monkeypatch, pipe, similarity=0.8)
+    text = practice_material.kb_material("u1", "kb1", "Kettle")
+    assert "Kettle 是 ETL 工具。" in text
+    assert "【答案解析" not in text
+
+
+@pytest.mark.parametrize(
+    "text,matched",
+    [
+        ("答案：B", True),
+        ("答案为 C", True),
+        ("【答案】D", True),
+        ("参考答案：A", True),
+        ("正确答案为 B", True),
+        ("答案解析：略", True),
+        ("解析：先看题干", True),
+        ("无答案的普通段落", False),
+        ("答辩记录整理", False),
+    ],
+)
+def test_answer_mark_regex(text, matched):
+    assert bool(practice_material._ANSWER_MARK_RE.search(text)) is matched, repr(text)
+
+
 # ==================== web_material ====================
 
 
@@ -274,3 +370,36 @@ def test_snapshot_material_default_label():
     assert snapshot.startswith("【检索材料（出题依据")
     # 空历史时上下文段落明确标注"无"，不留空白歧义
     assert snapshot.endswith("（无）")
+
+
+# ==================== 快照总预算（2026-12-27 线上事故回归） ====================
+# 答案邻近检索上线后：材料块不截断 + 历史段把快照顶过 16000，freeze 硬校验
+# 抛 ValueError → "出题失败"。材料预算 12000 + 历史收缩，总量必须 ≤ limit。
+
+
+def _big_material(total, answer_every=None):
+    blocks = []
+    for i in range(total):
+        mark = f"\n\n【答案解析{i}】题库.pdf\n答案：{chr(65 + i % 26)}" if answer_every and i % answer_every == 0 else ""
+        blocks.append(f"【材料{i + 1}】题库.pdf\n第 {i + 1} 段材料正文。" + "x" * 300 + mark)
+    return "\n\n".join(blocks)
+
+
+def test_snapshot_budget_material_plus_history_within_limit():
+    history = [{"role": "user", "content": "出题历史" * 200}]
+    snap = freeze_source_snapshot(history, material=_big_material(50, answer_every=5), material_label="资料库材料")
+    assert len(snap) <= 16000
+    assert "【资料库材料（出题依据" in snap
+    assert "【答案解析" in snap  # 答案块无条件保留
+
+
+def test_snapshot_budget_prefers_answer_blocks():
+    material = _big_material(8, answer_every=4)  # 8 块 + 2 答案块，必超预算
+    snap = freeze_source_snapshot([], material=material, material_label="资料库材料")
+    assert len(snap) <= 16000
+    assert "【答案解析0】" in snap and "【答案解析4】" in snap
+
+
+def test_snapshot_no_material_path_unchanged():
+    history = [{"role": "user", "content": "hi"}]
+    assert freeze_source_snapshot(history) == "user: hi"

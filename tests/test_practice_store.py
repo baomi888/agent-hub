@@ -157,6 +157,81 @@ def test_concurrent_submission_and_review_claims(store):
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(lambda _: submit(PracticeStore(store.path), part), range(16)))
     assert results.count(results[0]) == 16
+
+
+# ==================== 投影带图字段（2026-12-27 修复回归） ====================
+# 修复前 public_part 的题目投影漏了 diagram/images：SSE 当场出题有图，
+# 页面刷新/历史加载走 parts_for_message → public_part，图就消失
+# （用户实测截图：题干写「如图」却不渲染任何图）。
+
+
+def diagram_draft():
+    return {
+        "title": "带图练习",
+        "introduction": "请看图作答",
+        "questions": [
+            {
+                "question_id": "q1",
+                "kind": "single_choice",
+                "prompt": "如图，选出正确项",
+                "options": [{"id": "A", "text": "甲"}, {"id": "B", "text": "乙"}],
+                "answers": ["A"],
+                "images": [
+                    {"src": "kbimg:kb1:img-abc.png"},  # 快照里有这个标记 → 保留
+                    {"src": "kbimg:kb1:forged.png"},  # 编造 → 剥
+                    {"src": "kbimg:kb9:img-abc.png"},  # 别的库 → 剥
+                ],
+                "diagram": '<svg viewBox="0 0 10 10"><line x1="0" y1="0" x2="1" y2="1" stroke="black"/></svg>',
+            },
+            {
+                "question_id": "q2",
+                "kind": "short_answer",
+                "prompt": "说明理由",
+                "rubric": "评分标准",
+                "example_answer": "示例",
+                "diagram": '<svg viewBox="0 0 10 10"><script>alert(1)</script><line x1="0" y1="0" x2="1" y2="1"/></svg>',
+            },
+        ],
+    }
+
+
+SNAPSHOT = "材料正文 〔kbimg:kb1:img-abc.png〕受力示意图，后续说明。"
+
+
+def test_public_part_keeps_sanitized_diagram_and_gated_images(store):
+    part = store.freeze("alice", "s", 1, diagram_draft(), SNAPSHOT, "test-model")
+    q1, q2 = part["questions"]
+    # 真实标记保留，编造的 src（哪怕只差 kb_id）剥光
+    assert q1["images"] == [{"src": "kbimg:kb1:img-abc.png"}]
+    # diagram 保留但颜色被剥（主题统一注入），结构还在
+    assert "<svg" in q1["diagram"] and "black" not in q1["diagram"]
+    # 含 script 的 diagram 快速通道拒绝 → 空串，题还在
+    assert q2["diagram"] == ""
+
+
+def test_public_part_images_require_snapshot_markers(store):
+    # 没有材料快照（历史旧数据/无检索出题）→ images 全剥，绝不 404
+    part = store.freeze("alice", "s", 1, diagram_draft(), "", "test-model")
+    assert part["questions"][0]["images"] == []
+
+
+def test_public_part_diagram_images_survive_reload(store):
+    store.freeze("alice", "s", 1, diagram_draft(), SNAPSHOT, "test-model")
+    reloaded = PracticeStore(store.path).parts_for_message("alice", "s", 1)[0]
+    q1, q2 = reloaded["questions"]
+    assert q1["images"] == [{"src": "kbimg:kb1:img-abc.png"}]
+    assert "<svg" in q1["diagram"] and "black" not in q1["diagram"]
+    assert q2["diagram"] == ""
+    # 私有内容照旧不出投影（快照/评分标准/示例答案）
+    assert "PRIVATE" not in json.dumps(reloaded)
+    assert "评分标准" not in json.dumps(reloaded)
+
+
+def test_concurrent_submission_and_review_claims(store):
+    part = frozen(store)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(lambda _: submit(PracticeStore(store.path), part), range(16)))
+    assert results.count(results[0]) == 16
     store.mark_exported("alice", "s", part["artifact_id"], "a1", "kb")
 
     def claim(_):
