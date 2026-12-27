@@ -83,7 +83,7 @@ def test_gate_overrides_wrong_model_verdict(store):
     part = store.freeze("alice", "s", 1, draft(), "SRC", "m")
     store.submit("alice", "s", part["artifact_id"], "a1", "q1", part["revision"], "B")
     ctx = store.batch_review_context("alice", "s", part["artifact_id"])
-    from core.practice_schema import PracticeBatchItem, PracticeBatchReview
+    from core.practice_schema import PracticeBatchReview
 
     review = PracticeBatchReview.model_validate(
         {
@@ -137,11 +137,6 @@ def test_single_gate_overrides_and_keeps_short_answer():
 
 def test_generate_prompt_pins_answer_and_count_rules():
     """提示词锚点：材料标准答案照抄、数量 1–50（防提示词回退）。"""
-    from service.practice_deepseek import GENERATE_PAIR
-
-    async def fake_generate():
-        return None
-
     # GENERATE_PAIR 的 instruction 在 generate() 里拼装，这里直接钉适配器源码
     import inspect
 

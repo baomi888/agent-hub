@@ -60,7 +60,11 @@ _HREF_ATTR_RE = re.compile(
     r"\s(xlink:href|href|src)\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", re.I
 )
 # url(...) 引用：marker-end 等呈现属性里的外链（非 # 开头）剥掉整个属性值
-_URL_REF_RE = re.compile(r"\s[\w:-]+\s*=\s*(\"[^\"]*url\(\s*[\"']?\s*(?!#)[^)]*\)[^\"]*\"|'[^']*url\(\s*[\"']?\s*(?!#)[^)]*\)[^']*')", re.I)
+_URL_REF_RE = re.compile(
+    r"\s[\w:-]+\s*=\s*(\"[^\"]*url\(\s*[\"']?\s*(?!#)[^)]*\)[^\"]*\""
+    r"|'[^']*url\(\s*[\"']?\s*(?!#)[^)]*\)[^']*')",
+    re.I,
+)
 # 颜色呈现属性：fill/stroke 写死色值（none 保留，url(#id) 保留）
 _COLOR_ATTR_RE = re.compile(
     r"\s(fill|stroke|stop-color|flood-color|lighting-color)\s*=\s*"

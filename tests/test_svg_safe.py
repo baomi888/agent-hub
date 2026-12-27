@@ -10,8 +10,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core.svg_safe import sanitize_svg  # noqa: E402
 from api import practice_review  # noqa: E402
+from core.svg_safe import sanitize_svg  # noqa: E402
 
 # 一段干净的受力图：线框 + 箭头 marker + 中文标注 + fill=none
 CLEAN_SVG = (
@@ -151,7 +151,7 @@ def test_sanitize_diagrams_tolerates_malformed_part():
 
 
 def _draft_with_n_questions(n):
-    from core.practice_schema import PracticeOption, validate_draft
+    from core.practice_schema import validate_draft
 
     def q(i):
         return {
