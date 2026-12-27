@@ -183,7 +183,14 @@ async def stream_practice(req, request, uid: str, *, review: bool = False, inten
             kb_id = getattr(req, "kb_id_override", None) or conv.get("kb_id")
             if kb_id and pipelines.owner_of(kb_id) != uid and not pipelines.is_public(kb_id):
                 kb_id = None
-            kb_id = kb_id and await asyncio.to_thread(pipelines.exists, uid, kb_id, allow_public=True)
+            # ★ 2026-12-27 修：原写法 `kb_id = kb_id and await ...exists()` 在
+            #   exists() 返回 True 时会把 kb_id 覆盖成布尔 True（x and y 的
+            #   返回值语义，chat.py 的同款是赋给独立变量 kb_exists 所以没事），
+            #   后续 get_or_create(uid, True) 必然 NotOwned → 绑库出题的检索
+            #   静默全灭退回历史快照（线上日志实锤：kb_material 异常 kb=True）。
+            #   exists 返回 False 才置空，True 时保留原字符串。
+            if kb_id and not await asyncio.to_thread(pipelines.exists, uid, kb_id, allow_public=True):
+                kb_id = None
         ticket = await llm_gate.acquire()
         await asyncio.to_thread(quota.consume, uid, "ask")
         service = get_review_service() if review else get_practice_service()

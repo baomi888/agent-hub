@@ -41,12 +41,17 @@ _MIGHT_BE_PRACTICE = re.compile(
 VALID_SOURCES = ("kb", "web", "conversation", "auto")
 VALID_MODES = ("new", "variant", "follow_up")
 
-INTENT_SYSTEM = """你是练习题意图分类器。结合对话历史判断用户最新这句话是不是在要求出题（包括：出练习题/测验、根据资料库出题、联网搜资料再出题、对之前的内容出变式、换个章节出题、随机出题）。
+INTENT_SYSTEM = """你是练习题意图分类器。结合对话历史判断用户最新这句话是不是在要求出题
+（包括：出练习题/测验、根据资料库出题、联网搜资料再出题、对之前的内容出变式、
+换个章节出题、随机出题）。
 求解答、求讲解、问概念、闲聊都不算出题。
 短指令（如"换一章""出 Kettle 的""再来一组"）如果发生在刚出过题的语境里，就算出题要求。
 
 只输出一行 JSON，不要解释、不要代码块：
-{"practice": true或false, "scope": "用户指定的章节/主题范围（含要排除的内容），没有就 null", "query": "适合拿去知识库检索的关键词或短句（从这句话和对话里总结当前学习主题），没有明确主题就 null", "source": "kb|web|conversation|auto", "mode": "new|variant|follow_up"}
+{"practice": true或false,
+ "scope": "用户指定的章节/主题范围（含要排除的内容），没有就 null",
+ "query": "适合拿去知识库检索的关键词或短句（从这句话和对话里总结当前学习主题），没有明确主题就 null",
+ "source": "kb|web|conversation|auto", "mode": "new|variant|follow_up"}
 - source：明确要联网搜索时 web；明确说根据对话/刚才讲的内容时 conversation；提到资料库/我的文档时 kb；其余 auto
 - mode：要同类变式/类似题时 variant；延续上一组但换范围（换章节/换一批）时 follow_up；全新出题 new"""
 

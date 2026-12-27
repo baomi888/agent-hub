@@ -18,7 +18,6 @@ from service import practice_material
 from service.practice import freeze_source_snapshot
 from service.practice_intent import PracticeIntent
 
-
 # ==================== 纯追练短语 ====================
 
 
@@ -183,8 +182,60 @@ def test_build_no_intent_uses_question_as_query(monkeypatch):
 
     monkeypatch.setattr(practice_material, "kb_material", fake_kb)
     practice_material.build_practice_material("u1", "kb1", "出几道 Kettle 的", [], None)
-    # 空历史时不触发改写，原话（含主题词）就是查询
-    assert seen["query"] == "出几道 Kettle 的"
+    # 空历史不触发改写；套话（出几道…的）剥掉后主题词 "Kettle" 才是查询
+    assert seen["query"] == "Kettle"
+
+
+def test_build_boilerplate_question_falls_back_to_kb_name(monkeypatch):
+    """整句都是请求套话（挂库后直接说"出5道原题"）：主题词回退成库名 ——
+    名字就是库的主题，检索命中的才是库的代表性内容。"""
+    seen = {}
+
+    def fake_kb(uid, kb_id, query, top_k=6):
+        seen["query"] = query
+        return "库内正文"
+
+    monkeypatch.setattr(practice_material, "kb_material", fake_kb)
+    monkeypatch.setattr("kb.pipelines.name_of", lambda kb: "Kettle 入门" if kb == "kb1" else None)
+    material, label = practice_material.build_practice_material(
+        "u1", "kb1", "帮我根据挂的资料库出5道原题", [], None
+    )
+    assert material == "库内正文" and label == "资料库材料"
+    assert seen["query"] == "Kettle 入门"
+
+
+def test_build_boilerplate_without_kb_name_returns_empty(monkeypatch):
+    """套话剥干净且库里没有名字：不检索，退回历史快照（不能拿空词查）。"""
+    monkeypatch.setattr(
+        practice_material, "kb_material", lambda *a, **k: (_ for _ in ()).throw(AssertionError("不该检索"))
+    )
+    monkeypatch.setattr("kb.pipelines.name_of", lambda kb: None)
+    assert practice_material.build_practice_material("u1", "kb1", "随机出5道题", [], None) == ("", "")
+
+
+# ==================== 指库套话剥离（2026-12-27 布尔 bug 同批） ====================
+
+
+@pytest.mark.parametrize(
+    "query,topic",
+    [
+        ("帮我根据挂的资料库出5道原题", ""),
+        ("根据公开资料库里面的内容出题", ""),
+        ("随机出5道题目", ""),
+        ("随机出5道题", ""),
+        ("根据这个库出题", ""),
+        ("出几道 Kettle 的", "Kettle"),
+        ("考考我 Kettle 这一章", "Kettle 这一章"),
+        ("出第三章的题", "第三章"),
+        ("Kettle 数据清洗", "Kettle 数据清洗"),
+        ("帮我根据资料库出几道 Kettle 的题", "Kettle"),
+        ("数据结构的考点", "数据结构的考点"),
+        ("Kettle 的转换步骤", "Kettle 的转换步骤"),
+        ("再来一组", ""),
+    ],
+)
+def test_topic_from_query(query, topic):
+    assert practice_material._topic_from_query(query) == topic, repr(query)
 
 
 def test_build_no_kb_bound_returns_empty():

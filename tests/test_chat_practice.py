@@ -556,3 +556,154 @@ def test_semantic_intent_rejection_keeps_normal_chat(setup, monkeypatch):
     # 分类器拒绝 → 走普通聊天 → 网关满载 429；关键是全程没碰出题旁路
     assert client.post("/api/chat/stream", json={"sid": sid, "question": "出几道 Kettle 的"}).status_code == 429
     assert entered == {} and calls["generate"] == 0 and calls["ask"] == 0
+
+
+# ==================== 绑库出题回归（2026-12-27 布尔 bug + 公开库认主） ====================
+
+
+def test_practice_with_bound_public_kb_retrieves_material(setup, monkeypatch):
+    """绑了别人公开库的会话出题：kb_id 必须以**字符串**流到检索层、公开库放行、
+    材料进快照。回归 12-27 布尔覆盖 bug —— 原写法 kb_id = kb_id and await exists()
+    在 exists() 为 True 时把 kb_id 覆盖成布尔 True，get_or_create(uid, True)
+    必然 NotOwned，检索静默全灭退回历史快照（线上日志 kb_material 异常 kb=True）。"""
+    import kb.pipelines as pipelines
+    import kb.rag_core
+    from core.practice_schema import validate_draft
+    from service.practice import PracticeService
+
+    client, repository, sid, calls, review = setup
+    kb_val = "kbpub123"
+    bound_sid = session.create_conversation("student", kb_id=kb_val)["id"]
+    seen = {}
+
+    class _Doc:
+        metadata = {"source": "kettle.md"}
+        page_content = "Kettle 是 ETL 工具，Spoon 是图形设计器。"
+
+    class _Pipe:
+        def peek(self):
+            return 3
+
+        def retrieve_with_score(self, query, top_k, owner):
+            seen["query"] = query
+            return [(_Doc(), 0.42)]
+
+    monkeypatch.setattr(pipelines, "owner_of", lambda kb_id: "other")
+    monkeypatch.setattr(pipelines, "is_public", lambda kb_id: True)
+    monkeypatch.setattr(pipelines, "exists", lambda uid, kb_id, allow_public=False: True)
+    monkeypatch.setattr(pipelines, "name_of", lambda kb_id: "Kettle 入门")
+
+    def fake_get_or_create(uid, kb_id, allow_public=False):
+        # 布尔 bug 回归断言：修复前这里收到的是 True（非 str）
+        assert isinstance(kb_id, str), f"kb_id 被布尔污染: {kb_id!r}"
+        assert kb_id == kb_val and allow_public is True
+        return _Pipe()
+
+    monkeypatch.setattr(pipelines, "get_or_create", fake_get_or_create)
+    monkeypatch.setattr(kb.rag_core, "assess_grounding", lambda docs: {"weak": False, "strength": "strong"})
+
+    class SnapGen:
+        model = "fake-model"
+
+        async def generate(self, question, source_snapshot):
+            seen["snapshot"] = source_snapshot
+            return validate_draft(
+                {
+                    "title": "Kettle",
+                    "introduction": "完成以下练习。",
+                    "questions": [
+                        {
+                            "question_id": "q1",
+                            "kind": "fill_blank",
+                            "prompt": "Kettle 的图形设计工具叫 ___。",
+                            "answers": ["Spoon"],
+                            "example_answer": "Spoon",
+                        }
+                    ],
+                }
+            )
+
+    monkeypatch.setattr(review, "get_practice_service", lambda: PracticeService(SnapGen(), repository))
+
+    events = frames(
+        client.post("/api/chat/stream", json={"sid": bound_sid, "question": "根据挂的资料库出几道题"})
+    )
+    names = [event for event, _ in events]
+    assert "practice_ready" in names, names
+    assert names[-1] == "done"
+    assert seen["query"] == "Kettle 入门"  # 整句套话 → 库名兜底
+    assert "出题依据" in seen["snapshot"] and "Kettle 是 ETL 工具" in seen["snapshot"]
+
+
+def test_practice_with_own_bound_kb_uses_topic_query(setup, monkeypatch):
+    """绑自己库的会话出题：主题词剥离后用 "Kettle" 检索，而不是整句原话。"""
+    import kb.pipelines as pipelines
+    import kb.rag_core
+    from core.practice_schema import validate_draft
+    from service.practice import PracticeService
+
+    client, repository, sid, calls, review = setup
+    kb_val = "kbmine456"
+    bound_sid = session.create_conversation("student", kb_id=kb_val)["id"]
+    seen = {}
+
+    # 这句话正则会漏（实测 regex=False），必须走语义路径：替身分类器放行，
+    # 同时验证"语义意图的 query 也会被主题词接管"。
+    from api import chat as chat_mod
+    from service.practice_intent import PracticeIntent
+
+    async def fake_classify(question, history, llm=None):
+        return PracticeIntent(practice=True, query="Kettle", source="kb")
+
+    monkeypatch.setattr(chat_mod.practice_intent, "classify", fake_classify)
+
+    class _Doc:
+        metadata = {"source": "kettle.md"}
+        page_content = "Kettle 是 ETL 工具。"
+
+    class _Pipe:
+        def peek(self):
+            return 3
+
+        def retrieve_with_score(self, query, top_k, owner):
+            seen["query"] = query
+            return [(_Doc(), 0.42)]
+
+    monkeypatch.setattr(pipelines, "owner_of", lambda kb_id: "student")
+    monkeypatch.setattr(pipelines, "exists", lambda uid, kb_id, allow_public=False: True)
+
+    def fake_get_or_create(uid, kb_id, allow_public=False):
+        assert isinstance(kb_id, str), f"kb_id 被布尔污染: {kb_id!r}"
+        return _Pipe()
+
+    monkeypatch.setattr(pipelines, "get_or_create", fake_get_or_create)
+    monkeypatch.setattr(kb.rag_core, "assess_grounding", lambda docs: {"weak": False, "strength": "strong"})
+
+    class SnapGen:
+        model = "fake-model"
+
+        async def generate(self, question, source_snapshot):
+            seen["snapshot"] = source_snapshot
+            return validate_draft(
+                {
+                    "title": "Kettle",
+                    "introduction": "完成以下练习。",
+                    "questions": [
+                        {
+                            "question_id": "q1",
+                            "kind": "fill_blank",
+                            "prompt": "Kettle 的图形设计工具叫 ___。",
+                            "answers": ["Spoon"],
+                            "example_answer": "Spoon",
+                        }
+                    ],
+                }
+            )
+
+    monkeypatch.setattr(review, "get_practice_service", lambda: PracticeService(SnapGen(), repository))
+
+    events = frames(client.post("/api/chat/stream", json={"sid": bound_sid, "question": "出几道 Kettle 的"}))
+    names = [event for event, _ in events]
+    assert "practice_ready" in names, names
+    assert seen["query"] == "Kettle"
+    assert "出题依据" in seen["snapshot"]

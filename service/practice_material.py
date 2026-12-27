@@ -23,6 +23,34 @@ _PURE_FOLLOWUP = re.compile(
     r"^\s*(再|换|下一|继续|来)([出一来]{0,2}[组批套章节道点些几]?)?(同类|题|练习|测验)?[吧呗呢。！!？?，,]*\s*$"
 )
 
+# 指库出题的请求套话："帮我根据挂的资料库出5道原题"。"资料库/原题/几道"这些词
+# 本身不是内容词，整句拿去检索只会命中噪声。剥干净后剩下的才是主题词；整句都是
+# 套话时（用户挂了库直接说"出 5 道原题"），主题词回退成库名 —— 库名就是库的
+# 主题，拿它检索命中的是库的代表性内容，"挂库 → 直接说出题"才真的从库里出。
+_PRACTICE_NOISE = re.compile(
+    r"(根据|按照|基于|围绕|结合|出自|来自|参考|针对)"
+    r"|(帮我|麻烦|请大家?|给我|想要|我想|我要|随机)"
+    r"|(我们|我|自己|咱们|你)的?"
+    r"|(这个|那个|该|挂|绑定|公开|官方|上传|分享|刚才)(的)?(资料库|知识库|题库|库|文档|资料)"
+    r"|(资料库|知识库|题库|库里|库)(里|里面|当中|中|中的|里的)?(的)?"
+    r"|(里|里面|当中|中)(的)?(内容|资料|题目|原题|知识点|东西|全部|所有)"
+    r"|(出|来|做|生成|考考|测测|考一考|测一测|考|测)(?=\s*(几|[0-9一二三四五六七八九十两]|第|[道个套组份卷题练习测验测试模拟考试]))"
+    r"|(出|来|做|生成)\s*(几|[0-9一二三四五六七八九十两]+)?\s*(道|个|套|组|份|批)?\s*(练习|测验|测试|模拟|考试)?(题|题目|试题|试卷|卷|一下)"
+    r"|(几|[0-9一二三四五六七八九十两]+)\s*(道|个|套|组|份|批)\s*(练习|测验|测试|模拟|考试)?(题|题目|试题|试卷|卷)?"
+    r"|(原题|真题|练习题|题目|试题|试卷|练习|测验|测试|模拟题|题)"
+    r"|(考考|测测|考一考|测一测)(我|下我)?"
+    r"|(考|测)(我|下我)"
+    r"|[。！!？?，,、\s]+"
+)
+
+
+def _topic_from_query(query: str) -> str:
+    """剥掉出题请求套话，返回主题词；整句皆套话时返回空串。"""
+    cleaned = _PRACTICE_NOISE.sub(" ", query or "")
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" 　的。")
+    # 单字主题（"点"这类剥离残渣）不配当检索词，宁可用库名兜底
+    return cleaned if len(cleaned) >= 2 else ""
+
 # 检索结果弱相关（low/medium）就不当材料：出题依据错了比没有依据更糟。
 # 阈值与 build_sources / grounding_note 共用 RETRIEVE_* 配置，不另设一套。
 
@@ -138,6 +166,16 @@ def build_practice_material(
         if is_pure_followup(question):
             return "", ""
         query = _contextual_query(question, history)
-    if not (query or "").strip():
+    # 剥套话（"根据挂的资料库出5道原题"→"）；剥完整句皆套话时主题词回退成
+    # 库名，保证"挂库 → 直接说出题"确实先检索到库内容再出题。
+    topic = _topic_from_query(query)
+    if not topic:
+        from kb import pipelines as _pipelines
+
+        try:
+            topic = (_pipelines.name_of(kb_id) or "").strip()
+        except Exception:  # noqa: BLE001
+            topic = ""
+    if not topic:
         return "", ""
-    return kb_material(uid, kb_id, query), "资料库材料"
+    return kb_material(uid, kb_id, topic), "资料库材料"
