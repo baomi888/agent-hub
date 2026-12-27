@@ -122,6 +122,22 @@ check("相似度算不出来 → 不标 weak", g["weak"] is False, str(g))
 check("相似度算不出来 → best 为 None", g["best"] is None, str(g))
 check("相似度算不出来 → 不追加提示", grounding_note(g) == "")
 
+def test_keyword_hits_are_unscored_not_high():
+    g = assess_grounding([(_Doc("命中词"), None)])
+    assert g["strength"] == STRENGTH_MEDIUM and g["weak"] and g["unscored"]
+    assert g["best"] is None
+    assert "逐项核对原文" in grounding_note(g)
+    assert RagPipeline.build_sources([(_Doc("命中词"), None)])[0]["score"] is None
+
+
+def test_mixed_keyword_and_vector_hits():
+    weak = assess_grounding([_pair(0.1), (_Doc("例外通知"), None)])
+    assert weak["unscored"] and weak["weak"]
+    strong = assess_grounding([_pair(0.9), (_Doc("例外通知"), None)])
+    assert strong["strength"] == STRENGTH_HIGH and not strong["weak"]
+    assert not strong.get("unscored")
+
+
 # 混合：有一条能换算且够格，就该正常放行
 g = assess_grounding([_pair(0.66), _pair(None)])
 check("一强一不可换算 → high", g["strength"] == STRENGTH_HIGH, str(g))

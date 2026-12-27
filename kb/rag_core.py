@@ -331,7 +331,7 @@ def assess_grounding(docs_scores) -> dict:
     """判定这批检索结果够不够格当依据。
 
     只吃"已换算的余弦相似度"，换不出来的（换了没归一化的 embedding 模型）
-    一律按 None 处理 → 视为无法判定 → **判为 high**。
+    非空但超出换算范围的距离保留原放行行为；仅关键词命中（距离为 None）单独处理。
     这个方向是刻意选的：判定不了时宁可让模型正常回答，也不要凭空说
     "我找不到依据"——后者会把一个配置问题伪装成数据问题，更难排查。
 
@@ -354,8 +354,20 @@ def assess_grounding(docs_scores) -> dict:
 
     sims = [_to_similarity(d) for _, d in items]
     known = [s for s in sims if s is not None]
+    if any(distance is None for _, distance in items) and (
+        not known or max(known) < config.RETRIEVE_LOW_SIM
+    ):
+        # 无向量评分不能当高相似度，也不能断言原文不相关。
+        metrics.inc("retrieval_grounding", {"level": STRENGTH_MEDIUM})
+        return {
+            "strength": STRENGTH_MEDIUM,
+            "best": max(known) if known else None,
+            "count": len(items),
+            "weak": True,
+            "unscored": True,
+        }
     if not known:
-        # 相似度换算不出来：不做判定，放行（见上面的方向说明）
+        # 非空距离无法换算（模型空间不同）：保留原有行为。
         return {"strength": STRENGTH_HIGH, "best": None, "count": len(items), "weak": False}
 
     best = max(known)
@@ -463,6 +475,14 @@ def grounding_note(assessment: dict) -> str:
     """
     if not config.GROUNDING_NOTICE:
         return ""
+    if (assessment or {}).get("unscored"):
+        return (
+            "【本轮部分候选仅有关键词命中】\n"
+            "这些片段没有可比较的向量相似度，关键词命中本身不能证明结论。"
+            "逐项核对原文是否直接支持问题的每个条件、日期和例外；"
+            "能核实的部分正常回答并引用，缺失的条件说明不足，冲突的原文并列指出。"
+            "不要从未写明的内容推断明确结论。"
+        )
     strength = (assessment or {}).get("strength")
     if strength == STRENGTH_LOW:
         return prompt_store.resolve("rag_note_low", LOW_CONFIDENCE_NOTE)[0]

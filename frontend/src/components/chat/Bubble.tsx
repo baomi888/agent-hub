@@ -535,11 +535,15 @@ const Bubble = memo(function Bubble({
               </svg>
               <div className="ga-body">
                 <span className="ga-title">
-                  {m.grounding.strength === "medium"
+                  {m.grounding.unscored
+                    ? "部分资料需要核对原文"
+                    : m.grounding.strength === "medium"
                     ? "只找到内容沾边的资料"
                     : "资料库里没有找到直接依据"}
                 </span>
-                {m.grounding.strength === "low"
+                {m.grounding.unscored
+                  ? "部分检索结果只有关键词命中，尚无可比较的向量评分。请核对原文是否支持结论。"
+                  : m.grounding.strength === "low"
                   ? `已检索到 ${m.grounding.count} 条片段，但相似度都低于 0.45${
                       m.grounding.best !== null ? `（最高 ${m.grounding.best.toFixed(2)}）` : ""
                     }，下面的回答不构成资料依据。`

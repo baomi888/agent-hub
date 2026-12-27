@@ -459,6 +459,8 @@ export interface WebSource {
 // 依据强度（SSE grounding 事件）：weak=true 时回答上方挂「依据较弱」提示条
 export interface Grounding {
   strength: "high" | "medium" | "low" | "none";
+  /** 存在关键词命中，但没有足够的可比较向量评分。 */
+  unscored?: boolean;
   /** top1 余弦相似度，换算不出来时为 null */
   best: number | null;
   count: number;
