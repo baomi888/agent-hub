@@ -463,6 +463,8 @@ export interface Grounding {
   strength: "high" | "medium" | "low" | "none";
   /** 存在关键词命中，但没有足够的可比较向量评分。 */
   unscored?: boolean;
+  /** 同名版本的疑似截止日期冲突（引用编号对）。 */
+  policy_conflicts?: [number, number][];
   /** top1 余弦相似度，换算不出来时为 null */
   best: number | null;
   count: number;

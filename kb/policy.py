@@ -3,6 +3,8 @@
 import calendar
 import re
 from datetime import date
+from itertools import combinations
+from pathlib import PurePath
 
 _DATE = r"(20\d{2})(?:年|-)(\d{1,2})(?:月|-)(\d{1,2})日?(?!\d)"
 _FULL = re.compile(r"(?<!\d)" + _DATE + r"(?!\d)")
@@ -89,6 +91,74 @@ def citation_dates(hits):
         for i, (d, _) in enumerate(hits, 1)
         if d.metadata.get("effective_from") or d.metadata.get("effective_through")
     ]
+
+
+# 只比对同名版本中明确独立的一行截止日期，不把不同事项或例外条款混为一谈。
+_DEADLINE = re.compile(
+    rf"^\s*([\u4e00-\u9fffA-Za-z0-9]{{2,40}}?(?:报名|申请|提交)截止(?:时间|日期))"
+    rf"\s*(?:为|[:：])\s*{_DATE}\s*[。；;]?\s*$",
+    re.MULTILINE,
+)
+
+
+def _deadline_claims(doc):
+    claims = {}
+    for match in _DEADLINE.finditer(doc.page_content):
+        day = _parsed(match.groups()[1:])
+        if day:
+            claims.setdefault(match[1], set()).add(day)
+    return claims
+
+
+def _family(source):
+    path = PurePath(source.replace("\\", "/"))
+    return re.sub(r" \(\d{1,9}\)$", "", path.stem) + path.suffix.casefold()
+
+
+def _disjoint(a, b):
+    return any(
+        x.get("effective_through") and y.get("effective_from")
+        and x["effective_through"] < y["effective_from"]
+        for x, y in ((a, b), (b, a))
+    )
+
+
+def possible_conflicts(hits):
+    """至多三组疑似冲突；原文没有证明适用范围相同，不能判定哪版正确。"""
+    entries = [(i, d.metadata, _deadline_claims(d)) for i, (d, _) in enumerate(hits, 1)]
+    conflicts = []
+    for (i, a, claims_a), (j, b, claims_b) in combinations(entries, 2):
+        sa, sb = a.get("source"), b.get("source")
+        if not sa or not sb or _family(sa) != _family(sb) or _disjoint(a, b):
+            continue
+        if sa == sb and (
+            not a.get("original_digest") or not b.get("original_digest")
+            or a["original_digest"] == b["original_digest"]
+        ):
+            continue
+        if a.get("original_digest") and a["original_digest"] == b.get("original_digest"):
+            continue
+        if a.get("section_path") and b.get("section_path") and a["section_path"] != b["section_path"]:
+            continue
+        if any(
+            len(days) == len(claims_b[key]) == 1 and days != claims_b[key]
+            for key, days in claims_a.items() if key in claims_b
+        ):
+            conflicts.append([i, j])
+            if len(conflicts) == 3:
+                break
+    return conflicts
+
+
+def conflict_note(assessment):
+    pairs = assessment.get("policy_conflicts") or []
+    if not pairs:
+        return ""
+    refs = "、".join(f"[{a}] 与 [{b}]" for a, b in pairs)
+    return (
+        f"【疑似政策冲突】同名版本的明确截止日期不一致：{refs}。"
+        "核对适用对象、例外和时效；无法确认时并列引用差异，不擅自选定一版。"
+    )
 
 
 def validity_note(assessment):

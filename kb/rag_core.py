@@ -333,6 +333,9 @@ def assess_grounding(docs_scores) -> dict:
     dates = policy.citation_dates(items)
     if dates:
         result["policy_dates"] = dates
+    conflicts = policy.possible_conflicts(items)
+    if conflicts:
+        result["policy_conflicts"] = conflicts
     return result
 
 
@@ -474,7 +477,10 @@ MARGINAL_CONFIDENCE_NOTE = """
 def grounding_note(assessment: dict) -> str:
     if not config.GROUNDING_NOTICE:
         return ""
-    return "\n\n".join(filter(None, (_similarity_note(assessment), policy.validity_note(assessment or {}))))
+    return "\n\n".join(filter(None, (
+        _similarity_note(assessment), policy.validity_note(assessment or {}),
+        policy.conflict_note(assessment or {}),
+    )))
 
 
 def _similarity_note(assessment: dict) -> str:

@@ -49,3 +49,25 @@ def test_time_bias_only_prefers_explicit_compatible_evidence():
     assert rag_core.select_diverse(candidates, 1, question="比较2024年和2025年")[0][0] == old
     assert policy.time_bias(unknown.metadata, ("2025-01-01", "2025-12-31")) == 0
     assert policy.time_bias(new.metadata, ("2025-12-31", "2025-12-31")) > 0
+
+
+def test_conflicts_are_conservative_and_cited():
+    a = doc("校赛报名截止日期为2025年5月9日。", source="校赛通知.txt", original_digest="a")
+    b = doc("校赛报名截止日期：2025-05-10", source="校赛通知 (2).txt", original_digest="b")
+    hits = [(a, 0.1), (b, 0.2)]
+    assessment = rag_core.assess_grounding(hits)
+    assert assessment["policy_conflicts"] == [[1, 2]]
+    assert "[1] 与 [2]" in rag_core.grounding_note(assessment)
+    assert policy.possible_conflicts([(a, 0.1), (a, 0.2)]) == []
+    for other in (
+        doc(b.page_content, source="其他竞赛.txt"),
+        doc("院赛报名截止日期：2025-05-10", source=b.metadata["source"]),
+        doc("校赛报名截止日期：2025-05-09", source=b.metadata["source"]),
+        doc("校赛报名截止日期：2025-05-10（特殊情况）", source=b.metadata["source"]),
+        doc("校赛报名截止日期：2025-05-10", source=b.metadata["source"], original_digest="a"),
+    ):
+        assert policy.possible_conflicts([(a, 0.1), (other, 0.2)]) == []
+    a.metadata["effective_through"] = "2025-05-09"
+    b.metadata["effective_from"] = "2025-05-10"
+    assert policy.possible_conflicts(hits) == []
+

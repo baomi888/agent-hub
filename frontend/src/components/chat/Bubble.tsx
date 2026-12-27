@@ -556,6 +556,16 @@ const Bubble = memo(function Bubble({
               </div>
             </div>
           )}
+          {!!m.grounding?.policy_conflicts?.length && !m.error && (
+            <div className="grounding-alert" role="status">
+              <div className="ga-body">
+                <span className="ga-title">资料版本可能存在冲突</span>
+                同名资料的截止日期不一致，请核对引用 {m.grounding.policy_conflicts.map(
+                  ([a, b]) => `[${a}] 与 [${b}]`
+                ).join("、")} 的适用范围。
+              </div>
+            </div>
+          )}
           {m.error ? (
             <div className="warn px-3 py-2 text-sm">
               <div className="flex items-center gap-1.5 font-semibold">
