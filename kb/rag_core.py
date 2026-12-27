@@ -227,16 +227,19 @@ class _BM25:
 
 # 关键词索引按库缓存：整库拉全文是重操作，只在内容变更后重建一次。
 # 库内容变更时由 _cache_invalidate 清掉，下次检索懒加载重建。
+# 三类库内容缓存共享短时锁与变更代次；耗时的查询/构建始终在锁外。
+_CACHE_LOCK = threading.Lock()
+_CACHE_REVISION = 0
 _BM25_CACHE: OrderedDict[str, tuple[list, _BM25]] = OrderedDict()
 _BM25_CACHE_MAX = 8
 # single-flight：缓存 miss 后构建在锁外进行，入库使缓存失效后的第一波并发查询
 # 会同时做 N 次全库读取 + 建索引（每次都把全文载入内存）。用条件变量 + in-flight
 # 登记保证同一 collection 同一时刻只有一个线程在构建，其余线程等待并复用结果。
-_BM25_COND = threading.Condition()
+_BM25_COND = threading.Condition(_CACHE_LOCK)
 _BM25_INFLIGHT: set[str] = set()
 # 超大库（超 HYBRID_MAX_DOCS）负缓存：返回 None 的库每次检索都会重新全库拉一遍
 # 才发现"还是太大"。记下短 TTL 的否定结果，期间直接放弃关键词通道。
-_BM25_NEG: dict[str, float] = {}
+_BM25_NEG: OrderedDict[str, float] = OrderedDict()
 _BM25_NEG_TTL = 300.0
 
 
@@ -254,19 +257,26 @@ def _get_bm25(vs, collection_name: str):
                     # A5：负缓存命中也算一次"关键词通道没参与"。
                     # 不记的话，我们会误以为混合检索一直在生效，而实际上大库早就退化了。
                     metrics.inc("retrieval_cache", {"kind": "neg"})
+                    _BM25_NEG.move_to_end(collection_name)
                     return None  # 已确认超大，TTL 内不再重复全库拉取
                 del _BM25_NEG[collection_name]
             if collection_name not in _BM25_INFLIGHT:
                 _BM25_INFLIGHT.add(collection_name)
+                revision = _CACHE_REVISION
                 break  # 由本线程构建
             _BM25_COND.wait()  # 别的线程正在构建，等它完成后从缓存拿
     try:
-        got = vs._collection.get(include=["documents", "metadatas"])
+        max_docs = max(0, config.HYBRID_MAX_DOCS)
+        got = vs._collection.get(include=["documents", "metadatas"], limit=max_docs + 1)
         texts = got.get("documents") or []
-        if len(texts) > config.HYBRID_MAX_DOCS:
-            # 超过闸值：放弃关键词通道，退回纯向量，别把全文堆进内存
+        if len(texts) > max_docs:
+            # 只读取上限加一条即可判断超限；负缓存本身也有容量上限。
             with _BM25_COND:
-                _BM25_NEG[collection_name] = time.monotonic() + _BM25_NEG_TTL
+                if revision == _CACHE_REVISION:
+                    _BM25_NEG[collection_name] = time.monotonic() + _BM25_NEG_TTL
+                    _BM25_NEG.move_to_end(collection_name)
+                    while len(_BM25_NEG) > _BM25_CACHE_MAX:
+                        _BM25_NEG.popitem(last=False)
             return None
         metas = got.get("metadatas") or []
         ids = got.get("ids") or []
@@ -277,6 +287,8 @@ def _get_bm25(vs, collection_name: str):
         index = _BM25([_tokenize(d.page_content) for d in docs])
         entry = (docs, index)
         with _BM25_COND:
+            if revision != _CACHE_REVISION:
+                return None  # 构建期间发生变更，不把旧快照交给关键词通道
             _BM25_CACHE[collection_name] = entry
             _BM25_CACHE.move_to_end(collection_name)
             while len(_BM25_CACHE) > _BM25_CACHE_MAX:
@@ -717,14 +729,13 @@ def select_diverse(
 
 _RETRIEVE_CACHE: OrderedDict[tuple, list] = OrderedDict()
 _RETRIEVE_CACHE_MAX = 200
-_RETRIEVE_CACHE_LOCK = threading.Lock()
+# 使用 _CACHE_LOCK，与 BM25 和来源清单的失效操作原子同步。
 
 # 来源清单缓存：list_sources 要遍历整库元数据做聚合，Chroma 没有 distinct/GROUP BY，
 # 无法免扫描。但同一份内容重复调用（列表页轮询、_resolve_source 多次解析）结果不变，
 # 缓存下来即可省掉重复的整库遍历；库内容变更时随检索缓存一起失效。
 _SOURCES_CACHE: OrderedDict[str, list] = OrderedDict()
 _SOURCES_CACHE_MAX = 64
-_SOURCES_CACHE_LOCK = threading.Lock()
 
 # list_sources 分页大小：每页只物化这么多条 metadatas，峰值内存与库大小解耦
 SOURCES_PAGE = 1000
@@ -732,20 +743,25 @@ SOURCES_PAGE = 1000
 
 def _cache_invalidate(collection_name: str) -> None:
     """知识库内容变更后清掉该库的检索缓存、来源清单缓存与关键词索引，避免读到旧片段。"""
-    with _RETRIEVE_CACHE_LOCK:
+    global _CACHE_REVISION
+    with _CACHE_LOCK:
+        _CACHE_REVISION += 1
         for key in [k for k in _RETRIEVE_CACHE if k[0] == collection_name]:
             _RETRIEVE_CACHE.pop(key, None)
-    with _SOURCES_CACHE_LOCK:
         _SOURCES_CACHE.pop(collection_name, None)
-    with _BM25_COND:
         _BM25_CACHE.pop(collection_name, None)
         _BM25_NEG.pop(collection_name, None)
+
+
+def _cache_revision():
+    with _CACHE_LOCK:
+        return _CACHE_REVISION
 
 
 def _cache_get(collection_name: str, question: str, top_k: int, owner: str | None = None):
     """命中返回结果的浅拷贝，防止调用方误改污染缓存。owner 纳入 key：避免不同用户串结果。"""
     key = (collection_name, question, top_k, owner)
-    with _RETRIEVE_CACHE_LOCK:
+    with _CACHE_LOCK:
         hit = _RETRIEVE_CACHE.get(key)
         if hit is not None:
             _RETRIEVE_CACHE.move_to_end(key)
@@ -754,10 +770,12 @@ def _cache_get(collection_name: str, question: str, top_k: int, owner: str | Non
 
 
 def _cache_set(
-    collection_name: str, question: str, top_k: int, result, owner: str | None = None
+    collection_name: str, question: str, top_k: int, result, owner: str | None = None, *, revision: int
 ) -> None:
     key = (collection_name, question, top_k, owner)
-    with _RETRIEVE_CACHE_LOCK:
+    with _CACHE_LOCK:
+        if revision != _CACHE_REVISION:
+            return
         _RETRIEVE_CACHE[key] = list(result)
         _RETRIEVE_CACHE.move_to_end(key)
         while len(_RETRIEVE_CACHE) > _RETRIEVE_CACHE_MAX:
@@ -818,7 +836,7 @@ def _bias_rerank(docs_scores, profile_tags, alpha):
 
 def _sources_cache_get(collection_name: str):
     """命中返回逐条浅拷贝，调用方改动不会污染缓存。"""
-    with _SOURCES_CACHE_LOCK:
+    with _CACHE_LOCK:
         hit = _SOURCES_CACHE.get(collection_name)
         if hit is not None:
             _SOURCES_CACHE.move_to_end(collection_name)
@@ -826,8 +844,10 @@ def _sources_cache_get(collection_name: str):
     return None
 
 
-def _sources_cache_set(collection_name: str, result: list) -> None:
-    with _SOURCES_CACHE_LOCK:
+def _sources_cache_set(collection_name: str, result: list, *, revision: int) -> None:
+    with _CACHE_LOCK:
+        if revision != _CACHE_REVISION:
+            return
         _SOURCES_CACHE[collection_name] = [dict(x) for x in result]
         _SOURCES_CACHE.move_to_end(collection_name)
         while len(_SOURCES_CACHE) > _SOURCES_CACHE_MAX:
@@ -1982,6 +2002,7 @@ class RagPipeline:
           2) 结果按库缓存——列表页轮询、_resolve_source 多次解析这类重复调用
              直接命中缓存，不再重复遍历；库内容变更时由 _cache_invalidate 清掉。
         """
+        revision = _cache_revision()
         cached = _sources_cache_get(self.collection_name)
         if cached is not None:
             return cached
@@ -2013,7 +2034,7 @@ class RagPipeline:
             {"name": k, "chunks": v, "added_at": None}
             for k, v in sorted(counter.items(), key=lambda x: -x[1])
         ]
-        _sources_cache_set(self.collection_name, result)
+        _sources_cache_set(self.collection_name, result, revision=revision)
         return result
 
     def count(self) -> int:
@@ -2079,6 +2100,7 @@ class RagPipeline:
         # 把校验放在缓存之后等于给错结果开了一条捷径。
         embed_guard.check(self.collection_name)
 
+        revision = _cache_revision()
         cached = _cache_get(self.collection_name, question, top_k, owner)
         if cached is not None:
             metrics.inc("retrieval_cache", {"kind": "hit"})
@@ -2128,7 +2150,7 @@ class RagPipeline:
             metrics.inc("retrieval_empty")
 
         result = anchors.expand_hits(result)
-        _cache_set(self.collection_name, question, top_k, result, owner)
+        _cache_set(self.collection_name, question, top_k, result, owner, revision=revision)
         return result
 
     @staticmethod
