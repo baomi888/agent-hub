@@ -33,6 +33,30 @@ campus_cases.json 包含虚构材料。每道题依次标注题型、问题、�
 
 该样本展示了对跨资料问题保留足够候选的重要性，也表明无答案时的词面命中不能当作答案依据。此处的 100% 是九个摘要上的已标注证据召回，不是实际部署准确率。更大的真实文件测试应由获得授权的资料和人工标注补充。
 
+## BM25 排序性能微基准
+
+只测预建内存索引上的查询，不计入索引构建、Chroma、网络或模型；同分排序与原评分公式有精确回归断言。
+
+```python
+import statistics
+import time
+
+from kb.rag_core import _BM25, _tokenize
+
+texts = [f"校园图书借阅规定 学生借期 续借 {i % 23} 预约 {i % 137} 条款" for i in range(12000)]
+index = _BM25([_tokenize(t) for t in texts])
+query = "学生图书借阅期限续借预约 23"
+index.top(query, 30)
+times = []
+for _ in range(35):
+    start = time.perf_counter_ns()
+    index.top(query, 30)
+    times.append((time.perf_counter_ns() - start) / 1e6)
+print(statistics.median(times))
+```
+
+本地 Python 3.11 单次对照，12,000 片段、Top 30、35 次查询的中位延迟由 19.609 ms 降为 8.586 ms（约 56% 降低）；非线上延迟承诺。优化只缓存文档长度归一化因子，并在大候选池使用有界堆筛选，原始 BM25 分数及同分顺序不变。小语料仍使用原排序。
+
 ## 新入库片段
 
 新切片附带同页、同章内每侧最多 160 字符的原文。检索仍按子片段评分，选中后按需恢复上下文，所有命中合计最多增加 960 字符，每个扩展后片段不超过 1500 字符。旧索引没有附加上下文时保持原行为，不要求全量重建。

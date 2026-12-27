@@ -11,6 +11,7 @@ from __future__ import annotations
 """
 
 import csv
+import heapq
 import json
 import logging
 import math
@@ -185,13 +186,15 @@ class _BM25:
     避免 O(词数 × 库大小) 的全量打分。
     """
 
-    __slots__ = ("k1", "b", "n", "avgdl", "doc_len", "idf", "postings")
+    __slots__ = ("k1", "b", "n", "length_norm", "idf", "postings")
 
     def __init__(self, tokenized: list[list[str]]) -> None:
         self.k1, self.b = 1.5, 0.75
         self.n = len(tokenized)
-        self.doc_len = [len(t) for t in tokenized]
-        self.avgdl = (sum(self.doc_len) / self.n) if self.n else 0.0
+        lengths = [len(t) for t in tokenized]
+        avgdl = (sum(lengths) / self.n if self.n else 0.0) or 1.0
+        # 文档长度归一化与查询无关，每个索引只算一次，保持原 BM25 公式。
+        self.length_norm = [self.k1 * (1 - self.b + self.b * (dl or 1) / avgdl) for dl in lengths]
         postings: dict[str, list[tuple[int, int]]] = defaultdict(list)
         df: Counter = Counter()
         for i, toks in enumerate(tokenized):
@@ -207,17 +210,18 @@ class _BM25:
         if self.n == 0 or k <= 0:
             return []
         scores: dict[int, float] = defaultdict(float)
-        avgdl = self.avgdl or 1.0
         for term in _tokenize(query):
             idf = self.idf.get(term)
             if idf is None:
                 continue
             for i, f in self.postings[term]:
-                dl = self.doc_len[i] or 1
-                denom = f + self.k1 * (1 - self.b + self.b * dl / avgdl)
+                denom = f + self.length_norm[i]
                 scores[i] += idf * f * (self.k1 + 1) / denom
         if not scores:
             return []
+        # 大候选池只维护 k 个最佳结果；同分保持原插入顺序，小池仍走排序。
+        if k * 4 < len(scores):
+            return heapq.nlargest(k, scores.items(), key=lambda x: x[1])
         return sorted(scores.items(), key=lambda x: -x[1])[:k]
 
 
