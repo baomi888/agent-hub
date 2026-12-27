@@ -159,6 +159,31 @@ def _attachment_source_text(attachments: list[dict] | None) -> str:
     return "\n\n".join(blocks)
 
 
+def _fit_material(text: str, budget: int) -> str:
+    """材料超预算时按块边界裁剪；【答案解析】块无条件保留（照抄标准答案靠它）。"""
+    if len(text) <= budget:
+        return text
+    blocks = text.split("\n\n")
+    keep = [i for i, b in enumerate(blocks) if b.startswith("【答案解析")]
+    total = sum(len(blocks[i]) + 2 for i in keep)
+    for i, b in enumerate(blocks):
+        if i in keep or b.startswith("【答案解析"):
+            continue
+        if total + len(b) + 2 > budget:
+            break
+        keep.append(i)
+        total += len(b) + 2
+    if not keep:
+        return text[:budget] + "\n（材料过长已截断）"
+    return "\n\n".join(blocks[i] for i in sorted(keep))
+
+
+# 快照总上限 16000（core/practice_store.freeze 硬校验，超出整次出题失败 ——
+# 2026-12-27 线上实锤：答案邻近检索上线后材料块不截断 + 历史段把总量顶过线）。
+# 材料段预算 12000，历史按剩余空间收缩（历史只是避重参考，材料才是出题依据）。
+_MATERIAL_BUDGET = 12000
+
+
 def freeze_source_snapshot(
     history: list[dict],
     limit: int = 16000,
@@ -182,8 +207,15 @@ def freeze_source_snapshot(
         return ""
     extra = _attachment_source_text(extra_attachments)
     entries = history + ([{"role": "user", "content": "【本轮上传的文件】\n" + extra}] if extra else [])
+    # 带材料时先给材料留预算，历史按剩余空间收缩 —— 总量必须 ≤ limit，
+    # 否则 core/practice_store.freeze 的硬校验直接把整次出题打挂（线上事故）。
+    hist_limit = limit
+    trimmed_material = ""
+    if material.strip():
+        trimmed_material = _fit_material(material.strip(), _MATERIAL_BUDGET)
+        hist_limit = max(limit - len(trimmed_material) - 400, 1200)
     recent: list[str] = []
-    remaining = limit
+    remaining = hist_limit
     for message in reversed(entries):
         role, content = message.get("role"), message.get("content")
         if role not in ("user", "assistant") or not isinstance(content, str) or not content.strip():
@@ -209,11 +241,11 @@ def freeze_source_snapshot(
     label = (material_label or "检索材料").strip()
     parts = [
         f"【{label}（出题依据，题目必须出自以下材料，材料不足时宁少勿编）】",
-        material.strip(),
+        trimmed_material,
         "【对话上下文（含历史出过的题，仅供避重、变式与衔接，不是主要出题来源）】",
         snapshot or "（无）",
     ]
-    return "\n\n".join(parts)
+    return "\n\n".join(parts)[:limit]
 
 
 class PracticeService:

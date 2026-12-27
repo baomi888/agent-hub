@@ -370,3 +370,36 @@ def test_snapshot_material_default_label():
     assert snapshot.startswith("【检索材料（出题依据")
     # 空历史时上下文段落明确标注"无"，不留空白歧义
     assert snapshot.endswith("（无）")
+
+
+# ==================== 快照总预算（2026-12-27 线上事故回归） ====================
+# 答案邻近检索上线后：材料块不截断 + 历史段把快照顶过 16000，freeze 硬校验
+# 抛 ValueError → "出题失败"。材料预算 12000 + 历史收缩，总量必须 ≤ limit。
+
+
+def _big_material(total, answer_every=None):
+    blocks = []
+    for i in range(total):
+        mark = f"\n\n【答案解析{i}】题库.pdf\n答案：{chr(65 + i % 26)}" if answer_every and i % answer_every == 0 else ""
+        blocks.append(f"【材料{i + 1}】题库.pdf\n第 {i + 1} 段材料正文。" + "x" * 300 + mark)
+    return "\n\n".join(blocks)
+
+
+def test_snapshot_budget_material_plus_history_within_limit():
+    history = [{"role": "user", "content": "出题历史" * 200}]
+    snap = freeze_source_snapshot(history, material=_big_material(50, answer_every=5), material_label="资料库材料")
+    assert len(snap) <= 16000
+    assert "【资料库材料（出题依据" in snap
+    assert "【答案解析" in snap  # 答案块无条件保留
+
+
+def test_snapshot_budget_prefers_answer_blocks():
+    material = _big_material(8, answer_every=4)  # 8 块 + 2 答案块，必超预算
+    snap = freeze_source_snapshot([], material=material, material_label="资料库材料")
+    assert len(snap) <= 16000
+    assert "【答案解析0】" in snap and "【答案解析4】" in snap
+
+
+def test_snapshot_no_material_path_unchanged():
+    history = [{"role": "user", "content": "hi"}]
+    assert freeze_source_snapshot(history) == "user: hi"
