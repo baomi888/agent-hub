@@ -268,6 +268,10 @@ class PracticeStore:
                 "answer": attempt["answer"],
                 "rubric": question.get("rubric", ""),
                 "example_answer": attempt["example_answer"],
+                # 本地按标准答案判的分（2026-12-27 批阅分流）：客观题模型
+                # 只许照着判，不许重新推理改判（用户实测：标准答案非 B，
+                # 模型硬判"选 B 正确"）。
+                "local_correct": None if attempt["correct"] is None else bool(attempt["correct"]),
                 "source_snapshot": artifact["source_snapshot"],
                 "artifact_id": artifact_id,
                 "attempt_id": attempt_id,
@@ -550,7 +554,7 @@ class PracticeStore:
             questions = []
             for q in draft.questions:
                 row = conn.execute(
-                    "SELECT answer FROM practice_attempts WHERE artifact_id=? AND question_id=? "
+                    "SELECT answer, correct FROM practice_attempts WHERE artifact_id=? AND question_id=? "
                     "ORDER BY id DESC LIMIT 1",
                     (artifact_id, q.question_id),
                 ).fetchone()
@@ -566,6 +570,9 @@ class PracticeStore:
                         "rubric": q.rubric,
                         "example_answer": q.example_answer,
                         "student_answer": row["answer"],
+                        # 本地按标准答案判的分（2026-12-27 批阅分流）：客观题
+                        # True/False 由代码判出，简答题 None 才轮到模型评。
+                        "local_correct": None if row["correct"] is None else bool(row["correct"]),
                     }
                 )
             return {

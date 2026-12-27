@@ -585,7 +585,7 @@ def test_practice_with_bound_public_kb_retrieves_material(setup, monkeypatch):
             return 3
 
         def retrieve_with_score(self, query, top_k, owner):
-            seen["query"] = query
+            seen.setdefault("query", query)  # 只记主检索的 query（第二次是答案邻近补充检索）
             return [(_Doc(), 0.42)]
 
     monkeypatch.setattr(pipelines, "owner_of", lambda kb_id: "other")
@@ -666,7 +666,7 @@ def test_practice_with_own_bound_kb_uses_topic_query(setup, monkeypatch):
             return 3
 
         def retrieve_with_score(self, query, top_k, owner):
-            seen["query"] = query
+            seen.setdefault("query", query)  # 只记主检索的 query（第二次是答案邻近补充检索）
             return [(_Doc(), 0.42)]
 
     monkeypatch.setattr(pipelines, "owner_of", lambda kb_id: "student")

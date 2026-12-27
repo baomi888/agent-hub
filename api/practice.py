@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -15,6 +16,8 @@ from core.practice_store import PracticeConflict, PracticeNotFound
 from service.practice_dependencies import _adapter, get_practice_store
 
 Identifier = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=200)]
+
+logger = logging.getLogger(__name__)
 
 
 class PracticeRequest(BaseModel):
@@ -130,6 +133,27 @@ class BatchReviewRequest(PracticeRequest):
     artifact_id: Identifier
 
 
+def _enforce_batch_verdicts(context: dict, review) -> int:
+    """数据闸（2026-12-27 批阅分流）：客观题 verdict 强制跟随本地判分。
+
+    提示词已硬约束模型照 local_correct 判，但模型输出不可信 —— 用户实测
+    标准答案非 B、整组批阅仍判"选 B 正确"。落库/下发前按代码判分覆盖
+    （与 api/practice_review._enforce_local_verdict 同一套口径，简答题 None 不动）。
+    返回被改判的题数（0 = 模型判分与代码一致，无改写）。
+    """
+    local_by_qid = {q["question_id"]: q.get("local_correct") for q in context["questions"]}
+    overridden = 0
+    for item in review.items:
+        local = local_by_qid.get(item.question_id)
+        expected = "correct" if local else "incorrect"
+        if local is not None and item.verdict != expected:
+            item.verdict = expected
+            overridden += 1
+    if overridden:
+        logger.warning("batch review: %d verdict(s) overridden by local grading", overridden)
+    return overridden
+
+
 @router.post("/{sid}/{artifact_id}/batch-review")
 async def batch_review(
     sid: str, artifact_id: str, uid: str = Depends(get_current_user)
@@ -149,6 +173,8 @@ async def batch_review(
         adapter = _adapter()
         raw = await adapter.assess_batch(context)
         review = validate_batch_review(raw, claim["answered"])
+        # 数据闸（2026-12-27 批阅分流）：客观题 verdict 强制跟随本地判分
+        _enforce_batch_verdicts(context, review)
         items = [item.model_dump(mode="json") for item in review.items]
         await asyncio.to_thread(
             repository.complete_batch_review, uid, sid, artifact_id, claim["token"], review.overview, items

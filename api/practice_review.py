@@ -64,6 +64,30 @@ def _answer(assessment) -> str:
     return f"{labels[assessment.verdict]}\n\n{assessment.feedback}\n\n参考表达：{assessment.reference_answer}"
 
 
+def _enforce_local_verdict(assessment, local_correct):
+    """批阅分流的数据闸（2026-12-27）：客观题 verdict 强制跟随本地判分。
+
+    提示词已经硬约束模型照 local_correct 判（service 层），但模型输出不可信 ——
+    用户实测标准答案非 B、模型仍判"选 B 正确"。这里在落库/下发前按
+    practice_attempts.correct（代码按标准答案判的）再覆盖一次：
+    True→correct、False→incorrect；None（简答题）不动，模型按 rubric 评。
+    讲解文字仍出自模型，verdict 与文字冲突时以 verdict 为准 —— 前端判定
+    徽标读的就是这个字段。
+    """
+    expected = "correct" if local_correct else "incorrect"
+    # 注意是 == 不是 in：("correct" if x else "incorrect") 是单个字符串，
+    # "correct" in "incorrect" 是子串判断恒真 —— 第一版正好踩了这个坑
+    # （测试抓到）。简答题（local_correct None）跳过闸门。
+    if local_correct is None or assessment.verdict == expected:
+        return assessment
+    _log.warning(
+        "practice review verdict overridden by local grading: model=%s local=%s",
+        assessment.verdict,
+        local_correct,
+    )
+    return assessment.model_copy(update={"verdict": expected})
+
+
 async def _replay(uid, sid, reference, completed):
     repository = get_practice_store()
     context = await asyncio.to_thread(repository.review_context, uid, sid, reference.artifact_id, reference.attempt_id)
@@ -331,6 +355,8 @@ async def stream_practice(req, request, uid: str, *, review: bool = False, inten
             yield sse("status", {"text": "正在评阅答案…" if review else "正在根据对话生成练习…"})
             if review:
                 assessment = await service.assess(context)
+                # 数据闸：客观题 verdict 强制跟随本地判分（提示词约束的兜底）
+                assessment = _enforce_local_verdict(assessment, context.get("local_correct"))
                 content = _answer(assessment)
                 attempt = await durable_call(
                     repository.complete_review,
