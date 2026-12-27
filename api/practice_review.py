@@ -90,6 +90,49 @@ async def _replay(uid, sid, reference, completed):
     return StreamingResponse(body(), media_type="text/event-stream", headers=HEADERS)
 
 
+def _strip_fake_images(part: dict, material: str) -> dict:
+    """出题带图第二档的防编造闸门。
+
+    模型的 images[].src 只许照抄出题材料里真实存在的 〔kbimg:...〕 标记：
+    - 标记集合来自 material 文本（入库转写时生成，随片段进 Chroma）；
+    - 不在集合里的 src 一律剥掉 —— 图没了题还在，绝不让前端挂 404 坏图；
+    - 没检索材料（material 为空）时剥光所有 images（没有依据就无图）。
+    """
+    questions = part.get("questions")
+    if not isinstance(questions, list):
+        return part
+    from kb.kb_media import MATERIAL_REF_RE
+
+    # 摘材料标记必须用带「〕」边界的正则：裸 REF_RE 会把标记后面的
+    # 中文说明一起吞进 filename，导致真实标记全部对不上而被误剥。
+    allowed = set(MATERIAL_REF_RE.findall(material or ""))
+    changed = False
+    for q in questions:
+        if not isinstance(q, dict):
+            continue
+        imgs = q.get("images")
+        if not imgs:
+            continue
+        kept = [
+            img
+            for img in imgs
+            if isinstance(img, dict) and _ref_key(img.get("src")) in allowed
+        ]
+        if len(kept) != len(imgs):
+            changed = True
+        q["images"] = kept
+    if changed:
+        _log.info("practice images filtered: kept only refs present in material")
+    return part
+
+
+def _ref_key(src: str):
+    from kb.kb_media import REF_RE
+
+    m = REF_RE.match(str(src or ""))
+    return m.groups() if m else None
+
+
 async def stream_practice(req, request, uid: str, *, review: bool = False, intent=None):
     """出题/评阅 SSE 主流程。
 
@@ -299,6 +342,7 @@ async def stream_practice(req, request, uid: str, *, review: bool = False, inten
                     history,
                     **gen_kwargs,
                 )
+                part = _strip_fake_images(part, material)
                 content, parts = part["introduction"], [part]
                 yield sse("practice_ready", {"message_id": state["message_id"], "part": part})
             yield sse(

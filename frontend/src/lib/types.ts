@@ -311,6 +311,9 @@ export interface PracticeQuestion {
   options: { id: string; text: string }[];
   rule: { answers: string[]; case_sensitive: boolean } | null;
   attempts: PracticeAttempt[];
+  /** 题目配图（2026-12-27 带图第二档）：kbimg:{kb_id}:{filename} 引用，
+   *  经后端闸门过滤（只保留材料里真实存在的标记），可为空。 */
+  images?: { src: string }[];
 }
 
 export interface PracticePart {

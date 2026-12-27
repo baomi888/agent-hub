@@ -67,6 +67,15 @@ function MathText({ text }: { text: string }) {
   );
 }
 
+/**
+ * kbimg 引用 → 图片 URL。src 固定为 kbimg:{kb_id}:{filename}（后端
+ * kb/kb_media.py 的标记），经防编造闸门后才到这里。不合法返回 null。
+ */
+function kbMediaUrl(src: string): string | null {
+  const m = /^kbimg:([A-Za-z0-9_-]{1,64}):([A-Za-z0-9._-]{1,120})$/.exec(src || "");
+  return m ? `/api/kb/media/${m[1]}/${m[2]}` : null;
+}
+
 function StemBody({ raw }: { raw: string }) {
   const segs = useMemo(() => splitStem(raw), [raw]);
   return (
@@ -303,6 +312,18 @@ function Question({
         //   纯文字题干走同一条路径但只有一段，外观与改前一致。
         <div className="pqs-stem">
           <StemBody raw={question.prompt} />
+        </div>
+      )}
+
+      {/* 题目配图（带图第二档）：资料库原图，闸门过滤后才出现在这里 */}
+      {(question.images?.length ?? 0) > 0 && (
+        <div className="pqs-images">
+          {question.images!.map((img) => {
+            const url = kbMediaUrl(img.src);
+            return url ? (
+              <img key={img.src} src={url} alt="题目配图" loading="lazy" />
+            ) : null;
+          })}
         </div>
       )}
 

@@ -1301,6 +1301,24 @@ async def _close_download(client, resp) -> None:
         pass
 
 
+@router.get("/media/{kb_id}/{filename}")
+async def get_kb_media(kb_id: str, filename: str, uid: str = Depends(get_current_user)):
+    """出题配图的图片访问（2026-12-27 带图第二档）。
+
+    路径两类：入库落盘的内嵌图（kb_media/{kb_id}/）与整文件是图片的原件
+    （kb_sources/{kb_id}/）。认主/公开校验与文件清单一致；filename 白名单
+    在 kb_media.resolve_media 里校验，穿越/非图片一律 404。
+    """
+    from kb import kb_media
+
+    _must_own_or_public(uid, kb_id)
+    resolved = await asyncio.to_thread(kb_media.resolve_media, uid, kb_id, filename)
+    if not resolved:
+        raise HTTPException(status_code=404, detail="图片不存在")
+    path, ctype = resolved
+    return FileResponse(path, media_type=ctype)
+
+
 @router.get("/download")
 async def download_remote(url: str, uid: str = Depends(get_current_user)) -> Response:
     """把远程文档文件代理下载到浏览器（作为附件保存到本机）。

@@ -1143,7 +1143,19 @@ def _image_text(file_path: str) -> str:
         body = None
     if body:
         size_kb = max(1, (os.path.getsize(file_path) + 1023) // 1024)
-        return f"【图片】{os.path.basename(file_path)}（{size_kb} KB）\n{body}"
+        # ★ 出题带图第二档：整文件是图片 → 原件已在 kb_sources/{kb_id}/ 下，
+        #   不重复落盘，卡片里带 kbimg 引用（前端/出题端按它构造图片 URL）。
+        #   路径不在 kb_sources 下（会话导入等）→ 保持旧格式。
+        tag = ""
+        try:
+            from kb import kb_media as _km
+
+            kb_id = _km.kb_id_from_path(file_path)
+            if kb_id:
+                tag = f"〔kbimg:{kb_id}:{os.path.basename(file_path)}〕"
+        except Exception:  # noqa: BLE001
+            tag = ""
+        return f"【图片】{os.path.basename(file_path)}（{size_kb} KB）{tag}\n{body}"
 
     # ---- 以下为视觉转写不可用时的原有卡片逻辑 ----
     name = os.path.basename(file_path)

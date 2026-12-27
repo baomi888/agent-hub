@@ -19,6 +19,17 @@ class PracticeOption(ClosedModel):
     text: BodyText
 
 
+class PracticeImage(ClosedModel):
+    """题目配图引用（2026-12-27 出题带图第二档）。
+
+    src 固定为 ``kbimg:{kb_id}:{filename}`` —— 来自出题材料里的
+    〔kbimg:...〕标记（kb/kb_media.py）。模型只许照抄材料里的标记，
+    编造的 src 会在 api/practice_review.py 的闸门里被剥掉。
+    """
+
+    src: ShortText
+
+
 class PracticeQuestion(ClosedModel):
     question_id: ShortText
     kind: Literal["fill_blank", "single_choice", "short_answer"]
@@ -28,6 +39,8 @@ class PracticeQuestion(ClosedModel):
     case_sensitive: bool = True
     rubric: OptionalText = ""
     example_answer: OptionalText = ""
+    # 物理大题/几何题的配图：资料库原图引用，最多 3 张，可不带
+    images: list[PracticeImage] = Field(default_factory=list, max_length=3)
 
     @model_validator(mode="after")
     def validate_kind(self):

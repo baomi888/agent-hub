@@ -41,6 +41,25 @@
   margin: 0;
 }
 
+/* 题目配图（2026-12-27 带图第二档）：资料库原图引用，kbimg 标记 → /api/kb/media。
+   图片本体是试卷/课件截图，底色保持白（不吃纸色滤镜），边框与题干代码块同源。 */
+.pqs-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+
+.pqs-images img {
+  max-width: min(100%, 420px);
+  max-height: 340px;
+  width: auto;
+  height: auto;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: var(--radius-xs);
+  background: #fff;
+}
+
 /* 题干里的代码块（2026-12-03）
    —— 用户实测的一道 tkinter 题，代码被拍成一行、混在中文里完全没法读。
    这里给等宽字体 + 浅底 + 细边，跟正文明确分开；横向可滚，不撑破卡片。 */

@@ -264,10 +264,20 @@ def describe_document_images(file_path: str, limit: int = MAX_DOC_IMAGES) -> str
 
     返回空串表示"这篇文档没有值得写的图"（调用方据此不加任何段落，
     保证无图文档的入库内容与改动前完全一致）。
+
+    ★ 2026-12-27（出题带图第二档）：路径在 kb_sources/kb_media 下时解析出
+    kb_id，每张图转写前先把字节落盘（kb/kb_media.py），行里带
+    〔kbimg:{kb_id}:{filename}〕引用标记 —— 标记随片段进 Chroma，出题时
+    模型据此把原图引用进题目 images 字段。解析不出 kb_id 时保持旧行格式。
     """
     ext = Path(file_path).suffix.lower()
     if ext not in (".docx", ".pptx", ".pdf"):
         return ""
+
+    # kb_id 解析不出 → media_name 全 None，行格式与改前逐字节一致
+    from kb import kb_media as _km
+
+    kb_id = _km.kb_id_from_path(file_path)
 
     if ext == ".pdf":
         # ★ 2026-12-16 内存保护：PDF 走流式抽图（见 _pdf_images_limited），
@@ -321,16 +331,19 @@ def describe_document_images(file_path: str, limit: int = MAX_DOC_IMAGES) -> str
             # 超时：写明"因篇幅/时间"停在这里，同样不能说成失败
             lines.append(f"（其余 {len(picked) - done} 张为保证响应速度暂未识别。）")
             break
+        # 落盘在转写之前：转写失败（没配 key / 超时）图也在，只是暂时没说明
+        media_name = _km.save_media(kb_id, it["data"], _ext_of(it["data"])) if kb_id else None
+        tag = f"〔kbimg:{kb_id}:{media_name}〕" if (kb_id and media_name) else ""
         try:
             desc = _describe_bytes(it["data"])
         except Exception:  # noqa: BLE001 单张失败继续下一张
             desc = None
         done += 1
         if desc:
-            lines.append(f"图 {done}（{it['label']}）：{desc}")
+            lines.append(f"图 {done}（{it['label']}）{tag}：{desc}")
         else:
             # 单张没转出来也要留位置，但措辞中性
-            lines.append(f"图 {done}（{it['label']}）：〔图片，未生成说明〕")
+            lines.append(f"图 {done}（{it['label']}）{tag}：〔图片，未生成说明〕")
 
     return "\n".join(lines) if len(lines) > 1 else ""
 
@@ -368,6 +381,18 @@ def pdf_scan_warning(file_path: str, name: str | None = None) -> str | None:
         f"系统最多转写其中前 {MAX_DOC_IMAGES} 张图片的说明，其余页面无法检索，内容可能不全。"
         f"如需完整识别，请提供带文字层的 PDF/Word，或先做 OCR 后再上传。"
     )
+
+
+def _ext_of(data: bytes) -> str:
+    """从图片字节探测真实格式（PIL 失败退 .png）。"""
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(data)) as im:
+            fmt = (im.format or "").lower()
+        return {"jpeg": ".jpg", "png": ".png", "gif": ".gif", "bmp": ".bmp", "webp": ".webp"}.get(fmt, ".png")
+    except Exception:  # noqa: BLE001
+        return ".png"
 
 
 def _describe_bytes(data: bytes) -> str | None:
