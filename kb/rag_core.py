@@ -318,6 +318,54 @@ def _rrf_merge(vec_cands, kw_pairs, kw_docs, rrf_k: int) -> list:
     return [(by_id[did], dist.get(did), score / top) for did, score in order]
 
 
+# 显式年份或条款编号：只补确定的词面缺口，不猜测用户隐含条件。
+_QUERY_ANCHOR = re.compile(r"(?<!\d)20\d{2}年|第[0-9一二三四五六七八九十百零〇]+条")
+
+
+def _supplement_missing(question, selected, top_k, get_index, vec_cands):
+    """复用本库 BM25，最多补查一次、增加或替换一条；保留原始向量距离。"""
+    if not selected or top_k < 2:
+        return selected
+    required = set(_QUERY_ANCHOR.findall(question))
+    def terms(doc):
+        return set(_QUERY_ANCHOR.findall(doc.page_content))
+    covered = set().union(*(terms(d) for d, _ in selected))
+    missing = required - covered
+    if not missing:
+        return selected
+    # 必须有共同主题，不因日期/编号本身就引入完全无关的资料。
+    topical = {t for t in _tokenize(_QUERY_ANCHOR.sub(" ", question)) if len(t) >= 2}
+    topical &= set(_tokenize(selected[0][0].page_content))
+    if len(topical) < 2:
+        return selected
+    if len(selected) >= top_k:
+        tail, distance = selected[-1]
+        sim = _to_similarity(distance)
+        if distance is not None and (sim is None or sim >= config.RETRIEVE_LOW_SIM):
+            return selected
+        others = set().union(*(terms(d) for d, _ in selected[:-1]))
+        if (terms(tail) & required) - others:
+            return selected
+    built = get_index()
+    if not built:
+        return selected
+    docs, index = built
+    vector_scores = {d.id: score for d, score in vec_cands if d.id}
+    # 让缺失的词获得更大权重，仍保留原查询的主题词；只检查前 12 个候选。
+    focus = " ".join(sorted(missing))
+    for idx, _ in index.top(f"{focus} {focus} {focus} {question}", min(12, len(docs))):
+        doc = docs[idx]
+        if not (terms(doc) & missing) or len(topical.intersection(_tokenize(doc.page_content))) < 2:
+            continue
+        distance = vector_scores.get(doc.id)
+        sim = _to_similarity(distance)
+        if distance is not None and sim is not None and sim < config.RETRIEVE_MIN_SIM:
+            continue
+        supplemental = doc.model_copy(update={"metadata": {**doc.metadata, "supplemental": True}})
+        return [*selected[:top_k - 1], (supplemental, distance)]
+    return selected
+
+
 # ==================== 可信度判定（P0）====================
 
 # 依据强度分级。前端按这个字段决定要不要给回答加"依据较弱"的提示条。
@@ -336,6 +384,9 @@ def assess_grounding(docs_scores) -> dict:
     conflicts = policy.possible_conflicts(items)
     if conflicts:
         result["policy_conflicts"] = conflicts
+    supplements = [i for i, (d, _) in enumerate(items, 1) if d.metadata.get("supplemental")]
+    if supplements:
+        result["supplemental_refs"] = supplements
     return result
 
 
@@ -480,7 +531,18 @@ def grounding_note(assessment: dict) -> str:
     return "\n\n".join(filter(None, (
         _similarity_note(assessment), policy.validity_note(assessment or {}),
         policy.conflict_note(assessment or {}),
+        _supplement_note(assessment or {}),
     )))
+
+
+def _supplement_note(assessment):
+    refs = assessment.get("supplemental_refs") or []
+    if not refs:
+        return ""
+    return (
+        "【补查候选】" + "、".join(f"[{i}]" for i in refs)
+        + " 为补齐显式年份或条款而检索，词面命中不代表适用或支持结论，请核对原文。"
+    )
 
 
 def _similarity_note(assessment: dict) -> str:
@@ -2044,6 +2106,13 @@ class RagPipeline:
                     merged = None  # 关键词通道是增益不是必需：出错就退回纯向量
                 if merged:
                     result = select_diverse(merged, top_k, question=question)
+                    try:
+                        result = _supplement_missing(
+                            question, result, top_k,
+                            lambda: _get_bm25(self._vs, self.collection_name), vec_cands,
+                        )
+                    except Exception:
+                        pass  # 补查失败不影响原始检索结果
             if result is None:
                 result = select_diverse(vec_cands, top_k, question=question)
 
@@ -2113,7 +2182,7 @@ class RagPipeline:
                         key: d.metadata[key]
                         for key in (
                             "section_path", "char_start", "char_end", "text_digest", "original_digest",
-                            "effective_from", "effective_through",
+                            "effective_from", "effective_through", "supplemental",
                         )
                         if key in d.metadata
                     },

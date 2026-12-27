@@ -71,3 +71,58 @@ def test_conflicts_are_conservative_and_cited():
     b.metadata["effective_from"] = "2025-05-10"
     assert policy.possible_conflicts(hits) == []
 
+
+def test_supplement_missing_is_bounded_and_preserves_scores():
+    old = doc("2024年图书借阅规定：最多十本")
+    new = doc("2025年图书借阅规定：最多八本")
+    noise = doc("2025年天气预报")
+    question = "比较2024年和2025年图书借阅规定"
+    calls = []
+    class Index:
+        def top(self, query, k):
+            calls.append((query, k))
+            return [(0, 10), (1, 8)]
+    def get_index():
+        return [noise, new], Index()
+    selected = [(old, 0.1)]
+    hits = rag_core._supplement_missing(question, selected, 2, get_index, [])
+    assert len(calls) == 1 and calls[0][1] == 2
+    assert hits[0] == selected[0]
+    assert hits[1][0].page_content == new.page_content and hits[1][1] is None
+    assert "supplemental" not in new.metadata
+    assessment = rag_core.assess_grounding(hits)
+    assert assessment["supplemental_refs"] == [2]
+    assert "[2]" in rag_core.grounding_note(assessment)
+    assert rag_core.RagPipeline.build_sources(hits)[1]["supplemental"] is True
+    assert rag_core._supplement_missing(question, hits, 2, get_index, []) == hits
+    assert len(calls) == 1
+
+
+def test_supplement_does_not_replace_strong_or_unique_evidence():
+    question = "比较2024年和2025年图书借阅规定及第十条"
+    old = doc("2024年图书借阅规定")
+    unique = doc("第十条 图书借阅规定")
+    other = doc("图书借阅规定")
+    def no_lookup():
+        raise AssertionError("没有可替换位置，不应查询")
+    for selected in ([(old, 0.1), (other, 0.1)], [(old, 0.1), (unique, 1.8)]):
+        assert rag_core._supplement_missing(question, selected, 2, no_lookup, []) == selected
+    assert rag_core._supplement_missing("什么是图书借阅", [(old, 0.1)], 2, no_lookup, []) == [(old, 0.1)]
+
+
+def test_real_bm25_recheck_preserves_known_vector_distance():
+    old = doc("2024年图书借阅规定")
+    new = doc("2025年图书借阅规定")
+    new.id = "new"
+    noise = doc("2025年天气预报")
+    candidates = [noise, new]
+    index = rag_core._BM25([rag_core._tokenize(d.page_content) for d in candidates])
+    def get_index():
+        return candidates, index
+    selected = [(old, 0.1)]
+    question = "比较2024年和2025年图书借阅规定"
+    hits = rag_core._supplement_missing(question, selected, 2, get_index, [(new, 0.8)])
+    assert hits[1][1] == 0.8
+    assert hits[1][0].id == "new"
+    assert rag_core._supplement_missing(question, selected, 2, get_index, [(new, 3.9)]) == selected
+
