@@ -103,16 +103,20 @@ def _sanitize_diagrams(part: dict) -> dict:
     if not isinstance(questions, list):
         return part
     for q in questions:
-        if not isinstance(q, dict):
+        if not isinstance(q, dict) or "diagram" not in q:
+            # ★ 不给题目新增键：part 在 service.generate 里已经 freeze 进库，
+            #   这里 mutate 只影响 SSE 发出的版本 —— 新增 diagram="" 会让
+            #   「库里存的」和「前端拿到的」逐键不一致（全量测试抓到）。
             continue
         raw = q.get("diagram")
         if not raw:
-            q["diagram"] = ""
             continue
         cleaned = sanitize_svg(str(raw))
         if cleaned:
             q["diagram"] = cleaned
         else:
+            # 消毒拒绝（恶意/畸形）：剥字段。库里那份永远不再下发，
+            # 前端另有 lib/svgSafe.ts 兜底消毒挡执行面。
             q["diagram"] = ""
             _log.warning("practice diagram rejected by sanitizer")
     return part

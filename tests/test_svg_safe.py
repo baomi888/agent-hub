@@ -132,7 +132,8 @@ def test_sanitize_diagrams_keeps_clean_clears_evil():
     out = practice_review._sanitize_diagrams(part)
     assert out["questions"][0]["diagram"] == sanitize_svg(CLEAN_SVG)
     assert out["questions"][1]["diagram"] == ""  # 恶意 → 剥字段，题还在
-    assert out["questions"][2]["diagram"] == ""
+    # 无 diagram 键的题零触碰（不新增键：库里 freeze 的 part 与 SSE 逐键一致）
+    assert "diagram" not in out["questions"][2]
 
 
 def test_sanitize_diagrams_tolerates_malformed_part():
