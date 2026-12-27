@@ -334,6 +334,30 @@ def _rrf_merge(vec_cands, kw_pairs, kw_docs, rrf_k: int) -> list:
     return [(by_id[did], dist.get(did), score / top) for did, score in order]
 
 
+def _lexical_fallback(question, vec_cands, kw_pairs, kw_docs):
+    """向量通道全部低于闸门时，保留多词命中的关键词候选，不伪造向量分。"""
+    min_sim = config.RETRIEVE_MIN_SIM
+    sims = [_to_similarity(score) for _, score in vec_cands]
+    if not sims or min_sim <= 0 or any(sim is None or sim >= min_sim for sim in sims):
+        return None
+    tokens = {t for t in _tokenize(question) if len(t) >= 2}
+    if len(tokens) < 2:
+        return None
+    distances = {d.id: score for d, score in vec_cands if d.id}
+    result = []
+    for idx, score in kw_pairs:
+        doc = kw_docs[idx]
+        # 至少两个不同的多字符词元命中，仅命中单个词元不走这个回退。
+        if len(tokens.intersection(_tokenize(doc.page_content))) < 2:
+            continue
+        candidate = doc.model_copy(update={"metadata": {**doc.metadata, "lexical_fallback": True}})
+        result.append((candidate, distances.get(doc.id), score))
+    if not result:
+        return None
+    best = result[0][2] or 1.0
+    return [(d, distance, score / best) for d, distance, score in result]
+
+
 # 显式年份或条款编号：只补确定的词面缺口，不猜测用户隐含条件。
 _QUERY_ANCHOR = re.compile(r"(?<!\d)20\d{2}年|第[0-9一二三四五六七八九十百零〇]+条")
 
@@ -403,6 +427,9 @@ def assess_grounding(docs_scores) -> dict:
     supplements = [i for i, (d, _) in enumerate(items, 1) if d.metadata.get("supplemental")]
     if supplements:
         result["supplemental_refs"] = supplements
+    lexical = [i for i, (d, _) in enumerate(items, 1) if d.metadata.get("lexical_fallback")]
+    if lexical:
+        result["lexical_fallback_refs"] = lexical
     return result
 
 
@@ -574,6 +601,13 @@ def _similarity_note(assessment: dict) -> str:
     """
     if not config.GROUNDING_NOTICE:
         return ""
+    if (assessment or {}).get("lexical_fallback_refs"):
+        refs = "、".join(f"[{i}]" for i in assessment["lexical_fallback_refs"])
+        return (
+            f"【向量依据不足，保留词面候选】{refs} 没有达到向量相关度闸门，"
+            "词面匹配不代表结论成立。逐项核对原文能否直接支持问题，"
+            "只回答可核实的部分并引用；缺少证据时明确说明，不能猜测。"
+        )
     if (assessment or {}).get("unscored"):
         return (
             "【本轮部分候选仅有关键词命中】\n"
@@ -638,13 +672,17 @@ def select_diverse(
     if min_sim > 0:
         # 只按"向量距离"判定能否换算：None 是关键词命中（本就没有向量距离），
         # 不参与这条全局判定；越界浮点才是"向量未归一化"的全局信号。
-        # 全部向量距离可换算时才过滤；关键词命中一律保留（BM25 已保证词面相关）。
+        # 全部向量距离可换算时才过滤；保留无向量评分的关键词候选，以及
+        # 向量通道整体失效时明确标记的多词命中回退候选。
         # 相似度只算一遍：下面既要判"向量距离能否换算"，又要按阈值过滤，
         # 原先两个列表推导各算了一次 _to_similarity
         scored = [(c, _to_similarity(_dist(c))) for c in cands]
         vec_sims = [sim for c, sim in scored if _dist(c) is not None]
         if vec_sims and all(sim is not None for sim in vec_sims):
-            kept = [c for c, sim in scored if _dist(c) is None or sim >= min_sim]
+            kept = [
+                c for c, sim in scored
+                if _dist(c) is None or sim >= min_sim or c[0].metadata.get("lexical_fallback")
+            ]
             # A5：闸门拦掉多少条，这是判断 RETRIEVE_MIN_SIM=0.25 是否过狠的唯一依据。
             # 记在这里而不是调用方：只有这儿知道"过滤前多少条、过滤后多少条"。
             dropped = len(cands) - len(kept)
@@ -2101,7 +2139,8 @@ class RagPipeline:
         kw_pairs = index.top(question, min(keyword_top, len(kw_docs)))
         if not kw_pairs:
             return None
-        return _rrf_merge(vec_cands, kw_pairs, kw_docs, config.HYBRID_RRF_K)
+        fallback = _lexical_fallback(question, vec_cands, kw_pairs, kw_docs)
+        return fallback or _rrf_merge(vec_cands, kw_pairs, kw_docs, config.HYBRID_RRF_K)
 
     def retrieve_with_score(self, question: str, top_k: int, owner: str | None = None):
         """检索 top_k 条相关片段，返回 [(Document, distance), ...]。distance 越小越相关。
@@ -2226,7 +2265,7 @@ class RagPipeline:
                         key: d.metadata[key]
                         for key in (
                             "section_path", "char_start", "char_end", "text_digest", "original_digest",
-                            "effective_from", "effective_through", "supplemental",
+                            "effective_from", "effective_through", "supplemental", "lexical_fallback",
                         )
                         if key in d.metadata
                     },

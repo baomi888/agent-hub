@@ -535,13 +535,17 @@ const Bubble = memo(function Bubble({
               </svg>
               <div className="ga-body">
                 <span className="ga-title">
-                  {m.grounding.unscored
+                  {m.grounding.lexical_fallback_refs?.length
+                    ? "向量依据不足，保留关键词候选"
+                    : m.grounding.unscored
                     ? "部分资料需要核对原文"
                     : m.grounding.strength === "medium"
                     ? "只找到内容沾边的资料"
                     : "资料库里没有找到直接依据"}
                 </span>
-                {m.grounding.unscored
+                {m.grounding.lexical_fallback_refs?.length
+                  ? "向量相关度未达闸门，已保留多词命中的资料片段。候选不等于结论，请核对原文。"
+                  : m.grounding.unscored
                   ? "部分检索结果只有关键词命中，尚无可比较的向量评分。请核对原文是否支持结论。"
                   : m.grounding.strength === "low"
                   ? `已检索到 ${m.grounding.count} 条片段，但相似度都低于 0.45${
@@ -844,6 +848,7 @@ const Bubble = memo(function Bubble({
                           生效 {live.effective_from ?? "未知"} · 有效截止 {live.effective_through ?? "未知"}
                         </div>
                       )}
+                      {live?.lexical_fallback && <div className="ref-meta">词面候选 · 向量依据不足</div>}
                       {live?.supplemental && <div className="ref-meta">补查候选 · 请核对原文</div>}
                       {live?.section_path && (
                         <div className="ref-meta">章节 · {live.section_path}</div>

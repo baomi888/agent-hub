@@ -126,3 +126,30 @@ def test_real_bm25_recheck_preserves_known_vector_distance():
     assert hits[1][0].id == "new"
     assert rag_core._supplement_missing(question, selected, 2, get_index, [(new, 3.9)]) == selected
 
+
+def test_lexical_fallback_is_independent_but_does_not_raise_confidence(monkeypatch):
+    monkeypatch.setattr(rag_core.config, "RETRIEVE_MIN_SIM", 0.25)
+    question = "图书借阅规定"
+    relevant = doc("图书借阅规定：每人十册", source="规则.txt")
+    relevant.id = "relevant"
+    generic = doc("图书", source="目录.txt")
+    generic.id = "generic"
+    vec = [(generic, 1.6), (relevant, 1.8)]
+    lexical = [(0, 5.0), (1, 1.0)]
+    candidates = rag_core._lexical_fallback(question, vec, lexical, [relevant, generic])
+    assert len(candidates) == 1
+    hits = rag_core.select_diverse(candidates, 2, question=question)
+    assert hits[0][1] == 1.8
+    assert hits[0][0].page_content == relevant.page_content
+    assert "lexical_fallback" not in relevant.metadata  # 缓存索引本体不被污染
+    assessment = rag_core.assess_grounding(hits)
+    assert assessment["lexical_fallback_refs"] == [1]
+    assert assessment["strength"] == "low" and assessment["weak"]
+    assert "核对原文" in rag_core.grounding_note(assessment)
+    sources = rag_core.RagPipeline.build_sources(hits)
+    assert sources[0]["score"] == 0.1 and sources[0]["lexical_fallback"]
+    assert rag_core._lexical_fallback(question, [(generic, 0.2), (relevant, 1.8)],
+                                      lexical, [relevant, generic]) is None
+    assert rag_core._lexical_fallback(question, [(generic, 5.0)], lexical, [relevant, generic]) is None
+    assert rag_core._lexical_fallback(question, vec, [(1, 1.0)], [relevant, generic]) is None
+

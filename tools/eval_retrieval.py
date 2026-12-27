@@ -53,6 +53,8 @@ import os
 import shutil
 import sys
 import tempfile
+import time
+from pathlib import Path
 
 # ⚠️ 必须在 import core.config 之前把数据目录指向临时目录：
 # config 在模块导入期就读环境变量，晚一步就会读写真实的向量库与数据库。
@@ -424,11 +426,97 @@ def _print(rows: list[dict], summary: dict, mode: str) -> None:
     print("=" * 92)
 
 
+def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
+    """同一校园题集走真实文件加载、切片、Chroma、混合检索与引用整理。"""
+    from core import config, llm
+    from kb.rag_core import grounding_note
+
+    dataset = json.loads(path.read_text(encoding="utf-8"))
+    documents = dataset["documents"]
+    if k < 1 or not documents:
+        raise ValueError("k 必须为正整数且题库非空")
+    config.TOPIC_EXTRACT_ENABLED = False  # 评测不执行额外 LLM 调用
+    if use_fake:
+        llm._EMBEDDINGS = FakeEmbeddings(list(documents.values()))
+    paths, labels = [], {}
+    for i, (label, body) in enumerate(documents.items()):
+        # 不把题目标注或来源 ID 写进片段正文，避免标签泄漏；文件名也不含答案。
+        f = Path(_TMP) / f"campus-{i:04d}.txt"
+        f.write_text(body, encoding="utf-8")
+        paths.append(str(f))
+        labels[f.name] = label
+    pipe = RagPipeline("kb_eval_campus")
+    chunks = pipe.build_index(chunk_size=300, chunk_overlap=50, paths=paths, mode="rebuild")
+    rows = []
+    for kind, question, required, expected in dataset["cases"]:
+        if (not set(required) <= documents.keys() or len(required) != len(set(required))
+                or (not required) != (kind == "无答案")):
+            raise ValueError(f"证据标注有误：{question}")
+        start = time.perf_counter_ns()
+        hits = pipe.retrieve_with_score(question, top_k=k)
+        cards = pipe.build_sources(hits)
+        grounding = assess_grounding(hits)
+        # 核对引用编号、来源和原文，绝不将候选命中当作生成答案正确。
+        assert len(cards) <= k
+        assert all(card["id"] == i for i, card in enumerate(cards, 1))
+        assert all(card["text"] == d.page_content[:1500] for card, (d, _) in zip(cards, hits, strict=True))
+        sources = [labels[card["source"]] for card in cards]
+        missing = sorted(set(required) - set(sources))
+        rows.append({
+            "question": question, "required": required, "expected": expected, "hits": sources,
+            "missing": missing, "grounding": grounding, "grounding_note": grounding_note(grounding),
+            "latency_ms": (time.perf_counter_ns() - start) / 1e6,
+        })
+    relevant = [r for r in rows if r["required"]]
+    unanswered = [r for r in rows if not r["required"]]
+    total = sum(len(r["required"]) for r in relevant)
+    found = total - sum(len(r["missing"]) for r in relevant)
+    return {
+        "mode": "fake_embedding" if use_fake else "real_embedding",
+        "dataset_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "chunks": chunks, "k": k, "questions": len(rows), "llm_calls": 0,
+        "with_evidence": len(relevant), "complete": sum(not r["missing"] for r in relevant),
+        "evidence_recall": found / total if total else None,
+        "unanswerable": len(unanswered),
+        "unanswerable_with_hits": sum(bool(r["hits"]) for r in unanswered),
+        "unanswerable_weak_or_none": sum(
+            r["grounding"]["weak"] or r["grounding"]["strength"] == "none" for r in unanswered
+        ),
+        "rows": rows,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--fake", action="store_true", help="强制使用确定性假向量")
+    mode_group = ap.add_mutually_exclusive_group()
+    mode_group.add_argument("--fake", action="store_true", help="强制使用确定性假向量")
+    mode_group.add_argument("--real", action="store_true", help="明确使用已配置的真实向量服务")
+    ap.add_argument("--campus-dataset", type=Path, help="校园题库，走隔离的完整检索链路")
+    ap.add_argument("--k", type=int, default=3, help="校园检索的 Top-k")
+    ap.add_argument("--min-evidence-recall", type=float, help="校园验收门槛；同时要求无答案题不为强依据")
     ap.add_argument("--json", default="", help="把结果另存为 JSON")
     args = ap.parse_args()
+
+    if args.real and not _has_real_embedding_key():
+        ap.error("--real 需要配置向量 API Key 和地址")
+    if args.campus_dataset:
+        try:
+            report = _evaluate_campus(args.campus_dataset, args.k, use_fake=not args.real)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            if args.json:
+                Path(args.json).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            if args.min_evidence_recall is not None:
+                if not 0 <= args.min_evidence_recall <= 1:
+                    ap.error("--min-evidence-recall 必须位于 0 到 1")
+                ok = (
+                    report["evidence_recall"] is not None
+                    and report["evidence_recall"] >= args.min_evidence_recall
+                    and report["unanswerable_weak_or_none"] == report["unanswerable"]
+                )
+                return 0 if ok else 1
+            return 0
+        finally:
+            shutil.rmtree(_TMP, ignore_errors=True)
 
     use_fake = args.fake or not _has_real_embedding_key()
     if use_fake:
