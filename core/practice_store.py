@@ -155,6 +155,10 @@ class PracticeStore:
                 "part_id": "part_" + uuid.uuid4().hex,
                 "revision": 1,
                 "draft": validated.model_dump(),
+                # ★ public_part 投影要按快照里的 〔kbimg:...〕 标记过滤 images；
+                #   这里不带上，SSE 当场返回的 part 就会把真实引用一起剥光
+                #   （2026-12-27 测试抓到）。
+                "source_snapshot": source_snapshot,
             }
             try:
                 conn.execute(

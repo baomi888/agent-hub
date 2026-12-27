@@ -125,6 +125,18 @@ def grade_rule(question: PracticeQuestion | dict, answer: str) -> bool | None:
 
 def public_part(artifact: dict, attempts: list[dict]) -> dict:
     draft = validate_draft(artifact["draft"])
+    # ★ 2026-12-27 修复：投影此前漏了 diagram/images —— SSE 当场出题有图，
+    #   页面刷新/历史加载走这个投影，图就没了（用户实测截图定位）。
+    #   图在投影出口统一重过两道闸，覆盖所有历史库存行（它们存的是
+    #   消毒/过滤前的原文）：
+    #   - diagram 现场消毒（core/svg_safe.py），拒绝即空串 —— 图没了题还在；
+    #   - images 只保留 src 能对上 source_snapshot 里真实 〔kbimg:...〕
+    #     标记的引用（与 api/practice_review._strip_fake_images 同一套口径），
+    #     编造的 src 不会经历史接口漏到前端去 404。
+    from core.svg_safe import sanitize_svg
+    from kb.kb_media import MATERIAL_REF_RE, REF_RE
+
+    allowed = set(MATERIAL_REF_RE.findall(str(artifact.get("source_snapshot") or "")))
     return {
         "type": "practice",
         "part_id": artifact["part_id"],
@@ -141,6 +153,12 @@ def public_part(artifact: dict, attempts: list[dict]) -> dict:
                 "rule": None
                 if q.kind == "short_answer"
                 else {"answers": q.answers, "case_sensitive": q.case_sensitive},
+                "images": [
+                    {"src": img.src}
+                    for img in q.images
+                    if (m := REF_RE.match(img.src)) and m.groups() in allowed
+                ],
+                "diagram": (sanitize_svg(q.diagram) or "") if q.diagram else "",
                 "attempts": [dict(a) for a in attempts if a["question_id"] == q.question_id],
             }
             for q in draft.questions
