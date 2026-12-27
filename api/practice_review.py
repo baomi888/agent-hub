@@ -90,6 +90,34 @@ async def _replay(uid, sid, reference, completed):
     return StreamingResponse(body(), media_type="text/event-stream", headers=HEADERS)
 
 
+def _sanitize_diagrams(part: dict) -> dict:
+    """出题带图第三档：diagram 字段的 SVG 消毒。
+
+    模型输出不可信：script/事件属性/外链/写死颜色全部剥除或整体拒绝
+    （core/svg_safe.py）。消毒失败（None）剥掉 diagram 字段 —— 图没了题
+    还在。images 引用已经 _strip_fake_images 过闸，两道闸互不替代。
+    """
+    from core.svg_safe import sanitize_svg
+
+    questions = part.get("questions")
+    if not isinstance(questions, list):
+        return part
+    for q in questions:
+        if not isinstance(q, dict):
+            continue
+        raw = q.get("diagram")
+        if not raw:
+            q["diagram"] = ""
+            continue
+        cleaned = sanitize_svg(str(raw))
+        if cleaned:
+            q["diagram"] = cleaned
+        else:
+            q["diagram"] = ""
+            _log.warning("practice diagram rejected by sanitizer")
+    return part
+
+
 def _strip_fake_images(part: dict, material: str) -> dict:
     """出题带图第二档的防编造闸门。
 
@@ -343,6 +371,7 @@ async def stream_practice(req, request, uid: str, *, review: bool = False, inten
                     **gen_kwargs,
                 )
                 part = _strip_fake_images(part, material)
+                part = _sanitize_diagrams(part)
                 content, parts = part["introduction"], [part]
                 yield sse("practice_ready", {"message_id": state["message_id"], "part": part})
             yield sse(

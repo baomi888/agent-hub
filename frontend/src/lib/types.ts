@@ -314,6 +314,9 @@ export interface PracticeQuestion {
   /** 题目配图（2026-12-27 带图第二档）：kbimg:{kb_id}:{filename} 引用，
    *  经后端闸门过滤（只保留材料里真实存在的标记），可为空。 */
   images?: { src: string }[];
+  /** 模型按题意画的 SVG 题图（带图第三档），后端已消毒，渲染前再过
+   *  lib/svgSafe.ts 兜底；空串/undefined = 无图。 */
+  diagram?: string;
 }
 
 export interface PracticePart {

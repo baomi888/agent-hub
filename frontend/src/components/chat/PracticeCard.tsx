@@ -39,6 +39,7 @@ import type {
 } from "@/lib/types";
 import { splitStem } from "@/lib/stemCode";
 import { MathTex, splitMath } from "@/lib/math";
+import { sanitizeDiagram } from "@/lib/svgSafe";
 
 /**
  * 题干正文：文字照排，代码用等宽块。
@@ -326,6 +327,18 @@ function Question({
           })}
         </div>
       )}
+
+      {/* 模型画的 SVG 题图（带图第三档）：后端已消毒，这里再兜一遍防线。
+          消毒失败（null）就不渲染 —— 图没了题还在。 */}
+      {(() => {
+        const safe = sanitizeDiagram(question.diagram || "");
+        return safe ? (
+          <div
+            className="pqs-diagram"
+            dangerouslySetInnerHTML={{ __html: safe }}
+          />
+        ) : null;
+      })()}
 
       {question.kind === "single_choice" && (
         <div className="pqs-options" role="radiogroup" aria-label="选项">

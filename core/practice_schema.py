@@ -8,6 +8,9 @@ ShortText = Annotated[str, StringConstraints(strict=True, strip_whitespace=True,
 BodyText = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=8000)]
 OptionalText = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, max_length=8000)]
 AnswerText = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=4000)]
+# 模型生成的 SVG 题图（第三档）：入库前必须过 core/svg_safe.sanitize_svg，
+# 这里只管长度上限 —— 安全是消毒模块的事，schema 不重复也不放松。
+DiagramText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=20000)]
 
 
 class ClosedModel(BaseModel):
@@ -41,6 +44,8 @@ class PracticeQuestion(ClosedModel):
     example_answer: OptionalText = ""
     # 物理大题/几何题的配图：资料库原图引用，最多 3 张，可不带
     images: list[PracticeImage] = Field(default_factory=list, max_length=3)
+    # 模型按题意画的 SVG 矢量图（第三档）：经 sanitize_svg 消毒后进库
+    diagram: OptionalText = ""
 
     @model_validator(mode="after")
     def validate_kind(self):
