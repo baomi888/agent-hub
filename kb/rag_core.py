@@ -590,6 +590,19 @@ def _similarity_note(assessment: dict) -> str:
     return ""
 
 
+def _query_facets(question, weights):
+    """并列子问题的独立词集合；共享词不算作任一子问题的专属证据。"""
+    parts = re.split(r"[，,；;、]|以及|并且|同时|和|与|及", question, maxsplit=5)
+    if len(parts) < 2:
+        return []
+    facets = [set(_tokenize(part)) & weights.keys() for part in parts if len(part.strip()) >= 4]
+    facets = [f for f in facets if len(f) >= 2]
+    counts = Counter(t for f in facets for t in f)
+    distinct = [sorted(t for t in f if counts[t] == 1) for f in facets]
+    distinct = [f for f in distinct if f]
+    return [(f, sum(weights[t] for t in f)) for f in distinct] if len(distinct) >= 2 else []
+
+
 def select_diverse(
     docs_scores, top_k: int, lambda_mult: float | None = None, *, question: str = ""
 ) -> list:
@@ -693,6 +706,7 @@ def select_diverse(
     freq = Counter(term for match in matches for term in match)
     weights = {term: 1 / count for term, count in freq.items()}
     weight_total = sum(weights.values()) or 1.0
+    facets = _query_facets(question, weights) if weights else []
     covered: set[str] = set()
     order: list[int] = []
     remaining = list(range(len(cands)))
@@ -708,10 +722,14 @@ def select_diverse(
         for i in remaining:
             rel = relevance(cands[i]) + biases[i]
             dup = max(_overlap(shingles[i], shingles[j]) for j in order)
-            coverage = (
-                sum(weights[t] for t in sorted(matches[i] - covered)) / weight_total if matches else 0.0
+            uncovered = matches[i] - covered if matches else set()
+            coverage = sum(weights[t] for t in sorted(uncovered)) / weight_total
+            # 独立子问题按自身词量归一化，避免短子问题被较长的共同主题压过。
+            facet_gain = max(
+                (sum(weights[t] for t in f if t in uncovered) / total for f, total in facets),
+                default=0.0,
             )
-            val = lam * rel - (1 - lam) * dup + 0.6 * (1 - lam) * coverage
+            val = lam * rel - (1 - lam) * dup + (1 - lam) * (0.6 * coverage + 0.3 * facet_gain)
             if val > best_val:
                 best_i, best_val = i, val
         order.append(best_i)

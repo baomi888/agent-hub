@@ -20,6 +20,16 @@ def test_public_campus_evidence_regression():
         assert all(len(row["hits"]) <= 3 for row in result["rows"])
         # 候选命中不等于能回答：这三题没有标注的依据。
         assert result["unanswerable_with_hits"] == 3
+    baseline = evaluate(dataset, 2, strategy="mmr")
+    improved = evaluate(dataset, 2, strategy="coverage")
+    assert baseline["complete"] == 11
+    assert improved["complete"] == 12
+    assert improved["evidence_recall"] == pytest.approx(17 / 18)
+    assert improved["mrr"] == baseline["mrr"] == 1
+    # 保持另一套虚构资料回归无退化，不借用公开题集的标签选择候选。
+    synthetic = json.loads((TOOLS / "campus_cases.json").read_text(encoding="utf-8"))
+    assert evaluate(synthetic, 2, strategy="coverage")["complete"] == 9
+    assert evaluate(synthetic, 3, strategy="coverage")["complete"] == 10
 
 
 def test_evaluation_measures_partial_coverage_and_rejects_bad_labels():

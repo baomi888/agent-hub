@@ -123,3 +123,16 @@ def test_coverage_prefers_missing_query_year_without_relaxing_gate():
     assert select_diverse(candidates, 2, lambda_mult=0.65) == [old, other]
     assert select_diverse(candidates, 2, lambda_mult=0.65, question="2024 2025") == [old, new]
     assert select_diverse(candidates, 2, lambda_mult=1, question="2024 2025") == [old, other]
+
+
+def test_compound_query_facets_preserve_gate_and_first_hit():
+    question = "实习申请材料和申请费用分别是什么"
+    material = d("实习申请材料包含学生证和申请表", 0.10)
+    repeat = d("实习申请材料交到教务处", 0.14)
+    fee = d("实习申请费用为零", 0.25)
+    irrelevant = d("实习申请费用为五百元", 3.9)
+    candidates = [material, repeat, fee, irrelevant]
+    selected = select_diverse(candidates, 2, lambda_mult=0.65, question=question)
+    assert selected == [material, fee]
+    assert select_diverse(candidates, 1, lambda_mult=0.65, question=question) == [material]
+    assert select_diverse(candidates, 2, lambda_mult=1, question=question) == [material, repeat]
