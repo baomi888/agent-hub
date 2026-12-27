@@ -11,6 +11,7 @@ from __future__ import annotations
 """
 
 import csv
+import heapq
 import json
 import logging
 import math
@@ -34,7 +35,7 @@ from pypdf import PdfReader
 
 from core import config, embed_guard, metrics, prompt_store
 from core.llm import get_embeddings, get_llm
-from kb import anchors, math_text
+from kb import anchors, math_text, policy
 
 # ==================== Chroma 客户端单例 ====================
 
@@ -185,13 +186,15 @@ class _BM25:
     避免 O(词数 × 库大小) 的全量打分。
     """
 
-    __slots__ = ("k1", "b", "n", "avgdl", "doc_len", "idf", "postings")
+    __slots__ = ("k1", "b", "n", "length_norm", "idf", "postings")
 
     def __init__(self, tokenized: list[list[str]]) -> None:
         self.k1, self.b = 1.5, 0.75
         self.n = len(tokenized)
-        self.doc_len = [len(t) for t in tokenized]
-        self.avgdl = (sum(self.doc_len) / self.n) if self.n else 0.0
+        lengths = [len(t) for t in tokenized]
+        avgdl = (sum(lengths) / self.n if self.n else 0.0) or 1.0
+        # 文档长度归一化与查询无关，每个索引只算一次，保持原 BM25 公式。
+        self.length_norm = [self.k1 * (1 - self.b + self.b * (dl or 1) / avgdl) for dl in lengths]
         postings: dict[str, list[tuple[int, int]]] = defaultdict(list)
         df: Counter = Counter()
         for i, toks in enumerate(tokenized):
@@ -207,32 +210,36 @@ class _BM25:
         if self.n == 0 or k <= 0:
             return []
         scores: dict[int, float] = defaultdict(float)
-        avgdl = self.avgdl or 1.0
         for term in _tokenize(query):
             idf = self.idf.get(term)
             if idf is None:
                 continue
             for i, f in self.postings[term]:
-                dl = self.doc_len[i] or 1
-                denom = f + self.k1 * (1 - self.b + self.b * dl / avgdl)
+                denom = f + self.length_norm[i]
                 scores[i] += idf * f * (self.k1 + 1) / denom
         if not scores:
             return []
+        # 大候选池只维护 k 个最佳结果；同分保持原插入顺序，小池仍走排序。
+        if k * 4 < len(scores):
+            return heapq.nlargest(k, scores.items(), key=lambda x: x[1])
         return sorted(scores.items(), key=lambda x: -x[1])[:k]
 
 
 # 关键词索引按库缓存：整库拉全文是重操作，只在内容变更后重建一次。
 # 库内容变更时由 _cache_invalidate 清掉，下次检索懒加载重建。
+# 三类库内容缓存共享短时锁与变更代次；耗时的查询/构建始终在锁外。
+_CACHE_LOCK = threading.Lock()
+_CACHE_REVISION = 0
 _BM25_CACHE: OrderedDict[str, tuple[list, _BM25]] = OrderedDict()
 _BM25_CACHE_MAX = 8
 # single-flight：缓存 miss 后构建在锁外进行，入库使缓存失效后的第一波并发查询
 # 会同时做 N 次全库读取 + 建索引（每次都把全文载入内存）。用条件变量 + in-flight
 # 登记保证同一 collection 同一时刻只有一个线程在构建，其余线程等待并复用结果。
-_BM25_COND = threading.Condition()
+_BM25_COND = threading.Condition(_CACHE_LOCK)
 _BM25_INFLIGHT: set[str] = set()
 # 超大库（超 HYBRID_MAX_DOCS）负缓存：返回 None 的库每次检索都会重新全库拉一遍
 # 才发现"还是太大"。记下短 TTL 的否定结果，期间直接放弃关键词通道。
-_BM25_NEG: dict[str, float] = {}
+_BM25_NEG: OrderedDict[str, float] = OrderedDict()
 _BM25_NEG_TTL = 300.0
 
 
@@ -250,19 +257,26 @@ def _get_bm25(vs, collection_name: str):
                     # A5：负缓存命中也算一次"关键词通道没参与"。
                     # 不记的话，我们会误以为混合检索一直在生效，而实际上大库早就退化了。
                     metrics.inc("retrieval_cache", {"kind": "neg"})
+                    _BM25_NEG.move_to_end(collection_name)
                     return None  # 已确认超大，TTL 内不再重复全库拉取
                 del _BM25_NEG[collection_name]
             if collection_name not in _BM25_INFLIGHT:
                 _BM25_INFLIGHT.add(collection_name)
+                revision = _CACHE_REVISION
                 break  # 由本线程构建
             _BM25_COND.wait()  # 别的线程正在构建，等它完成后从缓存拿
     try:
-        got = vs._collection.get(include=["documents", "metadatas"])
+        max_docs = max(0, config.HYBRID_MAX_DOCS)
+        got = vs._collection.get(include=["documents", "metadatas"], limit=max_docs + 1)
         texts = got.get("documents") or []
-        if len(texts) > config.HYBRID_MAX_DOCS:
-            # 超过闸值：放弃关键词通道，退回纯向量，别把全文堆进内存
+        if len(texts) > max_docs:
+            # 只读取上限加一条即可判断超限；负缓存本身也有容量上限。
             with _BM25_COND:
-                _BM25_NEG[collection_name] = time.monotonic() + _BM25_NEG_TTL
+                if revision == _CACHE_REVISION:
+                    _BM25_NEG[collection_name] = time.monotonic() + _BM25_NEG_TTL
+                    _BM25_NEG.move_to_end(collection_name)
+                    while len(_BM25_NEG) > _BM25_CACHE_MAX:
+                        _BM25_NEG.popitem(last=False)
             return None
         metas = got.get("metadatas") or []
         ids = got.get("ids") or []
@@ -273,6 +287,8 @@ def _get_bm25(vs, collection_name: str):
         index = _BM25([_tokenize(d.page_content) for d in docs])
         entry = (docs, index)
         with _BM25_COND:
+            if revision != _CACHE_REVISION:
+                return None  # 构建期间发生变更，不把旧快照交给关键词通道
             _BM25_CACHE[collection_name] = entry
             _BM25_CACHE.move_to_end(collection_name)
             while len(_BM25_CACHE) > _BM25_CACHE_MAX:
@@ -318,6 +334,78 @@ def _rrf_merge(vec_cands, kw_pairs, kw_docs, rrf_k: int) -> list:
     return [(by_id[did], dist.get(did), score / top) for did, score in order]
 
 
+def _lexical_fallback(question, vec_cands, kw_pairs, kw_docs):
+    """向量通道全部低于闸门时，保留多词命中的关键词候选，不伪造向量分。"""
+    min_sim = config.RETRIEVE_MIN_SIM
+    sims = [_to_similarity(score) for _, score in vec_cands]
+    if not sims or min_sim <= 0 or any(sim is None or sim >= min_sim for sim in sims):
+        return None
+    tokens = {t for t in _tokenize(question) if len(t) >= 2}
+    if len(tokens) < 2:
+        return None
+    distances = {d.id: score for d, score in vec_cands if d.id}
+    result = []
+    for idx, score in kw_pairs:
+        doc = kw_docs[idx]
+        # 至少两个不同的多字符词元命中，仅命中单个词元不走这个回退。
+        if len(tokens.intersection(_tokenize(doc.page_content))) < 2:
+            continue
+        candidate = doc.model_copy(update={"metadata": {**doc.metadata, "lexical_fallback": True}})
+        result.append((candidate, distances.get(doc.id), score))
+    if not result:
+        return None
+    best = result[0][2] or 1.0
+    return [(d, distance, score / best) for d, distance, score in result]
+
+
+# 显式年份或条款编号：只补确定的词面缺口，不猜测用户隐含条件。
+_QUERY_ANCHOR = re.compile(r"(?<!\d)20\d{2}年|第[0-9一二三四五六七八九十百零〇]+条")
+
+
+def _supplement_missing(question, selected, top_k, get_index, vec_cands):
+    """复用本库 BM25，最多补查一次、增加或替换一条；保留原始向量距离。"""
+    if not selected or top_k < 2:
+        return selected
+    required = set(_QUERY_ANCHOR.findall(question))
+    def terms(doc):
+        return set(_QUERY_ANCHOR.findall(doc.page_content))
+    covered = set().union(*(terms(d) for d, _ in selected))
+    missing = required - covered
+    if not missing:
+        return selected
+    # 必须有共同主题，不因日期/编号本身就引入完全无关的资料。
+    topical = {t for t in _tokenize(_QUERY_ANCHOR.sub(" ", question)) if len(t) >= 2}
+    topical &= set(_tokenize(selected[0][0].page_content))
+    if len(topical) < 2:
+        return selected
+    if len(selected) >= top_k:
+        tail, distance = selected[-1]
+        sim = _to_similarity(distance)
+        if distance is not None and (sim is None or sim >= config.RETRIEVE_LOW_SIM):
+            return selected
+        others = set().union(*(terms(d) for d, _ in selected[:-1]))
+        if (terms(tail) & required) - others:
+            return selected
+    built = get_index()
+    if not built:
+        return selected
+    docs, index = built
+    vector_scores = {d.id: score for d, score in vec_cands if d.id}
+    # 让缺失的词获得更大权重，仍保留原查询的主题词；只检查前 12 个候选。
+    focus = " ".join(sorted(missing))
+    for idx, _ in index.top(f"{focus} {focus} {focus} {question}", min(12, len(docs))):
+        doc = docs[idx]
+        if not (terms(doc) & missing) or len(topical.intersection(_tokenize(doc.page_content))) < 2:
+            continue
+        distance = vector_scores.get(doc.id)
+        sim = _to_similarity(distance)
+        if distance is not None and sim is not None and sim < config.RETRIEVE_MIN_SIM:
+            continue
+        supplemental = doc.model_copy(update={"metadata": {**doc.metadata, "supplemental": True}})
+        return [*selected[:top_k - 1], (supplemental, distance)]
+    return selected
+
+
 # ==================== 可信度判定（P0）====================
 
 # 依据强度分级。前端按这个字段决定要不要给回答加"依据较弱"的提示条。
@@ -328,10 +416,28 @@ STRENGTH_NONE = "none"  # 什么都没检索到
 
 
 def assess_grounding(docs_scores) -> dict:
+    items = list(docs_scores or [])
+    result = _assess_similarity(items)
+    dates = policy.citation_dates(items)
+    if dates:
+        result["policy_dates"] = dates
+    conflicts = policy.possible_conflicts(items)
+    if conflicts:
+        result["policy_conflicts"] = conflicts
+    supplements = [i for i, (d, _) in enumerate(items, 1) if d.metadata.get("supplemental")]
+    if supplements:
+        result["supplemental_refs"] = supplements
+    lexical = [i for i, (d, _) in enumerate(items, 1) if d.metadata.get("lexical_fallback")]
+    if lexical:
+        result["lexical_fallback_refs"] = lexical
+    return result
+
+
+def _assess_similarity(docs_scores) -> dict:
     """判定这批检索结果够不够格当依据。
 
     只吃"已换算的余弦相似度"，换不出来的（换了没归一化的 embedding 模型）
-    一律按 None 处理 → 视为无法判定 → **判为 high**。
+    非空但超出换算范围的距离保留原放行行为；仅关键词命中（距离为 None）单独处理。
     这个方向是刻意选的：判定不了时宁可让模型正常回答，也不要凭空说
     "我找不到依据"——后者会把一个配置问题伪装成数据问题，更难排查。
 
@@ -354,8 +460,20 @@ def assess_grounding(docs_scores) -> dict:
 
     sims = [_to_similarity(d) for _, d in items]
     known = [s for s in sims if s is not None]
+    if any(distance is None for _, distance in items) and (
+        not known or max(known) < config.RETRIEVE_LOW_SIM
+    ):
+        # 无向量评分不能当高相似度，也不能断言原文不相关。
+        metrics.inc("retrieval_grounding", {"level": STRENGTH_MEDIUM})
+        return {
+            "strength": STRENGTH_MEDIUM,
+            "best": max(known) if known else None,
+            "count": len(items),
+            "weak": True,
+            "unscored": True,
+        }
     if not known:
-        # 相似度换算不出来：不做判定，放行（见上面的方向说明）
+        # 非空距离无法换算（模型空间不同）：保留原有行为。
         return {"strength": STRENGTH_HIGH, "best": None, "count": len(items), "weak": False}
 
     best = max(known)
@@ -451,6 +569,26 @@ MARGINAL_CONFIDENCE_NOTE = """
 
 
 def grounding_note(assessment: dict) -> str:
+    if not config.GROUNDING_NOTICE:
+        return ""
+    return "\n\n".join(filter(None, (
+        _similarity_note(assessment), policy.validity_note(assessment or {}),
+        policy.conflict_note(assessment or {}),
+        _supplement_note(assessment or {}),
+    )))
+
+
+def _supplement_note(assessment):
+    refs = assessment.get("supplemental_refs") or []
+    if not refs:
+        return ""
+    return (
+        "【补查候选】" + "、".join(f"[{i}]" for i in refs)
+        + " 为补齐显式年份或条款而检索，词面命中不代表适用或支持结论，请核对原文。"
+    )
+
+
+def _similarity_note(assessment: dict) -> str:
     """根据判定结果产出要追加给模型的提示（不需要追加时返回空串）。
 
     medium 和 low 都要追加，只是话术不同——两者都表示"没有硬证据"。
@@ -463,6 +601,21 @@ def grounding_note(assessment: dict) -> str:
     """
     if not config.GROUNDING_NOTICE:
         return ""
+    if (assessment or {}).get("lexical_fallback_refs"):
+        refs = "、".join(f"[{i}]" for i in assessment["lexical_fallback_refs"])
+        return (
+            f"【向量依据不足，保留词面候选】{refs} 没有达到向量相关度闸门，"
+            "词面匹配不代表结论成立。逐项核对原文能否直接支持问题，"
+            "只回答可核实的部分并引用；缺少证据时明确说明，不能猜测。"
+        )
+    if (assessment or {}).get("unscored"):
+        return (
+            "【本轮部分候选仅有关键词命中】\n"
+            "这些片段没有可比较的向量相似度，关键词命中本身不能证明结论。"
+            "逐项核对原文是否直接支持问题的每个条件、日期和例外；"
+            "能核实的部分正常回答并引用，缺失的条件说明不足，冲突的原文并列指出。"
+            "不要从未写明的内容推断明确结论。"
+        )
     strength = (assessment or {}).get("strength")
     if strength == STRENGTH_LOW:
         return prompt_store.resolve("rag_note_low", LOW_CONFIDENCE_NOTE)[0]
@@ -471,7 +624,22 @@ def grounding_note(assessment: dict) -> str:
     return ""
 
 
-def select_diverse(docs_scores, top_k: int, lambda_mult: float | None = None) -> list:
+def _query_facets(question, weights):
+    """并列子问题的独立词集合；共享词不算作任一子问题的专属证据。"""
+    parts = re.split(r"[，,；;、]|以及|并且|同时|和|与|及", question, maxsplit=5)
+    if len(parts) < 2:
+        return []
+    facets = [set(_tokenize(part)) & weights.keys() for part in parts if len(part.strip()) >= 4]
+    facets = [f for f in facets if len(f) >= 2]
+    counts = Counter(t for f in facets for t in f)
+    distinct = [sorted(t for t in f if counts[t] == 1) for f in facets]
+    distinct = [f for f in distinct if f]
+    return [(f, sum(weights[t] for t in f)) for f in distinct] if len(distinct) >= 2 else []
+
+
+def select_diverse(
+    docs_scores, top_k: int, lambda_mult: float | None = None, *, question: str = ""
+) -> list:
     """从候选里挑出 top_k 条：先丢明显不相关的，再按 MMR 去掉互相重复的。
 
     原来直接取 top-k 有两个毛病：相似度再低的片段也照样进 prompt（模型被迫硬答），
@@ -504,13 +672,17 @@ def select_diverse(docs_scores, top_k: int, lambda_mult: float | None = None) ->
     if min_sim > 0:
         # 只按"向量距离"判定能否换算：None 是关键词命中（本就没有向量距离），
         # 不参与这条全局判定；越界浮点才是"向量未归一化"的全局信号。
-        # 全部向量距离可换算时才过滤；关键词命中一律保留（BM25 已保证词面相关）。
+        # 全部向量距离可换算时才过滤；保留无向量评分的关键词候选，以及
+        # 向量通道整体失效时明确标记的多词命中回退候选。
         # 相似度只算一遍：下面既要判"向量距离能否换算"，又要按阈值过滤，
         # 原先两个列表推导各算了一次 _to_similarity
         scored = [(c, _to_similarity(_dist(c))) for c in cands]
         vec_sims = [sim for c, sim in scored if _dist(c) is not None]
         if vec_sims and all(sim is not None for sim in vec_sims):
-            kept = [c for c, sim in scored if _dist(c) is None or sim >= min_sim]
+            kept = [
+                c for c, sim in scored
+                if _dist(c) is None or sim >= min_sim or c[0].metadata.get("lexical_fallback")
+            ]
             # A5：闸门拦掉多少条，这是判断 RETRIEVE_MIN_SIM=0.25 是否过狠的唯一依据。
             # 记在这里而不是调用方：只有这儿知道"过滤前多少条、过滤后多少条"。
             dropped = len(cands) - len(kept)
@@ -521,8 +693,11 @@ def select_diverse(docs_scores, top_k: int, lambda_mult: float | None = None) ->
                 min(cands, key=lambda c: _dist(c) if _dist(c) is not None else float("inf"))
             ]
 
-    # 候选还不够挑，MMR 没意义（离群过滤已经在上面做过了）
-    if len(cands) <= top_k:
+    period = policy.query_period(question)
+    biases = [policy.time_bias(c[0].metadata, period) for c in cands]
+    has_time_bias = any(biases)
+    # 候选不够挑且不需要时效排序时，维持原顺序。
+    if len(cands) <= top_k and not has_time_bias:
         return [(c[0], c[1]) for c in cands]
 
     # ---- 2. MMR 贪心：相关度高、且和已选内容重复度低的优先 ----
@@ -553,6 +728,8 @@ def select_diverse(docs_scores, top_k: int, lambda_mult: float | None = None) ->
 
     def _first_key(i: int) -> float:
         """基准条的排序键：有 rank 按 rank（大者优先），否则按距离（小者优先）。"""
+        if has_time_bias:
+            return -(relevance(cands[i]) + biases[i])
         r = _rank(cands[i])
         if r is not None:
             return -r
@@ -560,23 +737,43 @@ def select_diverse(docs_scores, top_k: int, lambda_mult: float | None = None) ->
         return d if d is not None else float("inf")
 
     shingles = [_shingles(d.page_content) for d, *_ in cands]
+    # 仍以相关度为主；用候选中少见的问题词补齐不同日期、编号及条款。
+    # 只奖励候选真正含有的词，不放宽相关度门槛。
+    query_terms = set(_tokenize(question)) if lam < 1 else set()
+    matches = [query_terms.intersection(_tokenize(d.page_content)) for d, *_ in cands] if query_terms else []
+    freq = Counter(term for match in matches for term in match)
+    weights = {term: 1 / count for term, count in freq.items()}
+    weight_total = sum(weights.values()) or 1.0
+    facets = _query_facets(question, weights) if weights else []
+    covered: set[str] = set()
     order: list[int] = []
     remaining = list(range(len(cands)))
     # 第一条固定取最相关的，给后面的多样性比较一个基准
     first = min(remaining, key=_first_key)
     order.append(first)
     remaining.remove(first)
+    if matches:
+        covered.update(matches[first])
 
     while remaining and len(order) < top_k:
         best_i, best_val = -1, -1e9
         for i in remaining:
-            rel = relevance(cands[i])
+            rel = relevance(cands[i]) + biases[i]
             dup = max(_overlap(shingles[i], shingles[j]) for j in order)
-            val = lam * rel - (1 - lam) * dup
+            uncovered = matches[i] - covered if matches else set()
+            coverage = sum(weights[t] for t in sorted(uncovered)) / weight_total
+            # 独立子问题按自身词量归一化，避免短子问题被较长的共同主题压过。
+            facet_gain = max(
+                (sum(weights[t] for t in f if t in uncovered) / total for f, total in facets),
+                default=0.0,
+            )
+            val = lam * rel - (1 - lam) * dup + (1 - lam) * (0.6 * coverage + 0.3 * facet_gain)
             if val > best_val:
                 best_i, best_val = i, val
         order.append(best_i)
         remaining.remove(best_i)
+        if matches:
+            covered.update(matches[best_i])
 
     return [(cands[i][0], cands[i][1]) for i in order]
 
@@ -588,14 +785,13 @@ def select_diverse(docs_scores, top_k: int, lambda_mult: float | None = None) ->
 
 _RETRIEVE_CACHE: OrderedDict[tuple, list] = OrderedDict()
 _RETRIEVE_CACHE_MAX = 200
-_RETRIEVE_CACHE_LOCK = threading.Lock()
+# 使用 _CACHE_LOCK，与 BM25 和来源清单的失效操作原子同步。
 
 # 来源清单缓存：list_sources 要遍历整库元数据做聚合，Chroma 没有 distinct/GROUP BY，
 # 无法免扫描。但同一份内容重复调用（列表页轮询、_resolve_source 多次解析）结果不变，
 # 缓存下来即可省掉重复的整库遍历；库内容变更时随检索缓存一起失效。
 _SOURCES_CACHE: OrderedDict[str, list] = OrderedDict()
 _SOURCES_CACHE_MAX = 64
-_SOURCES_CACHE_LOCK = threading.Lock()
 
 # list_sources 分页大小：每页只物化这么多条 metadatas，峰值内存与库大小解耦
 SOURCES_PAGE = 1000
@@ -603,20 +799,25 @@ SOURCES_PAGE = 1000
 
 def _cache_invalidate(collection_name: str) -> None:
     """知识库内容变更后清掉该库的检索缓存、来源清单缓存与关键词索引，避免读到旧片段。"""
-    with _RETRIEVE_CACHE_LOCK:
+    global _CACHE_REVISION
+    with _CACHE_LOCK:
+        _CACHE_REVISION += 1
         for key in [k for k in _RETRIEVE_CACHE if k[0] == collection_name]:
             _RETRIEVE_CACHE.pop(key, None)
-    with _SOURCES_CACHE_LOCK:
         _SOURCES_CACHE.pop(collection_name, None)
-    with _BM25_COND:
         _BM25_CACHE.pop(collection_name, None)
         _BM25_NEG.pop(collection_name, None)
+
+
+def _cache_revision():
+    with _CACHE_LOCK:
+        return _CACHE_REVISION
 
 
 def _cache_get(collection_name: str, question: str, top_k: int, owner: str | None = None):
     """命中返回结果的浅拷贝，防止调用方误改污染缓存。owner 纳入 key：避免不同用户串结果。"""
     key = (collection_name, question, top_k, owner)
-    with _RETRIEVE_CACHE_LOCK:
+    with _CACHE_LOCK:
         hit = _RETRIEVE_CACHE.get(key)
         if hit is not None:
             _RETRIEVE_CACHE.move_to_end(key)
@@ -625,10 +826,12 @@ def _cache_get(collection_name: str, question: str, top_k: int, owner: str | Non
 
 
 def _cache_set(
-    collection_name: str, question: str, top_k: int, result, owner: str | None = None
+    collection_name: str, question: str, top_k: int, result, owner: str | None = None, *, revision: int
 ) -> None:
     key = (collection_name, question, top_k, owner)
-    with _RETRIEVE_CACHE_LOCK:
+    with _CACHE_LOCK:
+        if revision != _CACHE_REVISION:
+            return
         _RETRIEVE_CACHE[key] = list(result)
         _RETRIEVE_CACHE.move_to_end(key)
         while len(_RETRIEVE_CACHE) > _RETRIEVE_CACHE_MAX:
@@ -689,7 +892,7 @@ def _bias_rerank(docs_scores, profile_tags, alpha):
 
 def _sources_cache_get(collection_name: str):
     """命中返回逐条浅拷贝，调用方改动不会污染缓存。"""
-    with _SOURCES_CACHE_LOCK:
+    with _CACHE_LOCK:
         hit = _SOURCES_CACHE.get(collection_name)
         if hit is not None:
             _SOURCES_CACHE.move_to_end(collection_name)
@@ -697,8 +900,10 @@ def _sources_cache_get(collection_name: str):
     return None
 
 
-def _sources_cache_set(collection_name: str, result: list) -> None:
-    with _SOURCES_CACHE_LOCK:
+def _sources_cache_set(collection_name: str, result: list, *, revision: int) -> None:
+    with _CACHE_LOCK:
+        if revision != _CACHE_REVISION:
+            return
         _SOURCES_CACHE[collection_name] = [dict(x) for x in result]
         _SOURCES_CACHE.move_to_end(collection_name)
         while len(_SOURCES_CACHE) > _SOURCES_CACHE_MAX:
@@ -1291,7 +1496,9 @@ def load_document(file_path: str, source_name: str | None = None):
             d.page_content = fixed
     digest = anchors.text_digest(docs)
     original = anchors.original_digest(file_path)
+    validity = policy.extract_validity(docs)
     for d in docs:
+        d.metadata.update(validity)
         d.metadata["text_digest"] = digest
         d.metadata["original_digest"] = original
     return docs
@@ -1851,6 +2058,7 @@ class RagPipeline:
           2) 结果按库缓存——列表页轮询、_resolve_source 多次解析这类重复调用
              直接命中缓存，不再重复遍历；库内容变更时由 _cache_invalidate 清掉。
         """
+        revision = _cache_revision()
         cached = _sources_cache_get(self.collection_name)
         if cached is not None:
             return cached
@@ -1882,7 +2090,7 @@ class RagPipeline:
             {"name": k, "chunks": v, "added_at": None}
             for k, v in sorted(counter.items(), key=lambda x: -x[1])
         ]
-        _sources_cache_set(self.collection_name, result)
+        _sources_cache_set(self.collection_name, result, revision=revision)
         return result
 
     def count(self) -> int:
@@ -1931,7 +2139,8 @@ class RagPipeline:
         kw_pairs = index.top(question, min(keyword_top, len(kw_docs)))
         if not kw_pairs:
             return None
-        return _rrf_merge(vec_cands, kw_pairs, kw_docs, config.HYBRID_RRF_K)
+        fallback = _lexical_fallback(question, vec_cands, kw_pairs, kw_docs)
+        return fallback or _rrf_merge(vec_cands, kw_pairs, kw_docs, config.HYBRID_RRF_K)
 
     def retrieve_with_score(self, question: str, top_k: int, owner: str | None = None):
         """检索 top_k 条相关片段，返回 [(Document, distance), ...]。distance 越小越相关。
@@ -1948,6 +2157,7 @@ class RagPipeline:
         # 把校验放在缓存之后等于给错结果开了一条捷径。
         embed_guard.check(self.collection_name)
 
+        revision = _cache_revision()
         cached = _cache_get(self.collection_name, question, top_k, owner)
         if cached is not None:
             metrics.inc("retrieval_cache", {"kind": "hit"})
@@ -1965,7 +2175,7 @@ class RagPipeline:
         # 就是为了让我们自己控制这层缓存。
         vec = _embed_query(question)
         mult = config.RETRIEVE_FETCH_MULT
-        if top_k <= 1 or mult <= 1:
+        if mult <= 1 or (top_k <= 1 and not policy.query_period(question)):
             # 只要一条（或关掉了候选池）时，多捞没有意义
             result = self._vs.similarity_search_by_vector_with_relevance_scores(vec, k=top_k)
         else:
@@ -1978,9 +2188,16 @@ class RagPipeline:
                 except Exception:
                     merged = None  # 关键词通道是增益不是必需：出错就退回纯向量
                 if merged:
-                    result = select_diverse(merged, top_k)
+                    result = select_diverse(merged, top_k, question=question)
+                    try:
+                        result = _supplement_missing(
+                            question, result, top_k,
+                            lambda: _get_bm25(self._vs, self.collection_name), vec_cands,
+                        )
+                    except Exception:
+                        pass  # 补查失败不影响原始检索结果
             if result is None:
-                result = select_diverse(vec_cands, top_k)
+                result = select_diverse(vec_cands, top_k, question=question)
 
         # D 块：按用户画像偏置（仅重排，不改原始 distance；含 owner 避免跨用户串缓存）
         if owner and config.RETRIEVAL_BIAS_ENABLED and result:
@@ -1989,7 +2206,8 @@ class RagPipeline:
         if not result:
             metrics.inc("retrieval_empty")
 
-        _cache_set(self.collection_name, question, top_k, result, owner)
+        result = anchors.expand_hits(result)
+        _cache_set(self.collection_name, question, top_k, result, owner, revision=revision)
         return result
 
     @staticmethod
@@ -2045,7 +2263,10 @@ class RagPipeline:
                     "text": d.page_content[:1500],
                     **{
                         key: d.metadata[key]
-                        for key in ("section_path", "char_start", "char_end", "text_digest", "original_digest")
+                        for key in (
+                            "section_path", "char_start", "char_end", "text_digest", "original_digest",
+                            "effective_from", "effective_through", "supplemental", "lexical_fallback",
+                        )
                         if key in d.metadata
                     },
                 }

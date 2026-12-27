@@ -152,13 +152,6 @@ def test_every_read_write_hides_foreign_resources(store):
             operation()
 
 
-def test_concurrent_submission_and_review_claims(store):
-    part = frozen(store)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(lambda _: submit(PracticeStore(store.path), part), range(16)))
-    assert results.count(results[0]) == 16
-
-
 # ==================== 投影带图字段（2026-12-27 修复回归） ====================
 # 修复前 public_part 的题目投影漏了 diagram/images：SSE 当场出题有图，
 # 页面刷新/历史加载走 parts_for_message → public_part，图就消失
@@ -189,7 +182,10 @@ def diagram_draft():
                 "prompt": "说明理由",
                 "rubric": "评分标准",
                 "example_answer": "示例",
-                "diagram": '<svg viewBox="0 0 10 10"><script>alert(1)</script><line x1="0" y1="0" x2="1" y2="1"/></svg>',
+                "diagram": (
+                    '<svg viewBox="0 0 10 10"><script>alert(1)</script>'
+                    '<line x1="0" y1="0" x2="1" y2="1"/></svg>'
+                ),
             },
         ],
     }

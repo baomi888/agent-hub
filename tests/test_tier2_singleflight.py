@@ -55,12 +55,13 @@ class _FakeCollection:
         self._n = n_docs
         self._delay = delay
 
-    def get(self, include=None):
+    def get(self, include=None, limit=None):
         self.calls += 1
         time.sleep(self._delay)  # 模拟整库拉取的耗时，给并发踩踏留窗口
-        docs = [f"深度学习 与 向量 检索 文档 {i}" for i in range(self._n)]
-        metas = [{"source": "a.pdf", "page": i + 1} for i in range(self._n)]
-        ids = [str(i) for i in range(self._n)]
+        n = min(self._n, limit) if limit is not None else self._n
+        docs = [f"深度学习 与 向量 检索 文档 {i}" for i in range(n)]
+        metas = [{"source": "a.pdf", "page": i + 1} for i in range(n)]
+        ids = [str(i) for i in range(n)]
         return {"documents": docs, "metadatas": metas, "ids": ids}
 
 
@@ -75,7 +76,7 @@ def test_1_bm25_singleflight() -> None:
     check(all(r is results[0] for r in results), "所有线程拿到同一个索引对象")
     check(not rag_core._BM25_INFLIGHT, "in-flight 集合已清空")
 
-    # 超大库：第一次全库拉取后发现超限 → 负缓存，TTL 内不再重复拉取
+    # 超大库：读取上限加一条后发现超限 → 负缓存，TTL 内不重复读取
     name2 = "kb_sf_big"
     big = _FakeCollection(10, delay=0.01)
     vs2 = SimpleNamespace(_collection=big)

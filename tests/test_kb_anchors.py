@@ -44,3 +44,52 @@ def test_campus_labels_and_missing_evidence():
     assert report["unanswerable_with_hits"] >= 1
     assert all(r["missing"] for r in report["rows"] if r["kind"] == "跨文件")
     assert report["model_calls"] == 0
+
+
+def test_expand_hits_exact_parent_within_section(tmp_path):
+    path = tmp_path / "policy.md"
+    text = "# 资格\n" + "申请人必须满足要求。\n" * 12 + "普通补考不得参评。获批缓考属于例外。\n# 其他\n" + "另一章" * 50
+    path.write_text(text, encoding="utf-8")
+    docs = rag_core.load_document(str(path), path.name)
+    chunks = rag_core.split_documents(docs, 35, 5)
+    child = next(c for c in chunks if "普通补考" in c.page_content)
+    expanded, score = anchors.expand_hits([(child, 0.2)])[0]
+    assert score == 0.2
+    assert len(expanded.page_content) > len(child.page_content)
+    assert "获批缓考属于例外" in expanded.page_content
+    assert "# 其他" not in expanded.page_content
+    assert child.metadata["char_start"] >= expanded.metadata["char_start"]
+    assert expanded.metadata["section_path"] == "资格"
+    m = expanded.metadata
+    assert expanded.page_content == docs[0].page_content[m["char_start"]:m["char_end"]]
+    assert rag_core.RagPipeline.build_sources([(expanded, score)])[0]["text"] == expanded.page_content
+
+
+def test_expansion_limits_budget_and_overlap(tmp_path):
+    path = tmp_path / "long.txt"
+    path.write_text("".join(f"{i:04d}条款。\n" for i in range(240)), encoding="utf-8")
+    docs = rag_core.load_document(str(path), path.name)
+    chunks = rag_core.split_documents(docs, 100, 0)
+    child_a, child_b = chunks[3:5]
+    hits = [(child_a, 0.2), (child_b, 0.3)]
+    expanded = anchors.expand_hits(hits, extra_budget=120)
+    assert sum(len(d.page_content) for d, _ in expanded) <= sum(len(d.page_content) for d, _ in hits) + 120
+    first, second = [d for d, _ in expanded]
+    assert first.metadata["char_end"] <= second.metadata["char_start"]
+    assert child_a.metadata["char_start"] != first.metadata["char_start"]
+    legacy = rag_core.Document(page_content="旧片段", metadata={"source": "old"})
+    assert anchors.expand_hits([(legacy, None)])[0][0] is legacy
+
+
+def test_expansion_never_crosses_page():
+    docs = [
+        rag_core.Document(page_content="甲" * 400, metadata={"source": "a.pdf", "page": 0}),
+        rag_core.Document(page_content="乙" * 400, metadata={"source": "a.pdf", "page": 1}),
+    ]
+    for d in docs:
+        d.metadata.update(original_digest="raw", text_digest="text")
+    chunks = rag_core.split_documents(docs, 50, 10)
+    child = next(c for c in chunks if c.metadata["page"] == 1)
+    expanded, _ = anchors.expand_hits([(child, 0.1)])[0]
+    assert "甲" not in expanded.page_content
+    assert expanded.metadata["char_start"] == 0

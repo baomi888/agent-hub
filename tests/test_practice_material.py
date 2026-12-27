@@ -380,7 +380,10 @@ def test_snapshot_material_default_label():
 def _big_material(total, answer_every=None):
     blocks = []
     for i in range(total):
-        mark = f"\n\n【答案解析{i}】题库.pdf\n答案：{chr(65 + i % 26)}" if answer_every and i % answer_every == 0 else ""
+        mark = (
+            f"\n\n【答案解析{i}】题库.pdf\n答案：{chr(65 + i % 26)}"
+            if answer_every and i % answer_every == 0 else ""
+        )
         blocks.append(f"【材料{i + 1}】题库.pdf\n第 {i + 1} 段材料正文。" + "x" * 300 + mark)
     return "\n\n".join(blocks)
 

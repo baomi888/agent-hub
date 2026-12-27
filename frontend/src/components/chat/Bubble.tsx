@@ -535,11 +535,19 @@ const Bubble = memo(function Bubble({
               </svg>
               <div className="ga-body">
                 <span className="ga-title">
-                  {m.grounding.strength === "medium"
+                  {m.grounding.lexical_fallback_refs?.length
+                    ? "向量依据不足，保留关键词候选"
+                    : m.grounding.unscored
+                    ? "部分资料需要核对原文"
+                    : m.grounding.strength === "medium"
                     ? "只找到内容沾边的资料"
                     : "资料库里没有找到直接依据"}
                 </span>
-                {m.grounding.strength === "low"
+                {m.grounding.lexical_fallback_refs?.length
+                  ? "向量相关度未达闸门，已保留多词命中的资料片段。候选不等于结论，请核对原文。"
+                  : m.grounding.unscored
+                  ? "部分检索结果只有关键词命中，尚无可比较的向量评分。请核对原文是否支持结论。"
+                  : m.grounding.strength === "low"
                   ? `已检索到 ${m.grounding.count} 条片段，但相似度都低于 0.45${
                       m.grounding.best !== null ? `（最高 ${m.grounding.best.toFixed(2)}）` : ""
                     }，下面的回答不构成资料依据。`
@@ -549,6 +557,16 @@ const Bubble = memo(function Bubble({
                 <span className="ga-hint">
                   补一份对口文档进这个资料库，或直接改用联网搜索，会更准。
                 </span>
+              </div>
+            </div>
+          )}
+          {!!m.grounding?.policy_conflicts?.length && !m.error && (
+            <div className="grounding-alert" role="status">
+              <div className="ga-body">
+                <span className="ga-title">资料版本可能存在冲突</span>
+                同名资料的截止日期不一致，请核对引用 {m.grounding.policy_conflicts.map(
+                  ([a, b]) => `[${a}] 与 [${b}]`
+                ).join("、")} 的适用范围。
               </div>
             </div>
           )}
@@ -825,6 +843,13 @@ const Bubble = memo(function Bubble({
                           )}
                         </div>
                       )}
+                      {(live?.effective_from || live?.effective_through) && (
+                        <div className="ref-meta">
+                          生效 {live.effective_from ?? "未知"} · 有效截止 {live.effective_through ?? "未知"}
+                        </div>
+                      )}
+                      {live?.lexical_fallback && <div className="ref-meta">词面候选 · 向量依据不足</div>}
+                      {live?.supplemental && <div className="ref-meta">补查候选 · 请核对原文</div>}
                       {live?.section_path && (
                         <div className="ref-meta">章节 · {live.section_path}</div>
                       )}

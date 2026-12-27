@@ -116,7 +116,19 @@ jobs:
                  tests/test_jwt_header_check.py \
                  tests/test_tool_playbook.py \
                  tests/test_signup_service_availability.py \
-                 tests/test_email_registration.py -q
+                 tests/test_email_registration.py \
+                 tests/test_kb_policy.py tests/test_kb_anchors.py tests/test_eval_campus.py \
+                 tests/test_bm25_ranking.py tests/test_kb_cache_revision.py -q
+
+      - name: Campus retrieval acceptance (isolated Chroma, fake embedding)
+        env:
+          DEEPSEEK_API_KEY: ci-fake-key-not-used-offline-0000
+          EMBEDDING_API_KEY: ci-fake-key-not-used-offline-0000
+          EMBEDDING_BASE_URL: https://example.invalid/v1
+        run: |
+          python tools/eval_retrieval.py --fake --campus-dataset tools/campus_public_cases.json \
+                 --k 3 --min-evidence-recall 0.90
+          python tools/eval_retrieval.py --fake
 
       - name: Practice HTTP, persistence and model contracts (offline)
         env:

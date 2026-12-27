@@ -421,6 +421,12 @@ export interface RefSource {
   char_end?: number;
   text_digest?: string;
   original_digest?: string;
+  effective_from?: string;
+  effective_through?: string;
+  /** 为明确年份或条款缺口而补查的候选。 */
+  supplemental?: boolean;
+  /** 向量通道依据不足时保留的词面候选。 */
+  lexical_fallback?: boolean;
   // 余弦相似度（越大越相关）。后端换算不了时给 null，此时前端不显示这一项
   score: number | null;
   // 依据强度分级，由后端按 RETRIEVE_LOW_SIM 判定。
@@ -459,6 +465,11 @@ export interface WebSource {
 // 依据强度（SSE grounding 事件）：weak=true 时回答上方挂「依据较弱」提示条
 export interface Grounding {
   strength: "high" | "medium" | "low" | "none";
+  /** 存在关键词命中，但没有足够的可比较向量评分。 */
+  unscored?: boolean;
+  lexical_fallback_refs?: number[];
+  /** 同名版本的疑似截止日期冲突（引用编号对）。 */
+  policy_conflicts?: [number, number][];
   /** top1 余弦相似度，换算不出来时为 null */
   best: number | null;
   count: number;
