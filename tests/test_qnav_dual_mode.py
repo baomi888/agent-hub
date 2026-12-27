@@ -188,7 +188,10 @@ def test_single_switch_animates_height_and_keeps_pager_outside():
     branch = branch[: branch.index(") : (")]
     # 正文包进 QuestionSwap；翻页条必须在动画容器外面，才能跟着高度一起滑
     assert "<QuestionSwap qkey={qBlock.num}>" in branch
-    assert branch.index("<QuestionSwap") < branch.index("renderMarkdown(qBlock.text") < branch.index("</QuestionSwap>") < branch.index("<QuestionPager")
+    assert (
+        branch.index("<QuestionSwap") < branch.index("renderMarkdown(qBlock.text")
+        < branch.index("</QuestionSwap>") < branch.index("<QuestionPager")
+    )
 
     nav = _read(QNAV_TS)
     swap = nav[nav.index("export function QuestionSwap("): nav.index("export function QuestionPager")]

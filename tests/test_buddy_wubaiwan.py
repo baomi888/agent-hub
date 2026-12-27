@@ -196,7 +196,10 @@ def test_cat_slot_css_matches_layout_and_scales_with_canvas():
         r'(\.zs-buddy\[data-pet="cat"\] \.buddy-menu)\{([^}]*)\}', css
     )
     assert any("bottom:calc(100% + 30px)" in d for _, d in menu_rules), "猫菜单没抬到工具行上方"
-    assert any("width:218px" in d and "max-height:min(310px,45dvh)" in d and "overflow:auto" in d for _, d in menu_rules), (
+    assert any(
+        "width:218px" in d and "max-height:min(310px,45dvh)" in d and "overflow:auto" in d
+        for _, d in menu_rules
+    ), (
         "猫菜单需要 218px 宽、限高 45dvh 可滚动（否则小屏被裁）"
     )
     poses = _rule(css, ".zs-buddy .cat-poses")
@@ -206,8 +209,12 @@ def test_cat_slot_css_matches_layout_and_scales_with_canvas():
 
 def test_cat_rules_do_not_touch_corn_selectors():
     css = _read(WS)
-    assert ".zs-buddy button:first-child" not in css, "旧的位置选择器会误伤菜单按钮，必须用 .buddy-main / .buddy-hide 类"
-    assert ".zs-buddy button:last-child" not in css, "旧的位置选择器会误伤菜单按钮，必须用 .buddy-main / .buddy-hide 类"
+    assert ".zs-buddy button:first-child" not in css, (
+        "旧的位置选择器会误伤菜单按钮，必须用 .buddy-main / .buddy-hide 类"
+    )
+    assert ".zs-buddy button:last-child" not in css, (
+        "旧的位置选择器会误伤菜单按钮，必须用 .buddy-main / .buddy-hide 类"
+    )
     corn = _rule(css, ".zs-buddy .buddy-main")
     assert corn and "width:68px" in corn and "height:62px" in corn, "小玉米桌面尺寸（68×62）被改动了"
     # 猫的样式段里，除了共享的菜单/设置卡/滑块，所有规则选择器必须限定 data-pet="cat"

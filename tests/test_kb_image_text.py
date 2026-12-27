@@ -14,7 +14,6 @@ import sys
 
 sys.path.insert(0, ".")
 
-import pytest
 
 from kb import image_text as it
 
@@ -72,7 +71,10 @@ def test_describe_rejects_too_short_output(tmp_path, monkeypatch):
 
 def test_describe_returns_real_content(tmp_path, monkeypatch):
     """转写成功要原样返回正文。"""
-    body = "单选题 第2题：关于类中方法的第一个参数 self，下列说法正确的是（）\nA. 必须命名为 self\nB. 它代表实例对象本身"
+    body = (
+        "单选题 第2题：关于类中方法的第一个参数 self，下列说法正确的是（）\n"
+        "A. 必须命名为 self\nB. 它代表实例对象本身"
+    )
 
     class Good:
         def invoke(self, *a, **k):

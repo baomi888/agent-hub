@@ -56,7 +56,6 @@ from starlette.background import BackgroundTask
 
 from api.practice import PracticeReviewRef
 from api.sse_protocol import sse as _sse
-from kb.page_index import fill_doc_pages
 from core import (
     approval_store,
     config,
@@ -64,6 +63,7 @@ from core import (
     doc_extract,
     llm_gate,
     metrics,
+    mindmap_marker,
     prompt_security,
     quota,
     tag_taxonomy,
@@ -74,7 +74,6 @@ from core import (
 from core import context_compress as ctxcompress
 from core import kb_images as kb_images_mod
 from core import mindmap as mindmap_mod
-from core import mindmap_marker
 from core import router as route_engine
 from core import scenarios as scenarios_mod
 from core import session as store
@@ -83,6 +82,7 @@ from core.citations import strip_phantom_citations
 from core.llm import get_llm, get_vision_llm
 from core.urltools import extract_urls
 from kb import pipelines
+from kb.page_index import fill_doc_pages
 from kb.rag_core import (
     CAPABILITY_NOTE,
     SYSTEM_PROMPT,

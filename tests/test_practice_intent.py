@@ -16,7 +16,6 @@ import pytest
 
 from service.practice import detect_practice_intent
 
-
 # ---- 必须触发（用户真实会这么说）----
 SHOULD_HIT = [
     "给我出几道练习题",

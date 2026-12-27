@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import difflib
 import logging
-import re
 import threading
 from collections import OrderedDict
 from pathlib import Path

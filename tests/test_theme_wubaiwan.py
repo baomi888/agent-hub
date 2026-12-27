@@ -53,7 +53,10 @@ def _ratio(a: str, b: str) -> float:
 
 def test_original_assets_exported_as_real_webp():
     # 三张原画 + 一张右侧猫脸缩略图；尺寸与体积下限防止空图/占位图
-    floors = {"hero-desktop.webp": 150_000, "hero-mobile.webp": 120_000, "rest.webp": 150_000, "face.webp": 20_000, "bed.webp": 50_000}
+    floors = {
+        "hero-desktop.webp": 150_000, "hero-mobile.webp": 120_000,
+        "rest.webp": 150_000, "face.webp": 20_000, "bed.webp": 50_000,
+    }
     for name, floor in floors.items():
         p = PUBLIC / name
         assert p.is_file(), f"缺原画素材 {p}"
@@ -159,7 +162,10 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
     assert len(seg) == 2, "scenes.css 缺五百万主题段"
     wbw = seg[1]
     # v6：角落/侧栏改用带 alpha 羽化的 soft-* / band-* 素材；hero-desktop 仅作源图不再直接引用
-    for name in ("hero-mobile.webp", "hero-mirror.webp", "room.webp", "console-hero.webp", "rest.webp", "band-rest.webp", "band-sit.webp", "soft-rest.webp", "soft-sit.webp"):
+    for name in (
+        "hero-mobile.webp", "hero-mirror.webp", "room.webp", "console-hero.webp",
+        "rest.webp", "band-rest.webp", "band-sit.webp", "soft-rest.webp", "soft-sit.webp",
+    ):
         assert f"/themes/wubaiwan/{name}" in wbw, f"五百万 CSS 没引用 {name}"
     # v7：整页卧室底图 room.webp 与镜像晨光 hero-mirror.webp 必须真的存在（首页不再露纸底靠它们）
     for name in ("room.webp", "hero-mirror.webp", "bed.webp"):
@@ -169,11 +175,18 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
     assert _ImgW.open(PUBLIC / "hero-mirror.webp").size == (1672, 941), "镜像晨光应是主画水平翻转（1672×941）"
     assert _ImgW.open(PUBLIC / "room.webp").size[0] >= 1600, "整页卧室底图分辨率偏低"
     from PIL import Image as _ImgW
-    for name, mode in (("band-rest.webp", "RGBA"), ("band-sit.webp", "RGBA"), ("soft-rest.webp", "RGBA"), ("soft-sit.webp", "RGBA")):
+    for name, mode in (
+        ("band-rest.webp", "RGBA"), ("band-sit.webp", "RGBA"),
+        ("soft-rest.webp", "RGBA"), ("soft-sit.webp", "RGBA"),
+    ):
         f = PUBLIC / name
         assert f.is_file() and f.read_bytes()[:4] == b"RIFF" and _ImgW.open(f).mode == mode, f"五百万缺羽化素材 {name}"
-    assert _ImgW.open(PUBLIC / "banner.webp").size == (2400, 345), "五百万横幅应为 2400×345 宽幅（右侧整猫+耳+头顶留白）"
-    assert _ImgW.open(PUBLIC / "console-hero.webp").size == (2400, 900), "五百万通用页整幅头图应为 2400×900（左侧晨光墙 + 右侧整猫）"
+    assert _ImgW.open(PUBLIC / "banner.webp").size == (2400, 345), (
+        "五百万横幅应为 2400×345 宽幅（右侧整猫+耳+头顶留白）"
+    )
+    assert _ImgW.open(PUBLIC / "console-hero.webp").size == (2400, 900), (
+        "五百万通用页整幅头图应为 2400×900（左侧晨光墙 + 右侧整猫）"
+    )
     _hero_arr = __import__("numpy").asarray(_ImgW.open(PUBLIC / "console-hero.webp").convert("RGB"))
     assert _hero_arr[0, :1200].astype(int).max() <= 254 and abs(int(_hero_arr[0, 0, 0]) - 251) <= 2, (
         "头图顶缘/左缘应与纸底 #FBE8CE 同色，避免顶部横线与竖向插画接缝"
@@ -185,22 +198,35 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
     )
     assert "312.5%" not in wbw, "床铺底纹不许再靠 hero-mobile 放大 312.5%"
     # 右侧睡猫在 <1600px 隐藏（右栏收起后不再露出半只猫）
-    assert re.search(r"@media\(max-width:1599px\)\{\s*html\[data-special=\"wubaiwan\"\] \.pg-wrap:has\(\.library-bar\)::before\{display:none\}", wbw)
+    assert re.search(
+        r"@media\(max-width:1599px\)\{\s*html\[data-special=\"wubaiwan\"\] "
+        r"\.pg-wrap:has\(\.library-bar\)::before\{display:none\}",
+        wbw,
+    )
     # 资料库卡片用暖色渐变玻璃 + 柔和阴影消除与底色的硬切
     assert "linear-gradient(180deg,rgba(255,253,248,.97) 0%,rgba(253,248,239,.93) 100%)" in wbw
     # 「继续学习」两张课程卡改为比纸底稍重的淡黄卡面（对齐海洋灯塔参考的浅蓝卡）
     assert "background:linear-gradient(160deg,#FAF0DC 0%,#F3E4CB 100%)" in wbw
     # 全站纸底：v7 与主画晨光同色（实测主画纯光区 #FCE9CF），纸与画之间不再有台阶/白边
-    assert "radial-gradient(1100px 780px at 96% -12%,#FCE5C5 0%" in wbw and "linear-gradient(180deg,#FCEAD2 0%,#FBE8CE 56%,#F7E2C5 100%)" in wbw
+    assert ("radial-gradient(1100px 780px at 96% -12%,#FCE5C5 0%" in wbw
+            and "linear-gradient(180deg,#FCEAD2 0%,#FBE8CE 56%,#F7E2C5 100%)" in wbw)
     assert 'html[data-special="wubaiwan"]{background-color:#FBE8CE!important}' in wbw
     # 侧栏面板去掉 inset 白色高光描边（那圈 1px 白线就是“白边”的主要来源），main 的 inset 暗影也撤掉
     assert "inset 0 1px 0 rgba(255,255,255,.42)" not in wbw
     assert 'html[data-special="wubaiwan"] .console-shell main.workbench-main{box-shadow:none!important}' in wbw
-    assert 'html[data-special="wubaiwan"] .console-page,\n  html[data-special="wubaiwan"] .workbench-main{background:transparent!important}' in wbw
-    # 所有页面外壳透明、纸底统一在 html/body/.console-scroll
-    assert 'html[data-special="wubaiwan"] .console-shell{' in wbw and 'html[data-special="wubaiwan"] body,\nhtml[data-special="wubaiwan"] .console-scroll{background:var(--wbw-paper)!important}' in wbw
     assert (
-        'html[data-special="wubaiwan"] :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage){\n'
+        'html[data-special="wubaiwan"] .console-page,\n'
+        '  html[data-special="wubaiwan"] .workbench-main{background:transparent!important}'
+    ) in wbw
+    # 所有页面外壳透明、纸底统一在 html/body/.console-scroll
+    assert (
+        'html[data-special="wubaiwan"] .console-shell{' in wbw
+        and 'html[data-special="wubaiwan"] body,\nhtml[data-special="wubaiwan"] '
+            '.console-scroll{background:var(--wbw-paper)!important}' in wbw
+    )
+    assert (
+        'html[data-special="wubaiwan"] '
+        ':is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage){\n'
         '  position:relative;isolation:isolate;background:transparent!important;'
     ) in wbw, "独立页根容器未透明化（论坛/资料库/模板/登录…）"
     # v5 全站横幅 + 侧栏插画带限定桌面三栏（手机抽屉不写 position:relative，否则整页被顶出首屏）
@@ -209,12 +235,17 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
     assert "/themes/wubaiwan/console-hero.webp" in wbw
     # v9：通用页整页铺卧室底 + 整幅窗边猫头图（左侧晨光墙延续到页面中部），左侧标题/按钮
     hero_sel = (
-        'html[data-special="wubaiwan"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)'
+        'html[data-special="wubaiwan"] .console-shell'
+        ':not(:has(.zs-home,.zs-conversation,.library-bar)) '
+        '> .console-page:has(> .page-enter > .pg-wrap)'
     )
     assert f"{hero_sel}::before{{" in wbw, "通用控制台页缺整幅头图插画层"
     hero = re.search(re.escape(f"{hero_sel}::before{{") + r"(.*?)\n\}", wbw, re.S)
     ambient = re.search(re.escape(f"{hero_sel}::after{{") + r"(.*?)\n\}", wbw, re.S)
-    assert "linear-gradient(180deg,rgba(254,243,228,.88) 0%,rgba(252,239,221,.82) 55%,rgba(250,234,212,.86) 100%)!important" in wbw, (
+    assert (
+        "linear-gradient(180deg,rgba(254,243,228,.88) 0%,rgba(252,239,221,.82) 55%,"
+        "rgba(250,234,212,.86) 100%)!important"
+    ) in wbw, (
         "侧栏应有足够实度，不能在暖底上淡到看不见左边对话列表"
     )
     assert "border:1px solid rgba(214,183,146,.52)!important" in wbw, "侧栏右缘应有清晰但柔和的分界线"
@@ -236,14 +267,24 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
         "头图顶缘不应渐隐，避免顶部出现横向色阶/插画痕迹"
     )
     head_rule = re.search(re.escape(f"{hero_sel} .pg-head{{") + r"(.*?)\n\}", wbw, re.S)
-    assert head_rule and "min-height:calc(var(--wbw-hero-h) - 36px)" in head_rule.group(1) and "justify-content:flex-start" in head_rule.group(1), (
+    assert head_rule and (
+        "min-height:calc(var(--wbw-hero-h) - 36px)" in head_rule.group(1)
+        and "justify-content:flex-start" in head_rule.group(1)
+    ), (
         "通用页标题应与左侧知穗顶栏对齐（顶部起排），内容列表紧随插画下方"
     )
-    assert f"{hero_sel} .pg-head .pg-actions{{\n  margin-left:0;justify-content:flex-start;\n}}" in wbw, "页头按钮应靠左跟标题一起"
-    assert "--wbw-hero-h:clamp(130px,36vw,175px);--wbw-hero-fade:36%" in wbw, "手机通用页头图高度应让内容紧随插画"
+    assert (
+        f"{hero_sel} .pg-head .pg-actions{{\n"
+        "  margin-left:0;justify-content:flex-start;\n}"
+    ) in wbw, "页头按钮应靠左跟标题一起"
+    assert "--wbw-hero-h:clamp(130px,36vw,175px);--wbw-hero-fade:36%" in wbw, (
+        "手机通用页头图高度应让内容紧随插画"
+    )
     assert "min-height:calc(var(--wbw-hero-h) - 24px);justify-content:flex-start;" in wbw, "手机页头也应顶部起排"
     assert "padding:8px clamp(96px,32%,160px) 2px 0;gap:6px;" in wbw, "手机页头右侧应让开猫插画"
-    assert "linear-gradient(180deg,rgba(252,234,210,.94) 0%" in wbw, "手机主页顶部应有与知穗顶栏同色的淡黄，延续到猫耳上方"
+    assert "linear-gradient(180deg,rgba(252,234,210,.94) 0%" in wbw, (
+        "手机主页顶部应有与知穗顶栏同色的淡黄，延续到猫耳上方"
+    )
     # v6 侧栏底部插画带 & 独立页角落改用带 alpha 羽化的素材（不再 CSS mask 硬边）
     assert "background:url('/themes/wubaiwan/band-rest.webp') center bottom/100% auto no-repeat" in wbw
     assert "background-image:url('/themes/wubaiwan/band-sit.webp')" in wbw
@@ -257,18 +298,33 @@ def test_scenes_css_uses_real_wubaiwan_assets_and_warm_gold_only():
         '@media(min-width:1024px){\n  /* ★ 2026-12-25 v7：右栏在 1024~1279 仍是 fx.css 的浮层抽屉'
     ) in wbw, "侧栏插画带必须只在桌面三栏生效"
     assert 'html[data-special="wubaiwan"] .console-shell aside.side-left{position:relative;isolation:isolate}' in wbw
-    assert '@media(min-width:1280px){\n  html[data-special="wubaiwan"] .console-shell aside.side-right{position:relative;isolation:isolate}' in wbw, (
+    assert (
+        '@media(min-width:1280px){\n'
+        '  html[data-special="wubaiwan"] .console-shell aside.side-right'
+        '{position:relative;isolation:isolate}'
+    ) in wbw, (
         "右栏 1024~1279 是浮层抽屉，只有 ≥1280 才进文档流（否则首页被挤窄、右侧空一条）"
     )
     # ★ 2026-12-26：抽屉/面板 overlay 态 portal 到 .drawer-layer，纸底规则前缀扩展两处宿主
     assert (
-        '@media(max-width:1023px){\n  /* ★ 2026-12-26：抽屉/面板 overlay 态已 portal 到 .drawer-layer，前缀扩展两处宿主通用 */\n  html[data-special="wubaiwan"] :is(.console-shell, .drawer-layer) aside:is(.side-left,.side-right){\n    background:var(--wbw-paper)!important;'
+        '@media(max-width:1023px){\n'
+        '  /* ★ 2026-12-26：抽屉/面板 overlay 态已 portal 到 .drawer-layer，前缀扩展两处宿主通用 */\n'
+        '  html[data-special="wubaiwan"] :is(.console-shell, .drawer-layer) '
+        'aside:is(.side-left,.side-right){\n'
+        '    background:var(--wbw-paper)!important;'
     ) in wbw, "手机抽屉/平板图标轨只应换纸底（宿主含 .drawer-layer）"
     # 手机首页不再被实色 #FCF6EB 盖住床单底纹
     assert 'html[data-special="wubaiwan"] .zs-home{background:transparent!important}' in wbw
     # 详情面板独立纸卡明确描边，上方课程卡区透明，不再和详情连成一片
-    assert "html[data-special=\"wubaiwan\"] .kbp-main{" in wbw and "border:1px solid rgba(223,204,178,.82)!important" in wbw
-    assert re.search(r"html\[data-special=\"wubaiwan\"\] \.zs-library-layout \.kbp-side\{\s*background:transparent!important", wbw)
+    assert (
+        'html[data-special="wubaiwan"] .kbp-main{' in wbw
+        and "border:1px solid rgba(223,204,178,.82)!important" in wbw
+    )
+    assert re.search(
+        r"html\[data-special=\"wubaiwan\"\] \.zs-library-layout "
+        r"\.kbp-side\{\s*background:transparent!important",
+        wbw,
+    )
     assert "/__wbw/" not in wbw and "/__wbw/" not in css, "残留了效果图阶段的调试路由"
     assert "hero-mobile.png" not in wbw and "rest.png" not in wbw, "引用了原始 PNG，应走导出的 webp"
     # 用户明确要求：对话/资料库背景的冷蓝渐变换成淡金色，不再有冷蓝 rgb

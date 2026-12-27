@@ -223,8 +223,14 @@ def test_study_library_kb_rules_cover_drawer_layer():
 def test_scenes_drawer_rules_cover_drawer_layer():
     css = _strip_comments(SCENES_CSS.read_text(encoding="utf-8"))
     # 顶层场景底（全档生效）
-    assert ":is(.console-shell:has(.zs-home,.zs-conversation,.library-bar), .drawer-layer) aside:is(.side-left,.side-right){" in css
-    assert ":is(.console-shell:has(.zs-home,.zs-conversation,.library-bar), .drawer-layer) aside.side-right{" in css
+    assert (
+        ":is(.console-shell:has(.zs-home,.zs-conversation,.library-bar), .drawer-layer) "
+        "aside:is(.side-left,.side-right){"
+    ) in css
+    assert (
+        ":is(.console-shell:has(.zs-home,.zs-conversation,.library-bar), .drawer-layer) "
+        "aside.side-right{"
+    ) in css
     # anime / wubaiwan ≤1023 纸底
     assert "html[data-series=anime] :is(.console-shell, .drawer-layer) aside:is(.side-left,.side-right){" in css
     assert 'html[data-special="wubaiwan"] :is(.console-shell, .drawer-layer) aside:is(.side-left,.side-right){' in css

@@ -64,7 +64,9 @@ def test_home_resumes_the_selected_conversation():
     assert "onResumeSession={(sid) => void selectSession(sid)}" in page
     assert "<StudyHome" in area and "resume={onResumeSession}" in area
     assert "p.resume?.(s.id)" in home
-    assert "selectSession(sessions[0].id)" not in (ROOT / "frontend/src/lib/hooks/useSessions.ts").read_text(encoding="utf-8")
+    assert "selectSession(sessions[0].id)" not in (
+        ROOT / "frontend/src/lib/hooks/useSessions.ts"
+    ).read_text(encoding="utf-8")
 
 
 def test_tools_and_attachments_stay_inside_study_home():

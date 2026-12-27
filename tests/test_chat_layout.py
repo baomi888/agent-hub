@@ -843,7 +843,10 @@ def test_phone_home_composer_stays_fixed_above_tabbar():
             and "var(--vv-occlusion" in a
         ), "fixed 的 bottom 没让开底栏 / 安全区 / 浏览器底栏"
     # 收起态：--tabbar-h 已含安全区与遮挡，不能再叠 env()
-    assert 'html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .zs-ask{bottom:calc(var(--tabbar-h) + 10px)}' in phone, (
+    assert (
+        'html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .zs-ask'
+        "{bottom:calc(var(--tabbar-h) + 10px)}"
+    ) in phone, (
         "底栏收起态没把输入框 bottom 对齐到手柄高度"
     )
     # 反证：桌面档（min-width:741px）不得把输入框 fixed 掉

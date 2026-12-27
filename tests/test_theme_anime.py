@@ -43,7 +43,10 @@ ANIME = {
 }
 NEW_SKINS = ("miku", "madoka", "bocchi", "lemon", "seabed")
 # 五张原画的像素宽高比（2520×1280 / 2270×1280 / 3640×2048 / 1500×792 / 1810×1280）
-_ART_SRC_AR = {"miku": 2520 / 1280, "madoka": 2270 / 1280, "bocchi": 3640 / 2048, "lemon": 1500 / 792, "seabed": 1810 / 1280}
+_ART_SRC_AR = {
+    "miku": 2520 / 1280, "madoka": 2270 / 1280, "bocchi": 3640 / 2048,
+    "lemon": 1500 / 792, "seabed": 1810 / 1280,
+}
 AN = "html[data-series=anime]"
 _ASSETS = ("scene.webp", "wash.webp", "face.webp", "side.webp", "banner.webp", "band.webp", "soft-character.webp")
 
@@ -194,10 +197,15 @@ def test_new_anime_home_uses_panoramic_scene_hero():
 
     # 手机档：主画重定宽（68% / madoka,bocchi,seabed 80% / seabed 78%），场景层 clamp 高度
     assert s5 + " .zs-home .zs-scene {height:clamp(210px,60vw,315px)}" in css, "手机档主画高度丢了"
-    assert s5 + " .zs-home .zs-scene::before {width:68%;mask-image:linear-gradient(90deg,transparent,black 43%)!important}" in css, (
+    assert (
+        s5 + " .zs-home .zs-scene::before {width:68%;"
+        "mask-image:linear-gradient(90deg,transparent,black 43%)!important}"
+    ) in css, (
         "手机档主画宽度/渐隐被改坏"
     )
-    assert "html[data-series=anime][data-skin=seabed] .zs-home .zs-scene::before {width:78%;" in css, "海底午后手机主画宽 78%"
+    assert (
+        "html[data-series=anime][data-skin=seabed] .zs-home .zs-scene::before {width:78%;" in css
+    ), "海底午后手机主画宽 78%"
     # 通用旧规则 html[data-series=anime] .zs-scene::before 仍服务老两款，但新 5 款必须被上方更具体的选择器覆盖
     assert s5 + " .zs-home .zs-scene::before" in css and css.index(s5 + " .zs-home .zs-scene::before") > css.index(
         "html[data-series=anime] .zs-scene::before"
@@ -271,7 +279,7 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
         assert f"html[data-skin={skin}]{{--scene-art:url('/themes/{skin}/scene.webp')}}" in css, (
             f"{skin} 缺 --scene-art 映射"
         )
-        assert f"--an-veil:" in re.search(rf'html\[data-skin="{skin}"\]\{{([^}}]*)\}}', css).group(1), (
+        assert "--an-veil:" in re.search(rf'html\[data-skin="{skin}"\]\{{([^}}]*)\}}', css).group(1), (
             f"{skin} 缺 --an-veil 纸雾 RGB"
         )
     # 新 5 款各自的首页取景位置（--an-scene-pos）必须真的被背景规则用上
@@ -313,7 +321,9 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
         "伊蕾娜桌面缺整页 wash 柔光 + 羽化主画 page.webp"
     )
     assert "auto 60%,cover" in eb and "right -10px top 12px,center center" in eb, "伊蕾娜主画没按整页比例贴右出血"
-    assert eb.index("url('/themes/elaina/page.webp')") < eb.index("url('/themes/elaina/wash.webp')"), "伊蕾娜主画被 wash 盖住了"
+    assert eb.index("url('/themes/elaina/page.webp')") < eb.index("url('/themes/elaina/wash.webp')"), (
+        "伊蕾娜主画被 wash 盖住了"
+    )
     # 桌面侧栏底部用横幅主画做插画带（完整脸，上下羽化）；只在 ≥1024 生效
     assert (
         "@media(min-width:1024px){\n  /* ★ 2026-12-25 v7：右栏在 1024~1279 是 fx.css 的浮层抽屉"
@@ -322,19 +332,37 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     assert (
         f"@media(min-width:1280px){{\n  {AN} .console-shell aside.side-right{{position:relative;isolation:isolate}}"
     ) in css, "右栏 1024~1279 是浮层抽屉，只有 ≥1280 才进文档流"
-    side_rule = re.search(re.escape(f"{AN} .console-shell aside:is(.side-left,.side-right)::before{{") + r"(.*?)\n  \}", css, re.S)
-    assert side_rule and "var(--an-band)" in side_rule.group(1) and "auto 100% no-repeat" in side_rule.group(1), (
+    side_rule = re.search(
+        re.escape(f"{AN} .console-shell aside:is(.side-left,.side-right)::before{{") + r"(.*?)\n  \}",
+        css, re.S,
+    )
+    assert side_rule and (
+        "var(--an-band)" in side_rule.group(1) and "auto 100% no-repeat" in side_rule.group(1)
+    ), (
         "侧栏插画带应改用带 alpha 羽化的 band.webp（顶部/左右渐隐，不再硬边）"
     )
     # ★ 2026-12-26：抽屉/面板 overlay 态 portal 到 .drawer-layer，纸底规则前缀扩展两处宿主
-    assert re.search(re.escape(f"@media(max-width:1023px){{\n  /* 手机抽屉 / 平板图标轨：只换主题纸底，定位完全交还 fx.css / console.css。\n     ★ 2026-12-26：抽屉/面板 overlay 态已 portal 到 .drawer-layer，前缀扩展两处宿主通用 */\n  {AN} :is(.console-shell, .drawer-layer) aside:is(.side-left,.side-right){{\n    background:var(--an-paper)!important;"), css), (
+    _drawer_head = (
+        f"@media(max-width:1023px){{\n"
+        f"  /* 手机抽屉 / 平板图标轨：只换主题纸底，定位完全交还 fx.css / console.css。\n"
+        f"     ★ 2026-12-26：抽屉/面板 overlay 态已 portal 到 .drawer-layer，前缀扩展两处宿主通用 */\n"
+        f"  {AN} :is(.console-shell, .drawer-layer) aside:is(.side-left,.side-right){{\n"
+        f"    background:var(--an-paper)!important;"
+    )
+    assert re.search(re.escape(_drawer_head), css), (
         "手机抽屉/平板图标轨只应换主题纸底，不写定位（宿主含 .drawer-layer）"
     )
     # 全站通用页头图：贴右满幅插画 + 左侧标题/按钮；+ 独立页右下整幅主画
-    hero_sel = f"{AN} .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)"
+    hero_sel = (
+        f"{AN} .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) "
+        "> .console-page:has(> .page-enter > .pg-wrap)"
+    )
     hero_rule = re.search(re.escape(f"{hero_sel}::before{{") + r"(.*?)\n\}", css, re.S)
     ambient = re.search(re.escape(f"{hero_sel}::after{{") + r"(.*?)\n\}", css, re.S)
-    assert hero_rule and "var(--an-banner) right top/auto 100% no-repeat" in hero_rule.group(1) and "mask-composite:intersect" in hero_rule.group(1), (
+    assert hero_rule and (
+        "var(--an-banner) right top/auto 100% no-repeat" in hero_rule.group(1)
+        and "mask-composite:intersect" in hero_rule.group(1)
+    ), (
         "通用页缺整幅头图插画层（var(--an-banner) + 遮罩羽化）"
     )
     assert ambient and "var(--an-wash) center bottom/cover no-repeat" in ambient.group(1), "通用页缺整页水彩氛围底"
@@ -349,25 +377,40 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
         "头图顶缘不渐隐，避免顶部横向插画痕迹"
     )
     head_rule = re.search(re.escape(f"{hero_sel} .pg-head{{") + r"(.*?)\n\}", css, re.S)
-    assert head_rule and "min-height:calc(var(--an-hero-h) - 36px)" in head_rule.group(1) and "justify-content:flex-start" in head_rule.group(1), (
+    assert head_rule and (
+        "min-height:calc(var(--an-hero-h) - 36px)" in head_rule.group(1)
+        and "justify-content:flex-start" in head_rule.group(1)
+    ), (
         "通用页标题应与左侧知穗顶栏对齐（顶部起排），内容列表紧随插画下方"
     )
-    assert f"{hero_sel} .pg-head .pg-actions{{\n  margin-left:0;justify-content:flex-start;\n}}" in css, "页头按钮应靠左跟标题一起"
+    assert (
+        f"{hero_sel} .pg-head .pg-actions{{\n"
+        "  margin-left:0;justify-content:flex-start;\n}"
+    ) in css, "页头按钮应靠左跟标题一起"
     assert (
         f"{AN} :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage){{\n"
         f"  position:relative;isolation:isolate;background:transparent!important;"
     ) in css, "独立页根容器未透明化"
     ind = re.search(
-        re.escape(f"{AN} :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::after{{") + r"(.*?)\n\}", css, re.S
+        re.escape(
+            f"{AN} :is(.tb-root,.lib-root,.rem-root,.fw-root,.tour,.lg-stage,.auth-stage,.dg-stage)::after{{"
+        ) + r"(.*?)\n\}",
+        css, re.S,
     )
-    assert ind and "position:fixed;right:-2px;bottom:-2px;width:var(--an-soft-w)" in ind.group(1) and "var(--an-soft)" in ind.group(1), (
+    assert ind and (
+        "position:fixed;right:-2px;bottom:-2px;width:var(--an-soft-w)" in ind.group(1)
+        and "var(--an-soft)" in ind.group(1)
+    ), (
         "独立页右下应放带 alpha 羽化的 soft-character.webp（四周渐隐、慢慢浮现）"
     )
     assert "height:auto;aspect-ratio:var(--an-soft-ar)" in ind.group(1) and "mask" not in ind.group(1).lower(), (
         "角落人物应靠素材自身 alpha 羽化，不再用硬边方块 + 短 mask"
     )
     # 对话/资料库去掉重复人物余韵，卡片玻璃化
-    assert f"{AN} .zs-thread-landscape::before,\n{AN} .pg-wrap:has(.library-bar)::before{{display:none!important}}" in css
+    assert (
+        f"{AN} .zs-thread-landscape::before,\n{AN} .pg-wrap:has(.library-bar)::before"
+        "{display:none!important}"
+    ) in css
     assert f"{AN} .kbp-main,\n{AN} .kbp-side{{" in css
     # 手机档：首页主画整幅横铺 + 左侧纸雾托住问候语
     mob = css.split("@media(max-width:740px){", 1)[1]
@@ -381,7 +424,10 @@ def test_scenes_css_uses_full_bleed_scene_and_anime_series_guard():
     assert "rgba(var(--an-veil),.98) 0%" in mob, "手机档顶部应盖掉 wash 素材的深色顶边"
     assert "min-height:calc(var(--an-hero-h) - 24px);justify-content:flex-start;" in mob
     assert "padding:8px clamp(96px,32%,160px) 2px 0;gap:6px;" in mob
-    assert f"{AN} .zs-home .zs-field{{background:none!important;border:0!important;box-shadow:none!important;padding-left:18px;padding-right:18px;margin:0}}" in mob
+    assert (
+        f"{AN} .zs-home .zs-field{{background:none!important;border:0!important;"
+        "box-shadow:none!important;padding-left:18px;padding-right:18px;margin:0}"
+    ) in mob
 
 
 def test_new_anime_themes_have_subtle_ambient_motion():
@@ -396,7 +442,8 @@ def test_new_anime_themes_have_subtle_ambient_motion():
         assert f'html[data-skin="{skin}"] .zs-anime-fx i' in css, f"{skin} 缺主题动效粒子规则"
     # 容器：只在 5 款新皮肤下显示，且只在新 5 款的 :is(...) 清单里（旧两款不被动效打扰）
     assert (
-        "html:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],[data-skin=lemon],[data-skin=seabed]) .zs-anime-fx{\n"
+        "html:is([data-skin=miku],[data-skin=madoka],[data-skin=bocchi],"
+        "[data-skin=lemon],[data-skin=seabed]) .zs-anime-fx{\n"
         "  display:block;"
     ) in css, "缺 .zs-anime-fx 显示容器（仅新 5 款）"
     for kf in ("@keyframes an-fx-rise", "@keyframes an-fx-fall", "@keyframes an-fx-drift",
@@ -428,7 +475,10 @@ def test_new_anime_themes_have_subtle_ambient_motion():
     )
     # 通用页柔光底呼吸也存在，且动效关闭时停帧
     assert "animation:an-fx-breathe 16s ease-in-out infinite" in seg
-    assert "html[data-motion=\"off\"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) > .console-page:has(> .page-enter > .pg-wrap)::after{\n  animation:none!important;" in seg
+    assert (
+        'html[data-motion="off"] .console-shell:not(:has(.zs-home,.zs-conversation,.library-bar)) '
+        "> .console-page:has(> .page-enter > .pg-wrap)::after{\n  animation:none!important;"
+    ) in seg
     # 挂载层：Scene.tsx 渲染 .zs-anime-fx + 8 个粒子位（属装饰，aria-hidden）
     assert 'className="zs-anime-fx"' in src and "aria-hidden" in src, "Scene.tsx 没挂 .zs-anime-fx 粒子层"
     assert "Array.from({ length: 8 }" in src, "粒子位数量应为 8（各皮肤按 nth-child 取用/隐藏）"
@@ -471,7 +521,11 @@ def test_poster_supports_anime_skins():
         paper = re.search(r"--step-1:\s*(#[0-9A-Fa-f]{6})", block).group(1)
         ink = re.search(r"--ink:\s*(#[0-9A-Fa-f]{6})", block).group(1)
         sub = re.search(r"--text-2:\s*(#[0-9A-Fa-f]{6})", block).group(1)
-        row = re.search(rf"{skin}:\s*\{{ bg: \"(#[0-9A-Fa-f]{{6}})\", ink: \"(#[0-9A-Fa-f]{{6}})\", sub: \"(#[0-9A-Fa-f]{{6}})\" \}}", src)
+        row = re.search(
+            rf'{skin}:\s*\{{ bg: "(#[0-9A-Fa-f]{{6}})", ink: "(#[0-9A-Fa-f]{{6}})", '
+            rf'sub: "(#[0-9A-Fa-f]{{6}})" \}}',
+            src,
+        )
         assert row, f"海报配色表缺 {skin} 行"
         assert row.group(1).lower() == paper.lower(), f"{skin} 海报纸色与 tokens 不一致"
         assert row.group(2).lower() == ink.lower(), f"{skin} 海报墨色与 tokens 不一致"
@@ -505,7 +559,7 @@ def test_settings_has_more_menu_and_anime_zone():
     assert re.search(r'series === "anime" \? \(', page), "没有按 series 切换专区/五档卡"
     # 专区卡片由 ANIME_SKINS 驱动：7 款都在清单里，标签 / 提示 / 缩略图各就各位
     prefs_text = PREFS.read_text(encoding="utf-8")
-    for skin, info in ANIME.items():
+    for info in ANIME.values():
         assert info["label"] in prefs_text, f"设置页专区缺 {info['label']}"
     # 画师署名（2026-12-25）：新 5 款必须逐条写入 artist，并在设置页逐卡渲染 + 专区底部声明版权
     for skin in NEW_SKINS:
@@ -520,7 +574,9 @@ def test_settings_has_more_menu_and_anime_zone():
     for skin in NEW_SKINS:
         assert ANIME[skin]["artist"] in ctext and ANIME[skin]["label"] in ctext, f"CREDITS.md 缺 {skin} 的署名"
     # 进专区不把 anime 写进 zs.series（普通系列存储保持合法值）
-    assert 'PLAIN_SERIES.has(next) && !root.hasAttribute("data-special")' in page, "saveScene 没挡 anime / 特别主题写入 zs.series"
+    assert 'PLAIN_SERIES.has(next) && !root.hasAttribute("data-special")' in page, (
+        "saveScene 没挡 anime / 特别主题写入 zs.series"
+    )
     # 动效勾选框在专区里只改 motion
     assert "saveScene(series, e.target.checked)" in page
 
