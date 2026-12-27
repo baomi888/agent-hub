@@ -155,7 +155,7 @@ class DeepSeekPracticeAdapter:
                 "request": question,
                 "source_snapshot": source_snapshot,
             },
-            "根据学习资料及用户要求生成 1–6 题。仅使用 fill_blank、single_choice、short_answer。"
+            "根据学习资料及用户要求生成 1–10 题。仅使用 fill_blank、single_choice、short_answer。"
             # ★ 2026-12-06 用户实测：「点再来一组，系统会出相同的题」。
             #   根因是出题指令里**没有任何去重约束** —— 上下文里虽然带着上一组的
             #   题目（source_snapshot 会把最近对话原文带进来），但提示词没让模型

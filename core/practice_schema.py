@@ -87,7 +87,10 @@ _QUESTION_VALIDATORS = {
 class PracticeDraft(ClosedModel):
     title: ShortText
     introduction: BodyText
-    questions: list[PracticeQuestion] = Field(min_length=1, max_length=6)
+    # 上限 10（2026-12-27 从 6 放宽）：用户实测「出 10 道题」被 6 的上限
+    # 整次拒绝（模型出 10 道 → validate 失败 → 重试也 10 道 → 出题失败）。
+    # 前端按 total 动态分题渲染，无 6 的假设。
+    questions: list[PracticeQuestion] = Field(min_length=1, max_length=10)
 
     @model_validator(mode="after")
     def unique_questions(self):

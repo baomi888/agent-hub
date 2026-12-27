@@ -141,3 +141,41 @@ def test_sanitize_diagrams_tolerates_malformed_part():
     part = {"questions": [None, "bad", {"diagram": 123}]}
     out = practice_review._sanitize_diagrams(part)
     assert out["questions"][2]["diagram"] == ""
+
+
+# ==================== 题数上限放宽（2026-12-27 线上事故回归） ====================
+# 用户实测「出 10 道题」：模型出 10 道 → questions max_length=6 → validate
+# 失败 → 重试也 10 道 → 整次出题失败（线上日志 questions...not 10 实锤）。
+# 上限放宽到 10 后钉死两个边界。
+
+
+def _draft_with_n_questions(n):
+    from core.practice_schema import PracticeOption, validate_draft
+
+    def q(i):
+        return {
+            "question_id": f"q{i}",
+            "kind": "single_choice",
+            "prompt": f"第 {i} 题题干",
+            "options": [
+                {"id": "A", "text": "甲"},
+                {"id": "B", "text": "乙"},
+            ],
+            "answers": ["A"],
+        }
+
+    return validate_draft(
+        {"title": "题组", "introduction": "完成以下练习。", "questions": [q(i) for i in range(1, n + 1)]}
+    )
+
+
+def test_draft_accepts_ten_questions():
+    assert len(_draft_with_n_questions(10).questions) == 10
+
+
+def test_draft_rejects_eleven_questions():
+    import pytest as _pytest
+    from pydantic import ValidationError
+
+    with _pytest.raises(ValidationError):
+        _draft_with_n_questions(11)
