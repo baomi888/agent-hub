@@ -38,6 +38,7 @@ import type {
   PracticeQuestion,
 } from "@/lib/types";
 import { splitStem } from "@/lib/stemCode";
+import { MathTex, splitMath } from "@/lib/math";
 
 /**
  * 题干正文：文字照排，代码用等宽块。
@@ -45,6 +46,27 @@ import { splitStem } from "@/lib/stemCode";
  * 拆成独立组件是为了让 `useMemo` 稳定 —— 题干字符串变了才重新切分，
  * 作答时每次 setState 不会重复解析。
  */
+/**
+ * 数学式渲染：$...$、$$...$$、\(...\) 交给 KaTeX（和聊天正文同一套
+ * 切分与防误伤守卫，lib/math.tsx）。没有公式候选时原样返回，
+ * 外观与 DOM 结构都和改前一致 —— 纯文字题干零变化。
+ */
+function MathText({ text }: { text: string }) {
+  const segs = useMemo(() => splitMath(text), [text]);
+  if (segs.every((s) => s.type === "text")) return <>{text}</>;
+  return (
+    <>
+      {segs.map((s, i) =>
+        s.type === "text" ? (
+          <span key={i}>{s.value}</span>
+        ) : (
+          <MathTex key={i} tex={s.value} display={s.type === "block"} />
+        ),
+      )}
+    </>
+  );
+}
+
 function StemBody({ raw }: { raw: string }) {
   const segs = useMemo(() => splitStem(raw), [raw]);
   return (
@@ -55,7 +77,9 @@ function StemBody({ raw }: { raw: string }) {
             <code>{s.body}</code>
           </pre>
         ) : (
-          <span key={i}>{s.body}</span>
+          <span key={i}>
+            <MathText text={s.body} />
+          </span>
         ),
       )}
     </>
@@ -258,7 +282,7 @@ function Question({
       {/* ---------- 题干 + 落笔位 ---------- */}
       {question.kind === "fill_blank" && parts ? (
         <p className="pqs-stem">
-          {parts.before}
+          <MathText text={parts.before} />
           <button
             type="button"
             className="pqs-blank"
@@ -269,7 +293,7 @@ function Question({
           >
             {answered ? latest?.answer : ""}
           </button>
-          {parts.after}
+          <MathText text={parts.after} />
         </p>
       ) : (
         // ★ 2026-12-03：题干里的代码要单独用等宽块显示。
@@ -313,7 +337,9 @@ function Question({
                 }}
               >
                 <span className="pqs-opt-id">{opt.id}</span>
-                <span className="pqs-opt-text">{opt.text}</span>
+                <span className="pqs-opt-text">
+                  <MathText text={opt.text} />
+                </span>
                 {isRight && <span className="pqs-opt-tag">你选对了</span>}
                 {isWrong && <span className="pqs-opt-tag">你选的</span>}
               </button>
@@ -385,7 +411,7 @@ function Question({
               <span>✓</span>
               <p>
                 <b>{latest.answer}</b> 是对的。
-                {latest.example_answer ? <> 示例：{latest.example_answer}</> : null}
+                {latest.example_answer ? <> 示例：<MathText text={latest.example_answer} /></> : null}
               </p>
             </div>
           ) : localJudge === false ? (
@@ -393,7 +419,7 @@ function Question({
               <span>×</span>
               <p>
                 再看看。你写的是 <b>{latest.answer}</b>。
-                {latest.example_answer ? <> 示例：{latest.example_answer}</> : null}
+                {latest.example_answer ? <> 示例：<MathText text={latest.example_answer} /></> : null}
               </p>
             </div>
           ) : null}
@@ -862,6 +888,29 @@ function RichText({ text }: { text: string }) {
   let m: RegExpExecArray | null;
   let key = 0;
   const pushPlain = (s: string) => {
+    if (!s) return;
+    // 先切公式段（$...$ 等，走 KaTeX）。公式里的 cos、ln、x² 不能被
+    // 下面的英文术语规则吃掉 —— 数学期末题的解析满是这种内容。
+    const segs = splitMath(s);
+    if (!segs.every((seg) => seg.type === "text")) {
+      segs.forEach((seg) => {
+        if (seg.type !== "text") {
+          parts.push(
+            <MathTex
+              key={key++}
+              tex={seg.value}
+              display={seg.type === "block"}
+            />,
+          );
+        } else {
+          pushEnglish(seg.value);
+        }
+      });
+      return;
+    }
+    pushEnglish(s);
+  };
+  const pushEnglish = (s: string) => {
     if (!s) return;
     // 英文单词 / 连字符短语 / 括号内英文，整体当一个术语块
     const enRe = /[A-Za-z][A-Za-z0-9'’\-]*(?:\s+[A-Za-z][A-Za-z0-9'’\-]*)*/g;
