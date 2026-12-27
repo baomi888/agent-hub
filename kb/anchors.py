@@ -33,6 +33,7 @@ def index_key(chunk, chunk_size, chunk_overlap, embedding):
     fields = (
         "original_digest", "text_digest", "page", "chunk_index",
         "section_path", "char_start", "char_end", "context_left", "context_right",
+        "effective_from", "effective_through",
     )
     payload = [
         "kb-index-v1", chunk_size, chunk_overlap, embedding,

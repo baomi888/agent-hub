@@ -34,7 +34,7 @@ from pypdf import PdfReader
 
 from core import config, embed_guard, metrics, prompt_store
 from core.llm import get_embeddings, get_llm
-from kb import anchors, math_text
+from kb import anchors, math_text, policy
 
 # ==================== Chroma 客户端单例 ====================
 
@@ -328,6 +328,15 @@ STRENGTH_NONE = "none"  # 什么都没检索到
 
 
 def assess_grounding(docs_scores) -> dict:
+    items = list(docs_scores or [])
+    result = _assess_similarity(items)
+    dates = policy.citation_dates(items)
+    if dates:
+        result["policy_dates"] = dates
+    return result
+
+
+def _assess_similarity(docs_scores) -> dict:
     """判定这批检索结果够不够格当依据。
 
     只吃"已换算的余弦相似度"，换不出来的（换了没归一化的 embedding 模型）
@@ -463,6 +472,12 @@ MARGINAL_CONFIDENCE_NOTE = """
 
 
 def grounding_note(assessment: dict) -> str:
+    if not config.GROUNDING_NOTICE:
+        return ""
+    return "\n\n".join(filter(None, (_similarity_note(assessment), policy.validity_note(assessment or {}))))
+
+
+def _similarity_note(assessment: dict) -> str:
     """根据判定结果产出要追加给模型的提示（不需要追加时返回空串）。
 
     medium 和 low 都要追加，只是话术不同——两者都表示"没有硬证据"。
@@ -543,8 +558,11 @@ def select_diverse(
                 min(cands, key=lambda c: _dist(c) if _dist(c) is not None else float("inf"))
             ]
 
-    # 候选还不够挑，MMR 没意义（离群过滤已经在上面做过了）
-    if len(cands) <= top_k:
+    period = policy.query_period(question)
+    biases = [policy.time_bias(c[0].metadata, period) for c in cands]
+    has_time_bias = any(biases)
+    # 候选不够挑且不需要时效排序时，维持原顺序。
+    if len(cands) <= top_k and not has_time_bias:
         return [(c[0], c[1]) for c in cands]
 
     # ---- 2. MMR 贪心：相关度高、且和已选内容重复度低的优先 ----
@@ -575,6 +593,8 @@ def select_diverse(
 
     def _first_key(i: int) -> float:
         """基准条的排序键：有 rank 按 rank（大者优先），否则按距离（小者优先）。"""
+        if has_time_bias:
+            return -(relevance(cands[i]) + biases[i])
         r = _rank(cands[i])
         if r is not None:
             return -r
@@ -602,7 +622,7 @@ def select_diverse(
     while remaining and len(order) < top_k:
         best_i, best_val = -1, -1e9
         for i in remaining:
-            rel = relevance(cands[i])
+            rel = relevance(cands[i]) + biases[i]
             dup = max(_overlap(shingles[i], shingles[j]) for j in order)
             coverage = (
                 sum(weights[t] for t in sorted(matches[i] - covered)) / weight_total if matches else 0.0
@@ -1328,7 +1348,9 @@ def load_document(file_path: str, source_name: str | None = None):
             d.page_content = fixed
     digest = anchors.text_digest(docs)
     original = anchors.original_digest(file_path)
+    validity = policy.extract_validity(docs)
     for d in docs:
+        d.metadata.update(validity)
         d.metadata["text_digest"] = digest
         d.metadata["original_digest"] = original
     return docs
@@ -2002,7 +2024,7 @@ class RagPipeline:
         # 就是为了让我们自己控制这层缓存。
         vec = _embed_query(question)
         mult = config.RETRIEVE_FETCH_MULT
-        if top_k <= 1 or mult <= 1:
+        if mult <= 1 or (top_k <= 1 and not policy.query_period(question)):
             # 只要一条（或关掉了候选池）时，多捞没有意义
             result = self._vs.similarity_search_by_vector_with_relevance_scores(vec, k=top_k)
         else:
@@ -2083,7 +2105,10 @@ class RagPipeline:
                     "text": d.page_content[:1500],
                     **{
                         key: d.metadata[key]
-                        for key in ("section_path", "char_start", "char_end", "text_digest", "original_digest")
+                        for key in (
+                            "section_path", "char_start", "char_end", "text_digest", "original_digest",
+                            "effective_from", "effective_through",
+                        )
                         if key in d.metadata
                     },
                 }

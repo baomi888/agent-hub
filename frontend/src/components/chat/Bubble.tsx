@@ -829,6 +829,11 @@ const Bubble = memo(function Bubble({
                           )}
                         </div>
                       )}
+                      {(live?.effective_from || live?.effective_through) && (
+                        <div className="ref-meta">
+                          生效 {live.effective_from ?? "未知"} · 有效截止 {live.effective_through ?? "未知"}
+                        </div>
+                      )}
                       {live?.section_path && (
                         <div className="ref-meta">章节 · {live.section_path}</div>
                       )}
