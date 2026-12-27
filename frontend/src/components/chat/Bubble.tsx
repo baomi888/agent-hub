@@ -844,12 +844,12 @@ const Bubble = memo(function Bubble({
                         </div>
                       )}
                       {(live?.effective_from || live?.effective_through) && (
-                        <div className="ref-meta">
+                        <div className="ref-meta ref-evidence-meta">
                           生效 {live.effective_from ?? "未知"} · 有效截止 {live.effective_through ?? "未知"}
                         </div>
                       )}
-                      {live?.lexical_fallback && <div className="ref-meta">词面候选 · 向量依据不足</div>}
-                      {live?.supplemental && <div className="ref-meta">补查候选 · 请核对原文</div>}
+                      {live?.lexical_fallback && <div className="ref-meta ref-evidence-meta">词面候选 · 向量依据不足</div>}
+                      {live?.supplemental && <div className="ref-meta ref-evidence-meta">补查候选 · 请核对原文</div>}
                       {live?.section_path && (
                         <div className="ref-meta">章节 · {live.section_path}</div>
                       )}

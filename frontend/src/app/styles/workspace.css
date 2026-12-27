@@ -410,6 +410,8 @@ body:has(.zs-source-dialog[open],.zs-document-mask){overflow:hidden}
  .zs-conversation .ref-head{flex-wrap:wrap;gap:6px}
  .zs-conversation .ref-head-hint{margin-left:0}
  .zs-conversation .ref-meta{display:none}
+ /* 时效和候选说明是核对依据所必需的信息，不随相似度等辅助元数据隐藏。 */
+ .zs-conversation .ref-evidence-meta{display:block;margin-left:0;line-height:var(--lh-body)}
  .zs-conversation .ref-preview{display:none}
  .zs-conversation .ref-actions{gap:8px;flex-wrap:wrap}
  .zs-conversation .ref-more{min-height:40px;padding:7px 10px;border-radius:var(--r-card);background:var(--card-bg)}
