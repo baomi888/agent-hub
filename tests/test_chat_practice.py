@@ -461,3 +461,98 @@ def test_headers_disconnect_cleans_slot_before_body_iteration(setup, is_review):
         assert repository.get_attempt("student", sid, ref.artifact_id, ref.attempt_id)["review_status"] == "failed"
     else:
         assert all(message["role"] != "assistant" for message in session.get_messages("student", sid))
+
+
+# ==================== 语义意图路由 + 出题材料（2026-12-27）====================
+
+
+def test_semantic_intent_routes_to_practice_with_material(setup, monkeypatch):
+    """正则漏掉的范围说法（"出几道 Kettle 的"）→ 分类器放行 → 出练习卡，
+    且检索材料以"出题依据"段流进快照。"""
+    from api import chat as chat_mod
+    from core.practice_schema import validate_draft
+    from service import practice_material
+    from service.practice import PracticeService
+    from service.practice_intent import PracticeIntent
+
+    client, repository, sid, calls, review = setup
+
+    async def fake_classify(question, history, llm=None):
+        # 出题旁路此时 user 消息还没入库，历史必须不含本轮
+        assert all(m["content"] != question for m in history)
+        return PracticeIntent(practice=True, scope="Kettle", query="Kettle", source="web", mode="new")
+
+    monkeypatch.setattr(chat_mod.practice_intent, "classify", fake_classify)
+
+    def fake_build(uid, kb_id, question, history, intent=None):
+        assert intent is not None and intent.source == "web"
+        return "【网页1】Kettle 入门\nKettle 是 ETL 工具。", "联网搜索资料"
+
+    monkeypatch.setattr(practice_material, "build_practice_material", fake_build)
+
+    seen = {}
+
+    class MaterialGenerator:
+        model = "fake-model"
+
+        async def generate(self, question, source_snapshot):
+            calls["generate"] += 1
+            seen["snapshot"] = source_snapshot
+            return validate_draft(
+                {
+                    "title": "Kettle",
+                    "introduction": "完成以下练习。",
+                    "questions": [
+                        {
+                            "question_id": "q1",
+                            "kind": "fill_blank",
+                            "prompt": "Kettle 的图形设计工具叫 ___。",
+                            "answers": ["Spoon"],
+                            "example_answer": "Spoon",
+                        }
+                    ],
+                }
+            )
+
+    monkeypatch.setattr(
+        review, "get_practice_service", lambda: PracticeService(MaterialGenerator(), repository)
+    )
+
+    events = frames(client.post("/api/chat/stream", json={"sid": sid, "question": "出几道 Kettle 的"}))
+    names = [event for event, _ in events]
+    assert "practice_ready" in names, names
+    assert names[-1] == "done"
+    # 检索材料段进了快照，历史被降级为避重参考
+    assert seen["snapshot"].startswith("【联网搜索资料（出题依据")
+    assert "【网页1】Kettle 入门" in seen["snapshot"]
+    assert "不是主要出题来源" in seen["snapshot"]
+    assert calls["generate"] == 1 and calls["ask"] == 1
+
+
+def test_semantic_intent_rejection_keeps_normal_chat(setup, monkeypatch):
+    """分类器说不是出题：绝不能错出练习卡（不进出题旁路）。"""
+    from api import chat as chat_mod
+    from service.practice_intent import PracticeIntent
+
+    client, repository, sid, calls, review = setup
+
+    async def fake_classify(question, history, llm=None):
+        return PracticeIntent(practice=False)
+
+    monkeypatch.setattr(chat_mod.practice_intent, "classify", fake_classify)
+
+    entered = {}
+
+    async def forbidden_stream(req, request, uid, *, review=False, intent=None):
+        entered["yes"] = True
+        raise AssertionError("分类器拒绝后不应进出题旁路")
+
+    monkeypatch.setattr("api.practice_review.stream_practice", forbidden_stream)
+
+    async def busy():
+        raise review.llm_gate.Busy(0.0, 1, 1)
+
+    monkeypatch.setattr(review.llm_gate, "acquire", busy)
+    # 分类器拒绝 → 走普通聊天 → 网关满载 429；关键是全程没碰出题旁路
+    assert client.post("/api/chat/stream", json={"sid": sid, "question": "出几道 Kettle 的"}).status_code == 429
+    assert entered == {} and calls["generate"] == 0 and calls["ask"] == 0

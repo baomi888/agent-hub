@@ -163,12 +163,20 @@ def freeze_source_snapshot(
     history: list[dict],
     limit: int = 16000,
     extra_attachments: list[dict] | None = None,
+    material: str = "",
+    material_label: str = "",
 ) -> str:
     """Keep the nearest user/assistant text in chronological order, bounded in total.
 
     ★ 带文件的那条 user 消息：文件正文拼在 **content 前面**，并从头截取。
       题目几乎都写在文件开头，沿用普通长消息的"从尾部截取"会把题干整段丢掉。
       没有附件的消息保持原口径（保留最近的尾部结论），不动既有行为。
+
+    ★ 2026-12-27 检索材料段：传了 material 时放在最前面并标注"出题依据"，
+      历史段落降级为"仅供避重与变式参考"。此前用户指定「出另一章的题」时，
+      上一章的历史把快照占满、新材料不在场，模型只能出旧章变式 —— 分节标注
+      就是在纠正这个权重。
+      不传 material 时返回值与旧版逐字节一致（既有测试依赖旧格式）。
     """
     if limit <= 0:
         return ""
@@ -195,7 +203,17 @@ def freeze_source_snapshot(
         remaining -= len(entry) + separator
         if remaining <= 0:
             break
-    return "\n\n".join(reversed(recent))
+    snapshot = "\n\n".join(reversed(recent))
+    if not material.strip():
+        return snapshot
+    label = (material_label or "检索材料").strip()
+    parts = [
+        f"【{label}（出题依据，题目必须出自以下材料，材料不足时宁少勿编）】",
+        material.strip(),
+        "【对话上下文（含历史出过的题，仅供避重、变式与衔接，不是主要出题来源）】",
+        snapshot or "（无）",
+    ]
+    return "\n\n".join(parts)
 
 
 class PracticeService:
@@ -211,10 +229,19 @@ class PracticeService:
         question: str,
         history: list[dict],
         extra_attachments: list[dict] | None = None,
+        material: str = "",
+        material_label: str = "",
     ) -> dict:
         # extra_attachments = 本轮请求带的附件：此时 user 消息还没写进库，
         # 只靠 history 会漏掉"带着文件直接说出题"这一种情况。
-        source = freeze_source_snapshot(history, extra_attachments=extra_attachments)
+        # material = 检索到的资料库/网页材料（service/practice_material.py），
+        # 只在真有材料时由调用方传入：注入的 service 替身可能还是旧签名。
+        source = freeze_source_snapshot(
+            history,
+            extra_attachments=extra_attachments,
+            material=material,
+            material_label=material_label,
+        )
         draft = validate_draft(await self.generator.generate(question, source))
         # Once started, SQLite commit must finish before cancellation cleanup reads
         # the message. Keep the event loop free while the synchronous repository writes.

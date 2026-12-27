@@ -92,6 +92,7 @@ from kb.rag_core import (
     rewrite_query,
 )
 from service import enhance as enhance_svc
+from service import practice_intent
 from service.practice import detect_practice_intent
 
 # 默认要登录：整组路由统一挂鉴权，新增端点时不会漏
@@ -1575,10 +1576,25 @@ async def chat_stream(
     wants_practice = req.practice or (
         _PRACTICE_AUTO_ROUTE and detect_practice_intent(req.question)
     )
+    # ★ 2026-12-27 语义意图判定：正则漏掉的说法（"考考我 Kettle""来一套第三章的"
+    #   "换一章出"）交给小模型判。宽闸门（practice_intent.might_be_practice）先
+    #   字面滤掉明显无关的话（零成本），命中的才花一次模型调用（≤3s，失败回落
+    #   "不出题"，行为与改造前完全一致）。判定通过时还能拿到 scope/query/source
+    #   结构化参数，供出题旁路检索材料（api/practice_review.py）。
+    #   为什么按钮/正则路径不分类：那两条用户已明确要出题，多一次调用只添延迟，
+    #   而且测试里注入的替身会踩真网络 —— 检索查询由 practice_material 用
+    #   "原话 + 历史改写"推导即可。
+    intent = None
+    if not wants_practice and _PRACTICE_AUTO_ROUTE and practice_intent.might_be_practice(req.question):
+        semantic_history = await asyncio.to_thread(
+            store.get_messages, uid, req.sid, include_system=False
+        )
+        intent = await practice_intent.classify(req.question, semantic_history)
+        wants_practice = intent.practice
     if req.practice_review is not None or wants_practice:
         from api.practice_review import stream_practice
 
-        return await stream_practice(req, request, uid, review=req.practice_review is not None)
+        return await stream_practice(req, request, uid, review=req.practice_review is not None, intent=intent)
     try:
         ticket = await llm_gate.acquire()
     except llm_gate.Busy as e:

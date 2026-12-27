@@ -382,6 +382,16 @@ ROUTER_TIMEOUT = float(os.getenv("ROUTER_TIMEOUT", "2.0"))
 # 路由输出只有一行 JSON（route + reason），48 token 足够；限长防跑偏烧钱
 ROUTER_MAX_TOKENS = int(os.getenv("ROUTER_MAX_TOKENS", "48"))
 
+# ---------- 出题语义意图分类（2026-12-27）----------
+# 正则触发（detect_practice_intent）只能命中字面带触发词的说法，
+# "考考我 Kettle""来一套第三章的"这类全漏。宽闸门滤过后交给小模型判。
+# 0 = 关闭语义判定，退回纯正则触发（应急回退口）。
+PRACTICE_INTENT_ENABLED = bool(int(os.getenv("PRACTICE_INTENT_ENABLED", "1")))
+# 分类是"选路"不是"答题"：3 秒拿不到就当它不存在，回落"不出题"。
+PRACTICE_INTENT_TIMEOUT = float(os.getenv("PRACTICE_INTENT_TIMEOUT", "3.0"))
+# 输出只有一行 JSON（5 个字段），200 token 足够；限长防跑偏烧钱
+PRACTICE_INTENT_MAX_TOKENS = int(os.getenv("PRACTICE_INTENT_MAX_TOKENS", "200"))
+
 # 下载允许清单开关（2026-10-29 安全加固）：1=只允许下载本轮 web_search 返回的
 # 链接或用户原话里的链接（防提示注入把内容拼进 URL 外带）；0=退回旧行为。
 # 出问题时可一行 env 回退，不用回滚代码。

@@ -90,7 +90,13 @@ async def _replay(uid, sid, reference, completed):
     return StreamingResponse(body(), media_type="text/event-stream", headers=HEADERS)
 
 
-async def stream_practice(req, request, uid: str, *, review: bool = False):
+async def stream_practice(req, request, uid: str, *, review: bool = False, intent=None):
+    """出题/评阅 SSE 主流程。
+
+    intent（2026-12-27）：service.practice_intent.PracticeIntent，语义路由命中时
+    由 api/chat.py 传入；按钮/正则路径为 None。它只影响"出题前检索什么材料"
+    （service/practice_material.build_practice_material），不改变冻结/评阅契约。
+    """
     repository = get_practice_store()
     ref = req.practice_review if review else None
     state = {"message_id": 0, "user_message_id": 0, "claim": None}
@@ -164,8 +170,20 @@ async def stream_practice(req, request, uid: str, *, review: bool = False):
             )
             if claim["status"] == "done":
                 return await _replay(uid, req.sid, ref, claim)
-        if not await asyncio.to_thread(sessions.get_conversation, uid, req.sid):
+        conv = await asyncio.to_thread(sessions.get_conversation, uid, req.sid)
+        if not conv:
             raise HTTPException(404, "会话不存在")
+        # 出题材料的检索范围（2026-12-27）：与会话绑定库同一条安全边界 ——
+        # 前端塞的 kb_id_override 必须认主（本人或公开库），否则弃用。
+        # 评阅路径不检索，kb_id 留空即可。
+        kb_id = None
+        if not review:
+            from kb import pipelines
+
+            kb_id = getattr(req, "kb_id_override", None) or conv.get("kb_id")
+            if kb_id and pipelines.owner_of(kb_id) != uid and not pipelines.is_public(kb_id):
+                kb_id = None
+            kb_id = kb_id and await asyncio.to_thread(pipelines.exists, uid, kb_id, allow_public=True)
         ticket = await llm_gate.acquire()
         await asyncio.to_thread(quota.consume, uid, "ask")
         service = get_review_service() if review else get_practice_service()
@@ -249,9 +267,23 @@ async def stream_practice(req, request, uid: str, *, review: bool = False):
                 )
                 parts = []
             else:
-                # 只在真带附件时传新参数：注入的 service 替身可能仍是旧签名，
-                # 没附件时不应被迫跟着改（也确实没有附件要喂）。
+                # 出题前检索材料（2026-12-27）：资料库/网页正文以"出题依据"段
+                # 进快照，纠正"上一章历史占满快照 → 只出旧章变式"的权重问题。
+                # 检索失败/弱相关返回空串，出题退回历史快照（旧口径）。
+                material, material_label = "", ""
+                if kb_id or (intent is not None and intent.source == "web"):
+                    yield sse("status", {"text": "正在检索出题资料…"})
+                    from service.practice_material import build_practice_material
+
+                    material, material_label = await asyncio.to_thread(
+                        build_practice_material, uid, kb_id, req.question, history, intent
+                    )
+                # 只在真带附件/真有材料时传新参数：注入的 service 替身可能仍是
+                # 旧签名，没附件没材料时不应被迫跟着改（也确实没有要喂）。
                 gen_kwargs = {"extra_attachments": store_attachments} if store_attachments else {}
+                if material:
+                    gen_kwargs["material"] = material
+                    gen_kwargs["material_label"] = material_label
                 part = await service.generate(
                     uid,
                     req.sid,
