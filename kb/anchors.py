@@ -30,7 +30,10 @@ def text_digest(docs):
 def index_key(chunk, chunk_size, chunk_overlap, embedding):
     """只用于同库同来源的重试判断。涵盖切片内容、位置、参数和向量空间。"""
     meta = chunk.metadata
-    fields = ("original_digest", "text_digest", "page", "chunk_index", "section_path", "char_start", "char_end")
+    fields = (
+        "original_digest", "text_digest", "page", "chunk_index",
+        "section_path", "char_start", "char_end", "context_left", "context_right",
+    )
     payload = [
         "kb-index-v1", chunk_size, chunk_overlap, embedding,
         [meta.get(key) for key in fields], chunk.page_content,
@@ -86,6 +89,57 @@ def split_with_anchors(docs, splitter):
                     previous = local
                     meta["char_start"] = start + local
                     meta["char_end"] = start + local + len(chunk.page_content)
+                    # 轻量父段：仅存相邻原文，每侧最多 160 字符，永不跨页或章节。
+                    # 不增加 embedding 数量，也不需要第二次检索。
+                    lo, hi = meta["char_start"], meta["char_end"]
+                    if lo > start:
+                        meta["context_left"] = text[max(start, lo - 160):lo]
+                    if hi < end:
+                        meta["context_right"] = text[hi:min(end, hi + 160)]
                 if section:
                     meta["section_path"] = section
                 yield chunk
+
+
+def expand_hits(hits, *, extra_budget=960, max_chars=1500):
+    """从已选中的子片段恢复有界父段。分数仍来自子片段，引用位置与实际文本一致。"""
+    def identity(meta):
+        return (meta.get("source"), meta.get("original_digest"), meta.get("text_digest"), meta.get("page"))
+
+    intervals = {}
+    for doc, _ in hits:
+        meta = doc.metadata
+        lo, hi = meta.get("char_start"), meta.get("char_end")
+        if isinstance(lo, int) and isinstance(hi, int) and hi - lo == len(doc.page_content):
+            intervals.setdefault(identity(meta), []).append((lo, hi))
+    result = []
+    for doc, score in hits:
+        meta = doc.metadata
+        lo, hi = meta.get("char_start"), meta.get("char_end")
+        key = identity(meta)
+        if (extra_budget <= 0 or not key[0] or not key[1] or not key[2]
+                or not isinstance(lo, int) or not isinstance(hi, int)
+                or hi - lo != len(doc.page_content)):
+            result.append((doc, score))
+            continue
+        # 不把同一来源中已经选中的文字再次塞入另一条引用。
+        left = meta.get("context_left") or ""
+        right = meta.get("context_right") or ""
+        for a, b in intervals[key]:
+            if a < lo:
+                left = left[-max(0, lo - b):] if b < lo else ""
+            if b > hi:
+                right = right[:max(0, a - hi)]
+        budget = min(extra_budget, max(0, max_chars - (hi - lo)))
+        take_left = min(len(left), budget // 2)
+        take_right = min(len(right), budget - take_left)
+        take_left = min(len(left), budget - take_right)
+        if take_left or take_right:
+            text = (left[-take_left:] if take_left else "") + doc.page_content + right[:take_right]
+            new_meta = {**meta, "char_start": lo - take_left, "char_end": hi + take_right}
+            intervals[key].append((lo - take_left, hi + take_right))
+            result.append((doc.model_copy(update={"page_content": text, "metadata": new_meta}), score))
+            extra_budget -= take_left + take_right
+        else:
+            result.append((doc, score))
+    return result

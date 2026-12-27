@@ -1989,6 +1989,7 @@ class RagPipeline:
         if not result:
             metrics.inc("retrieval_empty")
 
+        result = anchors.expand_hits(result)
         _cache_set(self.collection_name, question, top_k, result, owner)
         return result
 
