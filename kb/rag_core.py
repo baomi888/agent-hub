@@ -471,7 +471,9 @@ def grounding_note(assessment: dict) -> str:
     return ""
 
 
-def select_diverse(docs_scores, top_k: int, lambda_mult: float | None = None) -> list:
+def select_diverse(
+    docs_scores, top_k: int, lambda_mult: float | None = None, *, question: str = ""
+) -> list:
     """从候选里挑出 top_k 条：先丢明显不相关的，再按 MMR 去掉互相重复的。
 
     原来直接取 top-k 有两个毛病：相似度再低的片段也照样进 prompt（模型被迫硬答），
@@ -560,23 +562,38 @@ def select_diverse(docs_scores, top_k: int, lambda_mult: float | None = None) ->
         return d if d is not None else float("inf")
 
     shingles = [_shingles(d.page_content) for d, *_ in cands]
+    # 仍以相关度为主；用候选中少见的问题词补齐不同日期、编号及条款。
+    # 只奖励候选真正含有的词，不放宽相关度门槛。
+    query_terms = set(_tokenize(question)) if lam < 1 else set()
+    matches = [query_terms.intersection(_tokenize(d.page_content)) for d, *_ in cands] if query_terms else []
+    freq = Counter(term for match in matches for term in match)
+    weights = {term: 1 / count for term, count in freq.items()}
+    weight_total = sum(weights.values()) or 1.0
+    covered: set[str] = set()
     order: list[int] = []
     remaining = list(range(len(cands)))
     # 第一条固定取最相关的，给后面的多样性比较一个基准
     first = min(remaining, key=_first_key)
     order.append(first)
     remaining.remove(first)
+    if matches:
+        covered.update(matches[first])
 
     while remaining and len(order) < top_k:
         best_i, best_val = -1, -1e9
         for i in remaining:
             rel = relevance(cands[i])
             dup = max(_overlap(shingles[i], shingles[j]) for j in order)
-            val = lam * rel - (1 - lam) * dup
+            coverage = (
+                sum(weights[t] for t in sorted(matches[i] - covered)) / weight_total if matches else 0.0
+            )
+            val = lam * rel - (1 - lam) * dup + 0.6 * (1 - lam) * coverage
             if val > best_val:
                 best_i, best_val = i, val
         order.append(best_i)
         remaining.remove(best_i)
+        if matches:
+            covered.update(matches[best_i])
 
     return [(cands[i][0], cands[i][1]) for i in order]
 
@@ -1978,9 +1995,9 @@ class RagPipeline:
                 except Exception:
                     merged = None  # 关键词通道是增益不是必需：出错就退回纯向量
                 if merged:
-                    result = select_diverse(merged, top_k)
+                    result = select_diverse(merged, top_k, question=question)
             if result is None:
-                result = select_diverse(vec_cands, top_k)
+                result = select_diverse(vec_cands, top_k, question=question)
 
         # D 块：按用户画像偏置（仅重排，不改原始 distance；含 owner 避免跨用户串缓存）
         if owner and config.RETRIEVAL_BIAS_ENABLED and result:

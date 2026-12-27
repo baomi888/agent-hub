@@ -112,3 +112,14 @@ show("lambda=1 纯相关度", picked5)
 assert [round(s, 2) for _, s in picked5] == [0.1, 0.2, 0.3]
 
 print("\nALL PASS")
+
+
+def test_coverage_prefers_missing_query_year_without_relaxing_gate():
+    old = d("2024年规定", 0.2)
+    other = d("活动安排", 0.4)
+    new = d("2025修订", 0.4)
+    irrelevant = d("2025无关内容", 3.9)
+    candidates = [old, other, new, irrelevant]
+    assert select_diverse(candidates, 2, lambda_mult=0.65) == [old, other]
+    assert select_diverse(candidates, 2, lambda_mult=0.65, question="2024 2025") == [old, new]
+    assert select_diverse(candidates, 2, lambda_mult=1, question="2024 2025") == [old, other]
