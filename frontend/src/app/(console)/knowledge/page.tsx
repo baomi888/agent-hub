@@ -19,6 +19,7 @@ import PageShell from "@/components/console/PageShell";
 import CornIcon from "@/components/CornIcon";
 import { preparePage } from "@/lib/pageQuestion";
 import FilePreviewModal from "@/components/FilePreviewModal";
+import { useLibraryPins } from "@/lib/libraryPins";
 import LibraryPicker from "@/components/knowledge/LibraryPicker";
 import UploadFilesDialog from "@/components/knowledge/UploadFilesDialog";
 import TemplatePickerDialog from "@/components/knowledge/TemplatePickerDialog";
@@ -65,7 +66,7 @@ const errMsg = (e: unknown, fallback: string) => (e instanceof Error ? e.message
 export default function KnowledgePage() {
   const auth = useAuth();
   const router = useRouter();
-  const { setSessions, sending } = useChatStore();
+  const { setSessions, sending, kbNames, setKbNames } = useChatStore();
   const authedId = auth.me?.user.id ?? null;
   const { toasts, showToast } = useToast();
   /**
@@ -105,6 +106,8 @@ export default function KnowledgePage() {
    */
   const [pendingJob, setPendingJob] = useState<{ jobId: string; kbName: string } | null>(null);
   const [checkingJob, setCheckingJob] = useState(false);
+  const { pins, ordered, save } = useLibraryPins(authedId, kbs);
+  const openedFor = useRef<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   /**
    * 手机上现在是"哪一屏"（2026-11-16 P1：资料库改 push）。
@@ -118,6 +121,37 @@ export default function KnowledgePage() {
   const [defaults, setDefaults] = useState<Defaults | null>(null);
   /** 正在进行的操作：upload / rebuild / import / create / delete */
   const [busy, setBusy] = useState<string | null>(null);
+  const renameDialog = useRef<HTMLDialogElement>(null);
+  const [renaming, setRenaming] = useState<KbInfo | null>(null);
+  const [draft, setDraft] = useState("");
+  const [renameError, setRenameError] = useState("");
+  const duplicate = kbs.some(k => k.kb_id !== renaming?.kb_id && k.name.trim() === draft.trim());
+  function startRename(k: KbInfo) {
+    setRenaming(k);
+    setDraft(k.name);
+    setRenameError("");
+  }
+  useEffect(() => {
+    if (!renaming) return;
+    const dialog = renameDialog.current;
+    dialog?.showModal();
+    dialog?.querySelector("input")?.select();
+  }, [renaming]);
+  async function renameLibrary() {
+    if (!renaming || busy || duplicate || !draft.trim() || draft.trim() === renaming.name) return;
+    setBusy("rename");
+    try {
+      const { kb_id, name } = await api.renameKb(renaming.kb_id, draft.trim());
+      setKbs(list => list.map(k => k.kb_id === kb_id ? { ...k, name } : k));
+      setKbNames({ ...kbNames, [kb_id]: name });
+      renameDialog.current?.close();
+      showToast("success", `已改名为「${name}」`);
+    } catch (e) {
+      setRenameError(errMsg(e, "保存失败，请重试"));
+    } finally {
+      setBusy(null);
+    }
+  }
   /** 新建资料库弹层（课程模板 + 自定义命名） */
   const [tplOpen, setTplOpen] = useState(false);
   /** 删库的二次确认（库 id）；删文件用下面那个 */
@@ -290,6 +324,29 @@ export default function KnowledgePage() {
     setConfirmDelFile(null);
     if (window.matchMedia("(max-width: 900px)").matches) setMobilePane("detail");
   };
+
+  // 对话入口只在首次加载时定位。后续刷新、换库、置顶都不重新抢走焦点。
+  useEffect(() => {
+    if (!authedId || loading || openedFor.current === authedId) return;
+    const id = new URLSearchParams(window.location.search).get("kb");
+    if (!id || kbs.some(k => k.kb_id === id)) {
+      openedFor.current = authedId;
+      if (id) pickKb(id);
+      else if (pins.length) setActiveId(pins[0]);
+      return;
+    }
+    let stale = false;
+    // 只读公开库不能进入本人的管理面板。
+    api.listPublicKbs().then(({kbs: available}) => {
+      if (stale) return;
+      openedFor.current = authedId;
+      if (available.some(k => k.kb_id === id)) router.replace("/library/" + encodeURIComponent(id));
+      else showToast("info", "该资料库已删除或无法访问，请选择其他资料库");
+    }).catch(() => {
+      if (!stale) showToast("error", "暂时无法打开指定资料库");
+    });
+    return () => { stale = true; };
+  }, [authedId, loading, kbs, pins, router, showToast]);
 
   /** 用给定名字建库：模板课名或自定义库名都走这里，封面按库名自动生成 */
   const createNamed = async (raw: string): Promise<boolean> => {
@@ -511,9 +568,7 @@ export default function KnowledgePage() {
   const openPreview = (name: string) => { if (active) setPreview({kbId:active.kb_id,name}); };
 
   const files: KbFile[] = active?.files ?? [];
-  // 保持前三个库的位置稳定，从全部库选中其他库时替换第三张。
-  const featured = kbs.slice(0, 3);
-  if (active && !featured.includes(active)) featured[2] = active;
+  const featured = ordered.slice(0, 3);
   /** 最近添加：跨库取最新 3 份资料（手机资料库列表下方） */
   const recentFiles = kbs
     .flatMap((k) => k.files.map((f) => ({ ...f, kb_id: k.kb_id, kb_name: k.name })))
@@ -655,7 +710,7 @@ export default function KnowledgePage() {
                   <span className="nm">
                     <b title={k.name}>{k.name}</b>
                     <span>
-                      {k.files.length} 份资料
+                      {pins.includes(k.kb_id) && <strong className="kb-pin-tag">置顶</strong>}{k.files.length} 份资料
                       {k.public && <em className="kbp-pub">公开</em>}
                     </span>
                   </span>
@@ -734,7 +789,11 @@ export default function KnowledgePage() {
                   <div className="kbp-main-id">
                     <KbCover name={active.name} className="kbp-main-cover" />
                     <div style={{ minWidth: 0 }}>
-                      <h3 className="kbp-title">{active.name}</h3>
+                      <div className="kb-title-edit">
+                        <h3 className="kbp-title">{active.name}</h3>
+                        <button type="button" title="重命名资料库" aria-label="重命名资料库"
+                          disabled={!!busy} onClick={() => startRename(active)}><CornIcon name="pencil"/></button>
+                      </div>
                       <p className="kbp-sub">
                         {files.length} 份资料
                         {findCourseTemplate(active.name) ? ` · 套用「${active.name}」课程模板` : ""}
@@ -749,6 +808,8 @@ export default function KnowledgePage() {
                       title={sending ? "请等本轮回答结束" : !active.chunks ? "请先添加可检索的资料" : "新建关联此库的对话"}
                       onClick={() => void askWithActive()}>基于资料提问</button>
                     <InputToolsMenu label="资料库操作">
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={!!busy}
+                      onClick={() => startRename(active)}><CornIcon name="pencil"/>重命名</button>
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
@@ -1014,7 +1075,23 @@ export default function KnowledgePage() {
         onClose={() => setTplOpen(false)}
         onCreate={createNamed}
       />
-      {pickerOpen && <LibraryPicker libraries={kbs} selected={activeId} onPick={pickKb} onClose={() => setPickerOpen(false)}/>}
+      {pickerOpen && <LibraryPicker libraries={kbs} pins={pins} savePins={save} selected={activeId} onPick={pickKb} onClose={() => setPickerOpen(false)}/>}
+      {renaming && <dialog ref={renameDialog} className="kb-rename" aria-labelledby="rename-heading"
+        onCancel={e => { if (busy) e.preventDefault(); }} onClose={() => setRenaming(null)}>
+        <form onSubmit={e => {e.preventDefault(); void renameLibrary();}}>
+          <h2 id="rename-heading">重命名资料库</h2>
+          <p>文件、关联对话和置顶位置都会保留。</p>
+          <input aria-label="资料库新名称" value={draft} maxLength={40} disabled={!!busy}
+            onChange={e => {setDraft(e.target.value); setRenameError("");}}/>
+          <p aria-live="polite">{renameError || (!draft.trim() ? "请输入资料库名称" : duplicate ? "已有同名资料库，请换个名称" : "")}</p>
+          <footer>
+            <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => renameDialog.current?.close()}>取消</button>
+            <button type="submit" className="btn btn-primary" disabled={!!busy || duplicate || !draft.trim() || draft.trim() === renaming.name}>
+              {busy === "rename" ? "保存中…" : "保存"}
+            </button>
+          </footer>
+        </form>
+      </dialog>}
       <ToastHost toasts={toasts} />
     </PageShell>
   );

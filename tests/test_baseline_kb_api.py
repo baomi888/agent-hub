@@ -252,3 +252,41 @@ def test_query_kb_returns_answer_and_refs(monkeypatch):
     assert out["refs"].startswith("**[1]** a.txt ｜ ")
     # 假 embedding 的向量未归一化 → 距离越界、相似度换算不了 → 整段 score 省掉（既有约定）
     assert "score=" not in out["refs"].split("\n")[0]
+
+
+def test_rename_preserves_files_retrieval_and_reusing_old_name(monkeypatch):
+    _no_quota(monkeypatch)
+    old = "对话沉淀 · 数据采集期末准备"
+    new = "数据采集期末复习资料库"
+    kid, _ = pipelines.create_kb(OWNER, old)
+    _upload(kid, [_uf("期末笔记.txt", "采集数据后要清洗和去重。" * 20)])
+    before = pipelines.get_files(OWNER, kid).copy()
+    req = kb_api.CreateKbRequest(name=f" {new} ")
+    out = asyncio.run(kb_api.rename_kb(kid, req, OWNER))
+    assert out == {"kb_id": kid, "name": new}
+    assert pipelines.name_of(kid) == new
+    assert pipelines.create_kb(OWNER, new)[0] == kid
+    other, _ = pipelines.create_kb(OWNER, old)
+    assert other != kid and pipelines.get_files(OWNER, other) == []
+    assert pipelines.get_files(OWNER, kid) == before
+    hits = pipelines.get_or_create(OWNER, kid).retrieve_with_score("采集数据", 3)
+    assert hits and "清洗和去重" in hits[0][0].page_content
+
+
+def test_kb_rename_errors(monkeypatch):
+    kid, _ = pipelines.create_kb(OWNER, "改名测试")
+    pipelines.create_kb(OWNER, "已存在")
+    for uid, name, status in [
+        ("other", "外部修改", 404), (OWNER, " 已存在 ", 409),
+        (OWNER, "   ", 400), (OWNER, "a" * 41, 400),
+    ]:
+        with pytest.raises(HTTPException) as exc:
+            asyncio.run(kb_api.rename_kb(kid, kb_api.CreateKbRequest(name=name), uid))
+        assert exc.value.status_code == status
+    def fail(*args):
+        raise OSError("disk full")
+    monkeypatch.setattr(pipelines, "_atomic_write_json", fail)
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(kb_api.rename_kb(kid, kb_api.CreateKbRequest(name="不能保存"), OWNER))
+    assert exc.value.status_code == 503
+    assert pipelines.name_of(kid) == "改名测试"

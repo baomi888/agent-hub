@@ -8,6 +8,7 @@ import { takePage } from "@/lib/pageQuestion";
 // 本文件只保留主组件（顶栏 + 欢迎页 + 消息区 + 输入区）。
 import AnnounceSlot from "@/components/announce/AnnounceSlot";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { knowledgeLink } from "@/lib/libraryPins";
 import { useRouter } from "next/navigation";
 import ShareConversation from "./forum/ShareConversation";
 import { pickedConversationArticle } from "@/lib/forumArticle";
@@ -2335,7 +2336,7 @@ export default function ChatArea({
         <span className="chat-title chat-title--fill min-w-0">
           <NavIcon name="chat" className="chat-title-ic" />
           <span className="chat-title-copy"><span className="chat-title-text">{sessionTitle ?? "新对话"}</span>
-            {onOpenSidebar && boundKb && <button className="zs-chat-subtitle zs-bound-context" onClick={onToggleKbPanel} title="切换资料库">{kbNameMap?.[boundKb] ?? "已关联资料库"}<span aria-hidden="true">⌄</span></button>}
+            {onOpenSidebar && boundKb && <button type="button" className="zs-chat-subtitle zs-bound-context" onClick={() => router.push(knowledgeLink(boundKb))} title="打开当前资料库">{kbNameMap?.[boundKb] ?? "已关联资料库"}<span aria-hidden="true">›</span></button>}
           </span>
         </span>
         {onOpenSidebar ? <InputToolsMenu label="对话选项">        {boundKb ? (
@@ -2391,17 +2392,12 @@ export default function ChatArea({
         )}
 
 </InputToolsMenu> : <>        {boundKb ? (
-          /* ★ 2026-12-02：手机上这排被 6 个元素挤满，标题只剩 60px，
-             渲染成「P...」（用户截图）。改成图标 + 状态点：
-               · 已绑定 = 金色描边 + 实心点 + 书签形图标，不给文字也看得出来
-               · 完整库名放 title / aria-label，点开或长按可见
-             按钮本身就是"解绑"入口，和原来的 × 一个功能，只是不再多占一截宽度。 */
           <button
             type="button"
             className="kb-chip kb-chip--on"
-            title={`已绑定资料库：${kbNameMap?.[boundKb] ?? boundKb}（点击切换）`}
-            aria-label={`当前资料库：${kbNameMap?.[boundKb] ?? boundKb}，点击切换`}
-            onClick={onToggleKbPanel}
+            title={`已绑定资料库：${kbNameMap?.[boundKb] ?? boundKb}（点击打开）`}
+            aria-label={`当前资料库：${kbNameMap?.[boundKb] ?? boundKb}，点击打开`}
+            onClick={() => router.push(knowledgeLink(boundKb))}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" className="kb-chip-ic">
               <path d="M6 4h9l3 3v13H6z" />

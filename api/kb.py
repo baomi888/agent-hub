@@ -16,6 +16,7 @@ from __future__ import annotations
   POST   /api/kb/{kb_id}/rebuild       按切片参数重建整库
   GET    /api/kb/{kb_id}/              查看库状态
   GET    /api/kb/                      列出所有知识库
+  PATCH  /api/kb/{kb_id}/name          修改本人资料库显示名称
   DELETE /api/kb/{kb_id}/              删除知识库
   POST   /api/kb/{kb_id}/visibility    设置公开状态与广场简介（仅库主）
   GET    /api/kb/public                公开知识库广场列表（含简介/文件数/作者）
@@ -29,6 +30,7 @@ from __future__ import annotations
 """
 
 import asyncio
+import json
 import os
 import re
 import time
@@ -310,8 +312,23 @@ async def create_kb(req: CreateKbRequest, uid: str = Depends(get_current_user)) 
     name = req.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="知识库名称不能为空")
-    kb_id, display_name = pipelines.create_kb(uid, name)
+    kb_id, display_name = await asyncio.to_thread(pipelines.create_kb, uid, name)
     return {"kb_id": kb_id, "name": display_name}
+
+
+@router.patch("/{kb_id}/name")
+async def rename_kb(kb_id: str, req: CreateKbRequest, uid: str = Depends(get_current_user)) -> dict:
+    try:
+        name = await asyncio.to_thread(pipelines.rename_kb, uid, kb_id, req.name)
+    except pipelines.NotOwned as exc:
+        raise HTTPException(404, "资料库不存在") from exc
+    except pipelines.NameInUse as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(503, "暂时无法保存资料库名称，请稍后再试") from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"kb_id": kb_id, "name": name}
 
 
 @router.get("/{kb_id}/")

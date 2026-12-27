@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject, type TouchEvent as ReactTouchEvent } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { knowledgeLink } from "@/lib/libraryPins";
 import { usePathname } from "next/navigation";
 import MascotLogo from "./chat/MascotLogo";
 import CornIcon from "./CornIcon";
@@ -146,6 +147,7 @@ export default function Sidebar({
   // 当前路由：模块格要能标出"我在哪一页"（2026-11-22）。
   // 之前 .side-entry[aria-current="page"] 的样式早就写好了，但没人设过这个属性。
   const here = usePathname() ?? "/";
+  const chatKb = sessions.find(s => s.id === activeSid)?.kb_id;
   const swipeTouch = useRef<{ id: string; x0: number; y0: number; dx: number; el: HTMLElement | null; horizontal: boolean | null } | null>(null);
   /** 最近一次横滑结束的时间：用来吞掉浏览器跟着补发的那一下 click */
   const lastSwipeAt = useRef(0);
@@ -458,7 +460,7 @@ export default function Sidebar({
         {primary.map((it) => (
           <Link
             key={it.href}
-            href={it.href}
+            href={here === "/" && it.href === "/knowledge" ? knowledgeLink(chatKb) : it.href}
             className="rail-item"
             title={it.label}
             aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
@@ -504,7 +506,7 @@ export default function Sidebar({
               {more.map((it) => (
                 <Link
                   key={it.href}
-                  href={it.href}
+                  href={here === "/" && it.href === "/knowledge" ? knowledgeLink(chatKb) : it.href}
                   role="menuitem"
                   className="rail-more-item"
                   aria-current={isCurrentNav(it.href, here) ? "page" : undefined}

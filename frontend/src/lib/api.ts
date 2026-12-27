@@ -730,6 +730,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ name }),
     }),
+  renameKb: (kbId: string, name: string) =>
+    request<{ kb_id: string; name: string }>(`/api/kb/${encodeURIComponent(kbId)}/name`, {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    }),
   deleteKb: (kbId: string) =>
     request<{ ok: boolean }>(`/api/kb/${kbId}/`, { method: "DELETE" }),
   uploadFiles: (kbId: string, files: FileList | File[], chunkSize = 500, chunkOverlap = 50) => {

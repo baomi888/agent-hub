@@ -28,6 +28,8 @@
  *   详见 lib/nav.ts 顶部注释。
  */
 import Link from "next/link";
+import { knowledgeLink } from "@/lib/libraryPins";
+import { useRailStore } from "@/components/shell/ChatProvider";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import NavIcon from "../NavIcon";
@@ -59,6 +61,8 @@ type Props = {
 
 export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props) {
   const pathname = usePathname();
+  const {sessions, activeSid} = useRailStore();
+  const chatKb = sessions.find(s => s.id === activeSid)?.kb_id;
   const here = pathname.replace(/\/+$/, "") || "/";
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -280,7 +284,7 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
         {tabs.map((it, idx) => (
           <Link
             key={it.href}
-            href={it.href}
+            href={here === "/" && it.href === "/knowledge" ? knowledgeLink(chatKb) : it.href}
             className={editing === idx ? "tabbar-item is-editing" : "tabbar-item"}
             aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
             // 长按进入自定义：编辑态的 hint 交给 aria-label，读屏也知道这格可改
@@ -426,7 +430,7 @@ export default function ConsoleTabBar({ isAdmin, onOpenChange, variant }: Props)
                   {(dockCollapsed ? [...tabs, ...moreNav] : moreNav).map((it) => (
                     <Link
                       key={it.href}
-                      href={it.href}
+                      href={here === "/" && it.href === "/knowledge" ? knowledgeLink(chatKb) : it.href}
                       className="tab-sheet-item"
                       aria-current={isCurrentNav(it.href, here) ? "page" : undefined}
                       scroll={false}

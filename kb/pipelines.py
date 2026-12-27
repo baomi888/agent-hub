@@ -35,6 +35,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import shutil
 import threading
 import time
@@ -555,6 +556,41 @@ def find_by_name(owner: str, name: str) -> str | None:
     return None
 
 
+def _name_lock():
+    from filelock import FileLock
+
+    return FileLock(_names_path() + ".lock", timeout=5)
+
+
+class NameInUse(ValueError):
+    pass
+
+
+def rename_kb(owner: str, kb_id: str, name: str) -> str:
+    """仅更新显示名，保留文件、向量集合与对话引用。"""
+    name = name.strip()
+    with _REGISTRY_LOCK, _name_lock():
+        _load_owners()
+        if not owner or _KB_OWNERS.get(kb_id) != owner:
+            raise NotOwned(kb_id)
+        if not name or len(name) > 40 or any(ord(c) < 32 for c in name):
+            raise ValueError("资料库名称需为 1 至 40 个字符，不能包含换行或制表符")
+        # 读取失败时不能把其他库的名字覆盖为空。
+        with open(_names_path(), encoding="utf-8") as f:
+            names = json.load(f)
+        if not isinstance(names, dict):
+            raise OSError("资料库名称记录异常")
+        if any(
+            kid != kb_id and uid == owner and names.get(kid, kid).strip() == name
+            for kid, uid in _KB_OWNERS.items()
+        ):
+            raise NameInUse("已有同名资料库，请换一个名称")
+        names[kb_id] = name
+        _atomic_write_json(_names_path(), names)
+        _load_names()
+    return name
+
+
 def create_kb(owner: str, name: str) -> tuple[str, str]:
     """登记一个知识库（中文名亦可），返回 (kb_id, display_name)。
 
@@ -564,14 +600,14 @@ def create_kb(owner: str, name: str) -> tuple[str, str]:
       不同用户建同名库仍然各是各的（kb_id 里混了 owner）。
     """
     name = (name or "").strip()
-    existing = find_by_name(owner, name)
-    if existing:
-        return existing, name
-    kb_id = new_kb_id(owner, name)
-    with _REGISTRY_LOCK:
-        # 先重读磁盘：同名库可能刚被另一个进程/线程建过，直接覆盖会把它的记录冲掉
-        _load_names()
-        _load_owners()
+    with _REGISTRY_LOCK, _name_lock():
+        existing = find_by_name(owner, name)
+        if existing:
+            return existing, name
+        kb_id = new_kb_id(owner, name)
+        # 原库改过名时，按旧名称算出的 id 仍指向它，绝不能复用。
+        while kb_id in _KB_OWNERS or kb_id in _KB_NAMES or kb_id in _PIPELINES:
+            kb_id = secrets.token_hex(6)
         _KB_NAMES[kb_id] = name
         _KB_OWNERS[kb_id] = owner
         _save_names()
@@ -626,8 +662,10 @@ def delete_kb(owner: str, kb_id: str) -> bool:
     """删除知识库（磁盘 + 内存 + 原始文件）。返回是否成功。"""
     if owner_of(kb_id) != owner:
         return False
-    with _REGISTRY_LOCK:
-        if kb_id not in _PIPELINES:
+    with _REGISTRY_LOCK, _name_lock():
+        _load_owners()
+        _load_names()
+        if kb_id not in _PIPELINES or _KB_OWNERS.get(kb_id) != owner:
             return False
         with kb_lock(kb_id):
             _PIPELINES[kb_id].delete()
@@ -666,7 +704,7 @@ def purge_account_kb(owner: str, kb_id: str) -> None:
 
     if not _SAFE_ID_RE.fullmatch(kb_id):
         raise ValueError("资料库标识不合法")
-    with _REGISTRY_LOCK:
+    with _REGISTRY_LOCK, _name_lock():
         registries = {name: _read_registry(name) for name in ("owners", "names", "files", "public")}
         actual = registries["owners"].get(kb_id)
         if actual is not None and actual != owner:

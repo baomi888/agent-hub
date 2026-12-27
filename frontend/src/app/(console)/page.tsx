@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import ChatArea, { type ChatAttachment } from "@/components/ChatArea";
+import { useLibraryPins } from "@/lib/libraryPins";
 import LibraryPicker from "@/components/knowledge/LibraryPicker";
 import KnowledgePanel from "@/components/KnowledgePanel";
 import SedimentModal from "@/components/chat/SedimentModal";
@@ -304,6 +305,7 @@ export default function Home() {
     };
   }, [savedRef, setTopK, setChunkSize, setChunkOverlap]);
 
+  const { ordered: orderedKbs } = useLibraryPins(authedId, kbs);
   const boundKb = sessions.find((s) => s.id === activeSid)?.kb_id ?? null;
 
   // 发送消息（SSE 流式）；attachments 先走 /api/chat/upload 上传，图片由视觉模型消费，
@@ -1110,7 +1112,7 @@ export default function Home() {
   const kbPanelNode = (
     <KnowledgePanel
       home={!messages.length}
-      kbs={kbs}
+      kbs={orderedKbs}
       publicKbs={publicKbs}
       favKbs={favKbs}
       onToggleFavorite={(kbId, on) => void toggleFavorite(kbId, on)}

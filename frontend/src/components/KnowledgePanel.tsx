@@ -5,6 +5,7 @@
 import NavIcon from "@/components/NavIcon";
 import KbCover from "./knowledge/KbCover";
 import { useRef, useState, type RefObject } from "react";
+import { knowledgeLink } from "@/lib/libraryPins";
 import Link from "next/link";
 import type { KbInfo, PublicKbInfo, SearchResult, FavoriteKbInfo } from "@/lib/types";
 import {
@@ -385,7 +386,7 @@ export default function KnowledgePanel({
               都太挤（190px 宽）。这些事挪到了独立页 /knowledge，
               这里只留一个入口，别让「找资料」和「管资料」在同一个 190px 里抢位置。 */}
           <Link
-            href="/knowledge"
+            href={knowledgeLink(boundKb)}
             className="kb-manage"
             title="在独立页面里管理所有资料库"
           >
