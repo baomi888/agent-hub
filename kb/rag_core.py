@@ -1787,6 +1787,8 @@ class RagPipeline:
 
         写入路径（建库 / 追加）一律走这里；只想"打开已有库"的用 get_or_open()。
         """
+        if self._vs is not None:
+            self.get_or_open()
         if self._vs is None:
             index_rebuild.open_collection(chroma_client(), self.collection_name, config.PERSIST_DIR)
             self._vs = Chroma(
@@ -1970,8 +1972,7 @@ class RagPipeline:
 
     def delete_by_source(self, source: str) -> int:
         """按来源文件名删除该文件的全部片段，返回删除条数。"""
-        if self._vs is None:
-            self.get_or_open()
+        self.get_or_open()
         if self._vs is None:
             return 0
         try:
@@ -1992,8 +1993,7 @@ class RagPipeline:
         拿到正文预览才能调 `_extract_topics_one`。只查元数据与文档，不拉向量
         （include 不含 embeddings，避免把整份向量读回内存）。
         """
-        if self._vs is None:
-            self.get_or_open()
+        self.get_or_open()
         if self._vs is None:
             return [], ""
         try:
@@ -2017,6 +2017,7 @@ class RagPipeline:
         异步补抽任务拿到 ids 后回写用；单独成方法便于测试与幂等（重复写同一串无害）。
         返回实际更新的片段数。
         """
+        self.get_or_open()
         if not ids or self._vs is None:
             return 0
         try:
@@ -2033,8 +2034,7 @@ class RagPipeline:
         拉回内存，几百片的大文件每次导入检查都白拉一遍；这里 limit=1 + 空 include，
         无论文件多大都是 O(1) 的一次 sqlite 查询。
         """
-        if self._vs is None:
-            self.get_or_open()
+        self.get_or_open()
         if self._vs is None:
             return False
         try:
@@ -2048,8 +2048,7 @@ class RagPipeline:
 
         用途：老库没有原始文件留档时，预览只能从向量库把片段拼回来。
         """
-        if self._vs is None:
-            self.get_or_open()
+        self.get_or_open()
         if self._vs is None:
             return []
         try:
@@ -2091,8 +2090,7 @@ class RagPipeline:
 
         读失败一律返回空集：去重是优化，不能因为它让入库整体失败。
         """
-        if self._vs is None:
-            self.get_or_open()
+        self.get_or_open()
         if self._vs is None:
             return set()
         try:
@@ -2113,12 +2111,11 @@ class RagPipeline:
           2) 结果按库缓存——列表页轮询、_resolve_source 多次解析这类重复调用
              直接命中缓存，不再重复遍历；库内容变更时由 _cache_invalidate 清掉。
         """
+        self.get_or_open()
         revision = _cache_revision()
         cached = _sources_cache_get(self.collection_name)
         if cached is not None:
             return cached
-        if self._vs is None:
-            self.get_or_open()
         if self._vs is None:
             return []
 
@@ -2178,8 +2175,24 @@ class RagPipeline:
         「空库时 _vs 仍为 None」这个语义，别顺手改成 _ensure_vs()。
         需要"没有就建"的写入路径请直接用 _ensure_vs() 或 add_chunks()。
         """
-        if self.peek() > 0:
-            self._vs = self._ensure_vs()
+        if self._vs is None:
+            if self.peek() > 0:
+                self._vs = self._ensure_vs()
+            return
+        if not isinstance(self._vs, Chroma):
+            return
+        # Worker/API processes may have cached the old collection identity.
+        # Check the durable identity before result/metadata cache lookup.
+        live = index_rebuild.open_collection(chroma_client(), self.collection_name, config.PERSIST_DIR)
+        if live is not None and live.id == self._vs._collection.id:
+            return
+        self._vs = None
+        embed_guard.invalidate(self.collection_name)
+        _cache_invalidate(self.collection_name)
+        if live is not None:
+            self._vs = Chroma(client=chroma_client(), persist_directory=config.PERSIST_DIR,
+                              embedding_function=get_embeddings(), collection_name=self.collection_name,
+                              create_collection_if_not_exists=False)
 
     # ---------- 检索 + 问答 ----------
     def _hybrid_candidates(self, question: str, vec_cands, keyword_top: int):
@@ -2211,6 +2224,7 @@ class RagPipeline:
         # A4：向量空间指纹校验必须放在**最前面**，包括缓存之前。
         # 缓存里存的是"用旧模型检索出来的结果"，换了模型后它一样是错的——
         # 把校验放在缓存之后等于给错结果开了一条捷径。
+        self.get_or_open()
         embed_guard.check(self.collection_name)
 
         revision = _cache_revision()

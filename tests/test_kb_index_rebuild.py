@@ -66,6 +66,25 @@ def test_failed_rebuild_preserves_old_ids_and_content(isolated, monkeypatch, fai
     assert {c.name for c in client.list_collections()} == {pipe.collection_name}
 
 
+def test_other_pipeline_refreshes_published_generation_before_cache_hit(isolated, monkeypatch):
+    client, _, writer = isolated
+    _store(writer, "old")
+    reader = rag_core.RagPipeline(writer.collection_name)
+    reader.get_or_open()
+    original_id = reader._vs._collection.id
+    _store(writer, "new")
+    assert client.get_collection(writer.collection_name).id != original_id
+    # Simulate the other process's cache, which was not invalidated by the writer.
+    rag_core._cache_set(writer.collection_name, "new", 1, ["stale"],
+                        revision=rag_core._cache_revision())
+    monkeypatch.setattr(rag_core, "_embed_query",
+                        lambda q: DeterministicFakeEmbedding(size=16).embed_query(q))
+    hits = reader.retrieve_with_score("new", 1)
+    assert hits[0][0].page_content == "new"
+    assert reader._vs._collection.id == client.get_collection(writer.collection_name).id
+    assert reader.get_source_chunks("a.txt")[0]["text"] == "new"
+
+
 def test_interrupted_publish_restores_backup_then_rebuilds(isolated):
     client, directory, pipe = isolated
     _store(pipe, "old")
