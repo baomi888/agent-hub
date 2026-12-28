@@ -136,14 +136,14 @@ def test_single_gate_overrides_and_keeps_short_answer():
 
 
 def test_generate_prompt_pins_answer_and_count_rules():
-    """提示词锚点：材料标准答案照抄、数量 1–50（防提示词回退）。"""
+    """提示词锚点：材料标准答案照抄、数量 1–100（防提示词回退）。"""
     # GENERATE_PAIR 的 instruction 在 generate() 里拼装，这里直接钉适配器源码
     import inspect
 
     from service.practice_deepseek import DeepSeekPracticeAdapter
 
-    src = inspect.getsource(DeepSeekPracticeAdapter.generate)
-    assert "1–50 题" in src, "出题数量表述必须与 50 上限一致"
+    src = inspect.getsource(DeepSeekPracticeAdapter._generate_batch)
+    assert "1–100 题" in src, "出题数量表述必须与 100 上限一致"
     assert "标准答案完全一致" in src, "材料带标准答案的题必须照抄"
     assert "绝对不要凭自己的理解改判" in src
 
@@ -153,16 +153,16 @@ def test_generate_prompt_pins_answer_and_count_rules():
     assert "local_correct" in src_single, "单题批阅提示词必须钉 local_correct"
 
 
-def test_schema_allows_fifty_and_rejects_fiftyone():
+def test_schema_allows_hundred_and_rejects_overflow():
     from core.practice_schema import validate_batch_review
 
     def item(i):
         return {"question_id": f"q{i}", "verdict": "correct", "feedback": "讲解。"}
 
-    payload = {"overview": "总评。", "items": [item(i) for i in range(1, 51)]}
-    ids = [f"q{i}" for i in range(1, 51)]
-    assert len(validate_batch_review(payload, ids).items) == 50
+    payload = {"overview": "总评。", "items": [item(i) for i in range(1, 101)]}
+    ids = [f"q{i}" for i in range(1, 101)]
+    assert len(validate_batch_review(payload, ids).items) == 100
     with pytest.raises(ValidationError):
         validate_batch_review(
-            {"overview": "总评。", "items": [item(i) for i in range(1, 52)]}, ids + ["q51"]
+            {"overview": "总评。", "items": [item(i) for i in range(1, 102)]}, [f"q{i}" for i in range(1, 102)]
         )

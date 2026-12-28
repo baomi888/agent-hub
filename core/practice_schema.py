@@ -87,11 +87,11 @@ _QUESTION_VALIDATORS = {
 class PracticeDraft(ClosedModel):
     title: ShortText
     introduction: BodyText
-    # 上限 50（2026-12-27 二次放宽，用户明确要求"想出多少题就出多少题"）：
+    # 上限 100（2026-12-27 二次放宽，用户明确要求"想出多少题就出多少题"）：
     # 第一版 6 的上限把「出 10 道题」整次拒绝（模型出 10 → validate 失败
-    # → 重试还是 10 → 出题失败）；50 仍保留一道滥用闸（防模型失控一次烧
+    # → 重试还是 10 → 出题失败）；100 仍保留一道滥用闸（防模型失控一次烧
     # 几十万 token），前端按 total 动态分题渲染，无数量假设。
-    questions: list[PracticeQuestion] = Field(min_length=1, max_length=50)
+    questions: list[PracticeQuestion] = Field(min_length=1, max_length=100)
 
     @model_validator(mode="after")
     def unique_questions(self):
@@ -194,8 +194,8 @@ class PracticeBatchReview(ClosedModel):
     # 老师开场白：这组整体表现、共性问题（必须能独立读懂，不依赖上下文）
     overview: BodyText
     # 逐题讲解，顺序与题目顺序一致。上限与 PracticeDraft.questions 同步放宽
-    # （2026-12-27：题目上限 50 —— items 仍卡 12 会把大组卡在批阅入口）。
-    items: list[PracticeBatchItem] = Field(min_length=1, max_length=50)
+    # （2026-12-27：题目上限 100 —— items 仍卡 12 会把大组卡在批阅入口）。
+    items: list[PracticeBatchItem] = Field(min_length=1, max_length=100)
 
 
 def validate_batch_review(payload: dict, question_ids: list[str]) -> PracticeBatchReview:

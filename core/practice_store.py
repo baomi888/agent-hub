@@ -140,8 +140,8 @@ class PracticeStore:
 
     def freeze(self, owner, sid, message_id, draft, source_snapshot, model):
         validated = validate_draft(draft)
-        if type(source_snapshot) is not str or len(source_snapshot) > 16000:
-            raise ValueError("source_snapshot must be a string of at most 16000 characters")
+        if type(source_snapshot) is not str or len(source_snapshot) > 32000:
+            raise ValueError("source_snapshot must be a string of at most 32000 characters")
         _identifier(model, "model")
         with self._connection(write=True) as conn:
             self._owned(conn, owner, sid)
@@ -483,7 +483,7 @@ class PracticeStore:
             now = time.time()
             if old and (
                 old["state"] == "running"
-                or (old["state"] == "reserved" and now - old["reserved_at"] <= 90)
+                or (old["state"] == "reserved" and now - old["reserved_at"] <= (600 if len(answered) > 10 else 90))
             ):
                 raise PracticeConflict("batch review is already in progress")
             # 已完成的直接回放，不重复烧模型

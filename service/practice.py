@@ -108,6 +108,18 @@ def detect_practice_intent(question: str) -> bool:
     # ★ 2026-12-16：求解答/讲解的句子不是出题指令（"帮我解答判断题，要详细解释"、
     #   "给我全部的题目和解析"、"把答案替换之后给我全部的解析"）。只有句子里同时带
     #   明确的生成动作时才继续往下判（"帮我出5道解析题"仍应出题）。
+    # ★ 2026-12-27：多题型混合表述常省略"题"字（"出名词解释、选择、填空、简答、
+    #   论述各 20 道"）。按与 practice_plan 相同的口径先补齐题型后缀再判数量。
+    typed = re.sub(r"(?<![多单])选择(?!题)(?=[、，和各0-9])", "选择题", text)
+    typed = re.sub(r"(填空|单选|简答|论述|判断)(?!题)(?=[、，和各0-9])", r"\1题", typed)
+    if (
+        re.search(
+            r"(?:出|生成)(?:名词解释|选择题|填空题|判断题|论述题|简答题)|生成试卷|来一套",
+            typed,
+        )
+        and len(set(re.findall(r"选择题|单选题|填空题|判断题|名词解释|论述题|简答题", typed))) >= 2
+    ):
+        return True
     if _ANSWER_INTENT.search(text) and not _EXPLICIT_GEN.search(text):
         return False
     # ★ 2026-12-04：这些短语**本身就等于"给我出题"**，不带"题"字也要认。
@@ -178,9 +190,9 @@ def _fit_material(text: str, budget: int) -> str:
     return "\n\n".join(blocks[i] for i in sorted(keep))
 
 
-# 快照总上限 16000（core/practice_store.freeze 硬校验，超出整次出题失败 ——
+# 普通快照上限 16000，检索出题上限 32000（core/practice_store.freeze 硬校验，超出整次出题失败 ——
 # 2026-12-27 线上实锤：答案邻近检索上线后材料块不截断 + 历史段把总量顶过线）。
-# 材料段预算 12000，历史按剩余空间收缩（历史只是避重参考，材料才是出题依据）。
+# 材料段预算 12000 或 28000，历史按剩余空间收缩（历史只是避重参考，材料才是出题依据）。
 _MATERIAL_BUDGET = 12000
 
 
@@ -212,7 +224,7 @@ def freeze_source_snapshot(
     hist_limit = limit
     trimmed_material = ""
     if material.strip():
-        trimmed_material = _fit_material(material.strip(), _MATERIAL_BUDGET)
+        trimmed_material = _fit_material(material.strip(), 28000 if limit >= 32000 else _MATERIAL_BUDGET)
         hist_limit = max(limit - len(trimmed_material) - 400, 1200)
     recent: list[str] = []
     remaining = hist_limit
@@ -270,6 +282,7 @@ class PracticeService:
         # 只在真有材料时由调用方传入：注入的 service 替身可能还是旧签名。
         source = freeze_source_snapshot(
             history,
+            limit=32000 if material else 16000,
             extra_attachments=extra_attachments,
             material=material,
             material_label=material_label,

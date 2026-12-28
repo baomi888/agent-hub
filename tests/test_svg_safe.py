@@ -174,12 +174,16 @@ def test_draft_accepts_fifty_questions():
     assert len(_draft_with_n_questions(50).questions) == 50
 
 
-def test_draft_rejects_fiftyone_questions():
+def test_draft_accepts_hundred_questions():
+    assert len(_draft_with_n_questions(100).questions) == 100
+
+
+def test_draft_rejects_over_hundred_questions():
     import pytest as _pytest
     from pydantic import ValidationError
 
     with _pytest.raises(ValidationError):
-        _draft_with_n_questions(51)
+        _draft_with_n_questions(101)
 
 
 def test_batch_review_accepts_fifty_items():

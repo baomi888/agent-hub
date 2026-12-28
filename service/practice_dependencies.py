@@ -16,7 +16,7 @@ def _adapter():
     from service.practice_deepseek import DeepSeekPracticeAdapter
 
     return DeepSeekPracticeAdapter(
-        get_llm(temperature=0.1, max_tokens=4096),
+        get_llm(temperature=0.1, max_tokens=config.PRACTICE_OUTPUT_TOKENS),
         configured_model=config.DEEPSEEK_MODEL,
         json_mode=config.PRACTICE_JSON_MODE,
     )

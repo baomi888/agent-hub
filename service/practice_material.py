@@ -67,7 +67,7 @@ def is_pure_followup(question: str) -> bool:
     return bool(_PURE_FOLLOWUP.match(question or ""))
 
 
-def kb_material(uid: str, kb_id: str, query: str, top_k: int = 6) -> str:
+def kb_material(uid: str, kb_id: str, query: str, top_k: int = 12) -> str:
     """从指定知识库检索出题材料；来源格式与 agent 工具 kb_search 同口径。
 
     弱相关（assess_grounding 判 weak）时返回空串 —— 让出题退回历史快照，
@@ -125,7 +125,19 @@ def kb_material(uid: str, kb_id: str, query: str, top_k: int = 6) -> str:
                 break
         if added:
             log.info("kb_material 答案补充 +%d 块 kb=%s q=%r", added, kb_id, query[:40])
-        return "\n\n".join(lines)
+        material = "\n\n".join(lines)
+        if "〔kbimg:" in material:
+            from kb import kb_media, pipelines
+            own = pipelines.owner_of(kb_id) == uid
+
+            def available(match):
+                library, filename = match.groups()
+                if library != kb_id or (not own and not pipelines.media_shared(kb_id, filename)):
+                    return ""
+                return match[0] if kb_media.resolve_media(uid, kb_id, filename) else ""
+
+            material = kb_media.MATERIAL_REF_RE.sub(available, material)
+        return material
     except Exception as exc:  # noqa: BLE001
         log.warning("kb_material 异常 kb=%s: %s: %s", kb_id, type(exc).__name__, exc)
         return ""

@@ -140,6 +140,12 @@ class AgentEngine:
         **_: Any,
     ) -> AsyncIterator[ExecEvent]:
         goal = goal or ctx.goal
+        budget = config.HYBRID_AGENT_TOKEN_BUDGET
+        # 只有确认是出题请求才放宽到练习预算；普通问答即使提到"选择题"也不变。
+        from service.practice import detect_practice_intent
+
+        if detect_practice_intent(goal) or any(w in goal for w in ("出题", "出一套", "生成测验")):
+            budget = max(budget, config.HYBRID_PRACTICE_TOKEN_BUDGET)
         key = output_key or "agent_result"
         st = ctx.agent_state
         st.setdefault("steps", 0)
@@ -191,11 +197,11 @@ class AgentEngine:
                             error=f"Agent 时长预算耗尽（>{config.HYBRID_AGENT_MAX_SECONDS}s）",
                         )
                         return
-                    if st["chars"] // 2 >= config.HYBRID_AGENT_TOKEN_BUDGET:
+                    if st["chars"] // 2 >= budget:
                         self.result = EngineResult(
                             status="switched",
                             signal="budget_exhausted",
-                            error=f"Agent token 预算耗尽（>{config.HYBRID_AGENT_TOKEN_BUDGET}）",
+                            error=f"Agent token 预算耗尽（>{budget}）",
                         )
                         return
 

@@ -413,7 +413,7 @@ export const api = {
       items: { question_id: string; verdict: string; feedback: string; reference_answer?: string }[];
     }>(`/api/practice/${encodeURIComponent(sid)}/${encodeURIComponent(artifactId)}/batch-review`, {
       method: "POST",
-    }),
+    }, { timeoutMs: 570_000 }),
   // ---------- 会话 ----------
   listSessions: () =>
     request<{ sessions: Conversation[] }>("/api/sessions/"),

@@ -188,7 +188,7 @@ def test_composition_import_is_lazy_and_adapter_uses_expected_options(monkeypatc
     from service.practice_deepseek import MODEL
 
     calls = []
-    config = SimpleNamespace(DEEPSEEK_MODEL=MODEL, PRACTICE_JSON_MODE=True)
+    config = SimpleNamespace(DEEPSEEK_MODEL=MODEL, PRACTICE_JSON_MODE=True, PRACTICE_OUTPUT_TOKENS=7168)
     client = object()
 
     def get_llm(**kwargs):
@@ -202,4 +202,4 @@ def test_composition_import_is_lazy_and_adapter_uses_expected_options(monkeypatc
     monkeypatch.setattr(core, "config", config, raising=False)
     adapter = practice_dependencies._adapter()
     assert adapter.client is client
-    assert calls == [{"temperature": 0.1, "max_tokens": 4096}]
+    assert calls == [{"temperature": 0.1, "max_tokens": 7168}]

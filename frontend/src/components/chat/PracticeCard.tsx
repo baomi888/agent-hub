@@ -73,8 +73,15 @@ function MathText({ text }: { text: string }) {
  * kb/kb_media.py 的标记），经防编造闸门后才到这里。不合法返回 null。
  */
 function kbMediaUrl(src: string): string | null {
-  const m = /^kbimg:([A-Za-z0-9_-]{1,64}):([A-Za-z0-9._-]{1,120})$/.exec(src || "");
-  return m ? `/api/kb/media/${m[1]}/${m[2]}` : null;
+  const m = /^kbimg:([A-Za-z0-9_-]{1,64}):([^\\/:*?"<>|\x00-\x1f]{1,120})$/.exec(src || "");
+  return m && !/^\.{1,2}$/.test(m[2]) ? `/api/kb/media/${m[1]}/${encodeURIComponent(m[2])}` : null;
+}
+
+function PracticeImage({ url }: { url: string }) {
+  const [attempt, retry] = useState(0);
+  const [failed, setFailed] = useState(false);
+  if (failed) return <button type="button" onClick={() => { retry(n => n + 1); setFailed(false); }}>配图加载失败，点此重试</button>;
+  return <img src={attempt ? url + "?retry=" + attempt : url} alt="题目配图" onError={() => setFailed(true)} />;
 }
 
 function StemBody({ raw }: { raw: string }) {
@@ -322,7 +329,7 @@ function Question({
           {question.images!.map((img) => {
             const url = kbMediaUrl(img.src);
             return url ? (
-              <img key={img.src} src={url} alt="题目配图" loading="lazy" />
+              <PracticeImage key={img.src} url={url} />
             ) : null;
           })}
         </div>
@@ -444,7 +451,7 @@ function Question({
             <div className="pqs-mark pqs-mark--ok">
               <span>✓</span>
               <p>
-                <b>{latest.answer}</b> 是对的。
+                <b><MathText text={latest.answer} /></b> 是对的。
                 {latest.example_answer ? <> 示例：<MathText text={latest.example_answer} /></> : null}
               </p>
             </div>
@@ -452,7 +459,7 @@ function Question({
             <div className="pqs-mark pqs-mark--no">
               <span>×</span>
               <p>
-                再看看。你写的是 <b>{latest.answer}</b>。
+                再看看。你写的是 <b><MathText text={latest.answer} /></b>。
                 {latest.example_answer ? <> 示例：<MathText text={latest.example_answer} /></> : null}
               </p>
             </div>
@@ -468,7 +475,7 @@ function Question({
               <summary>之前 {all.length - 1} 次</summary>
               {all.slice(0, -1).map((a, n) => (
                 <p key={a.attempt_id}>
-                  {n + 1}. {a.answer}
+                  {n + 1}. <MathText text={a.answer} />
                 </p>
               ))}
             </details>
@@ -620,7 +627,7 @@ function Summary({
       {rows.map((r, i) => (
         <div className="pqs-sum-row" key={r.q.question_id}>
           <span className="pqs-sum-no">{i + 1}</span>
-          <span className="pqs-sum-q">{r.q.prompt.replace(/___/g, "____")}</span>
+          <span className="pqs-sum-q"><MathText text={r.q.prompt.replace(/___/g, "____")} /></span>
           <span className="pqs-sum-mk" data-mk={r.mark}>
             {r.mark === "ok" ? "✓" : r.mark === "no" ? "×" : "…"}
           </span>
@@ -847,7 +854,7 @@ function BatchPanel({
               <div className="pqs-batch-item" key={item.question_id}>
                 <div className="pqs-batch-item-head">
                   <span className="pqs-batch-no">{idx + 1}</span>
-                  <span className="pqs-batch-q">{q?.prompt.replace(/___/g, "____") ?? item.question_id}</span>
+                  <span className="pqs-batch-q"><MathText text={q?.prompt.replace(/___/g, "____") ?? item.question_id} /></span>
                   <span className="pqs-batch-mk" data-v={item.verdict}>
                     {item.verdict === "correct" ? "✓" : item.verdict === "incorrect" ? "×" : "…"}
                   </span>
@@ -857,7 +864,7 @@ function BatchPanel({
                 </div>
                 {item.reference_answer ? (
                   <div className="pqs-batch-ref">
-                    <b>参考答案</b> {item.reference_answer}
+                    <b>参考答案</b> <MathText text={item.reference_answer} />
                   </div>
                 ) : null}
               </div>

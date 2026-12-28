@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Any, Generic, TypeVar
 
@@ -120,6 +121,71 @@ ASSESS_BATCH_PAIR = SchemaPair(
 )
 
 
+_TYPES = r"单选题|(?<!多项)选择题|判断题|填空题|名词解释|简答题|论述题|计算题"
+_NUM = r"[0-9]+|[一二三四五六七八九十百]+"
+
+def _number(value):
+    if value.isdecimal():
+        return int(value)
+    if value == "一百":
+        return 100
+    if len(value) > 3 or value.count("十") > 1:
+        return -1
+    if "十" in value:
+        left, right = value.split("十", 1)
+        return (10 * (_number(left) if left else 1)) + (_number(right) if right else 0)
+    return "零一二三四五六七八九".find(value) if len(value) == 1 else -1
+
+
+def practice_plan(request):
+    text = re.sub(r"\s+", "", request)
+    text = re.sub(r"(?<![多单])选择(?!题)(?=[、，和各0-9])", "选择题", text)
+    text = re.sub(r"(填空|单选|简答|论述|判断)(?!题)(?=[、，和各0-9])", r"\1题", text)
+    if "多选" in text or "多项选择" in text:
+        return []
+    kinds = list(dict.fromkeys(re.findall(_TYPES, text)))
+    each = re.search(rf"(?:各|每种|每个题型|每种题型|每道题型)(?:都)?(?:出|来)?({_NUM})(?:道|题|个)", text)
+    if each and kinds:
+        plan = [(k, _number(each[1])) for k in kinds]
+    else:
+        pairs = re.findall(rf"({_NUM})(?:道|个)({_TYPES})", text)
+        after = re.findall(rf"({_TYPES})[：:]?({_NUM})(?:道|题|个)", text)
+        counts = dict(after) if len(after) >= len(pairs) else {k:n for n,k in pairs}
+        total = re.search(rf"({_NUM})道(?:练习)?题", text)
+        if counts and set(counts) == set(kinds):
+            plan = [(k, _number(counts[k])) for k in kinds]
+        elif total and not counts:
+            plan = [("按原要求", _number(total[1]))]
+        elif counts and len(kinds) > 1:
+            # 保留已明确指定的数量，未指定的题型各出一题。
+            plan = [(k, _number(counts.get(k, "1"))) for k in kinds]
+        else:
+            return []
+    if any(n <= 0 for _, n in plan) or sum(n for _, n in plan) > 100:
+        raise ValueError("每套练习支持 1 至 100 题")
+    return [(k, min(10,n-i)) for k,n in plan for i in range(0,n,10)]
+
+
+def check_figures(draft, source):
+    from core.svg_safe import sanitize_svg
+    from kb.kb_media import MATERIAL_REF_RE
+    refs = {f"kbimg:{k}:{f}" for k,f in MATERIAL_REF_RE.findall(source)}
+    sections = re.split(r"【(?:材料|答案解析)\d+】", source)
+    for q in draft.questions:
+        # 原题完整命中时，拒绝从其他材料段借图。
+        stem = re.sub(r"\s+", "", q.prompt)
+        hits = [s for s in sections if len(stem) >= 8 and stem in re.sub(r"\s+", "", s)]
+        if len(hits) == 1 and refs:
+            local = {f"kbimg:{k}:{f}" for k,f in MATERIAL_REF_RE.findall(hits[0])}
+            if any(img.src not in local for img in q.images):
+                raise ValueError("题图与原题所在材料不一致")
+        q.images = [img for img in q.images if img.src in refs]
+        if q.images:
+            q.diagram = ""
+        elif re.search("如图|下图|见图|图中|图示", q.prompt) and (refs or not sanitize_svg(q.diagram)):
+            raise ValueError("缺少对应原图")
+
+
 class DeepSeekPracticeAdapter:
     model = MODEL
 
@@ -149,13 +215,56 @@ class DeepSeekPracticeAdapter:
         self.model_name = configured_model or MODEL
 
     async def generate(self, question: str, source_snapshot: str) -> PracticeDraft:
+        plan = practice_plan(question) or [("", None)]
+        result = []
+        seen = set()
+        for kind, count in plan:
+            extra = f"本批只出{kind} {count} 道，忽略原请求中其他数量和题型。" if count else ""
+            if kind == "按原要求":
+                extra = f"本批仅出 {count} 道，保留原题型要求。"
+            expected = {"判断题":"single_choice", "单选题":"single_choice", "选择题":"single_choice",
+                        "填空题":"fill_blank", "名词解释":"short_answer", "简答题":"short_answer",
+                        "论述题":"short_answer", "计算题":"short_answer"}.get(kind)
+            for attempt in range(2):
+                task = question
+                if result:
+                    task += "\n避免与已出题干重复：" + "；".join(q.prompt[:60] for q in result)
+                if attempt:
+                    task += "\n请修正题数、题型、重复或缺图问题。没有匹配原图时改出条件完整的纯文字题。"
+                batch = await self._generate_batch(task + ("\n" + extra if extra else ""), source_snapshot)
+                prompts = [re.sub(r"\s+", "", q.prompt) for q in batch.questions]
+                try:
+                    check_figures(batch, source_snapshot)
+                    if count and len(prompts) != count:
+                        raise ValueError("出题数量不符")
+                    if expected and any(q.kind != expected for q in batch.questions):
+                        raise ValueError("出题类型不符")
+                    if kind == "判断题" and any(len(q.options) != 2 for q in batch.questions):
+                        raise ValueError("判断题应有两个选项")
+                    if len(set(prompts)) != len(prompts) or seen.intersection(prompts):
+                        raise ValueError("出现重复题目")
+                    break
+                except ValueError:
+                    if attempt:
+                        raise
+            seen.update(prompts)
+            for q in batch.questions:
+                if len(plan) > 1:
+                    q.question_id = f"q{len(result)+1}"
+                result.append(q)
+        if len(plan) == 1:
+            return batch
+        return PracticeDraft(title="综合练习", introduction=f"共 {len(result)} 题", questions=result)
+
+    async def _generate_batch(self, question, source_snapshot):
         return await self._request(
             GENERATE_PAIR,
             {
                 "request": question,
                 "source_snapshot": source_snapshot,
             },
-            "根据学习资料及用户要求生成 1–50 题。仅使用 fill_blank、single_choice、short_answer。"
+            "原图题只可使用同一原题附近的图片，核对题号、标注、几何关系，不得跨题借图或替换原图。"
+            "根据学习资料及用户要求单批生成 1–100 题。仅使用 fill_blank、single_choice、short_answer。"
             # ★ 2026-12-06 用户实测：「点再来一组，系统会出相同的题」。
             #   根因是出题指令里**没有任何去重约束** —— 上下文里虽然带着上一组的
             #   题目（source_snapshot 会把最近对话原文带进来），但提示词没让模型
@@ -263,6 +372,17 @@ class DeepSeekPracticeAdapter:
         用户要的是「像老师批卷」：先说整组怎么样、共性问题是什么，
         再逐题讲。所以 overview 不是可有可无的装饰，是这版的重点。
         """
+        questions = context.get("questions", [])
+        if len(questions) > 10:
+            from core.practice_schema import validate_batch_review
+            items, summaries = [], []
+            for i in range(0, len(questions), 10):
+                group = questions[i:i+10]
+                part = await self.assess_batch({**context, "questions": group})
+                review = validate_batch_review(part, [q["question_id"] for q in group])
+                summaries.append(f"第{i+1}–{i+len(group)}题 " + review.overview[:750])
+                items.extend(review.items)
+            return PracticeBatchReview(overview="\n".join(summaries), items=items)
         return await self._request(
             ASSESS_BATCH_PAIR,
             context,
