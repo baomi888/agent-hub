@@ -31,6 +31,11 @@ const nextConfig: NextConfig = {
     //   与 nginx server 级 client_max_body_size 210m 逐档对齐（头像 6m / 论坛 10m 在各自
     //   location 单独压住）。守卫测试：tests/test_upload_body_limits.py。
     proxyClientMaxBodySize: "210mb",
+    // Next 的 /api/* rewrite 代理默认 30 秒就掐断非流式长请求（proxy-request.js:
+    // proxyTimeout || 30000），并回 500。整卷批改 100 题要分 10 批调模型（60–120 秒），
+    // 30 秒一到前端拿到 500，后端任务被中断还留下 10 分钟的占用位（2026-12-28 线上实测）。
+    // 与前端 api.ts 的 570 秒客户端超时、nginx 的 600 秒读超时对齐，这里给 600 秒。
+    proxyTimeout: 600_000,
   },
 
   // 独立输出：build 后在 .next/standalone 生成自带精简 node_modules 的服务包，

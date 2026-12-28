@@ -132,6 +132,22 @@ def test_next_proxy_body_limit_covers_total():
     )
 
 
+def test_next_proxy_timeout_covers_batch_review():
+    """整卷批改 100 题要分 10 批调模型（>30 秒）：Next rewrite 代理超时必须 ≥ 前端 570 秒。"""
+    cfg = _read_root(os.path.join("frontend", "next.config.ts"))
+    m = re.search(r"proxyTimeout\s*:\s*([\d_]+)", cfg)
+    assert m, "next.config.ts 必须显式设置 experimental.proxyTimeout（Next 默认 30 秒会掐断整卷批改）"
+    proxy_ms = int(m.group(1).replace("_", ""))
+    api = _read_root(os.path.join("frontend", "src", "lib", "api.ts"))
+    api_m = re.search(r"batch-review[\s\S]{0,200}?timeoutMs\s*:\s*([\d_]+)", api)
+    assert api_m, "api.ts 里应有整卷批改的客户端超时"
+    client_ms = int(api_m.group(1).replace("_", ""))
+    assert proxy_ms >= client_ms, (
+        f"Next 代理超时 {proxy_ms}ms 小于整卷批改客户端超时 {client_ms}ms："
+        "100 题批改会在 30 秒被代理掐断（前端收到 500、后端留下占用位）"
+    )
+
+
 def test_nginx_body_limit_covers_total():
     """nginx server 级请求体上限同样必须覆盖总量闸 + 边界开销。"""
     conf = _read_root(os.path.join("ops", "nginx-baomi.conf"))

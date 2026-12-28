@@ -68,7 +68,7 @@ def test_duplicate_batch_is_topped_up_instead_of_failing():
 
 
 def test_all_duplicate_batches_still_fail():
-    """模型四次都只复述同一题：仍要报错，不能悄悄少给题。"""
+    """模型每次只复述同一题：仍要报错，不能悄悄少给题。"""
     class Fake(DeepSeekPracticeAdapter):
         def __init__(self):
             self.calls = 0
@@ -82,7 +82,7 @@ def test_all_duplicate_batches_still_fail():
     adapter = Fake()
     with pytest.raises(ValueError, match="重复"):
         asyncio.run(adapter.generate("出20道填空题", "资料"))
-    assert adapter.calls == 4
+    assert adapter.calls == 7
 
 
 def test_short_batch_is_topped_up():

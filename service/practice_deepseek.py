@@ -244,23 +244,27 @@ class DeepSeekPracticeAdapter:
             # 题干（"关于…下列说法正确的是？"；temperature 0.1 时几乎逐字重复，
             # 2026-12-28 线上 100 题两次都在这里整次失败且已扣额度）——重复题
             # 不再直接判整次失败：丢掉重复的，把缺的题带着"已出题干清单"补出来，
-            # 补题时临时抬高温度增加区分度，最多补 4 次仍不够才报错。
-            for attempt in range(4):
+            # 补题时临时抬高温度增加区分度。前两次按缺额整批补；仍缺就改小批
+            # （每批 ≤3 题）逐次补，小批更容易让模型换新考点，最多 7 次仍不够才报错。
+            for attempt in range(7):
                 need = count - len(got) if count else None
                 if count and need <= 0:
                     break
+                ask = need if (not count or attempt < 2) else min(need, 3)
                 if kind == "按原要求":
-                    extra = f"本批仅出 {need} 道，保留原题型要求。"
+                    extra = f"本批仅出 {ask} 道，保留原题型要求。"
                 elif count:
-                    extra = f"本批只出{kind} {need} 道，忽略原请求中其他数量和题型。"
+                    extra = f"本批只出{kind} {ask} 道，忽略原请求中其他数量和题型。"
                 else:
                     extra = ""
                 task = question
                 prior = result + got
                 if prior:
                     task += (
-                        "\n以下题干已经出过，本批绝对不能重复（也不能只改标点、空格或换一种符号写法）；"
+                        "\n以下题干已经出过，本批绝对不能重复（也不能只改标点、空格、换一种符号写法或只换个别词）；"
                         "必须换新的知识点、具体条件或设问方式：" + _avoid_text(prior)
+                        + "\n不要用「关于……下列说法正确的是？」「下列关于……说法正确的是」这类通用句式，"
+                        "把具体条件、对象和设问写进题干，确保每道题题干都与前文明显不同。"
                     )
                 if attempt:
                     task += "\n请修正题数、题型、重复或缺图问题。没有匹配原图时改出条件完整的纯文字题。"
@@ -315,7 +319,7 @@ class DeepSeekPracticeAdapter:
     async def _generate_batch(self, question, source_snapshot, diverse: bool = False):
         # 生成请求的专用温度：补题/有已出题时抬高，避免低温度逐字复述同一批题干。
         previous = getattr(self, "_diverse_temperature", None)
-        self._diverse_temperature = 0.6 if diverse else None
+        self._diverse_temperature = 0.75 if diverse else None
         try:
             return await self._request(
             GENERATE_PAIR,
