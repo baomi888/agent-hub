@@ -179,6 +179,23 @@ def _tokenize(text: str) -> list[str]:
     return tokens
 
 
+def _section_terms(doc) -> set[str]:
+    """章节名只用于排序；不拼入正文、向量或引用，限制元数据参与长度。"""
+    path = doc.metadata.get("section_path")
+    if not isinstance(path, str):
+        return set()
+    # 保留根标题和最近的子标题，避免极深层级增加查询成本。
+    return set(_tokenize(path if len(path) <= 320 else path[:160] + ' ' + path[-160:]))
+
+
+def _matched_terms(doc, query_terms):
+    body = query_terms.intersection(_tokenize(doc.page_content))
+    # 必须存在独立正文命中，单靠章节名不能成为证据。
+    if sum(len(term) >= 2 for term in body) >= 2:
+        body.update(query_terms.intersection(_section_terms(doc)))
+    return body
+
+
 class _BM25:
     """极简 BM25（k1=1.5, b=0.75），只用标准库。
 
@@ -186,9 +203,9 @@ class _BM25:
     避免 O(词数 × 库大小) 的全量打分。
     """
 
-    __slots__ = ("k1", "b", "n", "length_norm", "idf", "postings")
+    __slots__ = ("k1", "b", "n", "length_norm", "idf", "postings", "context")
 
-    def __init__(self, tokenized: list[list[str]]) -> None:
+    def __init__(self, tokenized: list[list[str]], context=None) -> None:
         self.k1, self.b = 1.5, 0.75
         self.n = len(tokenized)
         lengths = [len(t) for t in tokenized]
@@ -204,19 +221,33 @@ class _BM25:
         # 带 +0.5 平滑的 IDF，恒为正，避免常见词拿到负分
         self.idf = {t: math.log(1 + (self.n - d + 0.5) / (d + 0.5)) for t, d in df.items()}
         self.postings = postings
+        # 单独存正文没有的标题词；旧库没有章节时保持原 BM25 行为。
+        self.context = {i: extra - set(tokenized[i]) for i, extra in (context or {}).items() if extra}
 
     def top(self, query: str, k: int) -> list[tuple[int, float]]:
         """返回 [(doc_idx, score)]，按分数降序取前 k 条。"""
         if self.n == 0 or k <= 0:
             return []
         scores: dict[int, float] = defaultdict(float)
-        for term in _tokenize(query):
+        body_matches: Counter = Counter()
+        visited = set()
+        query_terms = _tokenize(query)
+        for term in query_terms:
             idf = self.idf.get(term)
             if idf is None:
                 continue
             for i, f in self.postings[term]:
                 denom = f + self.length_norm[i]
                 scores[i] += idf * f * (self.k1 + 1) / denom
+                if self.context and i in self.context and len(term) >= 2 and term not in visited:
+                    body_matches[i] += 1
+            visited.add(term)
+        if self.context:
+            terms = set(query_terms)
+            for i, count in body_matches.items():
+                if count >= 2:
+                    # 有界相对增益，不让标题独占候选，也不改变距离闸门。
+                    scores[i] *= 1 + 0.5 * len(terms & self.context[i]) / max(1, len(terms))
         if not scores:
             return []
         # 大候选池只维护 k 个最佳结果；同分保持原插入顺序，小池仍走排序。
@@ -284,7 +315,8 @@ def _get_bm25(vs, collection_name: str):
             Document(page_content=t or "", metadata=m or {}, id=i)
             for t, m, i in zip(texts, metas, ids, strict=False)
         ]
-        index = _BM25([_tokenize(d.page_content) for d in docs])
+        index = _BM25([_tokenize(d.page_content) for d in docs],
+                      {i: _section_terms(d) for i, d in enumerate(docs) if d.metadata.get("section_path")})
         entry = (docs, index)
         with _BM25_COND:
             if revision != _CACHE_REVISION:
@@ -740,7 +772,7 @@ def select_diverse(
     # 仍以相关度为主；用候选中少见的问题词补齐不同日期、编号及条款。
     # 只奖励候选真正含有的词，不放宽相关度门槛。
     query_terms = set(_tokenize(question)) if lam < 1 else set()
-    matches = [query_terms.intersection(_tokenize(d.page_content)) for d, *_ in cands] if query_terms else []
+    matches = [_matched_terms(d, query_terms) for d, *_ in cands] if query_terms else []
     freq = Counter(term for match in matches for term in match)
     weights = {term: 1 / count for term, count in freq.items()}
     weight_total = sum(weights.values()) or 1.0
