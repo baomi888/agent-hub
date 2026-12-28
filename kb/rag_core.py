@@ -39,7 +39,7 @@ from kb import anchors, evidence, index_rebuild, math_text, policy
 
 # ==================== Chroma 客户端单例 ====================
 
-_CHROMA_LOCK = threading.Lock()
+_CHROMA_LOCK = threading.RLock()
 _CHROMA_CLIENT = None
 
 
@@ -60,6 +60,65 @@ def chroma_client():
             if _CHROMA_CLIENT is None:
                 _CHROMA_CLIENT = chromadb.PersistentClient(path=config.PERSIST_DIR)
     return _CHROMA_CLIENT
+
+
+def reset_chroma_client():
+    """丢弃本进程缓存的 Chroma 客户端/集合系统，下次从磁盘重新加载。
+
+    异步上传由 worker 独立进程写入同一 collection。本进程的 Chroma 系统里 HNSW
+    索引是旧的内存快照：collection.count() 已能看到新片段数，但 query 仍只返回
+    旧向量，导致"上传成功、预览可读，却检索不到"。Chroma 的 SharedSystemClient
+    按路径缓存系统实例，仅新建 PersistentClient 不够，必须同时清掉系统缓存。
+    """
+    global _CHROMA_CLIENT
+    with _CHROMA_LOCK:
+        _CHROMA_CLIENT = None
+        try:
+            from chromadb.api.shared_system_client import SharedSystemClient
+
+            SharedSystemClient.clear_system_cache()
+        except Exception:  # noqa: BLE001 —— 清理失败不阻断，下次仍可新建客户端
+            pass
+        # 在锁内直接建好新客户端：避免另一个线程在清缓存与新建之间又清一次，
+        # 让调用方拿到一个已被从系统缓存里摘掉的 client。
+        return chroma_client()
+
+
+def _index_rev_path(collection_name: str) -> str:
+    """集合级写入标记路径。按调用时的 config.PERSIST_DIR 计算，不 import 时算死。"""
+    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", collection_name)
+    return os.path.join(config.PERSIST_DIR, f".{safe}.rev")
+
+
+def _read_index_rev(collection_name: str):
+    try:
+        with open(_index_rev_path(collection_name), encoding="ascii") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
+def _bump_index_rev(collection_name: str):
+    """集合被写入/删除后打一个新标记，供其他进程发现自己的内存索引过期。
+
+    只比片段数会漏掉"同数量替换"（比如重传同名文件且切片数不变），所以每次
+    写操作都刷新一个随机标记；读取侧只多做一次小文件读，代价可忽略。
+    """
+    rev = uuid.uuid4().hex
+    path = _index_rev_path(collection_name)
+    tmp = f"{path}.{os.getpid()}.{rev}"
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(tmp, "w", encoding="ascii") as f:
+            f.write(rev)
+        os.replace(tmp, path)
+        return rev
+    except OSError:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return None
 
 
 # RAG 系统提示词：仅依据参考资料回答；资料不足时说明情况并给出下一步，不做冷拒答
@@ -1915,6 +1974,9 @@ class RagPipeline:
     def __init__(self, collection_name: str) -> None:
         self.collection_name = collection_name  # 如 kb_001 / kb_nba
         self._vs = None  # Chroma 实例缓存
+        self._vs_count = None  # 上一次加载 HNSW 时该 collection 的片段数（检测跨进程写入）
+        self._vs_rev = None  # 上一次加载索引时的集合写入标记（检测同数量替换）
+        self._open_lock = threading.RLock()  # 过期时串行刷新，避免并发重复重置客户端
         self._params = None  # 当前库对应的 (chunk_size, chunk_overlap)
 
     # ---------- 建库 ----------
@@ -1961,6 +2023,11 @@ class RagPipeline:
                     embedding_function=get_embeddings(),
                     collection_name=self.collection_name,
                 )
+        try:
+            self._vs_count = self._vs._collection.count()
+        except Exception:  # noqa: BLE001
+            self._vs_count = None
+        self._vs_rev = _read_index_rev(self.collection_name)
         return self._vs
 
     def add_chunks(self, chunks) -> int:
@@ -1979,6 +2046,11 @@ class RagPipeline:
         # 记下"这个库的向量是哪个模型、多少维算的"。检索前会比这个指纹，
         # 防止换了 EMBEDDING_MODEL 却还在查旧库（详见 core/embed_guard.py）
         embed_guard.stamp(self.collection_name, dim)
+        try:
+            self._vs_count = self._vs._collection.count()
+        except Exception:  # noqa: BLE001
+            self._vs_count = None
+        self._vs_rev = _bump_index_rev(self.collection_name)
         _cache_invalidate(self.collection_name)
         return len(chunks)
 
@@ -2046,6 +2118,11 @@ class RagPipeline:
             finally:
                 embed_guard.invalidate(self.collection_name)
                 _cache_invalidate(self.collection_name)
+            try:
+                self._vs_count = self._vs._collection.count()
+            except Exception:  # noqa: BLE001
+                self._vs_count = None
+            self._vs_rev = _bump_index_rev(self.collection_name)
             self._params = (chunk_size, chunk_overlap)
             return len(chunks)
 
@@ -2067,6 +2144,11 @@ class RagPipeline:
         pending = [c for c in chunks if c.metadata.get("source") not in unchanged]
         if not pending:
             # 返回值是文件清单中的片段总数，重试不能把已有记录改成零。
+            try:
+                self._vs_count = vs._collection.count()
+            except Exception:  # noqa: BLE001
+                self._vs_count = None
+            self._vs_rev = _read_index_rev(self.collection_name)
             return len(chunks)
         attempted: list[str] = []
         try:
@@ -2085,6 +2167,11 @@ class RagPipeline:
                     vs._collection.delete(ids=attempted[i : i + size])
             raise
         finally:
+            try:
+                self._vs_count = vs._collection.count()
+            except Exception:  # noqa: BLE001
+                self._vs_count = None
+            self._vs_rev = _bump_index_rev(self.collection_name)
             _cache_invalidate(self.collection_name)
         self._params = (chunk_size, chunk_overlap)
         return len(chunks)
@@ -2124,6 +2211,11 @@ class RagPipeline:
         if not ids:
             return 0
         self._vs._collection.delete(ids=ids)
+        try:
+            self._vs_count = self._vs._collection.count()
+        except Exception:  # noqa: BLE001
+            self._vs_count = None
+        self._vs_rev = _bump_index_rev(self.collection_name)
         _cache_invalidate(self.collection_name)
         return len(ids)
 
@@ -2307,7 +2399,10 @@ class RagPipeline:
             raise
         _cache_invalidate(self.collection_name)
         self._vs = None
+        self._vs_count = None
+        self._vs_rev = None
         self._params = None
+        _bump_index_rev(self.collection_name)
 
     def get_or_open(self) -> None:
         """打开已有库（磁盘存在则加载，否则 self._vs 保持 None）。
@@ -2315,6 +2410,11 @@ class RagPipeline:
         只打开、不创建 —— exists() / peek() 这类"这个库到底建过没有"的判定靠的就是
         「空库时 _vs 仍为 None」这个语义，别顺手改成 _ensure_vs()。
         需要"没有就建"的写入路径请直接用 _ensure_vs() 或 add_chunks()。
+
+        跨进程一致性：上传/删除可能由 worker 进程写入同一个 collection。
+        本进程缓存的 Chroma 集合句柄里 HNSW 索引是旧快照——只能看到新片段数，
+        向量查询却只返回旧片段。这里用「集合身份 + 片段数 + 集合级写入标记」
+        判断内存索引是否过期；过期就清掉 Chroma 系统缓存重建客户端再加载。
         """
         if self._vs is None:
             if self.peek() > 0:
@@ -2325,15 +2425,62 @@ class RagPipeline:
         # Worker/API processes may have cached the old collection identity.
         # Check the durable identity before result/metadata cache lookup.
         live = index_rebuild.open_collection(chroma_client(), self.collection_name, config.PERSIST_DIR)
-        if live is not None and live.id == self._vs._collection.id:
+        if live is None:
+            # 集合已被其他进程删除：丢掉旧句柄，保持"空库 _vs 为 None"的语义。
+            self._vs = None
+            self._vs_count = None
+            self._vs_rev = None
+            embed_guard.invalidate(self.collection_name)
+            _cache_invalidate(self.collection_name)
             return
-        self._vs = None
-        embed_guard.invalidate(self.collection_name)
-        _cache_invalidate(self.collection_name)
-        if live is not None:
-            self._vs = Chroma(client=chroma_client(), persist_directory=config.PERSIST_DIR,
-                              embedding_function=get_embeddings(), collection_name=self.collection_name,
-                              create_collection_if_not_exists=False)
+        stale = live.id != self._vs._collection.id or self._is_index_stale(live)
+        if not stale:
+            return
+        with self._open_lock:
+            # 等锁期间别的线程可能已经刷新好了，复查一遍再动手。
+            if self._vs is not None and isinstance(self._vs, Chroma):
+                live2 = index_rebuild.open_collection(
+                    chroma_client(), self.collection_name, config.PERSIST_DIR
+                )
+                if live2 is not None and live2.id == self._vs._collection.id and not self._is_index_stale(live2):
+                    return
+            # 跨进程写入后必须清掉 Chroma 的系统缓存再新建 client：同一路径缓存着的
+            # 旧系统/HNSW 快照仍会被复用（实测新建 PersistentClient 而不清缓存无效）。
+            client = reset_chroma_client()
+            live = index_rebuild.open_collection(client, self.collection_name, config.PERSIST_DIR)
+            embed_guard.invalidate(self.collection_name)
+            _cache_invalidate(self.collection_name)
+            self._vs = None
+            self._vs_count = None
+            self._vs_rev = None
+            if live is None:
+                return
+            vs = Chroma(
+                client=client,
+                persist_directory=config.PERSIST_DIR,
+                embedding_function=get_embeddings(),
+                collection_name=self.collection_name,
+                create_collection_if_not_exists=False,
+            )
+            self._vs = vs
+            try:
+                self._vs_count = vs._collection.count()
+            except Exception:  # noqa: BLE001
+                self._vs_count = None
+            # 先读标记再读片段：标记先变说明有写入，下一次检查会再刷新一遍，
+            # 不会把"新标记 + 旧索引"记成已同步。
+            self._vs_rev = _read_index_rev(self.collection_name)
+
+    def _is_index_stale(self, live) -> bool:
+        """内存中的 _vs 是否落后于磁盘集合（片段数或写入标记变化）。"""
+        if self._vs_count is None:
+            return True
+        try:
+            if live.count() != self._vs_count:
+                return True
+        except Exception:  # noqa: BLE001 —— 探测失败时按过期处理，重建一次
+            return True
+        return _read_index_rev(self.collection_name) != self._vs_rev
 
     # ---------- 检索 + 问答 ----------
     def _hybrid_candidates(self, question: str, vec_cands, keyword_top: int):

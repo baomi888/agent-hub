@@ -85,6 +85,70 @@ def test_other_pipeline_refreshes_published_generation_before_cache_hit(isolated
     assert reader.get_source_chunks("a.txt")[0]["text"] == "new"
 
 
+def _write_from_other_process(directory, collection_name, *, doc, source, old_ids=()):
+    """模拟 worker 进程：换一套 Chroma 系统写入同一 collection（不碰本进程缓存）。"""
+    from chromadb.api.shared_system_client import SharedSystemClient
+
+    SharedSystemClient.clear_system_cache()
+    other = chromadb.PersistentClient(path=directory)
+    col = other.get_collection(collection_name)
+    if old_ids:
+        col.delete(ids=list(old_ids))
+    vec = DeterministicFakeEmbedding(size=16).embed_documents([doc])[0]
+    col.upsert(
+        ids=["other-1"],
+        embeddings=[vec],
+        documents=[doc],
+        metadatas=[{"source": source, "chunk_index": 0}],
+    )
+    bump = getattr(rag_core, "_bump_index_rev", None)
+    if bump is not None:
+        bump(collection_name)
+
+
+def test_cross_process_append_is_visible_immediately(isolated, monkeypatch):
+    client, directory, writer = isolated
+    _store(writer, "海豚星系协议旧资料")
+    reader = rag_core.RagPipeline(writer.collection_name)
+    reader.get_or_open()
+    assert reader._vs is not None
+    assert reader._vs_count == 1
+
+    new_doc = "海豚星系协议新资料 UPLOADFLOW-CROSS-PROC"
+    _write_from_other_process(directory, writer.collection_name, doc=new_doc, source="b.txt")
+    assert client.get_collection(writer.collection_name).count() == 2
+
+    monkeypatch.setattr(
+        rag_core, "_embed_query", lambda q: DeterministicFakeEmbedding(size=16).embed_query(q)
+    )
+    hits = reader.retrieve_with_score(new_doc, 1)
+    assert hits[0][0].page_content == new_doc
+    assert reader._vs_count == 2
+    assert reader.get_source_chunks("b.txt")[0]["text"] == new_doc
+
+
+def test_cross_process_same_count_replacement_refreshes(isolated, monkeypatch):
+    client, directory, writer = isolated
+    _store(writer, "old")
+    reader = rag_core.RagPipeline(writer.collection_name)
+    reader.get_or_open()
+    old_ids = client.get_collection(writer.collection_name).get()["ids"]
+    assert reader._vs_count == 1
+
+    new_doc = "new same count"
+    _write_from_other_process(
+        directory, writer.collection_name, doc=new_doc, source="a.txt", old_ids=old_ids
+    )
+    assert client.get_collection(writer.collection_name).count() == 1
+
+    monkeypatch.setattr(
+        rag_core, "_embed_query", lambda q: DeterministicFakeEmbedding(size=16).embed_query(q)
+    )
+    hits = reader.retrieve_with_score(new_doc, 1)
+    assert hits[0][0].page_content == new_doc
+    assert reader.get_source_chunks("a.txt")[0]["text"] == new_doc
+
+
 def test_interrupted_publish_restores_backup_then_rebuilds(isolated):
     client, directory, pipe = isolated
     _store(pipe, "old")
