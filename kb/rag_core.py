@@ -224,10 +224,8 @@ class _BM25:
         # 单独存正文没有的标题词；旧库没有章节时保持原 BM25 行为。
         self.context = {i: extra - set(tokenized[i]) for i, extra in (context or {}).items() if extra}
 
-    def top(self, query: str, k: int) -> list[tuple[int, float]]:
-        """返回 [(doc_idx, score)]，按分数降序取前 k 条。"""
-        if self.n == 0 or k <= 0:
-            return []
+    def scores(self, query: str) -> dict[int, float]:
+        """命中候选的完整查询分数，不排序。"""
         scores: dict[int, float] = defaultdict(float)
         body_matches: Counter = Counter()
         visited = set()
@@ -248,8 +246,13 @@ class _BM25:
                 if count >= 2:
                     # 有界相对增益，不让标题独占候选，也不改变距离闸门。
                     scores[i] *= 1 + 0.5 * len(terms & self.context[i]) / max(1, len(terms))
-        if not scores:
+        return scores
+
+    def top(self, query: str, k: int) -> list[tuple[int, float]]:
+        """返回 [(doc_idx, score)]，按分数降序取前 k 条。"""
+        if self.n == 0 or k <= 0:
             return []
+        scores = self.scores(query)
         # 大候选池只维护 k 个最佳结果；同分保持原插入顺序，小池仍走排序。
         if k * 4 < len(scores):
             return heapq.nlargest(k, scores.items(), key=lambda x: x[1])
@@ -616,7 +619,7 @@ def _supplement_note(assessment):
         return ""
     return (
         "【补查候选】" + "、".join(f"[{i}]" for i in refs)
-        + " 为补齐显式年份或条款而检索，词面命中不代表适用或支持结论，请核对原文。"
+        + " 为补齐显式比较对象、年份或条款而检索，词面命中不代表适用或支持结论，请核对原文。"
     )
 
 
@@ -654,6 +657,65 @@ def _similarity_note(assessment: dict) -> str:
     if strength == STRENGTH_MEDIUM:
         return prompt_store.resolve("rag_note_medium", MARGINAL_CONFIDENCE_NOTE)[0]
     return ""
+
+
+_COMPARE_CUE = re.compile(r"比较|对比|对照|分别|各自|各多少|区别|差异|不同|相同|\b(?:compare|versus|vs)\b", re.I)
+_COMPARE_JOIN = re.compile(r"[，,；;、]|以及|和|与|及|\s+(?:and|versus|vs\.?)\s+", re.I)
+
+
+def _comparison_anchors(question):
+    """只为显式比较/并列且可分成两三项的短查询启用；歧义退回普通排序。"""
+    if len(question) > 256 or not _COMPARE_CUE.search(question):
+        return []
+    text = re.sub(r"^\s*(?:请)?(?:比较|对比|对照|compare)\s*", "", question, flags=re.I)
+    parts = _COMPARE_JOIN.split(text, maxsplit=3)
+    if not 2 <= len(parts) <= 3:
+        return []
+    # 仅取各项开头的少量词元，避免把后半句共享问题错误当成比较对象。
+    prefixes = [{t for t in _tokenize(part[:16])[:4] if len(t) >= 2} for part in parts]
+    counts = Counter(t for part in prefixes for t in part)
+    unique = [{t for t in part if counts[t] == 1} for part in prefixes]
+    return unique if all(unique) else []
+
+
+def _comparison_hits(doc, terms, facets):
+    body = terms.intersection(_tokenize(doc.page_content))
+    # 不能只匹配对象名称；正文至少还要命中两项不同的主题词。
+    if sum(len(t) >= 2 for t in body - set().union(*facets)) < 2:
+        return set()
+    matched = body | (terms & _section_terms(doc))
+    return {i for i, facet in enumerate(facets) if len(matched & facet) >= (len(facet) + 1) // 2}
+
+
+def _expand_comparison_keywords(question, pairs, docs, index):
+    """只补查当前关键词候选未覆盖的比较对象，最多三次，每项最多两条。"""
+    facets = _comparison_anchors(question)
+    if not facets or not pairs:
+        return pairs
+    terms = set(_tokenize(question))
+    covered = set().union(*(_comparison_hits(docs[i], terms, facets) for i, _ in pairs))
+    missing = set(range(len(facets))) - covered
+    if not missing:
+        return pairs
+    known = {i for i, _ in pairs}
+    additions = set()
+    # 只扫描一次原问题的词面分数。利用倒排表限定候选，避免重复向量调用或全库重排。
+    scores = index.scores(question)
+    for facet in sorted(missing):
+        anchors = facets[facet]
+        eligible = {i for term in anchors for i, _ in index.postings.get(term, ())}
+        eligible.update(i for i, context in index.context.items() if context & anchors)
+        focused = heapq.nlargest(12, (i for i in eligible - known - additions if i in scores),
+                                key=lambda i: (scores[i], -i))
+        added = 0
+        for i in focused:
+            if facet in _comparison_hits(docs[i], terms, facets):
+                additions.add(i)
+                added += 1
+                if added == 2:
+                    break
+    # 保留原关键词顺序；额外候选仍使用原问题分数而非伪造距离。
+    return [*pairs, *sorted(((i, scores[i]) for i in additions), key=lambda x: (-x[1], x[0]))]
 
 
 def _query_facets(question, weights):
@@ -777,11 +839,21 @@ def select_diverse(
     weights = {term: 1 / count for term, count in freq.items()}
     weight_total = sum(weights.values()) or 1.0
     facets = _query_facets(question, weights) if weights else []
+    comparison = _comparison_anchors(question) if lam < 1 and top_k >= 2 else []
+    masks = [_comparison_hits(d, query_terms, comparison) for d, *_ in cands] if comparison else []
+    coverable = set().union(*masks) if masks else set()
+    if len(coverable) < 2:
+        masks = []
+    compared = set()
     covered: set[str] = set()
     order: list[int] = []
     remaining = list(range(len(cands)))
     # 第一条固定取最相关的，给后面的多样性比较一个基准
     first = min(remaining, key=_first_key)
+    if masks and not masks[first] and top_k <= len(coverable):
+        first = min((i for i in remaining if masks[i]), key=_first_key)
+    if masks:
+        compared.update(masks[first])
     order.append(first)
     remaining.remove(first)
     if matches:
@@ -789,7 +861,12 @@ def select_diverse(
 
     while remaining and len(order) < top_k:
         best_i, best_val = -1, -1e9
-        for i in remaining:
+        choices = remaining
+        if masks:
+            missing = coverable - compared
+            if missing and top_k - len(order) <= len(missing):
+                choices = [i for i in remaining if masks[i] & missing] or remaining
+        for i in choices:
             rel = relevance(cands[i]) + biases[i]
             dup = max(_overlap(shingles[i], shingles[j]) for j in order)
             uncovered = matches[i] - covered if matches else set()
@@ -804,6 +881,8 @@ def select_diverse(
                 best_i, best_val = i, val
         order.append(best_i)
         remaining.remove(best_i)
+        if masks:
+            compared.update(masks[best_i])
         if matches:
             covered.update(matches[best_i])
 
@@ -2240,8 +2319,18 @@ class RagPipeline:
         kw_pairs = index.top(question, min(keyword_top, len(kw_docs)))
         if not kw_pairs:
             return None
-        fallback = _lexical_fallback(question, vec_cands, kw_pairs, kw_docs)
-        return fallback or _rrf_merge(vec_cands, kw_pairs, kw_docs, config.HYBRID_RRF_K)
+        expanded = _expand_comparison_keywords(question, kw_pairs, kw_docs, index)
+        added_ids = {kw_docs[i].id for i, _ in expanded[len(kw_pairs):] if kw_docs[i].id}
+        fallback = _lexical_fallback(question, vec_cands, expanded, kw_docs)
+        merged = fallback or _rrf_merge(vec_cands, expanded, kw_docs, config.HYBRID_RRF_K)
+        if not added_ids:
+            return merged
+        # 补查来源沿用现有核实提示，强相关首条也不能替代逐项核实。
+        return [
+            (d.model_copy(update={"metadata": {**d.metadata, "supplemental": True}})
+             if d.id in added_ids else d, distance, rank)
+            for d, distance, rank in merged
+        ]
 
     def retrieve_with_score(self, question: str, top_k: int, owner: str | None = None):
         """检索 top_k 条相关片段，返回 [(Document, distance), ...]。distance 越小越相关。
