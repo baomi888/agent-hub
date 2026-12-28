@@ -1078,18 +1078,53 @@ def _pdf_mtextra_codes(file_path: str) -> set[int]:
     return codes
 
 
-def _docx_text(file_path: str) -> str:
+def _docx_text(file_path: str, *, headings: dict[int, int] | None = None) -> str:
     """从 .docx 抽纯文字（段落 + 表格），不含样式与图片。
 
     按 body 的直接子节点走：段落取文字，表格按行拼成 `甲 | 乙` 一行，
     其它容器（如内容控件 sdt）递归进去。**不遍历全部 w:p**——表格里的段落
     也是 w:p，一网打尽会让表格内容重复出现一遍。
     """
+    styles = {}
     with zipfile.ZipFile(file_path) as z:
         xml = z.read("word/document.xml")
+        if headings is not None:
+            try:
+                style_root = ET.fromstring(z.read("word/styles.xml"))
+                for style in style_root.findall(f"{_DOCX_W}style"):
+                    style_id = style.get(f"{_DOCX_W}styleId", "")
+                    name = style.find(f"{_DOCX_W}name")
+                    if name is not None:
+                        styles[style_id] = name.get(f"{_DOCX_W}val", "")
+            except (KeyError, ET.ParseError):
+                pass  # Optional styles must not prevent text extraction.
     root = ET.fromstring(xml)
     body = root.find(f"{_DOCX_W}body")
     lines: list[str] = []
+    line_number = 0
+
+    def heading_level(el):
+        props = el.find(f"{_DOCX_W}pPr")
+        if props is None:
+            return None
+        outline = props.find(f"{_DOCX_W}outlineLvl")
+        if outline is not None:
+            value = outline.get(f"{_DOCX_W}val", "")
+            return int(value) + 1 if value.isdigit() and 0 <= int(value) <= 8 else None
+        style = props.find(f"{_DOCX_W}pStyle")
+        if style is not None:
+            value = style.get(f"{_DOCX_W}val", "")
+            match = re.fullmatch(r"(?:heading|标题)\s*([1-9])", styles.get(value, value), re.I)
+            if match:
+                return int(match[1])
+        return None
+
+    def append_line(text, level=None):
+        nonlocal line_number
+        if headings is not None and level is not None:
+            headings[line_number] = level
+        lines.append(text)
+        line_number += len(text.splitlines()) or 1
 
     def _object_label(el) -> str:
         """Word 里的嵌入对象：公式给「〔公式〕」，其余给「〔图〕」。
@@ -1126,12 +1161,12 @@ def _docx_text(file_path: str) -> str:
             if tag == f"{_DOCX_W}p":
                 t = _para_text(child)
                 if t:
-                    lines.append(t)
+                    append_line(t, heading_level(child) if headings is not None else None)
             elif tag == f"{_DOCX_W}tbl":
                 for row in child.iter(f"{_DOCX_W}tr"):
                     cells = [_para_text(c) for c in row.findall(f"{_DOCX_W}tc")]
                     if any(cells):
-                        lines.append(" | ".join(cells))
+                        append_line(" | ".join(cells))
             else:
                 _walk(child)
 
@@ -1405,13 +1440,16 @@ def load_document(file_path: str, source_name: str | None = None):
         supported = " / ".join(e.lstrip(".") for e in SUPPORTED_EXT)
         raise ValueError(f"不支持的文档格式：'{ext}'（支持 {supported}）")
 
-    if ext in (".csv", ".jsonl", ".json", ".docx", ".xlsx", ".pptx"):
+    if ext == ".docx":
+        headings: dict[int, int] = {}
+        text = _docx_text(file_path, headings=headings)
+        docs = [Document(page_content=text, metadata={"_heading_lines": headings})] if text.strip() else []
+    elif ext in (".csv", ".jsonl", ".json", ".xlsx", ".pptx"):
         # 这些自己抽成纯文本，不走 TextLoader（它只认文本文件）
         text = {
             ".csv": _csv_text,
             ".jsonl": _jsonl_text,
             ".json": _json_text,
-            ".docx": _docx_text,
             ".xlsx": _xlsx_text,
             ".pptx": _pptx_text,
         }[ext](file_path)
@@ -1506,7 +1544,7 @@ def load_document(file_path: str, source_name: str | None = None):
 
 def split_documents(docs, chunk_size: int, chunk_overlap: int):
     """RecursiveCharacterTextSplitter 切片（切分器按参数复用，见 _splitter）。"""
-    return list(anchors.split_with_anchors(docs, _splitter(chunk_size, chunk_overlap)))
+    return list(anchors.split_with_anchors(docs, _splitter(chunk_size, chunk_overlap), chunk_size))
 
 
 # ==================== 主题标签（方案 C · A 块）====================
