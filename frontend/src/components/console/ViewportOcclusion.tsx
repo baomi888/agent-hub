@@ -54,6 +54,13 @@ export default function ViewportOcclusion({ isChat }: { isChat: boolean }) {
     const vv = window.visualViewport;
     const android = isAndroid();
     const installed = isInstalled() && !android;
+    // 仅在 Android 独立窗口请求浏览器随键盘收缩布局，保留原有缩放和安全区。
+    const pwa = isChat && android && !window.__zhisuiApp &&
+      window.matchMedia("(display-mode: standalone)").matches;
+    const meta = pwa ? document.querySelector<HTMLMetaElement>('meta[name="viewport"]') : null;
+    const original = meta?.content ?? "";
+    const resized = original + ", interactive-widget=resizes-content";
+    if (meta && original && !/interactive-widget\s*=/i.test(original)) meta.content = resized;
     let width = window.innerWidth;
     let restingHeight = window.innerHeight;
     let keyboard = false;
@@ -66,7 +73,9 @@ export default function ViewportOcclusion({ isChat }: { isChat: boolean }) {
 
     const apply = () => {
       raf = 0;
-      const height = Math.round(vv?.height ?? window.innerHeight);
+      // 两个视口可能分帧更新，不能让尚未更新的旧高度撑开工作台。
+      const visible = vv?.height ?? window.innerHeight;
+      const height = Math.round(pwa ? Math.min(visible, window.innerHeight) : visible);
       const top = Math.max(0, Math.round(vv?.offsetTop ?? 0));
       const focused = isChat && document.activeElement?.matches("textarea.composer-input");
       const unzoomed = Math.abs((vv?.scale ?? 1) - 1) < 0.01;
@@ -156,6 +165,7 @@ export default function ViewportOcclusion({ isChat }: { isChat: boolean }) {
       window.removeEventListener("orientationchange", schedule);
       if (raf) window.cancelAnimationFrame(raf);
       clearKeyboard();
+      if (meta?.content === resized) meta.content = original;
       root.style.removeProperty("--android-nav-h");
       root.style.removeProperty("--vv-occlusion");
     };
