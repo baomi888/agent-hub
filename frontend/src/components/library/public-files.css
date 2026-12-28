@@ -1,0 +1,342 @@
+/* 公开资料库详情：左侧摘要 + 右侧文件列表（窄屏纵向），只使用既有设计令牌 */
+.pub-detail .lib-main,
+.pd-top {
+  max-width: 1140px;
+  width: 100%;
+  margin: auto;
+  padding-inline: clamp(14px, 3vw, 32px);
+}
+
+.pd-top,
+.pd-top a,
+.pd-actions,
+.pd-cover,
+.pf-tools,
+.pub-files .pf-tools label,
+.pf-item,
+.pub-files nav,
+.pd-actions button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pd-top {
+  justify-content: space-between;
+  min-height: 68px;
+  padding-top: var(--app-safe-top, 0px);
+  font-size: 15px;
+}
+
+.pd-top a {
+  color: var(--text-2);
+  text-decoration: none;
+}
+
+.pd-grid {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.pd-info,
+.pd-grid .pub-files {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+}
+
+.pd-cover {
+  gap: 16px;
+}
+
+.pd-name,
+.pd-desc {
+  overflow-wrap: anywhere;
+}
+
+.pd-name h2 {
+  margin: 6px 0;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.pd-name p,
+.pub-files .pf-row small,
+.pd-copy-note {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.pd-desc {
+  margin-top: 16px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.pd-actions {
+  margin-top: 20px;
+}
+
+.pd-actions button {
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: var(--r-ctl);
+  font-weight: 600;
+}
+
+.pd-fav {
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+}
+
+.pd-fav.on {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.pd-ask {
+  flex: 1;
+  background: var(--solid);
+  color: var(--solid-text);
+}
+
+.pd-actions button:disabled,
+.pd-copy:disabled {
+  opacity: 0.6;
+}
+
+.pd-copy-note {
+  margin-top: 14px;
+  line-height: 1.6;
+}
+
+.pd-copy {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  margin: 10px 0 0;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--accent-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* 文件列表 */
+.pub-files .pf-tools label {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--bg-subtle);
+}
+
+.pf-tools label > :first-child {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+.pub-files .pf-tools input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.pf-tools select {
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.pub-files nav {
+  flex-wrap: wrap;
+  margin: 18px 0 6px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.pub-files nav button {
+  padding: 4px 0;
+  color: var(--accent-ink);
+  font-size: 14px;
+}
+
+.pub-files button.pf-row {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 15px 4px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.pub-files > .pf-row,
+.pub-files > .pf-item {
+  border-bottom: 1px solid var(--line) !important;
+}
+
+.pub-files > :last-child {
+  border-bottom: 0 !important;
+}
+
+.pub-files .pf-row span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pub-files .pf-row small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+}
+
+.pf-row i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 46px;
+  border-radius: var(--r-ctl);
+  background: var(--fill-3);
+  color: var(--text-3);
+  font-family: system-ui, sans-serif;
+  font-size: var(--fs-badge, 11px);
+  font-weight: 700;
+  font-style: normal;
+}
+
+.pf-row i[data-ext="PDF"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.pf-row i.versions {
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: 23px;
+}
+
+.pf-row i.folder {
+  position: relative;
+  height: 28px;
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.pf-row i.folder::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: -1px;
+  width: 18px;
+  height: 6px;
+  border: 1px solid var(--accent-line);
+  border-bottom: 0;
+  border-radius: var(--r-ctl) var(--r-ctl) 0 0;
+  background: var(--accent-soft);
+}
+
+.pf-row b {
+  opacity: 0.55;
+  font: 22px system-ui;
+}
+
+.pf-item a {
+  flex: none;
+  color: var(--accent-ink);
+  font-size: 14px;
+}
+
+@media (hover: hover) {
+  .pub-files button.pf-row:enabled:hover,
+  .pd-top a:hover {
+    border-radius: var(--r-ctl);
+    background: var(--bg-subtle);
+    color: var(--accent-ink);
+  }
+}
+
+@media (max-width: 960px) {
+  .pd-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .pd-info,
+  .pd-grid .pub-files {
+    padding: 16px;
+  }
+
+  .pd-top {
+    min-height: 54px;
+  }
+
+  .pd-actions {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10;
+    margin: 0;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+  }
+
+  .pub-detail .lib-main {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pd-copy {
+    margin: 10px 0 0;
+  }
+
+  .pub-files button.pf-row {
+    gap: 10px;
+    padding: 13px 0;
+    font-size: 15px;
+  }
+
+  .pd-cover .lib-hero-cover {
+    width: 58px;
+    height: 72px;
+  }
+
+  .pd-desc {
+    margin-top: 10px;
+    font-size: 14px;
+  }
+}
+
+.pd-name p {
+  text-wrap: balance;
+}

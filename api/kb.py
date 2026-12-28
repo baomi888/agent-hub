@@ -847,9 +847,23 @@ async def get_official_kb(kb_id: str, uid: str = Depends(get_current_user)) -> d
 
     def _read() -> dict:
         pipe = pipelines.get_or_create(owner, kb_id, allow_public=True)
+        import json
+        from pathlib import Path
+
+        # Project only the ancestors of visible records. Never serialize the private tree.
+        try:
+            layout = json.loads((Path(pipelines.source_dir(kb_id)) / ".organization.json").read_text(encoding="utf8"))
+        except (OSError, ValueError):
+            layout = {}
         files = []
         for rec in pipelines.shared_files(kb_id, pipelines.list_files_view(owner, kb_id, pipe)):
             name = rec.get("name") or ""
+            folder = layout.get("paths", {}).get(name)
+            trail, seen = [], set()
+            while folder and folder not in seen and folder in layout.get("folders", {}):
+                seen.add(folder)
+                title, folder, kind = layout["folders"][folder]
+                trail.insert(0, {"title": title, "group": kind == "group"})
             ext = os.path.splitext(name)[1].lower()
             try:
                 size = os.path.getsize(pipelines.source_path(kb_id, name))
@@ -861,6 +875,8 @@ async def get_official_kb(kb_id: str, uid: str = Depends(get_current_user)) -> d
                     "chunks": rec.get("chunks") or 0,
                     "added_at": rec.get("added_at"),
                     "size": size,
+                    **({"trail": trail} if trail else {}),
+                    **({"version": layout["labels"][name]} if layout.get("labels", {}).get(name) else {}),
                     "ext": ext.lstrip("."),
                     # Word 的原版 PDF：有它就用浏览器阅读器看，排版与公式一字不差；
                     # 没有才退回抽正文（正文里公式是〔公式〕占位）

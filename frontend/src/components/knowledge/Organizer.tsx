@@ -1,4 +1,5 @@
 "use client"
+import PublicFiles from "@/components/library/PublicFiles"
 import {useEffect,useState,useRef} from 'react'
 import {request} from '@/lib/api'
 import './organizer.css'
@@ -121,7 +122,7 @@ export default function Organizer({meta,id,title,names,results,query,open,remove
  {mode=='智能整理'&&!(sel.length||scoped.length)&&<p>{query?'未找到匹配的资料。':folders.length?'打开文件夹后即可整理其中的资料。':'请先添加资料。'}</p>}
  {mode=='智能整理'&&!!(sel.length||scoped.length)&&<><p>{sel.length?'已选':'当前范围'} {sel.length||scoped.length} 份资料</p><input placeholder="整理要求（选填），如按题型分类" value={rule} onChange={e=>instruct(e.target.value)}/><button disabled={busy} onClick={()=>organize()}>本地整理<small>不消耗额度</small></button><button disabled={busy} onClick={()=>organize(true)}>{busy?"正在生成建议…":"AI 整理"}<small>消耗 1 次问答额度</small></button></>}
  {mode=='整理预览'&&preview&&<>{!changed.length&&'没有可归类的资料'}{changed.map(n=><label key={n}><input type="checkbox" checked={!skip.includes(n)} onChange={()=>exclude(toggle(skip,n))}/><span>{n}<small>移至 {path(preview.paths[n],preview.folders).map(k=>preview.folders[k][0]).join(' / ')}</small></span></label>)}</>}
- {['分享管理','同学视角'].includes(mode)&&<><h3>{title}</h3><p>{draft.length} 份公开资料 · {download?'允许下载':'仅观看'}</p>{mode=='分享管理'&&<><label><input type="checkbox" checked={auto} onChange={()=>au(!auto)}/>后续上传自动公开</label><label><input type="checkbox" checked={download} onChange={()=>dl(!download)}/>允许下载</label><button onClick={()=>change(draft.length===names.length?[]:names)}>{draft.length===names.length?'全部隐藏':'全部公开'}</button></>}{tree('',mode=='同学视角')}</>}
+ {['分享管理','同学视角'].includes(mode)&&<><h3>{title}</h3><p>{draft.length} 份公开资料 · {download?'允许下载':'仅观看'}</p>{mode=='分享管理'&&<><label><input type="checkbox" checked={auto} onChange={()=>au(!auto)}/>后续上传自动公开</label><label><input type="checkbox" checked={download} onChange={()=>dl(!download)}/>允许下载</label><button onClick={()=>change(draft.length===names.length?[]:names)}>{draft.length===names.length?'全部隐藏':'全部公开'}</button></>}{mode=='分享管理'?tree('',false):<PublicFiles files={names.filter(n=>draft.includes(n)).map(n=>({name:n,version:s.labels[n],trail:path(parent(n)).map(k=>({title:F[k][0],group:F[k][2]=='group'}))}))} open={f=>{show('');open(f.name)}}/>}</>}
  </article>
  {err&&<p role="alert">{err}</p>}
  <footer>{mode=='整理预览'&&<button disabled={busy||changed.length==skip.length} onClick={apply}>确认应用</button>}{mode=='分享管理'&&<><button onClick={()=>show('同学视角')}>同学视角预览</button><button disabled={busy} onClick={()=>save(s,true)}>保存设置</button></>}{mode=='同学视角'&&<button onClick={()=>show('分享管理')}>返回分享设置</button>}</footer>

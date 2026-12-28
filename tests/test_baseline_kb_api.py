@@ -322,6 +322,14 @@ def test_partial_share_cached_retrieval(monkeypatch):
     assert "secret.txt" in sources(reader)
     kb_api._library_state(OWNER, kid, share=kb_api.FileShare(visible=["open.txt"]))
     pipelines._load_public()
+    layout = kb_api.LibraryLayout(
+        revision=0, folders={"a": ["Exercises", "", "folder"], "b": ["Private", "", "folder"]},
+        paths={"open.txt": "a", "secret.txt": "b"}, labels={"secret.txt": "SecretLabel"})
+    kb_api._library_state(OWNER, kid, layout=layout)
+    detail = asyncio.run(kb_api.get_official_kb(kid, other))
+    assert [f["name"] for f in detail["files"]] == ["open.txt"]
+    assert detail["files"][0]["trail"] == [{"title": "Exercises", "group": False}]
+    assert "Private" not in str(detail) and "SecretLabel" not in str(detail)
     assert sources(reader) == {"open.txt"}
     assert "secret.txt" in sources(pipelines.get_or_create(OWNER, kid))
     assert reader.get_source_chunks("secret.txt") == []

@@ -22,10 +22,10 @@
  *      （扫描件）明确提示"只能下载"，而不是给一个空白预览。
  */
 import NavIcon from "@/components/NavIcon";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import MascotLogo from "@/components/chat/MascotLogo";
+import PublicFiles from "@/components/library/PublicFiles";
 import CornIcon from "@/components/CornIcon";
 import KbBoard from "@/components/library/KbBoard";
 import KbCover from "@/components/knowledge/KbCover";
@@ -36,7 +36,6 @@ import { ToastHost } from "@/components/console/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useToast } from "@/lib/hooks/useToast";
-import { fmtNum, fmtWhen } from "@/lib/time";
 import type { OfficialKbDetail, OfficialKbFile } from "@/lib/types";
 
 /** 卡片左侧方块里的字：取名字第一个字符 */
@@ -49,13 +48,6 @@ function splitName(name: string): { folder: string; base: string } {
 }
 
 /** 人类可读体积。0 表示原件没留存，显示成「—」而不是「0 B」 */
-function fmtSize(bytes: number): string {
-  if (!bytes || bytes < 0) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
-}
-
 /** 能直接在浏览器里内嵌的类型（与后端 _INLINE_EXT 对齐） */
 const INLINE_EXT = new Set(["pdf", "png", "jpg", "jpeg", "webp", "gif"]);
 
@@ -106,7 +98,7 @@ export default function CourseLibraryPage() {
   /** 正在预览的那份资料；null = 没开预览 */
   const [viewing, setViewing] = useState<OfficialKbFile | null>(null);
   /** 资料名搜索。一个库里几十份资料时，靠滚着找太慢 */
-  const [fileQuery, setFileQuery] = useState("");
+
   /** 收藏 / 复制这两件事都要等接口，各自一个忙态防连点 */
   const [favBusy, setFavBusy] = useState(false);
   const [forking, setForking] = useState(false);
@@ -133,21 +125,6 @@ export default function CourseLibraryPage() {
     const t = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(t);
   }, [auth.me, load]);
-
-  /** 按文件夹分组，保持后端返回的原始顺序（导入时排好的） */
-  const groups = useMemo(() => {
-    const q = fileQuery.trim().toLowerCase();
-    // 搜索匹配「资料名」整体（含文件夹前缀）：用户记得的多半是"第三章"，而不是完整路径
-    const files = (data?.files ?? []).filter((f) => !q || f.name.toLowerCase().includes(q));
-    const out: { folder: string; files: OfficialKbFile[] }[] = [];
-    for (const f of files) {
-      const { folder } = splitName(f.name);
-      const last = out[out.length - 1];
-      if (last && last.folder === folder) last.files.push(f);
-      else out.push({ folder, files: [f] });
-    }
-    return out;
-  }, [data, fileQuery]);
 
   const openInChat = async () => {
     if (!data || opening) return;
@@ -226,26 +203,9 @@ export default function CourseLibraryPage() {
   }
 
   return (
-    <div className="lib-root">
-      <header className="lib-top">
-        <div className="lib-top-in">
-          <MascotLogo className="lib-logo" />
-          <div className="lib-head-text">
-            <h1>{data?.name || "资料库"}</h1>
-            <p>
-              {data?.official
-                ? "官方知识库 · 在线预览或下载"
-                : "同学分享的资料库 · " +
-                  (data?.access === "download" ? "可在线预览、可下载" : "仅可在线预览")}
-            </p>
-          </div>
-          <Link href="/library" className="lib-back" aria-label="返回公开知识库">
-            <CornIcon name="back" className="h-4 w-4" />
-            <span>公开知识库</span>
-          </Link>
-        </div>
-      </header>
-
+    <div className="lib-root pub-detail">
+      <header className="pd-top"><Link href="/library"><CornIcon name="back" className="h-4 w-4"/>公开资料库</Link>
+      {data?.mine&&<Link href={"/knowledge?kb="+encodeURIComponent(data.kb_id)}>管理资料库</Link>}</header>
       <main className="lib-main">
         {loading && (
           <>
@@ -276,8 +236,8 @@ export default function CourseLibraryPage() {
 
         {!loading && !err && data && (
           <>
-            <section className="lib-course-hero">
-              <div className="lib-course-hero-h">
+            <div className="pd-grid"><section className="pd-info">
+              <div className="pd-cover">
                 {/* 封面与列表里那张是同一本：官方课用它的主题配色与简称，同学分享的库按库名生成 */}
                 {heroTheme ? (
                   <KbCover
@@ -290,44 +250,20 @@ export default function CourseLibraryPage() {
                 ) : (
                   <KbCover name={data.name} className="lg lib-hero-cover" />
                 )}
-                <div className="lib-course-hero-text">
+                <div className="pd-name">
                   <span className="lib-badge-off">
                     {data.official ? "官方资料" : `由 ${data.owner_name || "同学"} 分享`}
                   </span>
                   <h2>{data.name}</h2>
-                  <p>{data.desc?.trim() || "这门课的资料还在整理，先把已有的用起来。"}</p>
+                  <p>{data.files.length} 份资料 · {data.views||0} 人看过 · {data.access==="download"?"可下载":"仅观看"}</p>
                 </div>
               </div>
-              <div className="lib-course-hero-f">
-                <span className="lib-course-stat">
-                  <b>{fmtNum(data.files.length)}</b> 份资料
-                </span>
-                <span className="lib-dot" />
-                <span className="lib-course-stat">
-                  <b>{fmtNum(data.chunks)}</b> 段已建库
-                </span>
-                <span className="lib-dot" />
-                {/* 浏览数（独立访客）：本次打开已计入，所以新库第一次看就是 1。
-                    收藏数不在这儿写一遍 —— 右边星标按钮上的数字就是它，
-                    同一行出现「2 人收藏 ★ 2」读起来像两个不同的数。 */}
-                <span className="lib-course-stat" title="看过这个库的人数">
-                  <b>{fmtNum(data.views ?? 0)}</b> 人看过
-                </span>
-                {/* 上传/分享日期：用户要求"每个库都写上上传日期"。
-                    官方库是导入上线那天，同学库是第一次公开那天。 */}
-                {!!data.uploads_at && (
-                  <>
-                    <span className="lib-dot" />
-                    <span className="lib-course-stat">{fmtWhen(data.uploads_at)}上传</span>
-                  </>
-                )}
-                {/* 右下两个动作成组靠右。
-                    自己的库：收藏和复制都没有意义（已经在自己名下），不给星标。 */}
-                <span className="lib-hero-acts">
+              {data.desc?.trim()&&<p className="pd-desc">{data.desc}</p>}
+              <div className="pd-actions">
                   {!data.mine && (
                     <button
                       type="button"
-                      className={"lib-fav-btn lib-hero-fav" + (data.favorited ? " on" : "")}
+                      className={"pd-fav" + (data.favorited ? " on" : "")}
                       aria-pressed={!!data.favorited}
                       aria-label={data.favorited ? "取消收藏" : "收藏这个库"}
                       title={data.favorited ? "取消收藏" : "收藏，之后在「我的收藏库」里找得到"}
@@ -335,153 +271,43 @@ export default function CourseLibraryPage() {
                       onClick={() => void toggleFav()}
                     >
                       <CornIcon name="star" className="h-4 w-4" />
-                      {(data.favs ?? 0) > 0 && (
-                        <span className="lib-fav-n">{fmtNum(data.favs ?? 0)}</span>
-                      )}
+                      {data.favorited?"已收藏":"收藏"}
                     </button>
                   )}
                   <button
                     type="button"
-                    className="lib-share lib-course-cta"
+                    className="pd-ask"
                     disabled={opening || data.chunks === 0}
                     onClick={() => void openInChat()}
                   >
-                    {opening ? "打开中…" : "挂到我的对话"}
+                    {opening ? "打开中…" : "基于资料提问"}
                     {!opening && <CornIcon name="arrow" className="h-3.5 w-3.5" />}
                   </button>
-                </span>
               </div>
-              {/* 复制成我的库：用户原话"除了用官方知识库，还可以往官方知识库加自己的资料，
-                  形成自己的知识库"。实现是复制一份到自己名下 —— 往官方库写会改到所有人。
-                  所以文案必须说清"复制"而不是"加入"，否则用户会以为是共享编辑。 */}
               {!data.mine && (
-                <div className="lib-fork">
-                  <div className="lib-fork-text">
-                    <b>想在这个库的基础上加自己的资料？</b>
-                    {data.files.length === 0 ? (
-                      /* 0 资料的库按钮是禁用的（下方 disabled），文案却许诺
-                         「0 份资料一起带过去」——承诺和状态自相矛盾，学生白困惑。
-                         这里讲真话：为什么不能复制、什么时候能、现在能做什么。 */
-                      <span>
-                        这个库还没有资料，暂时不能复制。等分享者放入资料后就能复制一份到你名下，
-                        之后你加的东西只有你看得见，原库不受影响。现在可以直接「挂到我的对话」看看它。
-                      </span>
-                    ) : (
-                      <span>
-                        复制一份到你名下（{fmtNum(data.files.length)} 份资料一起带过去），
-                        之后你往里加的东西只有你看得见，原库不受影响。
-                      </span>
-                    )}
-                  </div>
+                <>
+                  {data.files.length === 0 ? (
+                    <p className="pd-copy-note">
+                      这个库还没有资料，暂时不能复制。等分享者放入资料后就能复制一份到你名下，之后你加的东西只有你看得见，原库不受影响。
+                    </p>
+                  ) : (
+                    <p className="pd-copy-note">
+                      复制一份到你名下（{data.files.length} 份资料一起带过去），之后你往里加的东西只有你看得见，原库不受影响。
+                    </p>
+                  )}
                   <button
                     type="button"
-                    className="lib-ghost lib-fork-btn"
+                    className="pd-copy"
                     disabled={forking || data.files.length === 0}
                     onClick={() => void forkIt()}
                   >
-                    {forking ? "复制中…" : "复制成我的库"}
+                    {forking ? "复制中…" : "复制到我的资料库"}
                   </button>
-                </div>
+                </>
               )}
             </section>
-
-            {/* 资料名搜索：只在这个库资料够多时才出现（少于 7 份滚一下就到了，
-                多一个搜索框反而让首屏更挤） */}
-            {(data.files.length > 6 || fileQuery.trim() !== "") && (
-              <label className="lib-search lib-file-search">
-                <CornIcon name="search" className="h-4 w-4" />
-                <input
-                  value={fileQuery}
-                  onChange={(e) => setFileQuery(e.target.value)}
-                  placeholder="搜资料名，如「第三章」或「真题」"
-                  aria-label="搜索这个库里的资料"
-                />
-                {fileQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setFileQuery("")}
-                    aria-label="清空资料搜索"
-                  >
-                    <CornIcon name="close" className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </label>
-            )}
-
-            {groups.length === 0 && (
-              <div className="lib-empty">
-                <NavIcon name="store" className="lib-empty-icon" />
-                <p className="lib-empty-t">
-                  {fileQuery.trim() ? `没搜到「${fileQuery.trim()}」` : "这个库还没有资料"}
-                </p>
-              </div>
-            )}
-
-            {groups.map((g) => (
-              <section className="lib-folder" key={g.folder || "_root"}>
-                {g.folder && (
-                  <div className="lib-sec-head">
-                    <span className="eyebrow">{g.folder}</span>
-                    <span className="rule" />
-                    <span className="lib-count">{g.files.length} 份</span>
-                  </div>
-                )}
-                <ul className="lib-files">
-                  {g.files.map((f) => {
-                    const { base } = splitName(f.name);
-                    return (
-                      <li className="lib-file" key={f.name}>
-                        <span className="lib-file-ext">{f.ext ? f.ext.toUpperCase() : "文件"}</span>
-                        <span className="lib-file-main">
-                          <b title={f.name}>{base}</b>
-                          <span className="lib-file-meta">
-                            {fmtSize(f.size)}
-                            {f.chunks > 0 ? ` · ${fmtNum(f.chunks)} 段` : " · 未做文字检索"}
-                          </span>
-                        </span>
-                        <span className="lib-file-acts">
-                          {f.preview &&
-                            (narrow && hasNative(f) ? (
-                              // 窄屏：直链 + target=_blank，交给系统 PDF 阅读器。
-                              // 用 <a> 而不是 window.open：iOS/微信会拦异步 window.open，
-                              // 而原生链接点击不受弹窗拦截策略影响。
-                              <a
-                                className="lib-ghost"
-                                href={api.officialKbFileUrl(data.kb_id, f.preview_file || f.name, true)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                预览
-                              </a>
-                            ) : (
-                              <button type="button" className="lib-ghost" onClick={() => setViewing(f)}>
-                                预览
-                              </button>
-                            ))}
-                          {f.download ? (
-                            <a
-                              className="lib-open lib-file-dl"
-                              href={api.officialKbFileUrl(data.kb_id, f.name)}
-                            >
-                              下载
-                            </a>
-                          ) : data.access === "preview" ? (
-                            // 库主设了仅观看：这里必须说清是**规则**不让下，
-                            // 而不是原件丢了 —— 两者的处理方法完全不一样
-                            <span className="lib-file-na" title="库主设置为仅观看">
-                              仅观看
-                            </span>
-                          ) : (
-                            <span className="lib-file-na">原件未留存</span>
-                          )}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
-
+            <PublicFiles key={data.kb_id} files={data.files} open={setViewing} url={n=>api.officialKbFileUrl(data.kb_id,n)}/>
+            </div>
             <p className="lib-foot">
               {data.official
                 ? "这些资料由站点整理，供校内学习使用。转载或再发布请注明来源与许可（如 OpenStax 的 CC BY-NC-SA 4.0）。"

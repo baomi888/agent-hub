@@ -172,6 +172,8 @@ export interface BoardData {
 
 /** 官方课程库里的一份资料（GET /api/kb/public/{kb_id}） */
 export interface OfficialKbFile {
+  trail?: {title:string;group:boolean}[];
+  version?: string;
   /** 展示名，可能带文件夹，如 `物理语料/formulas.jsonl` */
   name: string;
   /** 已建库的片段数；0 = 扫描件或抽取失败，只能下载原件 */
