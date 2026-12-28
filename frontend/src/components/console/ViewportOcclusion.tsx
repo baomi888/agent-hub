@@ -48,7 +48,7 @@ function isAndroid(): boolean {
   return /Android/i.test(navigator.userAgent || "");
 }
 
-export default function ViewportOcclusion() {
+export default function ViewportOcclusion({ isChat }: { isChat: boolean }) {
   useEffect(() => {
     const root = document.documentElement;
     const vv = window.visualViewport;
@@ -57,39 +57,60 @@ export default function ViewportOcclusion() {
     let width = window.innerWidth;
     let restingHeight = window.innerHeight;
     let keyboard = false;
+    let lastHeight = -1;
+    let lastTop = -1;
+    let lastGap = -1;
+    let lastNav = -1;
 
     let raf = 0;
     let last = -1;
 
     const apply = () => {
       raf = 0;
-      const height = vv?.height ?? window.innerHeight;
-      const top = Math.max(0, vv?.offsetTop ?? 0);
-      const focused = document.activeElement?.matches("textarea.composer-input");
+      const height = Math.round(vv?.height ?? window.innerHeight);
+      const top = Math.max(0, Math.round(vv?.offsetTop ?? 0));
+      const focused = isChat && document.activeElement?.matches("textarea.composer-input");
+      const unzoomed = Math.abs((vv?.scale ?? 1) - 1) < 0.01;
       // 有些 WebView 会连布局视口一起缩小。保留聚焦前的高度用于识别，
       // 实际布局直接用当前可视高度，避免重复减去键盘。
-      if (width !== window.innerWidth || !focused) {
+      if (width !== window.innerWidth) {
         width = window.innerWidth;
         restingHeight = window.innerHeight;
       }
-      const open = focused && (vv?.scale ?? 1) === 1 &&
+      // 失焦可能先于键盘关闭；等视口恢复再恢复常规布局。
+      const open = isChat && (focused || keyboard) && unzoomed &&
         Math.max(restingHeight, window.innerHeight) - height > MAX_PX;
       if (open) {
         // 仅在布局收缩前已位于底部时跟随，保留上翻中的阅读位置。
-        const list = document.activeElement?.closest(".zs-conversation")?.querySelector(".chat-scroll");
-        const pinned = list && list.scrollHeight - list.clientHeight - list.scrollTop <= 2;
-        root.style.setProperty("--chat-visible-height", `${height}px`);
-        root.style.setProperty("--chat-visible-top", `${top}px`);
-        root.style.setProperty("--chat-bottom-gap", `${Math.max(0, window.innerHeight - height - top)}px`);
+        const shrinking = !keyboard || height < lastHeight;
+        const list = shrinking && document.activeElement?.closest(".zs-conversation")?.querySelector(".chat-scroll");
+        const pinned = list && !list.querySelector('[data-streaming="true"]') &&
+          list.scrollHeight - list.clientHeight - list.scrollTop <= 2;
+        const gap = Math.max(0, window.innerHeight - height - top);
+        if (height !== lastHeight) {
+          root.style.setProperty("--chat-visible-height", `${height}px`);
+          lastHeight = height;
+        }
+        if (top !== lastTop) {
+          root.style.setProperty("--chat-visible-top", `${top}px`);
+          lastTop = top;
+        }
+        if (gap !== lastGap) {
+          root.style.setProperty("--chat-bottom-gap", `${gap}px`);
+          lastGap = gap;
+        }
         if (!keyboard) root.dataset.chatKeyboard = "open";
         keyboard = true;
         if (list && pinned) list.scrollTop = list.scrollHeight;
-      } else if (keyboard) {
-        clearKeyboard();
+      } else {
+        if (keyboard) clearKeyboard();
+        if (unzoomed && (!focused || window.innerHeight > restingHeight)) {
+          restingHeight = window.innerHeight;
+        }
       }
 
       const overlap = Math.round(window.innerHeight - height - top);
-      const px = !installed && !open && overlap >= MIN_PX && overlap <= MAX_PX ? overlap : 0;
+      const px = !installed && !open && unzoomed && overlap >= MIN_PX && overlap <= MAX_PX ? overlap : 0;
       if (px !== last) {
         last = px;
         root.style.setProperty("--vv-occlusion", `${px}px`);
@@ -105,12 +126,16 @@ export default function ViewportOcclusion() {
         const safe = readSafeBottom();
         const nav =
           safe > 0 ? 0 : px > 0 ? Math.min(px, MAX_PX) : ANDROID_NAV_FALLBACK;
-        root.style.setProperty("--android-nav-h", `${nav}px`);
+        if (nav !== lastNav) {
+          root.style.setProperty("--android-nav-h", `${nav}px`);
+          lastNav = nav;
+        }
       }
     };
 
     const clearKeyboard = () => {
       keyboard = false;
+      lastHeight = lastTop = lastGap = -1;
       delete root.dataset.chatKeyboard;
       root.style.removeProperty("--chat-visible-height");
       root.style.removeProperty("--chat-visible-top");
@@ -141,7 +166,7 @@ export default function ViewportOcclusion() {
       root.style.removeProperty("--android-nav-h");
       root.style.removeProperty("--vv-occlusion");
     };
-  }, []);
+  }, [isChat]);
 
   return null;
 }
