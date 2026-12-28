@@ -15,7 +15,10 @@ function MoreIcon(){
 export default function Organizer({meta,id,title,names,results,query,open,remove,upload,refresh}:Props){
  const url='/api/kb/'+encodeURIComponent(id)
  const [data,set]=useState<State>(),[dir,go]=useState(''),[sel,pick]=useState<string[]>([]),[mode,show]=useState(''),[name,edit]=useState(''),[target,focus]=useState(''),[err,error]=useState(''),[busy,wait]=useState(false),[undo,remember]=useState<State>(),[preview,propose]=useState<State>(),[draft,change]=useState<string[]>([]),[download,dl]=useState(false),[auto,au]=useState(false),[filter,filterBy]=useState(''),[rule,instruct]=useState(''),[skip,exclude]=useState<string[]>([])
+ const [selecting,setSelecting]=useState(false)
+ function exitSelection(){setSelecting(false);pick([])}
  const dialog=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{setSelecting(false);pick([])},[query])
  const fingerprint=JSON.stringify([...names].sort())
  useEffect(()=>{let live=true;request<State>(url+'/organization').then(x=>{if(live)set(x)}).catch(()=>{if(live)error('无法读取目录，请刷新')});return()=>{live=false}},[url,fingerprint])
  useEffect(()=>{if(mode)dialog.current?.showModal();else dialog.current?.close()},[mode])
@@ -28,14 +31,14 @@ export default function Organizer({meta,id,title,names,results,query,open,remove
  const scoped=results.filter(n=>query||parent(n)==here)
  const files=scoped.filter(n=>!filter||s.visible.includes(n)==(filter=='公开'))
  const folders=keys.filter(k=>!query&&F[k][1]==here)
- function enter(k:string){go(k);pick([]);filterBy('')}
+ function enter(k:string){go(k);exitSelection();filterBy('')}
  function toggle(a:string[],n:string){return a.includes(n)?a.filter(i=>i!=n):[...a,n]}
  async function save(x:State,sharing=false,back=false){
   if(busy)return
   wait(true);error('')
   try{const result=await request<State>(url+(sharing?'/sharing':'/organization'),{method:'PUT',body:JSON.stringify(sharing?{visible:draft,download,auto}:{folders:x.folders,paths:x.paths,labels:x.labels,revision:s.revision})})
    set(result);if(!sharing)remember(back?undefined:s);else refresh()
-   show('');pick([]);filterBy('')
+   show('');exitSelection();filterBy('')
   }catch(e){error(e instanceof Error?e.message:'保存失败，请重试')}finally{wait(false)}
  }
  function start(m:string,k=''){focus(k);edit(F[k]?.[0]||'');error('');show(m)}
@@ -91,17 +94,27 @@ export default function Organizer({meta,id,title,names,results,query,open,remove
  return <div className="zorg">
  <div className="zo-bar"><button onClick={()=>start('新建与添加')}>＋ 新建</button><button onClick={()=>start('智能整理')}>✧ 智能整理</button><button onClick={()=>share()}>分享管理</button><small>公开 {s.visible.length} / {names.length}</small>{undo&&<button onClick={()=>save(undo,false,true)}>撤销上一步</button>}</div>
  {here&&<div className="zo-bar zo-path"><button onClick={()=>enter(F[here][1])}>← 上一级</button><button onClick={()=>enter('')}>全部文件</button>{path(here).map(k=><button key={k} onClick={()=>enter(k)}>› {F[k][0]}</button>)}</div>}
- <div className="zo-bar zo-bulk"><input aria-label="全选当前文件" type="checkbox" checked={!!files.length&&files.every(n=>sel.includes(n))} onChange={e=>pick(e.target.checked?files:[])}/>
- {sel.length?<><b>已选 {sel.length}</b><button onClick={()=>start('移动文件')}>移动</button><button disabled={sel.length<2} onClick={()=>start('创建分组')}>分组</button><button onClick={()=>share(sel)}>公开所选</button><button onClick={()=>{share();change(s.visible.filter(n=>!sel.includes(n)))}}>隐藏所选</button><button onClick={()=>pick([])}>取消</button></>:<><b>{query?'搜索结果':'名称'}</b><select aria-label="筛选可见范围" value={filter} onChange={e=>filterBy(e.target.value)}><option value="">全部权限</option><option>公开</option><option>仅自己</option></select></>}</div>
+ <div className="zo-bar zo-bulk">{selecting ? <>
+ <input aria-label="全选当前文件" type="checkbox" checked={!!files.length&&files.every(n=>sel.includes(n))} onChange={e=>pick(e.target.checked?files:[])}/>
+ <b>已选 {sel.length}</b><button className="zo-cancel" onClick={exitSelection}>取消</button>
+ {sel.length>0&&<div className="zo-actions">
+ <button onClick={()=>start('移动文件')}>移动</button>
+ <button disabled={sel.length<2} onClick={()=>start('创建分组')}>分组</button>
+ <button onClick={()=>share(sel)}>公开所选</button>
+ <button onClick={()=>{share();change(s.visible.filter(n=>!sel.includes(n)))}}>隐藏所选</button>
+ </div>}</>:<>
+ <b>{query?'搜索结果':'名称'}</b>
+ <select aria-label="筛选可见范围" value={filter} onChange={e=>filterBy(e.target.value)}><option value="">全部权限</option><option>公开</option><option>仅自己</option></select>
+ {!!files.length&&<button onClick={()=>setSelecting(true)}>多选</button>}</>}</div>
  {folders.map(k=><div className="zo-row" key={k} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const n=e.dataTransfer.getData('text/plain');if(names.includes(n))move(k,sel.includes(n)?sel:[n])}}><i className={F[k][2]}/><button onClick={()=>enter(k)}>{F[k][0]}<small>{members(k).length} {F[k][2]=='group'?'个版本':'份资料'}</small></button><button className="zo-more" aria-label={"目录管理："+F[k][0]} onClick={()=>start('目录管理',k)}><MoreIcon/></button></div>)}
- {files.map(n=><div className="zo-row" key={n} draggable onDragStart={e=>e.dataTransfer.setData('text/plain',n)}><input type="checkbox" aria-label={'选择'+n} checked={sel.includes(n)} onChange={()=>pick(toggle(sel,n))}/><i>{n.split('.').pop()?.slice(0,4).toUpperCase()}</i><button onClick={()=>open(n)}>{n}<small>{[s.labels[n],...meta[n]].filter(Boolean).join(" · ")}</small></button><button data-public={s.visible.includes(n)} className="zo-status" onClick={()=>share()}>{s.visible.includes(n)?'公开':'仅自己'}</button><button className="zo-more" aria-label={'文件操作：'+n} onClick={()=>start('文件操作',n)}><MoreIcon/></button></div>)}
+ {files.map(n=><div className="zo-row" key={n} draggable onDragStart={e=>e.dataTransfer.setData('text/plain',n)}>{selecting&&<input type="checkbox" aria-label={'选择'+n} checked={sel.includes(n)} onChange={()=>pick(toggle(sel,n))}/>}<i>{n.split('.').pop()?.slice(0,4).toUpperCase()}</i><button onClick={()=>selecting?pick(toggle(sel,n)):open(n)}>{n}<small>{[s.labels[n],...meta[n]].filter(Boolean).join(" · ")}</small></button><button data-public={s.visible.includes(n)} className="zo-status" onClick={()=>share()}>{s.visible.includes(n)?'公开':'仅自己'}</button><button className="zo-more" aria-label={'文件操作：'+n} onClick={()=>start('文件操作',n)}><MoreIcon/></button></div>)}
  {!folders.length&&!files.length&&<p>这里暂无匹配的文件</p>}
  {!mode&&err}
  <dialog ref={dialog} onCancel={e=>busy?e.preventDefault():show('')}><header><strong>{mode}</strong><button disabled={busy} onClick={()=>show('')}>关闭</button></header>
  <article>
  {mode=='新建与添加'&&<><button onClick={()=>start('新建文件夹')}>＋　新建文件夹</button><button disabled={sel.length<2} onClick={()=>start('创建分组')}>≡　创建资料分组{sel.length<2&&<small>至少选择 2 份资料</small>}</button><button onClick={()=>{show('');upload()}}>↑　上传到资料库</button></>}
  {mode=='目录管理'&&<><button onClick={()=>start('重命名',target)}>重命名</button><button onClick={()=>start('移动目录',target)}>移动目录</button><button onClick={unpack}>移除目录，内容移至上一级</button></>}
- {mode=='文件操作'&&<><button onClick={()=>{pick([target]);start('移动文件')}}>移动到</button><button onClick={()=>start('版本标签',target)}>编辑版本标签</button><button onClick={()=>start('确认删除',target)}>删除文件</button></>}
+ {mode=='文件操作'&&<><button onClick={()=>{setSelecting(true);pick([target]);start('移动文件')}}>移动到</button><button onClick={()=>start('版本标签',target)}>编辑版本标签</button><button onClick={()=>start('确认删除',target)}>删除文件</button></>}
  {mode=='确认删除'&&<><p>{target}</p><button onClick={()=>{show('');remove(target)}}>确认删除</button></>}
  {mode.startsWith('移动')&&['',...keys].filter(k=>!target||!path(k).includes(target)).map(k=><button key={k} onClick={()=>move(k)}>{path(k).map(i=>F[i][0]).join(' / ')||'全部文件'}</button>)}
  {['新建文件夹','创建分组','重命名','版本标签'].includes(mode)&&<><input placeholder="输入名称" maxLength={60} value={name} onChange={e=>edit(e.target.value)}/><button onClick={create}>保存</button></>}

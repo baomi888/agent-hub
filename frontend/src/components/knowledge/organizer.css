@@ -34,7 +34,7 @@
 .zorg details{border-left:2px solid var(--accent-tint);padding-left:12px}
 .zorg article input:not([type=checkbox]){width:100%;border:1px solid var(--line);border-radius:var(--r-ctl);padding:12px;margin-bottom:16px}
 @media(max-width:900px){
-.zorg{font-size:14px}.zorg :is(.zo-bar,.zo-row){gap:5px;padding-inline:0}
+.zorg{font-size:14px}.zorg :is(.zo-bar,.zo-row){gap:6px;padding-inline:6px}
 .zorg :is(button,select){padding:9px 5px;min-height:40px}.zorg .zo-status{font-size:12px}
 .zorg dialog{margin:auto auto 0;width:100%;max-width:100%;border-radius:var(--r-card) var(--r-card) 0 0;padding-bottom:env(safe-area-inset-bottom)}
 .zorg i{width:31px;height:37px}.zorg .zo-row button:first-of-type{line-height:1.55}
@@ -71,4 +71,37 @@
 .zorg :is(.zo-more,article>button):focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
 @media(max-width:900px){
  .zorg .zo-row .zo-more{flex-basis:44px;height:44px;background:radial-gradient(circle,var(--bg-subtle) 54%,transparent 56%)}
+}
+
+/* 资料库的留白由布局决定，主题只负责配色。 */
+html .zs-library-layout .card.kbp-main{
+ box-sizing:border-box;min-width:0;padding:clamp(16px,2vw,28px)!important
+}
+.zorg .zo-actions{display:flex;flex-wrap:wrap;gap:6px}
+.zorg .zo-cancel{margin-left:auto}
+.zorg .zo-row i{flex:none}
+.zorg .zo-row i:not(.folder):not(.group){width:42px;padding-inline:4px}
+.zorg .zo-row button:first-of-type{padding-inline:4px}
+.zorg .zo-bulk{padding-inline:12px;min-height:48px}
+.zorg .zo-bulk button,.zorg .zo-bar>button{padding-inline:10px}
+.zorg .zo-row .zo-status{white-space:nowrap}
+.zorg .zo-row button:first-of-type:focus-visible{outline:2px solid var(--accent-ink)}
+@media(max-width:900px){
+ html .zs-library-layout .kbp-item.zs-course[aria-current=true]:not(:focus-visible){
+  box-shadow:none!important;outline:none!important;border-inline-color:transparent!important;
+  border-top-color:transparent!important;background:transparent!important
+ }
+ .zorg .zo-actions{width:100%}
+ .zorg .zo-row{padding-inline:4px}
+ .zorg .zo-row .zo-status{padding-inline:4px}
+ .zorg .zo-bar:not(.zo-bulk){padding-inline:0}
+ .zorg .zo-bulk{padding-inline:10px}
+ .zorg .zo-row button:first-of-type:hover{background:transparent;color:var(--ink)}
+ .zs-library-layout .zs-file-toolbar>label:first-child,.zs-library-layout .zs-file-toolbar input{min-width:0}
+}
+@media(max-width:520px){
+ html .zs-library-layout .card.kbp-main{padding:14px!important}
+ .zorg .zo-actions{display:grid;grid-template-columns:repeat(2,1fr)}
+ .zorg .zo-row{gap:5px}
+ .zorg .zo-row button:first-of-type{padding-inline:2px}
 }
