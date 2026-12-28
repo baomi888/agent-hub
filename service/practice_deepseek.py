@@ -186,6 +186,21 @@ def check_figures(draft, source):
             raise ValueError("缺少对应原图")
 
 
+def _question_key(question) -> str:
+    """去重口径：忽略空白差异的题干。"""
+    return re.sub(r"\s+", "", question.prompt or "")
+
+
+def _avoid_text(questions, limit: int = 40) -> str:
+    """已出题干压成一行给模型避重；太长只留最近的，避免淹没主指令。"""
+    seen: list[str] = []
+    for q in questions:
+        prompt = re.sub(r"\s+", "", q.prompt or "")[:70]
+        if prompt and prompt not in seen:
+            seen.append(prompt)
+    return "；".join(seen[-limit:])
+
+
 class DeepSeekPracticeAdapter:
     model = MODEL
 
@@ -217,47 +232,92 @@ class DeepSeekPracticeAdapter:
     async def generate(self, question: str, source_snapshot: str) -> PracticeDraft:
         plan = practice_plan(question) or [("", None)]
         result = []
-        seen = set()
+        seen: set[str] = set()
+        batch = None
+        got = []
         for kind, count in plan:
-            extra = f"本批只出{kind} {count} 道，忽略原请求中其他数量和题型。" if count else ""
-            if kind == "按原要求":
-                extra = f"本批仅出 {count} 道，保留原题型要求。"
             expected = {"判断题":"single_choice", "单选题":"single_choice", "选择题":"single_choice",
                         "填空题":"fill_blank", "名词解释":"short_answer", "简答题":"short_answer",
                         "论述题":"short_answer", "计算题":"short_answer"}.get(kind)
-            for attempt in range(2):
+            got, keys, last_error = [], set(), None
+            # 每批最多 10 题（100 题 = 10 批）。模型在第二批常复述第一批的通用
+            # 题干（"关于…下列说法正确的是？"；temperature 0.1 时几乎逐字重复，
+            # 2026-12-28 线上 100 题两次都在这里整次失败且已扣额度）——重复题
+            # 不再直接判整次失败：丢掉重复的，把缺的题带着"已出题干清单"补出来，
+            # 补题时临时抬高温度增加区分度，最多补 4 次仍不够才报错。
+            for attempt in range(4):
+                need = count - len(got) if count else None
+                if count and need <= 0:
+                    break
+                if kind == "按原要求":
+                    extra = f"本批仅出 {need} 道，保留原题型要求。"
+                elif count:
+                    extra = f"本批只出{kind} {need} 道，忽略原请求中其他数量和题型。"
+                else:
+                    extra = ""
                 task = question
-                if result:
-                    task += "\n避免与已出题干重复：" + "；".join(q.prompt[:60] for q in result)
+                prior = result + got
+                if prior:
+                    task += (
+                        "\n以下题干已经出过，本批绝对不能重复（也不能只改标点、空格或换一种符号写法）；"
+                        "必须换新的知识点、具体条件或设问方式：" + _avoid_text(prior)
+                    )
                 if attempt:
                     task += "\n请修正题数、题型、重复或缺图问题。没有匹配原图时改出条件完整的纯文字题。"
-                batch = await self._generate_batch(task + ("\n" + extra if extra else ""), source_snapshot)
-                prompts = [re.sub(r"\s+", "", q.prompt) for q in batch.questions]
+                batch = await self._generate_batch(
+                    task + ("\n" + extra if extra else ""), source_snapshot,
+                    diverse=bool(prior) or attempt > 0,
+                )
                 try:
                     check_figures(batch, source_snapshot)
-                    if count and len(prompts) != count:
-                        raise ValueError("出题数量不符")
                     if expected and any(q.kind != expected for q in batch.questions):
                         raise ValueError("出题类型不符")
                     if kind == "判断题" and any(len(q.options) != 2 for q in batch.questions):
                         raise ValueError("判断题应有两个选项")
-                    if len(set(prompts)) != len(prompts) or seen.intersection(prompts):
-                        raise ValueError("出现重复题目")
+                    if count and not batch.questions:
+                        raise ValueError("出题数量不符")
+                except ValueError as exc:
+                    last_error = exc
+                    continue
+                fresh = []
+                for q in batch.questions:
+                    key = _question_key(q)
+                    if not key or key in keys or key in seen:
+                        continue
+                    keys.add(key)
+                    fresh.append(q)
+                if count and len(fresh) > need:
+                    fresh = fresh[:need]
+                if not fresh:
+                    last_error = ValueError("出现重复题目" if batch.questions else "出题数量不符")
+                    continue
+                got.extend(fresh)
+                if not count or len(got) >= count:
                     break
-                except ValueError:
-                    if attempt:
-                        raise
-            seen.update(prompts)
-            for q in batch.questions:
+                last_error = ValueError(
+                    "出现重复题目" if len(fresh) < len(batch.questions) else "出题数量不符"
+                )
+            if count and len(got) < count:
+                raise last_error or ValueError("出题数量不符")
+            seen.update(keys)
+            for q in got:
                 if len(plan) > 1:
                     q.question_id = f"q{len(result)+1}"
                 result.append(q)
-        if len(plan) == 1:
-            return batch
+        if len(plan) == 1 and batch is not None:
+            if len(got) == len(batch.questions):
+                return batch
+            for index, q in enumerate(got, 1):
+                q.question_id = f"q{index}"
+            return PracticeDraft(title=batch.title, introduction=batch.introduction, questions=got)
         return PracticeDraft(title="综合练习", introduction=f"共 {len(result)} 题", questions=result)
 
-    async def _generate_batch(self, question, source_snapshot):
-        return await self._request(
+    async def _generate_batch(self, question, source_snapshot, diverse: bool = False):
+        # 生成请求的专用温度：补题/有已出题时抬高，避免低温度逐字复述同一批题干。
+        previous = getattr(self, "_diverse_temperature", None)
+        self._diverse_temperature = 0.6 if diverse else None
+        try:
+            return await self._request(
             GENERATE_PAIR,
             {
                 "request": question,
@@ -333,6 +393,8 @@ class DeepSeekPracticeAdapter:
             "short_answer 必须提供 rubric 和 example_answer，answers/options 留空。"
             "函数名和代码默认区分大小写。不要编造资料不支持的知识。",
         )
+        finally:
+            self._diverse_temperature = previous
 
     async def assess(self, context: dict) -> PracticeAssessment:
         return await self._request(
@@ -431,7 +493,13 @@ class DeepSeekPracticeAdapter:
             {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
         ]
         # bind creates a request-specific Runnable; cached client settings remain untouched.
-        request = self.client.bind(response_format={"type": "json_object"}) if self.json_mode else self.client
+        bound: dict[str, Any] = {}
+        if self.json_mode:
+            bound["response_format"] = {"type": "json_object"}
+        temperature = getattr(self, "_diverse_temperature", None)
+        if temperature is not None:
+            bound["temperature"] = temperature
+        request = self.client.bind(**bound) if bound else self.client
         for attempt in range(2):
             # Native async invocation allows cancellation to reach the HTTP request.
             response = await request.ainvoke(messages)
