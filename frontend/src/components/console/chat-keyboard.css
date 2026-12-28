@@ -15,10 +15,3 @@ html[data-chat-keyboard="open"] .console-scroll--chat .chat-dock {
 html[data-chat-keyboard="open"] .console-scroll--chat .composer-input {
   max-height: clamp(2.5rem, calc(var(--chat-visible-height) * 0.3), 10rem);
 }
-
-/* 首页未进入会话时，提问框独立固定在布局视口底部。 */
-@media (max-width: 740px) {
-  html[data-chat-keyboard="open"] .console-page--chat .zs-home .zs-ask {
-    bottom: calc(var(--chat-bottom-gap) + 10px);
-  }
-}
