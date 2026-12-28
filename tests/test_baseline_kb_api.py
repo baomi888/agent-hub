@@ -345,6 +345,55 @@ def test_ai_plan_only_suggests(monkeypatch):
     pipelines.delete_kb(OWNER, kid)
 
 
+def test_ai_plan_quota_and_single_row_compat(monkeypatch):
+    """AI 整理扣 1 次问答额度、本地整理不扣；模型对单文件返回扁平单条时可兼容。"""
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    import core.llm
+
+    calls = []
+    monkeypatch.setattr(kb_api.quota, "guard", lambda *a, **k: None)
+    monkeypatch.setattr(kb_api.quota, "bump_usage", lambda *a, **k: None)
+    monkeypatch.setattr(
+        kb_api.quota, "consume", lambda uid, kind, n=1: calls.append((uid, kind, n))
+    )
+    kid, _ = pipelines.create_kb(OWNER, "智能整理额度")
+    _upload(kid, [_uf("a.txt", "课程资料" * 20)])
+    def asks():
+        return [c for c in calls if c[1] == "ask"]
+    assert asks() == []  # 上传入库只记 upload，不消耗问答额度
+    # 本地整理（目录/分组/标签落盘）不消耗额度
+    out = kb_api._library_state(
+        OWNER,
+        kid,
+        kb_api.LibraryLayout(
+            folders={"f1": ["课件", "", "folder"]},
+            paths={"a.txt": "f1"},
+            labels={"a.txt": "v1"},
+            revision=0,
+        ),
+    )
+    assert out["revision"] == 1
+    assert asks() == []
+    # AI 整理：只返回建议不改目录，且恰好扣一次 ask 额度
+    req = kb_api.OrganizeSuggestion(names=["a.txt"])
+    reply = SimpleNamespace(content='[0,"课件","",""]')
+    monkeypatch.setattr(core.llm, "get_llm", lambda **kw: SimpleNamespace(invoke=lambda m: reply))
+    assert kb_api.suggest_organization(kid, req, OWNER)["rows"] == [[0, "课件", "", ""]]
+    assert asks() == [(OWNER, "ask", 1)]
+    assert kb_api._library_state(OWNER, kid)["folders"] == {"f1": ["课件", "", "folder"]}
+    # 非库主在额度校验之前就被拒绝
+    with pytest.raises(HTTPException):
+        kb_api.suggest_organization(kid, req, "other")
+    assert asks() == [(OWNER, "ask", 1)]
+    reply.content = '[[0,"课件",1,""]]'  # 字段类型错误仍拒绝
+    with pytest.raises(HTTPException):
+        kb_api.suggest_organization(kid, req, OWNER)
+    pipelines.delete_kb(OWNER, kid)
+
+
 def test_library_layout_roundtrip_validation_and_no_side_effects(monkeypatch):
     """目录/分组/标签持久化、乐观锁冲突、非法结构 400，且不影响文件与公开状态。"""
     _no_quota(monkeypatch)
