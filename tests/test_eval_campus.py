@@ -32,6 +32,19 @@ def test_public_campus_evidence_regression():
     assert evaluate(synthetic, 3, strategy="coverage")["complete"] == 10
 
 
+def test_holdout_is_disjoint_and_labels_are_valid():
+    dev = json.loads((TOOLS / "campus_public_cases.json").read_text(encoding="utf-8"))
+    held = json.loads((TOOLS / "campus_holdout_cases.json").read_text(encoding="utf-8"))
+    assert set(held["source_urls"]) == set(held["documents"]) == set(held["formats"])
+    assert set(dev["source_urls"].values()).isdisjoint(held["source_urls"].values())
+    assert {c[1] for c in dev["cases"]}.isdisjoint(c[1] for c in held["cases"])
+    assert len({c[1] for c in held["cases"]}) == len(held["cases"]) == 15
+    for kind, _, required, _ in held["cases"]:
+        assert set(required) <= held["documents"].keys()
+        assert len(required) == len(set(required))
+        assert bool(required) == (kind != "无答案")
+
+
 def test_evaluation_measures_partial_coverage_and_rejects_bad_labels():
     dataset = {"documents": {"a": "图书借阅", "b": "图书续借"}, "cases": [
         ["跨片段", "图书借阅和续借", ["a", "b"], "示例"],

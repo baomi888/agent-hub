@@ -439,9 +439,12 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
     if use_fake:
         llm._EMBEDDINGS = FakeEmbeddings(list(documents.values()))
     paths, labels = [], {}
+    formats = dataset.get("formats", {})
+    if not set(formats) <= documents.keys() or any(ext not in {"txt", "md"} for ext in formats.values()):
+        raise ValueError("题库格式目前仅支持 txt 和 md")
     for i, (label, body) in enumerate(documents.items()):
         # 不把题目标注或来源 ID 写进片段正文，避免标签泄漏；文件名也不含答案。
-        f = Path(_TMP) / f"campus-{i:04d}.txt"
+        f = Path(_TMP) / f"campus-{i:04d}.{formats.get(label, 'txt')}"
         f.write_text(body, encoding="utf-8")
         paths.append(str(f))
         labels[f.name] = label
@@ -462,8 +465,10 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
         assert all(card["text"] == d.page_content[:1500] for card, (d, _) in zip(cards, hits, strict=True))
         sources = [labels[card["source"]] for card in cards]
         missing = sorted(set(required) - set(sources))
+        first_rank = next((i for i, source in enumerate(sources, 1) if source in required), None)
         rows.append({
-            "question": question, "required": required, "expected": expected, "hits": sources,
+            "kind": kind, "question": question, "required": required, "expected": expected, "hits": sources,
+            "reciprocal_rank": 1 / first_rank if first_rank else 0.0,
             "missing": missing, "grounding": grounding, "grounding_note": grounding_note(grounding),
             "latency_ms": (time.perf_counter_ns() - start) / 1e6,
         })
@@ -477,6 +482,9 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
         "chunks": chunks, "k": k, "questions": len(rows), "llm_calls": 0,
         "with_evidence": len(relevant), "complete": sum(not r["missing"] for r in relevant),
         "evidence_recall": found / total if total else None,
+        "mrr": sum(r["reciprocal_rank"] for r in relevant) / len(relevant) if relevant else None,
+        "complete_rate": sum(not r["missing"] for r in relevant) / len(relevant) if relevant else None,
+        "relevant_weak": sum(r["grounding"]["weak"] for r in relevant),
         "unanswerable": len(unanswered),
         "unanswerable_with_hits": sum(bool(r["hits"]) for r in unanswered),
         "unanswerable_weak_or_none": sum(
