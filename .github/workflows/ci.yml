@@ -128,9 +128,9 @@ jobs:
           EMBEDDING_BASE_URL: https://example.invalid/v1
         run: |
           python tools/eval_retrieval.py --fake --campus-dataset tools/campus_public_cases.json \
-                 --k 3 --min-evidence-recall 0.90
+                 --k 3 --min-evidence-recall 0.90 --min-multi-source-recall 0.90
           python tools/eval_retrieval.py --fake --campus-dataset tools/campus_holdout_cases.json \
-                 --k 3 --min-evidence-recall 0.80
+                 --k 3 --min-evidence-recall 0.80 --min-multi-source-recall 0.70
           python tools/eval_retrieval.py --fake
 
       - name: Practice HTTP, persistence and model contracts (offline)

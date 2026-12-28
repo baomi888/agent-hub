@@ -7,9 +7,18 @@
 - CI 离线烟测门槛为 0.80，基于上述基线取整；无答案题要求全部判弱或无依据。报告判定不等于生成答案正确。
 - 已预留真实向量入口，需要配置本项目的向量服务；本轮未运行真实服务。
 
+## 第22–24轮复测（K=3，仍为离线假向量）
+
+| 分组 | 所需证据 | 已召回 | 完整题数 | MRR |
+|---|---:|---:|---:|---:|
+| 单来源 | 7 | 7 | 7/7 | 1.0 |
+| 跨来源 | 10 | 7 | 3/5 | 0.8 |
+
+总体仍为 14/17（82.35%），无答案 3/3 判弱或无依据。跨来源召回率只有 70%，比总体指标低；没有按留出题修改算法或标签。新测试验证章节上下文及显式比较补查的特定回归，无证据表明真实语义模型整体召回已提升。报告新增 `by_scope` 和重复来源槽位计数；跨来源 CI 门槛取当前基线 0.70，原回归集取 0.90，防止单来源高分掩盖退化。
+
 运行命令：
 
 ```bash
-python tools/eval_retrieval.py --fake --campus-dataset tools/campus_holdout_cases.json --k 3 --min-evidence-recall 0.80
+python tools/eval_retrieval.py --fake --campus-dataset tools/campus_holdout_cases.json --k 3 --min-evidence-recall 0.80 --min-multi-source-recall 0.70
 python tools/eval_retrieval.py --real --campus-dataset tools/campus_holdout_cases.json --k 3 --json holdout-real.json
 ```

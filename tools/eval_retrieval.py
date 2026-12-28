@@ -430,6 +430,7 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
     """同一校园题集走真实文件加载、切片、Chroma、混合检索与引用整理。"""
     from core import config, llm
     from kb.rag_core import grounding_note
+    from tools.eval_campus import evidence_by_scope, summarize_evidence
 
     dataset = json.loads(path.read_text(encoding="utf-8"))
     documents = dataset["documents"]
@@ -474,19 +475,13 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
         })
     relevant = [r for r in rows if r["required"]]
     unanswered = [r for r in rows if not r["required"]]
-    total = sum(len(r["required"]) for r in relevant)
-    found = total - sum(len(r["missing"]) for r in relevant)
     return {
         "mode": "fake_embedding" if use_fake else "real_embedding",
         "dataset_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        "chunks": chunks, "k": k, "questions": len(rows), "llm_calls": 0,
-        "with_evidence": len(relevant), "complete": sum(not r["missing"] for r in relevant),
-        "evidence_recall": found / total if total else None,
-        "mrr": sum(r["reciprocal_rank"] for r in relevant) / len(relevant) if relevant else None,
-        "complete_rate": sum(not r["missing"] for r in relevant) / len(relevant) if relevant else None,
+        "chunks": chunks, "k": k, "llm_calls": 0,
+        **summarize_evidence(rows),
+        "by_scope": evidence_by_scope(rows),
         "relevant_weak": sum(r["grounding"]["weak"] for r in relevant),
-        "unanswerable": len(unanswered),
-        "unanswerable_with_hits": sum(bool(r["hits"]) for r in unanswered),
         "unanswerable_weak_or_none": sum(
             r["grounding"]["weak"] or r["grounding"]["strength"] == "none" for r in unanswered
         ),
@@ -502,6 +497,7 @@ def main() -> int:
     ap.add_argument("--campus-dataset", type=Path, help="校园题库，走隔离的完整检索链路")
     ap.add_argument("--k", type=int, default=3, help="校园检索的 Top-k")
     ap.add_argument("--min-evidence-recall", type=float, help="校园验收门槛；同时要求无答案题不为强依据")
+    ap.add_argument("--min-multi-source-recall", type=float, help="跨来源证据召回独立门槛")
     ap.add_argument("--json", default="", help="把结果另存为 JSON")
     args = ap.parse_args()
 
@@ -513,14 +509,16 @@ def main() -> int:
             print(json.dumps(report, ensure_ascii=False, indent=2))
             if args.json:
                 Path(args.json).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-            if args.min_evidence_recall is not None:
-                if not 0 <= args.min_evidence_recall <= 1:
-                    ap.error("--min-evidence-recall 必须位于 0 到 1")
-                ok = (
-                    report["evidence_recall"] is not None
-                    and report["evidence_recall"] >= args.min_evidence_recall
-                    and report["unanswerable_weak_or_none"] == report["unanswerable"]
-                )
+            thresholds = [
+                (args.min_evidence_recall, report["evidence_recall"]),
+                (args.min_multi_source_recall, report["by_scope"]["multi_source"]["evidence_recall"]),
+            ]
+            if any(limit is not None for limit, _ in thresholds):
+                if any(limit is not None and not 0 <= limit <= 1 for limit, _ in thresholds):
+                    ap.error("召回率门槛必须位于 0 到 1")
+                ok = all(limit is None or (score is not None and score >= limit)
+                         for limit, score in thresholds)
+                ok = ok and report["unanswerable_weak_or_none"] == report["unanswerable"]
                 return 0 if ok else 1
             return 0
         finally:
