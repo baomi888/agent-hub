@@ -85,6 +85,27 @@ def test_all_duplicate_batches_still_fail():
     assert adapter.calls == 4
 
 
+def test_short_batch_is_topped_up():
+    """模型只给了不足题数的批次：按缺额补题，最终题数精确。"""
+    class Fake(DeepSeekPracticeAdapter):
+        def __init__(self):
+            self.calls = 0
+
+        async def _generate_batch(self, question, source_snapshot, diverse=False):
+            self.calls += 1
+            n = 6 if self.calls == 1 else 4
+            base = 0 if self.calls == 1 else 100
+            return PracticeDraft(title="复习", introduction="练习", questions=[
+                dict(question_id=f"x{base+i}", prompt=f"补题{base+i} ___", kind="fill_blank", answers=["1"])
+                for i in range(n)])
+
+    adapter = Fake()
+    draft = asyncio.run(adapter.generate("出10道填空题", "资料"))
+    assert adapter.calls == 2
+    assert len(draft.questions) == 10
+    assert [q.question_id for q in draft.questions] == [f"q{i}" for i in range(1, 11)]
+
+
 def test_figures():
     prompt = "如图，求导体内的电流___"
     source = "【材料1】"+prompt+"〔kbimg:k:a.png〕【材料2】〔kbimg:k:b.png〕"
