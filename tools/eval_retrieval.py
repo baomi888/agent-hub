@@ -271,7 +271,7 @@ def _evaluate(pipe: RagPipeline) -> dict:
     for q, expect in QUESTIONS:
         res = pipe.retrieve_with_score(q, top_k=TOP_K)
         sources = [_src_of(d) for d, _ in res]
-        assess = assess_grounding(res)
+        assess = assess_grounding(res, q)
         hit_rank = 0
         if expect is not None:
             for i, s in enumerate(sources, start=1):
@@ -430,6 +430,7 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
     """同一校园题集走真实文件加载、切片、Chroma、混合检索与引用整理。"""
     from core import config, llm
     from kb.rag_core import grounding_note
+    from tools.eval_campus import evidence_by_scope, summarize_evidence
 
     dataset = json.loads(path.read_text(encoding="utf-8"))
     documents = dataset["documents"]
@@ -439,9 +440,12 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
     if use_fake:
         llm._EMBEDDINGS = FakeEmbeddings(list(documents.values()))
     paths, labels = [], {}
+    formats = dataset.get("formats", {})
+    if not set(formats) <= documents.keys() or any(ext not in {"txt", "md"} for ext in formats.values()):
+        raise ValueError("题库格式目前仅支持 txt 和 md")
     for i, (label, body) in enumerate(documents.items()):
         # 不把题目标注或来源 ID 写进片段正文，避免标签泄漏；文件名也不含答案。
-        f = Path(_TMP) / f"campus-{i:04d}.txt"
+        f = Path(_TMP) / f"campus-{i:04d}.{formats.get(label, 'txt')}"
         f.write_text(body, encoding="utf-8")
         paths.append(str(f))
         labels[f.name] = label
@@ -455,33 +459,37 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
         start = time.perf_counter_ns()
         hits = pipe.retrieve_with_score(question, top_k=k)
         cards = pipe.build_sources(hits)
-        grounding = assess_grounding(hits)
+        grounding = assess_grounding(hits, question)
         # 核对引用编号、来源和原文，绝不将候选命中当作生成答案正确。
         assert len(cards) <= k
         assert all(card["id"] == i for i, card in enumerate(cards, 1))
         assert all(card["text"] == d.page_content[:1500] for card, (d, _) in zip(cards, hits, strict=True))
         sources = [labels[card["source"]] for card in cards]
         missing = sorted(set(required) - set(sources))
+        first_rank = next((i for i, source in enumerate(sources, 1) if source in required), None)
         rows.append({
-            "question": question, "required": required, "expected": expected, "hits": sources,
+            "kind": kind, "question": question, "required": required, "expected": expected, "hits": sources,
+            "reciprocal_rank": 1 / first_rank if first_rank else 0.0,
             "missing": missing, "grounding": grounding, "grounding_note": grounding_note(grounding),
             "latency_ms": (time.perf_counter_ns() - start) / 1e6,
         })
     relevant = [r for r in rows if r["required"]]
     unanswered = [r for r in rows if not r["required"]]
-    total = sum(len(r["required"]) for r in relevant)
-    found = total - sum(len(r["missing"]) for r in relevant)
+    strong = [r for r in relevant if r["grounding"]["strength"] == "high"]
+    rejected = [r for r in unanswered if r["grounding"]["weak"] or r["grounding"]["strength"] == "none"]
     return {
         "mode": "fake_embedding" if use_fake else "real_embedding",
         "dataset_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        "chunks": chunks, "k": k, "questions": len(rows), "llm_calls": 0,
-        "with_evidence": len(relevant), "complete": sum(not r["missing"] for r in relevant),
-        "evidence_recall": found / total if total else None,
-        "unanswerable": len(unanswered),
-        "unanswerable_with_hits": sum(bool(r["hits"]) for r in unanswered),
-        "unanswerable_weak_or_none": sum(
-            r["grounding"]["weak"] or r["grounding"]["strength"] == "none" for r in unanswered
-        ),
+        "chunks": chunks, "k": k, "llm_calls": 0,
+        **summarize_evidence(rows),
+        "by_scope": evidence_by_scope(rows),
+        "relevant_weak": sum(r["grounding"]["weak"] for r in relevant),
+        "answerable_strong": len(strong),
+        "answerable_strong_rate": len(strong) / len(relevant) if relevant else None,
+        "incomplete_strong": sum(bool(r["missing"]) for r in strong),
+        "unanswerable_weak_or_none": len(rejected),
+        "unanswerable_weak_or_none_rate": len(rejected) / len(unanswered) if unanswered else None,
+        "unanswerable_strong": len(unanswered) - len(rejected),
         "rows": rows,
     }
 
@@ -494,6 +502,8 @@ def main() -> int:
     ap.add_argument("--campus-dataset", type=Path, help="校园题库，走隔离的完整检索链路")
     ap.add_argument("--k", type=int, default=3, help="校园检索的 Top-k")
     ap.add_argument("--min-evidence-recall", type=float, help="校园验收门槛；同时要求无答案题不为强依据")
+    ap.add_argument("--min-multi-source-recall", type=float, help="跨来源证据召回独立门槛")
+    ap.add_argument("--min-answerable-strong-rate", type=float, help="有答案题强依据比例门槛，防止全部示弱")
     ap.add_argument("--json", default="", help="把结果另存为 JSON")
     args = ap.parse_args()
 
@@ -505,14 +515,17 @@ def main() -> int:
             print(json.dumps(report, ensure_ascii=False, indent=2))
             if args.json:
                 Path(args.json).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-            if args.min_evidence_recall is not None:
-                if not 0 <= args.min_evidence_recall <= 1:
-                    ap.error("--min-evidence-recall 必须位于 0 到 1")
-                ok = (
-                    report["evidence_recall"] is not None
-                    and report["evidence_recall"] >= args.min_evidence_recall
-                    and report["unanswerable_weak_or_none"] == report["unanswerable"]
-                )
+            thresholds = [
+                (args.min_evidence_recall, report["evidence_recall"]),
+                (args.min_multi_source_recall, report["by_scope"]["multi_source"]["evidence_recall"]),
+                (args.min_answerable_strong_rate, report["answerable_strong_rate"]),
+            ]
+            if any(limit is not None for limit, _ in thresholds):
+                if any(limit is not None and not 0 <= limit <= 1 for limit, _ in thresholds):
+                    ap.error("验收比例门槛必须位于 0 到 1")
+                ok = all(limit is None or (score is not None and score >= limit)
+                         for limit, score in thresholds)
+                ok = ok and report["unanswerable_weak_or_none"] == report["unanswerable"]
                 return 0 if ok else 1
             return 0
         finally:

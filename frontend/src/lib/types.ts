@@ -465,6 +465,10 @@ export interface WebSource {
 // 依据强度（SSE grounding 事件）：weak=true 时回答上方挂「依据较弱」提示条
 export interface Grounding {
   strength: "high" | "medium" | "low" | "none";
+  /** 相似度分级独立于证据限定条件检查，不等于事实可信度。 */
+  similarity_strength?: "high" | "medium" | "low" | "none";
+  evidence_status?: "needs_verification" | "unchecked_entailment";
+  evidence_issues?: string[];
   /** 存在关键词命中，但没有足够的可比较向量评分。 */
   unscored?: boolean;
   lexical_fallback_refs?: number[];

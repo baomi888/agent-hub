@@ -43,63 +43,118 @@ def index_key(chunk, chunk_size, chunk_overlap, embedding):
     return hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
-def sections(text):
-    """按 Markdown ATX 标题划分连续区间，跳过围栏代码中的伪标题。"""
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_ATX = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+)$")
+_ARTICLE = re.compile(r"^\s*(第[零〇一二三四五六七八九十百千万\d]+[章节条])(?:[ \t、：:．.]|$)")
+
+
+def sections(text, *, markdown=True, headings=None, articles=False):
+    """Explicit headings only; preserve the source and never interpret code as policy."""
     start = offset = 0
     stack = []
     fence = ""
-    for line in text.splitlines(keepends=True):
+    for i, line in enumerate(text.splitlines(keepends=True)):
         body = line.rstrip("\r\n")
-        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", body)
+        marker = _FENCE.match(body) if markdown else None
+        boundary = None
         if fence:
             if marker and marker[1].startswith(fence) and not marker[2].strip():
                 fence = ""
         elif marker:
             fence = marker[1]
-        elif heading := re.match(r"^ {0,3}(#{1,6})[ \t]+(.+)$", body):
+        elif markdown and (heading := _ATX.match(body)):
+            boundary = len(heading[1]), re.sub(r"[ \t]+#+[ \t]*$", "", heading[2]).strip()
+        elif headings and i in headings:
+            boundary = headings[i], body.strip()
+        elif articles and (article := _ARTICLE.match(body)):
+            label = article[1]
+            level = {"章": 1, "节": 2, "条": 3}[label[-1]]
+            boundary = level, body.strip() if level < 3 else label
+        if boundary:
             if offset > start:
                 yield start, offset, " / ".join(title for _, title in stack)
             start = offset
-            level = len(heading[1])
+            level, title = boundary
             while stack and stack[-1][0] >= level:
                 stack.pop()
-            title = re.sub(r"[ \t]+#+[ \t]*$", "", heading[2]).strip()
             stack.append((level, title[:120]))
         offset += len(line)
     if offset > start:
         yield start, offset, " / ".join(title for _, title in stack)
 
 
-def split_with_anchors(docs, splitter):
+def _table_separator(line):
+    cells = line.strip().strip("|").split("|")
+    return len(cells) > 1 and all(re.fullmatch(r":?-{3,}:?", c.strip()) for c in cells)
+
+
+def _markdown_blocks(text):
+    """Yield prose spans and whole fenced/table blocks; oversized blocks fall back to the splitter."""
+    lines = text.splitlines(keepends=True)
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line))
+    start = i = 0
+    while i < len(lines):
+        marker = _FENCE.match(lines[i].rstrip("\r\n"))
+        if marker:
+            end = i + 1
+            while end < len(lines):
+                closing = _FENCE.match(lines[end].rstrip("\r\n"))
+                end += 1
+                if closing and closing[1].startswith(marker[1]) and not closing[2].strip():
+                    break
+        elif i + 1 < len(lines) and "|" in lines[i] and _table_separator(lines[i + 1]):
+            end = i + 2
+            while end < len(lines) and "|" in lines[end] and lines[end].strip():
+                end += 1
+        else:
+            i += 1
+            continue
+        if start < i:
+            yield offsets[start], offsets[i]
+        yield offsets[i], offsets[end]
+        start = i = end
+    if start < len(lines):
+        yield offsets[start], offsets[-1]
+
+
+def split_with_anchors(docs, splitter, chunk_size):
     for doc in docs:
         text = doc.page_content
         if not text.strip():
             continue
-        path = doc.metadata.get("source_path") or doc.metadata.get("source") or ""
-        spans = sections(text) if str(path).lower().endswith(".md") else [(0, len(text), "")]
+        metadata = dict(doc.metadata)
+        headings = metadata.pop("_heading_lines", None)
+        path = metadata.get("source_path") or metadata.get("source") or ""
+        ext = os.path.splitext(str(path).lower())[1]
+        markdown = ext == ".md"
+        spans = sections(text, markdown=markdown, headings=headings,
+                         articles=ext in {".md", ".txt", ".docx", ".pdf"})
         for start, end, section in spans:
             part = text[start:end]
-            previous = -1
-            for chunk in splitter.create_documents([part], metadatas=[doc.metadata]):
-                meta = chunk.metadata
-                local = meta.pop("start_index", -1)
-                # 切分器遇到重复文本或空白修剪时可能回退到上一处命中。
-                if local <= previous:
-                    local = part.find(chunk.page_content, previous + 1)
-                if local >= 0 and part.startswith(chunk.page_content, local):
-                    previous = local
-                    meta["char_start"] = start + local
-                    meta["char_end"] = start + local + len(chunk.page_content)
-                    # 轻量父段：仅存相邻原文，每侧最多 160 字符，永不跨页或章节。
-                    # 不增加 embedding 数量，也不需要第二次检索。
-                    lo, hi = meta["char_start"], meta["char_end"]
-                    if lo > start:
-                        meta["context_left"] = text[max(start, lo - 160):lo]
-                    if hi < end:
-                        meta["context_right"] = text[hi:min(end, hi + 160)]
-                if section:
-                    meta["section_path"] = section
-                yield chunk
+            blocks = _markdown_blocks(part) if markdown and len(part) > chunk_size else [(0, len(part))]
+            for block_start, block_end in blocks:
+                block = part[block_start:block_end]
+                previous = -1
+                for chunk in splitter.create_documents([block], metadatas=[metadata]):
+                    meta = chunk.metadata
+                    local = meta.pop("start_index", -1)
+                    if local <= previous:
+                        local = block.find(chunk.page_content, previous + 1)
+                    if local >= 0 and block.startswith(chunk.page_content, local):
+                        previous = local
+                        lo = start + block_start + local
+                        hi = lo + len(chunk.page_content)
+                        meta["char_start"], meta["char_end"] = lo, hi
+                        # Parent context never crosses the original section/page.
+                        if lo > start:
+                            meta["context_left"] = text[max(start, lo - 160):lo]
+                        if hi < end:
+                            meta["context_right"] = text[hi:min(end, hi + 160)]
+                    if section:
+                        meta["section_path"] = section
+                    yield chunk
 
 
 def expand_hits(hits, *, extra_budget=960, max_chars=1500):

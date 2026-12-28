@@ -1,7 +1,11 @@
 """校验预计算和有界堆对原 BM25 公式及同分顺序无影响。"""
 
 from collections import defaultdict
+from types import SimpleNamespace
 
+from langchain_core.documents import Document
+
+from kb import rag_core
 from kb.rag_core import _BM25, _tokenize
 
 
@@ -31,6 +35,39 @@ def test_bm25_rank_and_scores_exactly_match_original():
         for k in (0, 1, 5, 20, 100, 400):
             assert index.top(query, k) == _original_top(index, tokenized, query, k)
     assert _BM25([]).top("图书", 3) == []
+
+
+def test_section_context_reorders_body_matches_without_creating_metadata_only_hits():
+    texts = ["申请材料包括身份证明和表格", "申请材料包括身份证明和表格", "体育训练"]
+    query = "海滨大学申请材料"
+    terms = [_tokenize(t) for t in texts]
+    titles = {0: set(_tokenize("山城大学")), 1: set(_tokenize("海滨大学")),
+              2: set(_tokenize("海滨大学申请材料"))}
+    raw = _BM25(terms).top(query, 3)
+    context = _BM25(terms, titles).top(query, 3)
+    assert [i for i, _ in raw] == [0, 1]
+    assert [i for i, _ in context] == [1, 0]
+    assert raw[0][1] <= context[-1][1] < context[0][1] <= 1.5 * raw[0][1]
+    assert _BM25(terms, titles).top("海滨", 3) == []
+
+
+def test_bm25_cache_uses_section_context_but_keeps_citation_text():
+    name = "kb_context_bm25_test"
+    docs = [Document(page_content="申请材料包括身份证明和表格", metadata={"section_path": school})
+            for school in ("山城大学", "海滨大学")]
+    collection = SimpleNamespace(get=lambda **_: {
+        "documents": [d.page_content for d in docs], "metadatas": [d.metadata for d in docs],
+        "ids": ["first", "second"],
+    })
+    try:
+        indexed, index = rag_core._get_bm25(SimpleNamespace(_collection=collection), name)
+        assert index.top("海滨大学申请材料", 1)[0][0] == 1
+        assert indexed[1].page_content == docs[1].page_content
+        assert indexed[1].metadata == docs[1].metadata
+        assert rag_core._matched_terms(indexed[1], set(_tokenize("海滨大学申请材料"))) >= {"海滨", "申请"}
+        assert rag_core._matched_terms(indexed[1], set(_tokenize("海滨大学"))) == set()
+    finally:
+        rag_core._cache_invalidate(name)
 
 
 def test_same_score_keeps_posting_insertion_order():

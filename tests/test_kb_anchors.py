@@ -1,4 +1,5 @@
 import json
+import zipfile
 from pathlib import Path
 
 from kb import anchors, rag_core
@@ -20,6 +21,70 @@ def test_markdown_roundtrip_and_citations(tmp_path):
     assert card["text_digest"] == anchors.text_digest(docs)
     assert "source_path" not in card
     assert card["source"] == "原始名称.md"
+
+
+def test_word_heading_styles_and_policy_articles_preserve_original_text(tmp_path):
+    path = tmp_path / "policy.docx"
+    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    xml = f"""<w:document xmlns:w="{ns}"><w:body>
+    <w:p><w:pPr><w:pStyle w:val="custom"/></w:pPr><w:r><w:t>借阅规定</w:t></w:r></w:p>
+    <w:p><w:r><w:t>第一条 普通条款</w:t></w:r></w:p>
+    <w:p><w:r><w:t>本科生可借十册。</w:t></w:r></w:p>
+    <w:p><w:r><w:t>第二条 例外</w:t></w:r></w:p>
+    <w:p><w:r><w:t>研究生可借二十册。</w:t></w:r></w:p>
+    <w:p><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>离校手续</w:t></w:r></w:p>
+    <w:p><w:r><w:t>归还所有借书。</w:t></w:r></w:p>
+    </w:body></w:document>"""
+    styles = f"""<w:styles xmlns:w="{ns}"><w:style w:styleId="custom">
+    <w:name w:val="heading 1"/></w:style></w:styles>"""
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("word/document.xml", xml)
+        z.writestr("word/styles.xml", styles)
+    docs = rag_core.load_document(str(path), path.name)
+    chunks = rag_core.split_documents(docs, 100, 10)
+    assert [d.metadata["section_path"] for d in chunks] == [
+        "借阅规定", "借阅规定 / 第一条", "借阅规定 / 第二条", "离校手续"
+    ]
+    for chunk in chunks:
+        meta = chunk.metadata
+        assert "_heading_lines" not in meta
+        assert docs[0].page_content[meta["char_start"]:meta["char_end"]] == chunk.page_content
+    assert "第二条" not in chunks[1].page_content
+    assert "第二条" not in chunks[1].metadata.get("context_right", "")
+
+
+def test_markdown_tables_and_code_keep_blocks_when_they_fit(tmp_path):
+    table = "| 项目 | 限额 |\n| --- | --- |\n| 本科 | 10 |\n| 研究生 | 20 |"
+    code = "~~~text\n# 非标题\n第一条 不是规章\n~~~"
+    text = "# 说明\n" + "前文内容。" * 18 + "\n\n" + table + "\n\n" + code + "\n\n" + "后文内容。" * 18
+    path = tmp_path / "blocks.md"
+    path.write_text(text, encoding="utf-8")
+    docs = rag_core.load_document(str(path), path.name)
+    chunks = rag_core.split_documents(docs, 65, 10)
+    assert any(c.page_content == table for c in chunks)
+    assert any(c.page_content == code for c in chunks)
+    assert all(c.metadata["section_path"] == "说明" for c in chunks)
+    for chunk in chunks:
+        m = chunk.metadata
+        assert len(chunk.page_content) <= 65
+        assert docs[0].page_content[m["char_start"]:m["char_end"]] == chunk.page_content
+    # Overlong code still uses the bounded fallback; it never silently disappears.
+    overlong = rag_core.Document(page_content="~~~\n" + "abcde" * 40 + "\n~~~",
+                                metadata={"source": "long.md"})
+    parts = rag_core.split_documents([overlong], 30, 5)
+    assert len(parts) > 1 and all(len(c.page_content) <= 30 for c in parts)
+    assert parts[-1].metadata["char_end"] == len(overlong.page_content)
+
+
+def test_explicit_pdf_articles_keep_page_local_offsets():
+    docs = [
+        rag_core.Document(page_content="第一条 适用范围\n本科生\n第二条 例外\n研究生",
+                          metadata={"source": "rules.pdf", "page": 0}),
+        rag_core.Document(page_content="第三条 生效日期\n下学期", metadata={"source": "rules.pdf", "page": 1}),
+    ]
+    chunks = rag_core.split_documents(docs, 60, 5)
+    assert [c.metadata["section_path"] for c in chunks] == ["第一条", "第二条", "第三条"]
+    assert chunks[-1].metadata["char_start"] == 0 and chunks[-1].metadata["page"] == 1
 
 
 def test_page_local_offsets_and_empty_page():

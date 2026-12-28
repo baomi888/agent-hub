@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.eval_campus import evaluate
+from tools.eval_campus import evaluate, evidence_by_scope, summarize_evidence
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 
@@ -30,6 +30,40 @@ def test_public_campus_evidence_regression():
     synthetic = json.loads((TOOLS / "campus_cases.json").read_text(encoding="utf-8"))
     assert evaluate(synthetic, 2, strategy="coverage")["complete"] == 9
     assert evaluate(synthetic, 3, strategy="coverage")["complete"] == 10
+
+
+def test_holdout_is_disjoint_and_labels_are_valid():
+    dev = json.loads((TOOLS / "campus_public_cases.json").read_text(encoding="utf-8"))
+    held = json.loads((TOOLS / "campus_holdout_cases.json").read_text(encoding="utf-8"))
+    assert set(held["source_urls"]) == set(held["documents"]) == set(held["formats"])
+    assert set(dev["source_urls"].values()).isdisjoint(held["source_urls"].values())
+    assert {c[1] for c in dev["cases"]}.isdisjoint(c[1] for c in held["cases"])
+    assert len({c[1] for c in held["cases"]}) == len(held["cases"]) == 15
+    for kind, _, required, _ in held["cases"]:
+        assert set(required) <= held["documents"].keys()
+        assert len(required) == len(set(required))
+        assert bool(required) == (kind != "无答案")
+
+
+def test_scope_metrics_count_unique_evidence_and_duplicate_source_slots():
+    rows = [
+        {"required": ["a"], "hits": ["a", "a", "noise"]},
+        {"required": ["a", "b"], "hits": ["noise", "a", "a"]},
+        {"required": ["a", "b"], "hits": ["a", "b", "b"]},
+        {"required": [], "hits": ["noise"]},
+    ]
+    total = summarize_evidence(rows)
+    assert total["evidence_found"] == 4 and total["evidence_expected"] == 5
+    assert total["evidence_recall"] == 0.8 and total["complete"] == 2
+    assert total["duplicate_source_hits"] == 3
+    groups = evidence_by_scope(rows)
+    assert groups["single_source"]["evidence_recall"] == 1
+    assert groups["multi_source"]["evidence_recall"] == 0.75
+    assert groups["multi_source"]["mrr"] == 0.75
+    assert groups["multi_source"]["complete_rate"] == 0.5
+    assert groups["unanswerable"]["evidence_recall"] is None
+    assert groups["unanswerable"]["unanswerable_with_hits"] == 1
+    assert evidence_by_scope([])["multi_source"]["mrr"] is None
 
 
 def test_evaluation_measures_partial_coverage_and_rejects_bad_labels():

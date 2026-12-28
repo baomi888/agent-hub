@@ -1935,7 +1935,7 @@ async def _chat_stream_impl(
                         await asyncio.to_thread(fill_doc_pages, sources, uid, kb_id)
                         yield _sse("sources", {"items": sources})
                         # 图片理解也走同一套依据判定，提示条口径保持一致
-                        g = assess_grounding(docs_scores)
+                        g = assess_grounding(docs_scores, req.question)
                         yield _sse("grounding", g)
                         references = "\n\n".join(
                             f"[{i + 1}] （来源：{d.metadata.get('source', '?')}）\n{d.page_content}"
@@ -2347,7 +2347,7 @@ async def _chat_stream_impl(
                         await asyncio.to_thread(fill_doc_pages, sources, uid, kb_id)
                         yield _sse("sources", {"items": sources})
                         # grounding 帧必须赶在正文前：前端要在回答上方挂"依据较弱"提示条
-                        grounding = assess_grounding(docs_scores)
+                        grounding = assess_grounding(docs_scores, req.question)
                         yield _sse("grounding", grounding)
                         refs_block = _references_text(docs_scores)
 
@@ -2608,10 +2608,10 @@ async def _chat_stream_impl(
                 yield _sse("sources", {"items": sources})
                 # 依据强度单独发一帧：前端要在回答上方挂"依据较弱"的提示条，
                 # 不能等 done——用户是边流边读的，提示必须赶在正文前面出现。
-                grounding = assess_grounding(docs_scores)
+                grounding = assess_grounding(docs_scores, req.question)
                 yield _sse("grounding", grounding)
                 if grounding.get("weak"):
-                    yield _sse("status", {"text": "检索相似度偏低，已提醒模型不要硬答"})
+                    yield _sse("status", {"text": "证据不足或待核实，已提醒模型不要硬答"})
                 else:
                     yield _sse("status", {"text": f"检索到 {len(docs_scores)} 条片段"})
             else:

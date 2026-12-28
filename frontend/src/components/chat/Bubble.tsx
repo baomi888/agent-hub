@@ -535,7 +535,9 @@ const Bubble = memo(function Bubble({
               </svg>
               <div className="ga-body">
                 <span className="ga-title">
-                  {m.grounding.lexical_fallback_refs?.length
+                  {m.grounding.evidence_issues?.length
+                    ? "资料尚未覆盖全部问题条件"
+                    : m.grounding.lexical_fallback_refs?.length
                     ? "向量依据不足，保留关键词候选"
                     : m.grounding.unscored
                     ? "部分资料需要核对原文"
@@ -543,7 +545,9 @@ const Bubble = memo(function Bubble({
                     ? "只找到内容沾边的资料"
                     : "资料库里没有找到直接依据"}
                 </span>
-                {m.grounding.lexical_fallback_refs?.length
+                {m.grounding.evidence_issues?.length
+                  ? "检索到了候选资料，但部分对象、年份、事项或具体值尚未核实。回答应仅包含原文支持的部分。"
+                  : m.grounding.lexical_fallback_refs?.length
                   ? "向量相关度未达闸门，已保留多词命中的资料片段。候选不等于结论，请核对原文。"
                   : m.grounding.unscored
                   ? "部分检索结果只有关键词命中，尚无可比较的向量评分。请核对原文是否支持结论。"

@@ -10,6 +10,39 @@ from pathlib import Path
 from kb import rag_core
 
 
+def summarize_evidence(rows):
+    """来源级指标；重复切片不会算成多个已召回来源。"""
+    labeled = [r for r in rows if r["required"]]
+    expected = sum(len(r["required"]) for r in labeled)
+    found = sum(len(set(r["required"]) & set(r["hits"])) for r in labeled)
+    complete = sum(set(r["required"]) <= set(r["hits"]) for r in labeled)
+    ranks = [
+        next((1 / i for i, hit in enumerate(r["hits"], 1) if hit in r["required"]), 0.0)
+        for r in labeled
+    ]
+    unanswered = [r for r in rows if not r["required"]]
+    return {
+        "questions": len(rows), "with_evidence": len(labeled),
+        "evidence_expected": expected, "evidence_found": found,
+        "evidence_recall": found / expected if expected else None,
+        "complete": complete, "complete_rate": complete / len(labeled) if labeled else None,
+        "mrr": sum(ranks) / len(labeled) if labeled else None,
+        "unanswerable": len(unanswered),
+        "unanswerable_with_hits": sum(bool(r["hits"]) for r in unanswered),
+        "duplicate_source_hits": sum(len(r["hits"]) - len(set(r["hits"])) for r in rows),
+    }
+
+
+def evidence_by_scope(rows):
+    """按需要的来源数量分组，不让大量单来源题掩盖跨来源错误。"""
+    scopes = {"single_source": [], "multi_source": [], "unanswerable": []}
+    for row in rows:
+        count = len(row["required"])
+        scope = "unanswerable" if count == 0 else "single_source" if count == 1 else "multi_source"
+        scopes[scope].append(row)
+    return {scope: summarize_evidence(group) for scope, group in scopes.items()}
+
+
 def evaluate(dataset, k=3, *, strategy="bm25"):
     if k < 1 or strategy not in ("bm25", "mmr", "coverage"):
         raise ValueError("k 必须为正整数且策略有效")
@@ -57,25 +90,14 @@ def evaluate(dataset, k=3, *, strategy="bm25"):
                 latency_ms=elapsed,
             )
         )
-    labeled = [r for r in rows if r["required"]]
     timings = sorted(r["latency_ms"] for r in rows)
-    evidence_total = sum(len(r["required"]) for r in labeled)
-    evidence_found = evidence_total - sum(len(r["missing"]) for r in labeled)
-    reciprocal_ranks = [
-        next((1 / i for i, hit in enumerate(r["hits"], 1) if hit in r["required"]), 0.0)
-        for r in labeled
-    ]
     return {
         "mode": "offline_" + strategy,
         "k": k,
         "model_calls": 0,
         "model_cost_cny": 0,
-        "questions": len(rows),
-        "with_evidence": len(labeled),
-        "complete": sum(r["status"] == "找齐" for r in labeled),
-        "evidence_recall": evidence_found / evidence_total if evidence_total else None,
-        "mrr": sum(reciprocal_ranks) / len(labeled) if labeled else None,
-        "unanswerable_with_hits": sum(r["status"] == "无答案但有候选" for r in rows),
+        **summarize_evidence(rows),
+        "by_scope": evidence_by_scope(rows),
         "p95_ms": timings[math.ceil(len(rows) * 0.95) - 1] if timings else None,
         "rows": rows,
     }

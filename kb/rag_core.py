@@ -35,7 +35,7 @@ from pypdf import PdfReader
 
 from core import config, embed_guard, metrics, prompt_store
 from core.llm import get_embeddings, get_llm
-from kb import anchors, math_text, policy
+from kb import anchors, evidence, index_rebuild, math_text, policy
 
 # ==================== Chroma 客户端单例 ====================
 
@@ -179,6 +179,23 @@ def _tokenize(text: str) -> list[str]:
     return tokens
 
 
+def _section_terms(doc) -> set[str]:
+    """章节名只用于排序；不拼入正文、向量或引用，限制元数据参与长度。"""
+    path = doc.metadata.get("section_path")
+    if not isinstance(path, str):
+        return set()
+    # 保留根标题和最近的子标题，避免极深层级增加查询成本。
+    return set(_tokenize(path if len(path) <= 320 else path[:160] + ' ' + path[-160:]))
+
+
+def _matched_terms(doc, query_terms):
+    body = query_terms.intersection(_tokenize(doc.page_content))
+    # 必须存在独立正文命中，单靠章节名不能成为证据。
+    if sum(len(term) >= 2 for term in body) >= 2:
+        body.update(query_terms.intersection(_section_terms(doc)))
+    return body
+
+
 class _BM25:
     """极简 BM25（k1=1.5, b=0.75），只用标准库。
 
@@ -186,9 +203,9 @@ class _BM25:
     避免 O(词数 × 库大小) 的全量打分。
     """
 
-    __slots__ = ("k1", "b", "n", "length_norm", "idf", "postings")
+    __slots__ = ("k1", "b", "n", "length_norm", "idf", "postings", "context")
 
-    def __init__(self, tokenized: list[list[str]]) -> None:
+    def __init__(self, tokenized: list[list[str]], context=None) -> None:
         self.k1, self.b = 1.5, 0.75
         self.n = len(tokenized)
         lengths = [len(t) for t in tokenized]
@@ -204,21 +221,38 @@ class _BM25:
         # 带 +0.5 平滑的 IDF，恒为正，避免常见词拿到负分
         self.idf = {t: math.log(1 + (self.n - d + 0.5) / (d + 0.5)) for t, d in df.items()}
         self.postings = postings
+        # 单独存正文没有的标题词；旧库没有章节时保持原 BM25 行为。
+        self.context = {i: extra - set(tokenized[i]) for i, extra in (context or {}).items() if extra}
 
-    def top(self, query: str, k: int) -> list[tuple[int, float]]:
-        """返回 [(doc_idx, score)]，按分数降序取前 k 条。"""
-        if self.n == 0 or k <= 0:
-            return []
+    def scores(self, query: str) -> dict[int, float]:
+        """命中候选的完整查询分数，不排序。"""
         scores: dict[int, float] = defaultdict(float)
-        for term in _tokenize(query):
+        body_matches: Counter = Counter()
+        visited = set()
+        query_terms = _tokenize(query)
+        for term in query_terms:
             idf = self.idf.get(term)
             if idf is None:
                 continue
             for i, f in self.postings[term]:
                 denom = f + self.length_norm[i]
                 scores[i] += idf * f * (self.k1 + 1) / denom
-        if not scores:
+                if self.context and i in self.context and len(term) >= 2 and term not in visited:
+                    body_matches[i] += 1
+            visited.add(term)
+        if self.context:
+            terms = set(query_terms)
+            for i, count in body_matches.items():
+                if count >= 2:
+                    # 有界相对增益，不让标题独占候选，也不改变距离闸门。
+                    scores[i] *= 1 + 0.5 * len(terms & self.context[i]) / max(1, len(terms))
+        return scores
+
+    def top(self, query: str, k: int) -> list[tuple[int, float]]:
+        """返回 [(doc_idx, score)]，按分数降序取前 k 条。"""
+        if self.n == 0 or k <= 0:
             return []
+        scores = self.scores(query)
         # 大候选池只维护 k 个最佳结果；同分保持原插入顺序，小池仍走排序。
         if k * 4 < len(scores):
             return heapq.nlargest(k, scores.items(), key=lambda x: x[1])
@@ -284,7 +318,8 @@ def _get_bm25(vs, collection_name: str):
             Document(page_content=t or "", metadata=m or {}, id=i)
             for t, m, i in zip(texts, metas, ids, strict=False)
         ]
-        index = _BM25([_tokenize(d.page_content) for d in docs])
+        index = _BM25([_tokenize(d.page_content) for d in docs],
+                      {i: _section_terms(d) for i, d in enumerate(docs) if d.metadata.get("section_path")})
         entry = (docs, index)
         with _BM25_COND:
             if revision != _CACHE_REVISION:
@@ -415,9 +450,19 @@ STRENGTH_LOW = "low"  # 全都不够格：必须示弱，不许硬答
 STRENGTH_NONE = "none"  # 什么都没检索到
 
 
-def assess_grounding(docs_scores) -> dict:
+def assess_grounding(docs_scores, question: str = "") -> dict:
+    """Keep retrieval similarity separate from explicit evidence sufficiency."""
     items = list(docs_scores or [])
     result = _assess_similarity(items)
+    if question and items:
+        issues = evidence.check(question, items, _tokenize)
+        result["similarity_strength"] = result["strength"]
+        result["evidence_status"] = "needs_verification" if issues else "unchecked_entailment"
+        if issues:
+            result["evidence_issues"] = issues
+            if result["strength"] == STRENGTH_HIGH:
+                result["strength"] = STRENGTH_MEDIUM
+            result["weak"] = True
     dates = policy.citation_dates(items)
     if dates:
         result["policy_dates"] = dates
@@ -572,10 +617,27 @@ def grounding_note(assessment: dict) -> str:
     if not config.GROUNDING_NOTICE:
         return ""
     return "\n\n".join(filter(None, (
-        _similarity_note(assessment), policy.validity_note(assessment or {}),
+        _similarity_note(assessment), _evidence_note(assessment or {}),
+        policy.validity_note(assessment or {}),
         policy.conflict_note(assessment or {}),
         _supplement_note(assessment or {}),
     )))
+
+
+def _evidence_note(assessment):
+    if not assessment.get("evidence_status"):
+        return ""
+    if assessment.get("evidence_issues"):
+        return (
+            "\n【证据限定条件未核实】候选未能覆盖部分明确条件（对象、年份、事项或所询具体值）。"
+            "不要将高相似度当作事实支持，也不要用其他对象或年份的值代替。"
+            "逐项核对原文，只回答有直接证据的部分并引用；其余明确说明资料不足。"
+            "检查结果只是风险提示，如果原文确实支持，请按原文回答。"
+        )
+    return (
+        "\n【证据核对】检索相似度不等于事实支持。逐项核对问题的限定条件与引用原文，"
+        "只回答原文直接支持的部分，未覆盖的细节明确说明资料不足，不猜测。"
+    )
 
 
 def _supplement_note(assessment):
@@ -584,7 +646,7 @@ def _supplement_note(assessment):
         return ""
     return (
         "【补查候选】" + "、".join(f"[{i}]" for i in refs)
-        + " 为补齐显式年份或条款而检索，词面命中不代表适用或支持结论，请核对原文。"
+        + " 为补齐显式比较对象、年份或条款而检索，词面命中不代表适用或支持结论，请核对原文。"
     )
 
 
@@ -616,12 +678,71 @@ def _similarity_note(assessment: dict) -> str:
             "能核实的部分正常回答并引用，缺失的条件说明不足，冲突的原文并列指出。"
             "不要从未写明的内容推断明确结论。"
         )
-    strength = (assessment or {}).get("strength")
+    strength = (assessment or {}).get("similarity_strength", (assessment or {}).get("strength"))
     if strength == STRENGTH_LOW:
         return prompt_store.resolve("rag_note_low", LOW_CONFIDENCE_NOTE)[0]
     if strength == STRENGTH_MEDIUM:
         return prompt_store.resolve("rag_note_medium", MARGINAL_CONFIDENCE_NOTE)[0]
     return ""
+
+
+_COMPARE_CUE = re.compile(r"比较|对比|对照|分别|各自|各多少|区别|差异|不同|相同|\b(?:compare|versus|vs)\b", re.I)
+_COMPARE_JOIN = re.compile(r"[，,；;、]|以及|和|与|及|\s+(?:and|versus|vs\.?)\s+", re.I)
+
+
+def _comparison_anchors(question):
+    """只为显式比较/并列且可分成两三项的短查询启用；歧义退回普通排序。"""
+    if len(question) > 256 or not _COMPARE_CUE.search(question):
+        return []
+    text = re.sub(r"^\s*(?:请)?(?:比较|对比|对照|compare)\s*", "", question, flags=re.I)
+    parts = _COMPARE_JOIN.split(text, maxsplit=3)
+    if not 2 <= len(parts) <= 3:
+        return []
+    # 仅取各项开头的少量词元，避免把后半句共享问题错误当成比较对象。
+    prefixes = [{t for t in _tokenize(part[:16])[:4] if len(t) >= 2} for part in parts]
+    counts = Counter(t for part in prefixes for t in part)
+    unique = [{t for t in part if counts[t] == 1} for part in prefixes]
+    return unique if all(unique) else []
+
+
+def _comparison_hits(doc, terms, facets):
+    body = terms.intersection(_tokenize(doc.page_content))
+    # 不能只匹配对象名称；正文至少还要命中两项不同的主题词。
+    if sum(len(t) >= 2 for t in body - set().union(*facets)) < 2:
+        return set()
+    matched = body | (terms & _section_terms(doc))
+    return {i for i, facet in enumerate(facets) if len(matched & facet) >= (len(facet) + 1) // 2}
+
+
+def _expand_comparison_keywords(question, pairs, docs, index):
+    """只补查当前关键词候选未覆盖的比较对象，最多三次，每项最多两条。"""
+    facets = _comparison_anchors(question)
+    if not facets or not pairs:
+        return pairs
+    terms = set(_tokenize(question))
+    covered = set().union(*(_comparison_hits(docs[i], terms, facets) for i, _ in pairs))
+    missing = set(range(len(facets))) - covered
+    if not missing:
+        return pairs
+    known = {i for i, _ in pairs}
+    additions = set()
+    # 只扫描一次原问题的词面分数。利用倒排表限定候选，避免重复向量调用或全库重排。
+    scores = index.scores(question)
+    for facet in sorted(missing):
+        anchors = facets[facet]
+        eligible = {i for term in anchors for i, _ in index.postings.get(term, ())}
+        eligible.update(i for i, context in index.context.items() if context & anchors)
+        focused = heapq.nlargest(12, (i for i in eligible - known - additions if i in scores),
+                                key=lambda i: (scores[i], -i))
+        added = 0
+        for i in focused:
+            if facet in _comparison_hits(docs[i], terms, facets):
+                additions.add(i)
+                added += 1
+                if added == 2:
+                    break
+    # 保留原关键词顺序；额外候选仍使用原问题分数而非伪造距离。
+    return [*pairs, *sorted(((i, scores[i]) for i in additions), key=lambda x: (-x[1], x[0]))]
 
 
 def _query_facets(question, weights):
@@ -740,16 +861,26 @@ def select_diverse(
     # 仍以相关度为主；用候选中少见的问题词补齐不同日期、编号及条款。
     # 只奖励候选真正含有的词，不放宽相关度门槛。
     query_terms = set(_tokenize(question)) if lam < 1 else set()
-    matches = [query_terms.intersection(_tokenize(d.page_content)) for d, *_ in cands] if query_terms else []
+    matches = [_matched_terms(d, query_terms) for d, *_ in cands] if query_terms else []
     freq = Counter(term for match in matches for term in match)
     weights = {term: 1 / count for term, count in freq.items()}
     weight_total = sum(weights.values()) or 1.0
     facets = _query_facets(question, weights) if weights else []
+    comparison = _comparison_anchors(question) if lam < 1 and top_k >= 2 else []
+    masks = [_comparison_hits(d, query_terms, comparison) for d, *_ in cands] if comparison else []
+    coverable = set().union(*masks) if masks else set()
+    if len(coverable) < 2:
+        masks = []
+    compared = set()
     covered: set[str] = set()
     order: list[int] = []
     remaining = list(range(len(cands)))
     # 第一条固定取最相关的，给后面的多样性比较一个基准
     first = min(remaining, key=_first_key)
+    if masks and not masks[first] and top_k <= len(coverable):
+        first = min((i for i in remaining if masks[i]), key=_first_key)
+    if masks:
+        compared.update(masks[first])
     order.append(first)
     remaining.remove(first)
     if matches:
@@ -757,7 +888,12 @@ def select_diverse(
 
     while remaining and len(order) < top_k:
         best_i, best_val = -1, -1e9
-        for i in remaining:
+        choices = remaining
+        if masks:
+            missing = coverable - compared
+            if missing and top_k - len(order) <= len(missing):
+                choices = [i for i in remaining if masks[i] & missing] or remaining
+        for i in choices:
             rel = relevance(cands[i]) + biases[i]
             dup = max(_overlap(shingles[i], shingles[j]) for j in order)
             uncovered = matches[i] - covered if matches else set()
@@ -772,6 +908,8 @@ def select_diverse(
                 best_i, best_val = i, val
         order.append(best_i)
         remaining.remove(best_i)
+        if masks:
+            compared.update(masks[best_i])
         if matches:
             covered.update(matches[best_i])
 
@@ -1078,18 +1216,53 @@ def _pdf_mtextra_codes(file_path: str) -> set[int]:
     return codes
 
 
-def _docx_text(file_path: str) -> str:
+def _docx_text(file_path: str, *, headings: dict[int, int] | None = None) -> str:
     """从 .docx 抽纯文字（段落 + 表格），不含样式与图片。
 
     按 body 的直接子节点走：段落取文字，表格按行拼成 `甲 | 乙` 一行，
     其它容器（如内容控件 sdt）递归进去。**不遍历全部 w:p**——表格里的段落
     也是 w:p，一网打尽会让表格内容重复出现一遍。
     """
+    styles = {}
     with zipfile.ZipFile(file_path) as z:
         xml = z.read("word/document.xml")
+        if headings is not None:
+            try:
+                style_root = ET.fromstring(z.read("word/styles.xml"))
+                for style in style_root.findall(f"{_DOCX_W}style"):
+                    style_id = style.get(f"{_DOCX_W}styleId", "")
+                    name = style.find(f"{_DOCX_W}name")
+                    if name is not None:
+                        styles[style_id] = name.get(f"{_DOCX_W}val", "")
+            except (KeyError, ET.ParseError):
+                pass  # Optional styles must not prevent text extraction.
     root = ET.fromstring(xml)
     body = root.find(f"{_DOCX_W}body")
     lines: list[str] = []
+    line_number = 0
+
+    def heading_level(el):
+        props = el.find(f"{_DOCX_W}pPr")
+        if props is None:
+            return None
+        outline = props.find(f"{_DOCX_W}outlineLvl")
+        if outline is not None:
+            value = outline.get(f"{_DOCX_W}val", "")
+            return int(value) + 1 if value.isdigit() and 0 <= int(value) <= 8 else None
+        style = props.find(f"{_DOCX_W}pStyle")
+        if style is not None:
+            value = style.get(f"{_DOCX_W}val", "")
+            match = re.fullmatch(r"(?:heading|标题)\s*([1-9])", styles.get(value, value), re.I)
+            if match:
+                return int(match[1])
+        return None
+
+    def append_line(text, level=None):
+        nonlocal line_number
+        if headings is not None and level is not None:
+            headings[line_number] = level
+        lines.append(text)
+        line_number += len(text.splitlines()) or 1
 
     def _object_label(el) -> str:
         """Word 里的嵌入对象：公式给「〔公式〕」，其余给「〔图〕」。
@@ -1126,12 +1299,12 @@ def _docx_text(file_path: str) -> str:
             if tag == f"{_DOCX_W}p":
                 t = _para_text(child)
                 if t:
-                    lines.append(t)
+                    append_line(t, heading_level(child) if headings is not None else None)
             elif tag == f"{_DOCX_W}tbl":
                 for row in child.iter(f"{_DOCX_W}tr"):
                     cells = [_para_text(c) for c in row.findall(f"{_DOCX_W}tc")]
                     if any(cells):
-                        lines.append(" | ".join(cells))
+                        append_line(" | ".join(cells))
             else:
                 _walk(child)
 
@@ -1405,13 +1578,16 @@ def load_document(file_path: str, source_name: str | None = None):
         supported = " / ".join(e.lstrip(".") for e in SUPPORTED_EXT)
         raise ValueError(f"不支持的文档格式：'{ext}'（支持 {supported}）")
 
-    if ext in (".csv", ".jsonl", ".json", ".docx", ".xlsx", ".pptx"):
+    if ext == ".docx":
+        headings: dict[int, int] = {}
+        text = _docx_text(file_path, headings=headings)
+        docs = [Document(page_content=text, metadata={"_heading_lines": headings})] if text.strip() else []
+    elif ext in (".csv", ".jsonl", ".json", ".xlsx", ".pptx"):
         # 这些自己抽成纯文本，不走 TextLoader（它只认文本文件）
         text = {
             ".csv": _csv_text,
             ".jsonl": _jsonl_text,
             ".json": _json_text,
-            ".docx": _docx_text,
             ".xlsx": _xlsx_text,
             ".pptx": _pptx_text,
         }[ext](file_path)
@@ -1506,7 +1682,7 @@ def load_document(file_path: str, source_name: str | None = None):
 
 def split_documents(docs, chunk_size: int, chunk_overlap: int):
     """RecursiveCharacterTextSplitter 切片（切分器按参数复用，见 _splitter）。"""
-    return list(anchors.split_with_anchors(docs, _splitter(chunk_size, chunk_overlap)))
+    return list(anchors.split_with_anchors(docs, _splitter(chunk_size, chunk_overlap), chunk_size))
 
 
 # ==================== 主题标签（方案 C · A 块）====================
@@ -1749,7 +1925,10 @@ class RagPipeline:
 
         写入路径（建库 / 追加）一律走这里；只想"打开已有库"的用 get_or_open()。
         """
+        if self._vs is not None:
+            self.get_or_open()
         if self._vs is None:
+            index_rebuild.open_collection(chroma_client(), self.collection_name, config.PERSIST_DIR)
             self._vs = Chroma(
                 client=chroma_client(),
                 persist_directory=config.PERSIST_DIR,
@@ -1835,14 +2014,8 @@ class RagPipeline:
         所有成功文件的 chunks 写入（合批 embedding）。单独调它时调用方须自己持
         kb_lock（build_index 内部路径由调用方的锁覆盖；P2 worker 路径同样持锁）。
         """
-        if mode == "rebuild":
-            client = chroma_client()
-            try:
-                client.delete_collection(self.collection_name)
-            except Exception:
-                pass  # 首次不存在时忽略
-            self._vs = None
-        vs = self._ensure_vs()
+        if not chunks:
+            raise ValueError("切片结果为空，请检查文档内容与切片参数")
         # 同步和异步上传共用此路径。只替换本次明确提供的来源，不触碰其他文件。
         old_ids = []
         groups = defaultdict(list)
@@ -1852,6 +2025,28 @@ class RagPipeline:
                 chunk, chunk_size, chunk_overlap, embedding
             )
             groups[chunk.metadata.get("source")].append(chunk)
+        if mode == "rebuild":
+            def build(stage):
+                vs = Chroma(client=chroma_client(), persist_directory=config.PERSIST_DIR,
+                            embedding_function=get_embeddings(), collection_name=stage)
+                dim = _embed_and_store(vs, chunks, defer_topics=defer_topics)
+                if vs._collection.count() != len(chunks):
+                    raise RuntimeError("重建索引片段数量不一致")
+                embed_guard.stamp(stage, dim)
+                embed_guard.invalidate(stage)
+                return vs
+
+            try:
+                self._vs = index_rebuild.replace(
+                    chroma_client(), self.collection_name, config.PERSIST_DIR, build
+                )
+            finally:
+                embed_guard.invalidate(self.collection_name)
+                _cache_invalidate(self.collection_name)
+            self._params = (chunk_size, chunk_overlap)
+            return len(chunks)
+
+        vs = self._ensure_vs()
         unchanged = set()
         if mode == "append":
             for source, group in groups.items():
@@ -1904,7 +2099,7 @@ class RagPipeline:
         """切片并入库，返回本次新增的片段数。
 
         mode:
-          rebuild —— 先删掉整个 collection 再重建（换切片参数时用，会重新付费 embedding）
+          rebuild —— 完整构建新索引后替换旧库（换切片参数时用，会重新付费 embedding）
           append  —— 追加新来源，同名来源在新片段写完后替换（日常上传走这条）
         """
         # 组合两步：prepare 做加载/切分/编号，store 做清库/合批 embed/写库。
@@ -1915,8 +2110,7 @@ class RagPipeline:
 
     def delete_by_source(self, source: str) -> int:
         """按来源文件名删除该文件的全部片段，返回删除条数。"""
-        if self._vs is None:
-            self.get_or_open()
+        self.get_or_open()
         if self._vs is None:
             return 0
         try:
@@ -1937,8 +2131,7 @@ class RagPipeline:
         拿到正文预览才能调 `_extract_topics_one`。只查元数据与文档，不拉向量
         （include 不含 embeddings，避免把整份向量读回内存）。
         """
-        if self._vs is None:
-            self.get_or_open()
+        self.get_or_open()
         if self._vs is None:
             return [], ""
         try:
@@ -1962,6 +2155,7 @@ class RagPipeline:
         异步补抽任务拿到 ids 后回写用；单独成方法便于测试与幂等（重复写同一串无害）。
         返回实际更新的片段数。
         """
+        self.get_or_open()
         if not ids or self._vs is None:
             return 0
         try:
@@ -1978,8 +2172,7 @@ class RagPipeline:
         拉回内存，几百片的大文件每次导入检查都白拉一遍；这里 limit=1 + 空 include，
         无论文件多大都是 O(1) 的一次 sqlite 查询。
         """
-        if self._vs is None:
-            self.get_or_open()
+        self.get_or_open()
         if self._vs is None:
             return False
         try:
@@ -1993,8 +2186,7 @@ class RagPipeline:
 
         用途：老库没有原始文件留档时，预览只能从向量库把片段拼回来。
         """
-        if self._vs is None:
-            self.get_or_open()
+        self.get_or_open()
         if self._vs is None:
             return []
         try:
@@ -2036,8 +2228,7 @@ class RagPipeline:
 
         读失败一律返回空集：去重是优化，不能因为它让入库整体失败。
         """
-        if self._vs is None:
-            self.get_or_open()
+        self.get_or_open()
         if self._vs is None:
             return set()
         try:
@@ -2058,12 +2249,11 @@ class RagPipeline:
           2) 结果按库缓存——列表页轮询、_resolve_source 多次解析这类重复调用
              直接命中缓存，不再重复遍历；库内容变更时由 _cache_invalidate 清掉。
         """
+        self.get_or_open()
         revision = _cache_revision()
         cached = _sources_cache_get(self.collection_name)
         if cached is not None:
             return cached
-        if self._vs is None:
-            self.get_or_open()
         if self._vs is None:
             return []
 
@@ -2100,17 +2290,18 @@ class RagPipeline:
     def peek(self) -> int:
         """不建库的前提下查看磁盘上已有库的片段数。"""
         try:
-            col = chroma_client().get_collection(self.collection_name)
-            return col.count()
+            col = index_rebuild.open_collection(chroma_client(), self.collection_name, config.PERSIST_DIR)
+            return col.count() if col is not None else 0
         except Exception:
             return 0  # 库不存在
 
     def delete(self) -> None:
         """彻底删除这个知识库（磁盘 + 内存缓存）。"""
         try:
-            chroma_client().delete_collection(self.collection_name)
+            index_rebuild.delete(chroma_client(), self.collection_name, config.PERSIST_DIR)
         except Exception:
-            pass
+            logging.getLogger(__name__).exception("Failed to delete index %s", self.collection_name)
+            raise
         _cache_invalidate(self.collection_name)
         self._vs = None
         self._params = None
@@ -2122,8 +2313,24 @@ class RagPipeline:
         「空库时 _vs 仍为 None」这个语义，别顺手改成 _ensure_vs()。
         需要"没有就建"的写入路径请直接用 _ensure_vs() 或 add_chunks()。
         """
-        if self.peek() > 0:
-            self._vs = self._ensure_vs()
+        if self._vs is None:
+            if self.peek() > 0:
+                self._vs = self._ensure_vs()
+            return
+        if not isinstance(self._vs, Chroma):
+            return
+        # Worker/API processes may have cached the old collection identity.
+        # Check the durable identity before result/metadata cache lookup.
+        live = index_rebuild.open_collection(chroma_client(), self.collection_name, config.PERSIST_DIR)
+        if live is not None and live.id == self._vs._collection.id:
+            return
+        self._vs = None
+        embed_guard.invalidate(self.collection_name)
+        _cache_invalidate(self.collection_name)
+        if live is not None:
+            self._vs = Chroma(client=chroma_client(), persist_directory=config.PERSIST_DIR,
+                              embedding_function=get_embeddings(), collection_name=self.collection_name,
+                              create_collection_if_not_exists=False)
 
     # ---------- 检索 + 问答 ----------
     def _hybrid_candidates(self, question: str, vec_cands, keyword_top: int):
@@ -2139,8 +2346,18 @@ class RagPipeline:
         kw_pairs = index.top(question, min(keyword_top, len(kw_docs)))
         if not kw_pairs:
             return None
-        fallback = _lexical_fallback(question, vec_cands, kw_pairs, kw_docs)
-        return fallback or _rrf_merge(vec_cands, kw_pairs, kw_docs, config.HYBRID_RRF_K)
+        expanded = _expand_comparison_keywords(question, kw_pairs, kw_docs, index)
+        added_ids = {kw_docs[i].id for i, _ in expanded[len(kw_pairs):] if kw_docs[i].id}
+        fallback = _lexical_fallback(question, vec_cands, expanded, kw_docs)
+        merged = fallback or _rrf_merge(vec_cands, expanded, kw_docs, config.HYBRID_RRF_K)
+        if not added_ids:
+            return merged
+        # 补查来源沿用现有核实提示，强相关首条也不能替代逐项核实。
+        return [
+            (d.model_copy(update={"metadata": {**d.metadata, "supplemental": True}})
+             if d.id in added_ids else d, distance, rank)
+            for d, distance, rank in merged
+        ]
 
     def retrieve_with_score(self, question: str, top_k: int, owner: str | None = None):
         """检索 top_k 条相关片段，返回 [(Document, distance), ...]。distance 越小越相关。
@@ -2155,6 +2372,7 @@ class RagPipeline:
         # A4：向量空间指纹校验必须放在**最前面**，包括缓存之前。
         # 缓存里存的是"用旧模型检索出来的结果"，换了模型后它一样是错的——
         # 把校验放在缓存之后等于给错结果开了一条捷径。
+        self.get_or_open()
         embed_guard.check(self.collection_name)
 
         revision = _cache_revision()
@@ -2310,7 +2528,7 @@ class RagPipeline:
         )
         user_prompt = f"【参考资料】\n{references}\n\n【用户问题】\n{question}"
 
-        system = SYSTEM_PROMPT + grounding_note(assess_grounding(docs_scores))
+        system = SYSTEM_PROMPT + grounding_note(assess_grounding(docs_scores, question))
         response = get_llm().invoke(
             [SystemMessage(content=system), HumanMessage(content=user_prompt)]
         )
