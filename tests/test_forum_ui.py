@@ -555,6 +555,25 @@ def test_list_gallery_uses_the_image_endpoint():
     assert "if(!images.length)return null" in gallery
 
 
+def test_lightbox_swipe_keeps_horizontal_pans_away_from_the_browser():
+    """1x 大图横向滑动只切图，不能交给浏览器做返回手势。
+
+    上线验收实测：`.moment-light>div` 放开 `pan-x pan-y` 时，Chromium 触摸模拟下
+    右滑会直接触发历史返回，整页跳回 `/` —— 灯箱消失，后面的关闭、再开第 9 张、
+    Esc 全部失效。`overscroll-behavior: contain` 拦不住返回手势，只有 1x 时收回横向
+    pan；放大到 2x 需要横向拖看大图，此时才把 `pan-x pan-y` 通过行内样式还回去。
+    """
+    gallery = (SRC / "components/forum/Moments.tsx").read_text(encoding="utf-8")
+    css = (SRC / "components/forum/moments.css").read_text(encoding="utf-8")
+    rule = next((line for line in css.splitlines() if line.startswith(".moment-light>div{")), "")
+    assert "touch-action:pan-y" in rule and "pan-x" not in rule, (
+        "1x 时又把横向 pan 放给浏览器了，右滑切图会变成浏览器返回"
+    )
+    assert 'zoom>1?{touchAction:"pan-x pan-y"}:undefined' in gallery, (
+        "放大到 2x 后要能把横向 pan 还给浏览器，否则看不全大图"
+    )
+
+
 def test_author_avatar_uses_the_same_priority_as_settings():
     """列表卡的头像必须是「图片 > 图标 > 首字母」，和设置页同一套优先级。
 

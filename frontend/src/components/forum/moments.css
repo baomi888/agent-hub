@@ -32,7 +32,9 @@
 .moment-reply>div{max-width:234px;margin-bottom:6px}
 .moment-reply .moment-add:only-child{aspect-ratio:auto;flex-direction:row;min-height:36px;border:none;border-radius:20px}
 .moment-light[open]{display:flex;flex-direction:column;width:100vw;height:100dvh;max-width:none;max-height:none;background:#161513;color:white;padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}
-.moment-light>div{flex:1;min-height:0;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain}
+/* 1x 时只留纵向给浏览器：横向是切图手势，放开 pan-x 会让右滑触发历史返回、整页跳走。
+   放大到 2x 才把 pan-x 还回去（此时横向拖拽用于看大图，已实测不会触发返回）。 */
+.moment-light>div{flex:1;min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
 .moment-light>div img{object-fit:contain;max-width:none;max-height:none;display:block}
 .moment-light button{padding:10px 15px;color:white}
 .moment-light header button{font-size:26px}

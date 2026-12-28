@@ -19,7 +19,7 @@ export function Gallery({images,small=false}:{images:string[];small?:boolean}){
  <img loading="lazy" src={forumImgUrl(h)} alt={"配图 "+(i+1)}/></button>)}
  {opened&&<dialog onClose={()=>setOpened(false)} ref={dialog} className="moment-light" aria-label="查看配图" onKeyDown={e=>{e.stopPropagation();if(e.key==="ArrowLeft")move(-1);if(e.key==="ArrowRight")move(1)}}>
  <header><span>{index+1} / {images.length}</span><button type="button" onClick={()=>dialog.current?.close()} aria-label="关闭大图">×</button></header>
- <div key={index} onDoubleClick={()=>scale(zoom>1?1:2)}
+ <div key={index} style={zoom>1?{touchAction:"pan-x pan-y"}:undefined} onDoubleClick={()=>scale(zoom>1?1:2)}
  onTouchStart={e=>{const a=e.touches[0],b=e.touches[1];touch.current={x:a.clientX,y:a.clientY,d:b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0,z:zoom}}}
  onTouchMove={e=>{const a=e.touches[0],b=e.touches[1],s=touch.current;if(b&&s.d)scale(Math.max(1,Math.min(4,s.z*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/s.d)))}}
  onTouchEnd={e=>{const a=e.changedTouches[0],s=touch.current,dx=a.clientX-s.x;if(!s.d&&zoom===1&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(a.clientY-s.y))move(dx<0?1:-1)}}>
