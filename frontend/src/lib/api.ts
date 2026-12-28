@@ -557,6 +557,7 @@ export const api = {
   },
   getForumTopic: (id: number) => request<ForumDetail>(`/api/forum/topics/${id}`),
   createForumTopic: (p: {
+    moment?: boolean;
     title: string;
     body: string;
     cat: string;
@@ -589,10 +590,10 @@ export const api = {
       { timeoutMs: 60_000 }
     );
   },
-  replyForumTopic: (id: number, body: string, replyTo?: number) =>
+  replyForumTopic: (id: number, body: string, replyTo?: number, images?: string[]) =>
     request<{ post: BoardPost; reply_n: number }>(`/api/forum/topics/${id}/replies`, {
       method: "POST",
-      body: JSON.stringify(replyTo ? { body, reply_to: replyTo } : { body }),
+      body: JSON.stringify({ body, reply_to: replyTo, images }),
     }),
   deleteForumTopic: (id: number) =>
     request<{ ok: boolean; id: number; removed: number }>(`/api/forum/topics/${id}`, {

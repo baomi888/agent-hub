@@ -1,0 +1,58 @@
+.moment-gallery,.moment-picker>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-width:480px;margin-block:12px 16px}
+.moment-gallery[data-count="2"],.moment-gallery[data-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr));max-width:366px}
+.moment-gallery>button,.moment-picker>div>div,.moment-add{aspect-ratio:1;overflow:hidden;border-radius:12px;position:relative;background:var(--fill-2);cursor:pointer;min-width:0}
+.moment-gallery>button img,.moment-picker img{display:block;width:100%;height:100%;object-fit:cover}
+.moment-gallery[data-count="1"]{display:block}
+.moment-gallery[data-count="1"]>button{aspect-ratio:auto;display:block;max-width:100%}
+.moment-gallery[data-count="1"]>button img{height:auto;max-height:380px;object-fit:contain}
+.moment-gallery.moment-small{max-width:240px}
+.moment-small[data-count="1"]>button img{max-height:180px}
+.moment-dialog,.moment-light{position:fixed;inset:0;margin:auto;outline:none;border:none;padding:0;color:var(--ink);background:var(--step-2)}
+.moment-dialog::backdrop{background:rgba(28,22,16,.42)}
+.moment-dialog[open]{display:flex;flex-direction:column;width:min(540px,94vw);max-width:100%;max-height:90dvh;border-radius:22px;box-shadow:0 20px 72px #21170c2b}
+.moment-dialog header,.moment-light header,.moment-light footer{display:flex;justify-content:space-between;align-items:center;padding:14px 22px;gap:12px;flex:none}
+.moment-dialog header{border-bottom:1px solid var(--line);font-size:15px}
+.moment-dialog strong{font-size:18px}
+.moment-dialog button,.moment-light button,.moment-picker button{cursor:pointer}
+.moment-dialog button:disabled,.moment-light button:disabled{opacity:.45}
+.moment-dialog .moment-publish{background:var(--ink);color:var(--step-1);border-radius:24px;min-height:40px;padding-inline:21px}
+.moment-dialog .moment-publish:enabled:hover{background:var(--accent)}
+.moment-dialog fieldset{padding:16px 24px 22px;overflow:auto;overscroll-behavior:contain;min-height:0;min-width:0}
+.moment-dialog textarea{width:100%;min-height:108px;font-size:17px;line-height:1.7;resize:vertical;outline-offset:4px;background:transparent}
+.moment-dialog label{display:flex;align-items:center;justify-content:space-between;gap:18px;border-top:1px solid var(--line);min-height:54px;font-size:15px}
+.moment-dialog select,.moment-dialog input:not([type=file]){background:transparent;max-width:60%;min-width:0;font-size:16px;text-align:right;color:var(--text-2);text-overflow:ellipsis}
+.moment-dialog option{background:var(--step-2)}
+.moment-write{display:inline-block;color:var(--accent-ink);padding-block:10px;font-size:14px}
+.moment-picker>div{max-width:360px;gap:8px;margin:6px 0 18px}
+.moment-picker>div>div{touch-action:none;user-select:none;-webkit-touch-callout:none}
+.moment-picker .moving{opacity:.55;outline:3px solid var(--accent)}
+.moment-picker>div>div>button{position:absolute;right:4px;top:4px;background:#191713bb;color:white;border-radius:50%;width:28px;height:28px;font-size:20px;line-height:1}
+.moment-picker .moment-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--text-2);border:1px dashed var(--line);font-size:13px}
+.moment-picker small,.moment-dialog [role=alert]{display:block;color:var(--accent-ink);font-size:14px;overflow-wrap:anywhere}
+.moment-reply>div{max-width:234px;margin-bottom:6px}
+.moment-reply .moment-add:only-child{aspect-ratio:auto;flex-direction:row;min-height:36px;border:none;border-radius:20px}
+.moment-light[open]{display:flex;flex-direction:column;width:100vw;height:100dvh;max-width:none;max-height:none;background:#161513;color:white;padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}
+.moment-light>div{flex:1;min-height:0;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain}
+.moment-light>div img{object-fit:contain;max-width:none;max-height:none;display:block}
+.moment-light button{padding:10px 15px;color:white}
+.moment-light header button{font-size:26px}
+.moment-light footer{justify-content:center}
+.tb-mask.moment-admin{z-index:500;grid-template-rows:minmax(0,1fr);height:100dvh}
+.moment-admin .tb-admin{overflow:hidden;height:min(820px,100%);max-height:100%;min-height:0}
+.moment-admin .tb-admin-h,.moment-admin .tb-adm-tabs{flex:none}
+.moment-admin .tb-adm-list{flex:1 1 0;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.moment-admin .tb-adm-m,.moment-admin .tb-adm-main{overflow-wrap:anywhere;min-width:0}
+.tb-root .tb-text{font-size:16px;line-height:1.7;overflow-wrap:anywhere}
+.tb-text a{color:inherit}
+@media(max-width:760px){
+ .tb-mask.moment-admin{padding:0;align-items:stretch}
+ .moment-admin .tb-admin{border-radius:0;height:100%;width:100%;padding-top:env(safe-area-inset-top)}
+ .moment-dialog[open]{width:100%;margin:auto 0 0;border-radius:22px 22px 0 0;max-height:94dvh}
+ .moment-dialog fieldset{padding:16px 20px max(18px,env(safe-area-inset-bottom))}
+ .moment-dialog textarea{min-height:82px}
+ .moment-dialog header{padding:12px 18px}
+ .moment-gallery>button{border-radius:9px}
+ .tb-root .tb-post{padding:18px 14px}
+}
+
+.moment-dialog textarea:focus{outline:none;resize:none;box-shadow:0 1px var(--line)}

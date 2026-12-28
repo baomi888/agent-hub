@@ -547,16 +547,12 @@ def test_list_bottom_accounts_for_the_notice_it_moved_upstairs():
 # ---------------------------------------------------------------------------
 
 
-def test_list_cover_uses_the_image_endpoint():
-    """列表封面必须走 `/api/forum/img/<hash>`，不能自己拼别的路径。
-
-    接口只返回哈希（同一张图多人发只存一份），URL 由前端拼。拼错的表现是
-    封面位置一块空白 —— 元素在、`<img>` 也在，只是 404，`.tb-cover` 的高度
-    还在，看起来像"图丢了"。
-    """
-    s = _read(FORUM_PAGE)
-    assert "forumImgUrl(t.images[0])" in s, "列表封面没走统一的图片地址函数"
-    assert "t.images.length > 0" in s, "没有图的帖子也会渲染一块空的封面位"
+def test_list_gallery_uses_the_image_endpoint():
+    page = (SRC / "app/forum/page.tsx").read_text(encoding="utf-8")
+    gallery = (SRC / "components/forum/Moments.tsx").read_text(encoding="utf-8")
+    assert "<Gallery images={t.images}" in page
+    assert "images.map(" in gallery and "forumImgUrl(h)" in gallery
+    assert "if(!images.length)return null" in gallery
 
 
 def test_author_avatar_uses_the_same_priority_as_settings():

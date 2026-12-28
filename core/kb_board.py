@@ -172,7 +172,7 @@ def _now() -> int:
 
 # 两条帖子的公共列。多一个字段要改两处 SQL 时，漏一处就是运行期 KeyError，
 # 所以拼成常量。
-_POST_COLS = "id, kb_id, user_id, title, cat, solved, tags, body, created_at, root_id, reply_to_id"
+_POST_COLS = "id, kb_id, user_id, title, cat, solved, tags, body, created_at, root_id, reply_to_id, images"
 
 
 def _row_to_post(r) -> dict:
@@ -187,6 +187,7 @@ def _row_to_post(r) -> dict:
         "at": int(r["created_at"]),
         "root_id": int(r["root_id"] or 0),
         "reply_to_id": int(r["reply_to_id"] or 0),
+        "images": r["images"] or "",
     }
 
 
@@ -332,13 +333,7 @@ def add_post(
       - 论坛话题给标题 + 板块。`kb_id` 为空串表示这帖不挂任何库。
     回复行一律不带 title/cat（它们只属于顶层帖，回复上的值是垃圾）。
 
-    `images` 是逗号分隔的图片内容哈希，只有顶层帖会带。回复不带图 ——
-    楼中楼里塞配图会让楼层结构失控，而且手机端一条回复下面挂九宫格根本没法看。
-
-    `allow_empty` 只给论坛话题用。留言板和回复要求必须写字（一条留言没内容就是
-    噪音），但论坛帖可以只有标题：一句「周三晚缺两人」本身就是完整内容，
-    或者用户只想发张板书照片、懒得再描述一遍。前端面板上写的也是「正文 选填」，
-    这里强制非空就成了两套规矩。
+    论坛主题与回复使用同一 images 字段。纯图片回复由接口校验后允许正文为空。
     """
     article_json = ""
     if article is not None:
@@ -378,7 +373,7 @@ def add_post(
     now = _now()
     clean_title = (title or "").strip()[:MAX_TITLE]
     clean_cat = (cat or "").strip()
-    clean_images = (images or "").strip() if not reply_id else ""
+    clean_images = (images or "").strip()
     with store._get_conn() as conn:  # noqa: SLF001
         cur = conn.execute(
             "INSERT INTO kb_posts "

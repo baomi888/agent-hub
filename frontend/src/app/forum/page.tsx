@@ -18,6 +18,7 @@
  *
  * 视觉在 styles/forum-tb.css（前缀 tb-）。旧的 fm-* 那套已于 2026-11-14 删除 ——
  * 列表页第 17 轮换掉、详情页随后也换掉，之后再没有任何 fm-* 类名上屏。
+ * 动态九宫格、发布弹窗与大图查看在 components/forum/moments.css（前缀 moment-）。
  */
 import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -30,7 +31,8 @@ import UserAvatar from "@/components/settings/UserAvatar";
 import { SkeletonCards } from "@/components/Skeleton";
 import ConsoleTabBar from "@/components/console/ConsoleTabBar";
 import { avatarIconName, avatarImageUrl } from "@/components/settings/UserAvatar";
-import { api, forumImgUrl } from "@/lib/api";
+import { Moment, Gallery } from "@/components/forum/Moments";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { fmtNum, fmtWhen } from "@/lib/time";
 import type {
@@ -411,7 +413,7 @@ export default function ForumPage() {
   useEffect(() => {
     if (!anyModal) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || document.querySelector(".moment-light[open]")) return;
       if (admOpen) setAdmOpen(false);
       else if (mineOpen) setMineOpen(false);
     };
@@ -442,7 +444,9 @@ export default function ForumPage() {
     }
   };
 
-  const openCompose = () => {
+  const [compose,setCompose]=useState(false);
+  const openCompose=()=>setCompose(true);
+  const openArticle = () => {
     const selected = cat && cats.some((item) => item.key === cat && item.postable) ? `?cat=${encodeURIComponent(cat)}` : "";
     router.push(`/forum/writing${selected}`);
   };
@@ -632,9 +636,9 @@ export default function ForumPage() {
           </div>
         </div>
 
-        <h3 className="tb-title">
+        {!t.moment && <h3 className="tb-title">
           <Link href={topicHref(t.id)}>{t.title}</Link>
-        </h3>
+        </h3>}
 
         {t.tags?.length > 0 && (
           <div className="tb-post-tags" aria-label="话题标签">
@@ -643,19 +647,8 @@ export default function ForumPage() {
         )}
 
         {t.excerpt && <p className="tb-text">{t.excerpt}</p>}
-
-        {/* 列表只放第一张 + 总数，不做九宫格：九宫格会把一屏能扫过的帖子数
-            从六七条压到两三条，而列表的用途是"挑一条点进去"，不是看图。
-            想看全部，点进详情，那里才是九宫格。 */}
-        {t.images.length > 0 && (
-          <Link className="tb-cover" href={topicHref(t.id)} aria-label="查看配图">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={forumImgUrl(t.images[0])} alt="" loading="lazy" />
-            {t.images.length > 1 && (
-              <span className="tb-cover-n">共 {t.images.length} 张</span>
-            )}
-          </Link>
-        )}
+        <Gallery images={t.images}/>
+        {t.moment&&!t.excerpt&&<Link className="moment-write" href={topicHref(t.id)}>查看动态 ›</Link>}
 
         {/* 楼中楼预览：最后一条回复。只给一行 —— 列表里能扫过多少条帖子
             比"把某一条的最新回复看全"重要得多。它回答的是"这楼里刚有人说话吗、
@@ -790,7 +783,7 @@ export default function ForumPage() {
             )}
             <button type="button" className="tb-new" onClick={openCompose}>
               <CornIcon name="plus" className="h-4 w-4" />
-              发帖
+              发布
             </button>
           </div>
         </div>
@@ -1116,7 +1109,7 @@ export default function ForumPage() {
                 <b>昵称自动起</b>，不用自己想名字。
               </li>
               <li>
-                写个标题就能发，<b>正文可以不写</b>。
+                发动态无需标题，<b>最多配 9 张图</b>。
               </li>
               <li>帖子长期留着；被判违规会下架，<b>原因写「我发的帖」里</b>。</li>
               <li>别发人像正脸、宿舍门牌、身份证。</li>
@@ -1259,9 +1252,12 @@ export default function ForumPage() {
       )}
 
       {/* ---------- 管理台 ---------- */}
+      {compose&&<Moment cats={cats} initial={cat} uid={String(auth.me?.user.id||"guest")} close={()=>setCompose(false)}
+        article={()=>{setCompose(false);openArticle()}}
+        done={()=>{setCompose(false);setSort("new");setCat("");setTag("");setQ("");void load();rootRef.current?.scrollTo(0,0)}}/>}
       {admOpen && (
         <div
-          className="tb-mask on"
+          className="tb-mask on moment-admin"
           role="dialog"
           aria-modal="true"
           aria-label="管理台"
@@ -1272,7 +1268,7 @@ export default function ForumPage() {
           <div className="tb-admin">
             <div className="tb-admin-h">
               <h2>管理台</h2>
-              <p>帖子已经公开了才轮到你看。下架必须填原因 —— 不填，作者只会觉得东西被吞了。</p>
+
               <button
                 type="button"
                 className="tb-x"
@@ -1355,7 +1351,7 @@ export default function ForumPage() {
                             {t.reply_n > 0 ? ` · ${t.reply_n} 条回复` : ""}
                             {t.report_n > 0 ? ` · 被举报 ${t.report_n} 次` : ""}
                           </p>
-                          {t.excerpt && <p className="tb-adm-q">{t.excerpt}</p>}
+                          {t.excerpt && !t.moment && <p className="tb-adm-q">{t.excerpt}</p>}<Gallery images={t.images||[]} small/>
                         </div>
                         <div className="tb-adm-acts">
                           {t.status === "removed" ? (
@@ -1431,7 +1427,7 @@ export default function ForumPage() {
         只能先点左上角回工作台再绕。同一批的首页也一并补了。
         ★ 高度让位写在 forum-tb.css 的 `.tb-root`（≤900 那一段）：
           不扣 --tabbar-h 的话，最后一条帖子会永远压在导航底下点不到。 */}
-    <ConsoleTabBar isAdmin={isAdmin} />
+    {!admOpen&&<ConsoleTabBar isAdmin={isAdmin} />}
     </>
   );
 }

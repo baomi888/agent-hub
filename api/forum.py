@@ -62,6 +62,7 @@ TITLE_MAX = kb_board.MAX_TITLE
 
 
 class TopicIn(BaseModel):
+    moment: bool = False
     title: str = Field("", description="话题标题，最多 60 字")
     body: str = Field("", description="话题正文，最多 20000 字")
     article: dict | None = Field(None, description="可选的 v1 文章文档；提供后由服务端生成正文和图片索引")
@@ -79,6 +80,7 @@ class SolveIn(BaseModel):
 
 
 class ReplyIn(BaseModel):
+    images: list[str] = Field(default_factory=list, max_length=3)
     body: str = Field("", description="回复正文，最多 300 字")
     reply_to: int | None = Field(None, description="回复哪一层；不带就是回楼主")
 
@@ -200,7 +202,8 @@ def _topic_view(
     soc = (social or {}).get(pid, {})
     return {
         "id": pid,
-        "title": forum.title_of(row),
+        "title": forum.title_of(row) or "图片动态",
+        "moment": bool(row.get("cat") and not row.get("title")),
         "excerpt": forum.excerpt_of(row),
         "cat": row["cat"],
         "cat_label": forum.CAT_LABEL.get(row["cat"], ""),
@@ -426,7 +429,16 @@ async def get_topic(post_id: int, uid: str = Depends(anon_uid)) -> dict:
         "topic": _topic_view(row, authors, uid, libs, social),
         "body": row["body"],
         "article": load_article(row.get("article")),
-        "posts": [floor, *[_post_view(p, authors, names, uid, owner, admin) for p in kids]],
+        "posts": [
+            floor,
+            *[
+                dict(
+                    _post_view(p, authors, names, uid, owner, admin),
+                    images=forum_image.parse(p.get("images") or ""),
+                )
+                for p in kids
+            ],
+        ],
         "stickers": list(kb_board.STICKERS),
         "max_reply": kb_board.MAX_LEN,
         # 正常态也把这三个字段给上（removed=False / 空原因 / 不能申诉）。
@@ -465,7 +477,11 @@ async def create_topic(req: TopicIn, uid: str = Depends(anon_uid)) -> dict:
     if not cat:
         raise HTTPException(status_code=400, detail="先选一个板块")
     title = (req.title or "").strip()
-    if not title:
+    if req.moment and req.article is None:
+        title = ""
+        if not req.body.strip() and not req.images:
+            raise HTTPException(400, "写点内容或添加图片")
+    elif not title:
         raise HTTPException(status_code=400, detail="给话题起个标题")
     if len(title) > TITLE_MAX:
         title = title[:TITLE_MAX]
@@ -498,6 +514,10 @@ async def create_topic(req: TopicIn, uid: str = Depends(anon_uid)) -> dict:
             raise HTTPException(status_code=404, detail="这个知识库不存在或没有公开")
 
     imgs = await asyncio.to_thread(_clean_images, image_hashes)
+    # 图片参数可能在清洗后变空（例如全是空串），必须用清洗后的结果再判一次，
+    # 否则纯图片动态能够以"无正文无图片"的空白状态落库。
+    if req.moment and req.article is None and not body and not imgs:
+        raise HTTPException(status_code=400, detail="写点内容或添加图片")
     tags: list[str] = []
     for raw in req.tags or []:
         # 库里的标签是用逗号拼成一列存的，标签本身带逗号就会被读成两个。
@@ -636,8 +656,9 @@ async def add_reply(
         raise HTTPException(status_code=400, detail="只能回复话题本身")
 
     body = (req.body or "").strip()
-    if not body:
-        raise HTTPException(status_code=400, detail="写点什么再发吧")
+    imgs = await asyncio.to_thread(_clean_images, req.images)
+    if not body and not imgs:
+        raise HTTPException(status_code=400, detail="写点什么或添加图片")
     if len(body) > kb_board.MAX_LEN:
         raise HTTPException(
             status_code=400, detail=f"回复最多 {kb_board.MAX_LEN} 字，现在 {len(body)} 字"
@@ -658,7 +679,8 @@ async def add_reply(
             raise HTTPException(status_code=400, detail="要回复的那条不在这栋楼里")
     try:
         post = await asyncio.to_thread(
-            kb_board.add_post, topic["kb_id"], uid, body, target
+            kb_board.add_post, topic["kb_id"], uid, body, target,
+            images=forum_image.dump(imgs), allow_empty=bool(imgs)
         )
     except kb_board.TooFast as e:
         detail = f"发得太快了，{e.wait} 秒后再试" if e.wait else "这一小时发得有点多，歇一会儿再来"
@@ -688,7 +710,7 @@ async def add_reply(
                 forum_social.notify, target, "reply", uid, post_id
             )
     return {
-        "post": _post_view(mine, authors, names, uid, owner, admin),
+        "post": dict(_post_view(mine, authors, names, uid, owner, admin), images=imgs),
         "reply_n": len(kids),
     }
 

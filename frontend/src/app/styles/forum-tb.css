@@ -1010,35 +1010,6 @@
 /* ---------- 列表里的封面 ----------
    只放第一张，不做九宫格：一屏能扫过的帖子数会从六七条压到两三条，
    而列表的用途是"挑一条点进去"。想看全部，点进详情。 */
-.tb-cover {
-  position: relative;
-  display: block;
-  margin-top: 10px;
-  overflow: hidden;
-  border-radius: var(--radius-md);
-  background: var(--fill-2);
-}
-
-.tb-cover img {
-  display: block;
-  width: 100%;
-  /* 封高上限用 vh 而不是死像素：横图在窄屏上按宽度铺满后能到 300 多高，
-     一条帖子就占掉半屏 */
-  max-height: min(240px, 42vh);
-  object-fit: cover;
-}
-
-.tb-cover-n {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  padding: 2px 8px;
-  border-radius: var(--r-pill);
-  background: rgba(30, 22, 10, 0.62);
-  color: #fff;
-  font-size: var(--fs-badge);
-}
-
 /* 选中态和左栏选中的板块同一套（淡金底 + 1px 金描边）：
    同一个"选中"概念，不该在两个地方长成两个样子。
    border 保留 1px transparent —— 否则点一下盒子缩 1px，整行会跳 */
@@ -1405,80 +1376,7 @@
    1 张给整宽：竖构图放进两列会窄到看不清
    2 张并排
    3 张以上九宫格（9 张正好三行，是贴吧和朋友圈都验证过的密度） */
-.tb-dimgs {
-  display: grid;
-  gap: 6px;
-  margin-top: 12px;
-}
 
-.tb-dimgs.one { grid-template-columns: 1fr; }
-.tb-dimgs.two { grid-template-columns: 1fr 1fr; }
-.tb-dimgs.many { grid-template-columns: repeat(3, 1fr); }
-
-.tb-dimg {
-  display: block;
-  width: 100%;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--fill-2);
-  cursor: zoom-in;
-  transition: var(--t-color);
-}
-
-.tb-dimg img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* 九宫格里统一成正方形，否则每行高度不一样，网格会参差。
-   单图和双图保持原始比例 —— 那时候没有对齐问题，裁成方图只会丢内容 */
-.tb-dimgs.many .tb-dimg { aspect-ratio: 1; }
-.tb-dimgs.one .tb-dimg img { max-height: min(520px, 62vh); object-fit: contain; }
-.tb-dimgs.two .tb-dimg img { max-height: min(320px, 42vh); }
-
-.tb-dimg:hover img { opacity: 0.94; }
-
-/* ---------- 灯箱 ---------- */
-.tb-viewer {
-  position: fixed;
-  inset: 0;
-  z-index: 92;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(18, 13, 6, 0.88);
-  cursor: zoom-out;
-}
-
-.tb-viewer img {
-  display: block;
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: var(--radius-sm);
-}
-
-/* 关闭按钮固定在右上角，不跟着图片尺寸跑 —— 图很宽时它会跑到画面外面 */
-.tb-viewer-x {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-  cursor: pointer;
-  transition: var(--t-color);
-}
-
-.tb-viewer-x:hover { background: rgba(255, 255, 255, 0.26); }
 
 .tb-floors {
   margin: 14px 0 0;

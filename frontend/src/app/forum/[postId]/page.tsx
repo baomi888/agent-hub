@@ -25,7 +25,8 @@ import CornIcon from "@/components/CornIcon";
 import UserBadge from "@/components/UserBadge";
 import { SkeletonLines } from "@/components/Skeleton";
 import UserAvatar from "@/components/settings/UserAvatar";
-import { api, forumImgUrl } from "@/lib/api";
+import { Picker, Gallery } from "@/components/forum/Moments";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { fmtWhen } from "@/lib/time";
 import type { BoardPost, ForumDetail } from "@/lib/types";
@@ -41,11 +42,7 @@ interface ReplyTarget {
  * 1 张给整宽（一张竖构图放两列里会窄得看不清）；2 张并排；3 张以上九宫格。
  * 不做"1 大 2 小"那种混合布局：图片数量一变版式就跳，同一屏里两种节奏会显乱。
  */
-function gridCls(n: number): string {
-  if (n <= 1) return "one";
-  if (n === 2) return "two";
-  return "many";
-}
+
 
 export default function ForumTopicPage() {
   const router = useRouter();
@@ -74,7 +71,8 @@ export default function ForumTopicPage() {
   const [appealed, setAppealed] = useState(false);
   const [appealing, setAppealing] = useState(false);
   /** 正在放大看的那张图的 hash，空串 = 没开灯箱 */
-  const [big, setBig] = useState("");
+  const [photos,setPhotos]=useState<string[]>([]);
+  const [uploading,setUploading]=useState(false);
   // ---- 举报 ----
   // 面板只记"在举报哪一层的谁"，不记整条帖：楼层数据可能被 load() 刷新替换，
   // 存 id + 名字就够，提交时只需要 id。
@@ -91,11 +89,11 @@ export default function ForumTopicPage() {
   /* 灯箱或举报面板开着的时候：ESC 关掉，并把页面滚动锁住。
      不锁的话背景会跟着手指滑，看起来像两张图在互相顶 */
   useEffect(() => {
-    if (!big && !report) return;
+    if (!report) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (report) setReport(null);
-      else setBig("");
+
     };
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -104,7 +102,7 @@ export default function ForumTopicPage() {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [big, report]);
+  }, [report]);
 
   const load = useCallback(async () => {
     if (!postId || Number.isNaN(postId)) {
@@ -234,11 +232,12 @@ export default function ForumTopicPage() {
 
   const send = async () => {
     const body = text.trim();
-    if (!body || sending || !data) return;
+    if ((!body&&!photos.length) || uploading || sending || !data) return;
     setSending(true);
     setTip("");
     try {
-      await api.replyForumTopic(postId, body, replyTo?.id);
+      await api.replyForumTopic(postId, body, replyTo?.id, photos);
+      setPhotos([]);
       setText("");
       setEmojiOpen(false);
       setReplyTo(null);
@@ -406,33 +405,8 @@ export default function ForumTopicPage() {
               ))}
           </span>
         </div>
-        {isRoot && data?.article ? <ArticleContent article={data.article} /> : <p className="kb-post-b">{p.body}</p>}
-        {/* 配图跟着楼主正文走。放在标题下面会让"正文"和"图"被标题隔开，
-            读起来像两个不相干的东西；放在楼层里则和这条帖是一个整体 */}
-        {(() => {
-          const imgs = isRoot && !data?.article ? data?.topic?.images ?? [] : [];
-          if (!imgs.length) return null;
-          return (
-            <div className={"tb-dimgs " + gridCls(imgs.length)}>
-              {imgs.map((h, i) => (
-                <button
-                  type="button"
-                  className="tb-dimg"
-                  key={h}
-                  onClick={() => setBig(h)}
-                  aria-label={`查看第 ${i + 1} 张图`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={forumImgUrl(h)}
-                    alt=""
-                    loading={i > 1 ? "lazy" : undefined}
-                  />
-                </button>
-              ))}
-            </div>
-          );
-        })()}
+        {isRoot && data?.article ? <ArticleContent article={data.article} /> : p.body && <p className="kb-post-b">{p.body}</p>}
+        <Gallery images={isRoot ? (data?.article?[]:data?.topic?.images||[]) : p.images||[]} small={!isRoot}/>
         {!isRoot && (p.replies?.length ?? 0) > 0 && (
           <ul className="kb-replies">{p.replies!.map((r) => renderFloor(r, false))}</ul>
         )}
@@ -503,7 +477,7 @@ export default function ForumTopicPage() {
         {!loading && !err && topic && (
           <>
             <div className="tb-dhead">
-              <h1>{topic.title}</h1>
+              {!topic.moment&&<h1>{topic.title}</h1>}
               <div className="tb-dtags">
                 {/* 板块做成纯标签，不做"点一下回列表筛这个板块" ——
                     列表页不读 URL 上的 cat，点了会跳回全部话题，
@@ -680,6 +654,7 @@ export default function ForumTopicPage() {
                         ))}
                       </div>
                     )}
+                    <Picker images={photos} change={setPhotos} max={3} busy={uploading||sending} setBusy={setUploading}/>
                     <div className="kb-board-bar">
                       <button
                         type="button"
@@ -696,7 +671,7 @@ export default function ForumTopicPage() {
                       <button
                         type="button"
                         className="lib-share kb-board-send"
-                        disabled={sending || !text.trim()}
+                        disabled={uploading||sending||(!text.trim()&&!photos.length)}
                         onClick={() => void send()}
                       >
                         {sending ? "发送中…" : replyTo ? "回复" : "发送"}
@@ -711,28 +686,7 @@ export default function ForumTopicPage() {
         )}
       </main>
 
-      {/* 灯箱。点背景或按 ESC 关闭 —— 手机上必须留一个大面积可点区域，
-          只给一个 22px 的关闭按钮，手指会点不中 */}
-      {big && (
-        <div
-          className="tb-viewer"
-          role="dialog"
-          aria-modal="true"
-          aria-label="查看大图"
-          onClick={() => setBig("")}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={forumImgUrl(big)} alt="" />
-          <button
-            type="button"
-            className="tb-viewer-x"
-            aria-label="关闭"
-            onClick={() => setBig("")}
-          >
-            <CornIcon name="close" className="h-5 w-5" />
-          </button>
-        </div>
-      )}
+
 
       {/* 举报面板。**不写"举报成功，我们会尽快处理"** —— 这个站没有客服，
           能兑现的承诺只有一句"管理员会看"。写了做不到的话，用户下次就不报了。 */}

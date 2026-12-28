@@ -126,6 +126,7 @@ export interface ForkResult {
 
 /** 公开知识库留言板上的一条留言（GET /api/kb/public/{kb_id}/board） */
 export interface BoardPost {
+  images?: string[];
   id: number;
   /** 纯文字。表情就是普通字符，和正文一起存 */
   body: string;
@@ -2108,6 +2109,7 @@ export interface ForumCats {
 
 /** 列表里的一条话题 */
 export interface ForumTopic {
+  moment?: boolean;
   id: number;
   /** 标题。用户没填时后端用正文前 24 字兜底，所以这里一定有值 */
   title: string;
