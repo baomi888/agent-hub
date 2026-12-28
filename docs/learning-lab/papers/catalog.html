@@ -77,7 +77,7 @@ function render(){
 }
 function card(p){
  const h=esc,a=p.authors,excerpt=a.length>4?a.slice(0,3).join(' · ')+' 等 '+a.length+' 人':a.join(' · ');
- const online=p.pdf?url(p.pdf+(p.key?'#page='+p.anchor:''),p.key?'原文第 '+p.anchor+' 页 ↗':'在线 PDF ↗'):'';
+ const online=p.pdf?url(p.pdf+(p.key?'#page='+parseInt(p.anchor,10):''),p.key?'原文第 '+p.anchor+' 页 ↗':'在线 PDF ↗'):'';
  const doi=p.doi?url('https://doi.org/'+p.doi,p.doi):'';
  let html='<div class="meta flex"><span class="mono">'+h(p.id)+'</span>'+h(p.year)+'　'+h(p.kind)+'<span class="pill">'+h(p.topic)+'</span>'+(p.synthesis?'<span class="pill">综述候选</span>':'')+'</div>';
  html+=p.key?'<h2>'+h(p.brief)+'</h2><div class="title">'+h(p.title)+'</div>':'<h2 class="title">'+h(p.title)+'</h2>';
