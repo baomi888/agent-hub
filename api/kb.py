@@ -170,13 +170,14 @@ async def upload_and_build(
           2. 跑在线程里 —— 这段是纯同步阻塞代码，留在 async def 里会把
              uvicorn 的事件循环占死，期间切会话、看列表全在排队。
         """
+        if mode == "rebuild":
+            return kb_upload.index_sources(uid, kb_id, saved, mode, chunk_size, chunk_overlap, now)
         with pipelines.kb_lock(kb_id):
             pipe = pipelines.get_or_create(uid, kb_id)
             total = 0
             pending: list[dict] = []
             try:
-                for idx, (path, name) in enumerate(saved):
-                    # 只有第一个文件在 rebuild 模式下清库，其余一律追加。
+                for path, name in saved:
                     # defer_topics=True：主题抽取不再串在请求里（P1-1），返回后由
                     # 下面的 backfill_after_upload 后台补抽——这里不传的话会和
                     # backfill 各抽一次，白烧一次 DeepSeek 调用。
@@ -184,7 +185,7 @@ async def upload_and_build(
                         chunk_size,
                         chunk_overlap,
                         [path],
-                        mode=(mode if idx == 0 else "append"),
+                        mode="append",
                         source_names=[name],
                         defer_topics=True,
                     )
@@ -197,9 +198,6 @@ async def upload_and_build(
                 # 文件记录照样要写进去（tests/test_baseline_kb_api.py 盯着这一点）。
                 if pending:
                     pipelines.add_file_records(uid, kb_id, pending)
-            if mode == "rebuild":
-                # 整库重建：本次没上传的旧记录要一并清掉
-                pipelines.retain_file_records(uid, kb_id, {name for _, name in saved})
             return total, pipelines.get_file_names(uid, kb_id)
 
     try:
@@ -1024,23 +1022,15 @@ async def rebuild_kb(kb_id: str, req: RebuildRequest, uid: str = Depends(get_cur
     def _rebuild() -> tuple[int, list[dict]]:
         with pipelines.kb_lock(kb_id):
             pipe = pipelines.get_or_create(uid, kb_id)
-            total = 0
-            done: list[dict] = []
-            first = True
-            for name in names:
-                path = pipelines.source_path(kb_id, name)
-                if not os.path.exists(path):
-                    continue  # 原始文件已丢失的跳过，不中断整个重建
-                n = pipe.build_index(
-                    req.chunk_size,
-                    req.chunk_overlap,
-                    [path],
-                    mode=("rebuild" if first else "append"),
-                    source_names=[name],
-                )
-                first = False
-                total += n
-                done.append({"name": name, "chunks": n, "added_at": now})
+            paths = [pipelines.source_path(kb_id, name) for name in names]
+            for path, name in zip(paths, names, strict=True):
+                if not os.path.isfile(path):
+                    raise ValueError(f"原件「{name}」已丢失，已保留原索引，请重新上传")
+            chunks, counts = pipe.prepare_chunks(req.chunk_size, req.chunk_overlap, paths, names)
+            total = pipe.store_chunks(chunks, "rebuild", req.chunk_size, req.chunk_overlap)
+            done = [{"name": name, "chunks": counts.get(name, 0), "added_at": now} for name in names]
+            pipelines.retain_file_records(uid, kb_id, set(names))
+            pipelines.add_file_records(uid, kb_id, done)
             return total, done
 
     try:
@@ -1050,8 +1040,6 @@ async def rebuild_kb(kb_id: str, req: RebuildRequest, uid: str = Depends(get_cur
 
     if not done:
         raise HTTPException(status_code=400, detail="原始文件已全部丢失，请重新上传文档")
-    pipelines.retain_file_records(uid, kb_id, {d["name"] for d in done})
-    pipelines.add_file_records(uid, kb_id, done)
     if total:
         await asyncio.to_thread(quota.bump_usage, uid, "embed", total)
     return {"kb_id": kb_id, "chunks": total, "files": done}

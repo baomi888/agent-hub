@@ -144,6 +144,19 @@ def test_rebuild_name_conflict_keeps_original(monkeypatch):
         assert f.read() == "旧内容"
 
 
+def test_rebuild_parse_failure_keeps_entire_old_library(monkeypatch):
+    _no_quota(monkeypatch)
+    kb_id, _ = pipelines.create_kb(OWNER, "重建失败库")
+    _upload(kb_id, [_uf("old.txt", "旧内容")])
+    pipe = pipelines.get_or_create(OWNER, kb_id)
+    before = pipe.get_source_chunks("old.txt")
+    records = pipelines.get_files(OWNER, kb_id)
+    with pytest.raises(HTTPException):
+        _upload(kb_id, [_uf("new.txt", "新内容"), _uf("empty.txt", "")], mode="rebuild")
+    assert pipe.get_source_chunks("old.txt") == before
+    assert pipelines.get_files(OWNER, kb_id) == records
+
+
 def test_upload_rebuild_retains_only_uploaded(monkeypatch):
     """rebuild 模式下，本次没上传的旧记录要一并清掉。"""
     _no_quota(monkeypatch)

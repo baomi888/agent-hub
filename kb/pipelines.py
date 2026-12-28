@@ -709,9 +709,17 @@ def purge_account_kb(owner: str, kb_id: str) -> None:
         actual = registries["owners"].get(kb_id)
         if actual is not None and actual != owner:
             raise ValueError("不能清理其他用户的资料库")
+        from kb import index_rebuild
+
         client = chroma_client()
-        if kb_id in {c.name if hasattr(c, "name") else str(c) for c in client.list_collections()}:
+        collections = {c.name if hasattr(c, "name") else str(c) for c in client.list_collections()}
+        # 停机注销也必须清理中断重建留下的私有副本。
+        canonical = f"kb_{kb_id}"
+        if collections.intersection((canonical, *index_rebuild._names(canonical))):
+            index_rebuild.delete(client, canonical, config.PERSIST_DIR)
+        if kb_id in collections:
             client.delete_collection(kb_id)  # 不吞掉磁盘错误；失败后保留清理任务。
+        _cache_invalidate(canonical)
         _cache_invalidate(kb_id)
         _remove(Path(config.DATA_DIR) / "kb_sources", kb_id, directory=True)
         paths = {"owners": _owners_path, "names": _names_path, "files": _files_path, "public": _public_path}
@@ -1215,7 +1223,11 @@ def warmup() -> None:
     _load_owners()
     _load_public()
     try:
-        for col in chroma_client().list_collections():
+        from kb import index_rebuild
+
+        client = chroma_client()
+        index_rebuild.recover_interrupted(client, (f"kb_{kid}" for kid in _KB_OWNERS), config.PERSIST_DIR)
+        for col in client.list_collections():
             col_name = col.name
             if not col_name.startswith("kb_"):
                 continue

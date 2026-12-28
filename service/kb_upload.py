@@ -116,6 +116,7 @@ def index_sources(
         pipe = pipelines.get_or_create(uid, kb_id)
         all_chunks: list = []
         pending: list[dict] = []
+        parsed_all = False
         try:
             for path, name in saved:
                 # 先解析，store_chunks 写完新批次才按旧 ID 清理同名片段。
@@ -126,7 +127,11 @@ def index_sources(
                 pending.append(
                     {"name": name, "chunks": len(chunks), "added_at": now, "origin": "upload"}
                 )
+            parsed_all = True
         finally:
+            if mode == "rebuild" and not parsed_all:
+                all_chunks.clear()
+                pending.clear()
             # P1-2 合批：所有成功文件只做一次 embedding（不满 10 片的小文件不再
             # 各发一次半空请求）；P1-1 主题异步：defer_topics 跳过同步 LLM 抽取。
             if all_chunks:

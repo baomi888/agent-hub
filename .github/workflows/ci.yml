@@ -118,7 +118,7 @@ jobs:
                  tests/test_signup_service_availability.py \
                  tests/test_email_registration.py \
                  tests/test_kb_policy.py tests/test_kb_anchors.py tests/test_eval_campus.py \
-                 tests/test_bm25_ranking.py tests/test_kb_cache_revision.py -q
+                 tests/test_bm25_ranking.py tests/test_kb_cache_revision.py tests/test_kb_index_rebuild.py -q
 
       - name: Campus retrieval acceptance (isolated Chroma, fake embedding)
         env:

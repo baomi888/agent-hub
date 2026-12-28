@@ -35,7 +35,7 @@ from pypdf import PdfReader
 
 from core import config, embed_guard, metrics, prompt_store
 from core.llm import get_embeddings, get_llm
-from kb import anchors, math_text, policy
+from kb import anchors, index_rebuild, math_text, policy
 
 # ==================== Chroma 客户端单例 ====================
 
@@ -1750,6 +1750,7 @@ class RagPipeline:
         写入路径（建库 / 追加）一律走这里；只想"打开已有库"的用 get_or_open()。
         """
         if self._vs is None:
+            index_rebuild.open_collection(chroma_client(), self.collection_name, config.PERSIST_DIR)
             self._vs = Chroma(
                 client=chroma_client(),
                 persist_directory=config.PERSIST_DIR,
@@ -1835,14 +1836,8 @@ class RagPipeline:
         所有成功文件的 chunks 写入（合批 embedding）。单独调它时调用方须自己持
         kb_lock（build_index 内部路径由调用方的锁覆盖；P2 worker 路径同样持锁）。
         """
-        if mode == "rebuild":
-            client = chroma_client()
-            try:
-                client.delete_collection(self.collection_name)
-            except Exception:
-                pass  # 首次不存在时忽略
-            self._vs = None
-        vs = self._ensure_vs()
+        if not chunks:
+            raise ValueError("切片结果为空，请检查文档内容与切片参数")
         # 同步和异步上传共用此路径。只替换本次明确提供的来源，不触碰其他文件。
         old_ids = []
         groups = defaultdict(list)
@@ -1852,6 +1847,28 @@ class RagPipeline:
                 chunk, chunk_size, chunk_overlap, embedding
             )
             groups[chunk.metadata.get("source")].append(chunk)
+        if mode == "rebuild":
+            def build(stage):
+                vs = Chroma(client=chroma_client(), persist_directory=config.PERSIST_DIR,
+                            embedding_function=get_embeddings(), collection_name=stage)
+                dim = _embed_and_store(vs, chunks, defer_topics=defer_topics)
+                if vs._collection.count() != len(chunks):
+                    raise RuntimeError("重建索引片段数量不一致")
+                embed_guard.stamp(stage, dim)
+                embed_guard.invalidate(stage)
+                return vs
+
+            try:
+                self._vs = index_rebuild.replace(
+                    chroma_client(), self.collection_name, config.PERSIST_DIR, build
+                )
+            finally:
+                embed_guard.invalidate(self.collection_name)
+                _cache_invalidate(self.collection_name)
+            self._params = (chunk_size, chunk_overlap)
+            return len(chunks)
+
+        vs = self._ensure_vs()
         unchanged = set()
         if mode == "append":
             for source, group in groups.items():
@@ -1904,7 +1921,7 @@ class RagPipeline:
         """切片并入库，返回本次新增的片段数。
 
         mode:
-          rebuild —— 先删掉整个 collection 再重建（换切片参数时用，会重新付费 embedding）
+          rebuild —— 完整构建新索引后替换旧库（换切片参数时用，会重新付费 embedding）
           append  —— 追加新来源，同名来源在新片段写完后替换（日常上传走这条）
         """
         # 组合两步：prepare 做加载/切分/编号，store 做清库/合批 embed/写库。
@@ -2100,17 +2117,18 @@ class RagPipeline:
     def peek(self) -> int:
         """不建库的前提下查看磁盘上已有库的片段数。"""
         try:
-            col = chroma_client().get_collection(self.collection_name)
-            return col.count()
+            col = index_rebuild.open_collection(chroma_client(), self.collection_name, config.PERSIST_DIR)
+            return col.count() if col is not None else 0
         except Exception:
             return 0  # 库不存在
 
     def delete(self) -> None:
         """彻底删除这个知识库（磁盘 + 内存缓存）。"""
         try:
-            chroma_client().delete_collection(self.collection_name)
+            index_rebuild.delete(chroma_client(), self.collection_name, config.PERSIST_DIR)
         except Exception:
-            pass
+            logging.getLogger(__name__).exception("Failed to delete index %s", self.collection_name)
+            raise
         _cache_invalidate(self.collection_name)
         self._vs = None
         self._params = None
