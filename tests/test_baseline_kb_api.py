@@ -290,3 +290,110 @@ def test_kb_rename_errors(monkeypatch):
         asyncio.run(kb_api.rename_kb(kid, kb_api.CreateKbRequest(name="不能保存"), OWNER))
     assert exc.value.status_code == 503
     assert pipelines.name_of(kid) == "改名测试"
+
+
+def test_partial_share_cached_retrieval(monkeypatch):
+    _no_quota(monkeypatch)
+    import core.session
+    monkeypatch.setattr(core.session, "get_user_tags", lambda *a, **k: [])
+    kid, _ = pipelines.create_kb(OWNER, "分享验证")
+    _upload(kid, [_uf("open.txt", "练习资料 ABC123" * 20), _uf("secret.txt", "答案 SECRET987" * 20)])
+    from fastapi import HTTPException
+    other = "another_student"
+    pipelines.set_public(OWNER, kid, True)
+    reader = pipelines.get_or_create(other, kid, allow_public=True)
+
+    def sources(pipe):
+        return {d.metadata["source"] for d, _ in pipe.retrieve_with_score("SECRET987", 32, other)}
+
+    assert "secret.txt" in sources(reader)
+    kb_api._library_state(OWNER, kid, share=kb_api.FileShare(visible=["open.txt"]))
+    pipelines._load_public()
+    assert sources(reader) == {"open.txt"}
+    assert "secret.txt" in sources(pipelines.get_or_create(OWNER, kid))
+    assert reader.get_source_chunks("secret.txt") == []
+    assert {x["name"] for x in reader.list_sources()} == {"open.txt"}
+    with pytest.raises(HTTPException) as exc:
+        kb_api._library_state(other, kid)
+    assert exc.value.status_code == 404
+    with pytest.raises(HTTPException):
+        kb_api._official_file_record(OWNER, kid, "secret.txt")
+    pipelines.set_public(OWNER, kid, False)
+    assert not sources(reader)
+    pipelines.delete_kb(OWNER, kid)
+
+
+def test_ai_plan_only_suggests(monkeypatch):
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    import core.llm
+    _no_quota(monkeypatch)
+    kid, _ = pipelines.create_kb(OWNER, "智能整理")
+    _upload(kid, [_uf("a.txt", "课程资料" * 20)])
+    req = kb_api.OrganizeSuggestion(names=["a.txt"])
+    reply = SimpleNamespace(content='[[0,"课件","",""]]')
+    monkeypatch.setattr(core.llm, "get_llm", lambda **kw: SimpleNamespace(invoke=lambda m: reply))
+    assert kb_api.suggest_organization(kid, req, OWNER)["rows"][0][1] == "课件"
+    assert kb_api._library_state(OWNER, kid)["folders"] == {}
+    with pytest.raises(HTTPException):
+        kb_api.suggest_organization(kid, req, "other")
+    reply.content = '[[2,"错误","",""]]'
+    with pytest.raises(HTTPException):
+        kb_api.suggest_organization(kid, req, OWNER)
+    pipelines.delete_kb(OWNER, kid)
+
+
+def test_library_layout_roundtrip_validation_and_no_side_effects(monkeypatch):
+    """目录/分组/标签持久化、乐观锁冲突、非法结构 400，且不影响文件与公开状态。"""
+    _no_quota(monkeypatch)
+    kid, _ = pipelines.create_kb(OWNER, "目录测试")
+    _upload(kid, [_uf("a.txt", "甲" * 30), _uf("b.txt", "乙" * 30)])
+    before_files = pipelines.get_files(OWNER, kid)
+    before_public = pipelines.public_meta(kid)
+    before_chunks = pipelines.get_or_create(OWNER, kid).count()
+
+    first = kb_api.LibraryLayout(
+        folders={"f1": ["课件", "", "folder"], "g1": ["第一讲", "f1", "group"]},
+        paths={"a.txt": "g1"},
+        labels={"a.txt": "v1"},
+        revision=0,
+    )
+    out = kb_api._library_state(OWNER, kid, first)
+    assert out["revision"] == 1
+    assert out["folders"] == first.folders and out["paths"] == {"a.txt": "g1"}
+    assert out["labels"] == {"a.txt": "v1"}
+    assert out["visible"] == []  # 未公开时目录操作不会顺带公开文件
+    assert kb_api._library_state(OWNER, kid)["folders"] == first.folders  # 落盘可重读
+
+    with pytest.raises(HTTPException) as exc:
+        kb_api._library_state(OWNER, kid, first)  # revision 0 已过期
+    assert exc.value.status_code == 409
+
+    cyclic = first.model_copy(
+        update={"revision": 1, "folders": {"x": ["X", "y", "folder"], "y": ["Y", "x", "folder"]}}
+    )
+    with pytest.raises(HTTPException) as exc:
+        kb_api._library_state(OWNER, kid, cyclic)
+    assert exc.value.status_code == 400
+
+    ghost = first.model_copy(update={"revision": 1, "folders": {}, "paths": {"a.txt": "nope"}})
+    with pytest.raises(HTTPException) as exc:
+        kb_api._library_state(OWNER, kid, ghost)
+    assert exc.value.status_code == 400
+
+    # 再应用一次布局（移动文件）→ 撤销 = 用当前 revision 重新提交上一版布局
+    second = first.model_copy(update={"revision": 1, "paths": {"a.txt": "f1"}})
+    out2 = kb_api._library_state(OWNER, kid, second)
+    assert out2["revision"] == 2 and out2["paths"] == {"a.txt": "f1"}
+    undo = kb_api.LibraryLayout(
+        folders=out["folders"], paths=out["paths"], labels=out["labels"], revision=out2["revision"]
+    )
+    out3 = kb_api._library_state(OWNER, kid, undo)
+    assert out3["revision"] == 3 and out3["paths"] == {"a.txt": "g1"}
+
+    assert pipelines.get_files(OWNER, kid) == before_files
+    assert pipelines.public_meta(kid) == before_public
+    assert pipelines.get_or_create(OWNER, kid).count() == before_chunks
+    pipelines.delete_kb(OWNER, kid)

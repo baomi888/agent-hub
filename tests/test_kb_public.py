@@ -157,12 +157,12 @@ def test_files_and_visibility_stay_owner_only(monkeypatch, kb_id):
     assert out == {"kb_id": kb_id, "public": False, "desc": "", "access": "preview"}
 
 
-def test_public_list_excludes_caller_and_private(monkeypatch, kb_id):
+def test_public_list_includes_caller(monkeypatch, kb_id):
     _no_quota(monkeypatch)
     pipelines.set_public(OWNER, kb_id, True)
 
     mine = asyncio.run(kb_api.list_public_kbs(OWNER))
-    assert mine["kbs"] == []  # 自己的公开库不重复出现（自己的列表里已经有了）
+    assert [k["kb_id"] for k in mine["kbs"] if k["is_mine"]] == [kb_id]
 
     theirs = asyncio.run(kb_api.list_public_kbs(OTHER))
     assert [k["kb_id"] for k in theirs["kbs"]] == [kb_id]
@@ -172,6 +172,7 @@ def test_public_list_excludes_caller_and_private(monkeypatch, kb_id):
     # posts 是同一天加的留言条数（卡片上「留言 N」用）—— 只给数量，同样不含清单。
     assert all(
         set(k) == {
+            "is_mine",
             "kb_id",
             "name",
             "chunks",
@@ -538,3 +539,50 @@ def test_official_detail_exposes_preview_pdf(official_kb):
     with pytest.raises(HTTPException) as e:
         asyncio.run(kb_api.get_official_file(official_kb, "__preview__/随便.pdf", 0, OTHER))
     assert e.value.status_code == 404
+
+
+# ==================== 部分公开：白名单只放可见文件 ====================
+
+
+def test_partial_share_filters_lists_media_and_new_upload(kb_id):
+    """visible 白名单：广场/详情/媒体只认名单内文件，重传同名不继承旧公开。"""
+    pipelines.add_file_records(
+        OWNER,
+        kb_id,
+        [
+            {"name": "公开.txt", "chunks": 3, "added_at": 1},
+            {"name": "隐藏.txt", "chunks": 9, "added_at": 2},
+        ],
+    )
+    pipelines.set_public(OWNER, kb_id, True, visible=["公开.txt"], access="preview")
+
+    item = next(k for k in pipelines.list_public() if k["kb_id"] == kb_id)
+    assert item["files"] == 1
+    assert item["chunks"] == 3
+
+    detail = asyncio.run(kb_api.get_official_kb(kb_id, OTHER))
+    assert [f["name"] for f in detail["files"]] == ["公开.txt"]
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(kb_api.get_official_file_text(kb_id, "隐藏.txt", OTHER))
+    assert e.value.status_code == 404
+
+    assert pipelines.media_shared(kb_id, "公开.txt") is True
+    assert pipelines.media_shared(kb_id, "隐藏.txt") is False
+
+    # 删除后同名重新上传：不继承旧白名单（auto_share 默认关）
+    pipelines.remove_file_record(OWNER, kb_id, "公开.txt")
+    pipelines.add_file_records(
+        OWNER, kb_id, [{"name": "公开.txt", "chunks": 1, "added_at": 3}]
+    )
+    assert pipelines.visible_names(kb_id) == set()
+    assert pipelines.media_shared(kb_id, "公开.txt") is False
+    assert pipelines.shared_files(
+        kb_id, [{"name": "公开.txt"}, {"name": "隐藏.txt"}]
+    ) == []
+
+    # 但 auto_share 开启时新上传自动进入白名单
+    pipelines.set_public(OWNER, kb_id, True, visible=["隐藏.txt"], auto_share=True)
+    pipelines.add_file_records(
+        OWNER, kb_id, [{"name": "新传.txt", "chunks": 2, "added_at": 4}]
+    )
+    assert "新传.txt" in pipelines.visible_names(kb_id)

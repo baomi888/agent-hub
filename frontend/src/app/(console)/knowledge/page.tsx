@@ -10,6 +10,7 @@
 // 版式参考 ima 的知识库：左侧库列表，右侧当前库的文件卡片网格。
 // 数据直接走后端已有的 /api/kb 一组接口（与首页资料库面板同一套），
 // 不新增后端端点 —— 这里的"新"只是**摆放方式**新，能力与首页面板一致。
+import Organizer from "@/components/knowledge/Organizer";
 import AnnounceSlot from "@/components/announce/AnnounceSlot";
 import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -164,7 +165,7 @@ export default function KnowledgePage() {
   const [confirmPub, setConfirmPub] = useState<string | null>(null);
   /** 确认条里那句简介的草稿。打开确认条时用 public_desc 预填，收进 state 才能编辑 */
   const [pubDesc, setPubDesc] = useState("");
-  /** 公开期间别人能做什么：仅观看 / 可下载（2026-11-13） */
+  /** 公开期间访问权限：仅观看 / 可下载（2026-11-13） */
   const [pubAccess, setPubAccess] = useState<AccessMode>("preview");
   const [uploadOpen, setUploadOpen] = useState(false);
   /** 每个库上次用的切法（kb_id → 参数）。后端不记这件事，存在本地，
@@ -817,16 +818,14 @@ export default function KnowledgePage() {
                       title={
                         active.public
                           ? "从广场收回：其他用户将不能再检索这个库"
-                          : "分享后其他登录用户可以在广场上看到并在对话里检索它（只读）；文件清单与修改仍只有你能做"
+                          : "选择要公开的资料"
                       }
                       onClick={() => {
                         // 分享要先过确认条（分享=把库交出去）；收回是止损，直接执行
                         if (active.public) {
                           void withdrawFromPlaza();
                         } else {
-                          setPubDesc(active.public_desc ?? "");
-                          setPubAccess(active.public_access ?? "preview");
-                          setConfirmPub(active.kb_id);
+                          window.dispatchEvent(new Event("zs-manage-share"));
                         }
                       }}
                     >
@@ -838,7 +837,7 @@ export default function KnowledgePage() {
                         type="button"
                         className="btn btn-ghost btn-sm"
                         disabled={busy !== null}
-                        title="改广场卡片上那句简介，不影响谁能检索"
+                        title="编辑公开简介"
                         onClick={() => {
                           setPubDesc(active.public_desc ?? "");
                           setPubAccess(active.public_access ?? "preview");
@@ -875,9 +874,8 @@ export default function KnowledgePage() {
                   <div className="kbp-confirm kbp-confirm-info">
                     <span>
                       {active.public
-                        ? `改一下「${active.name}」在广场上的简介。改简介不影响谁能检索它。`
-                        : `分享「${active.name}」到广场？其他登录用户都能在对话里检索这 ${files.length} 份资料，
-                           也能点进去看清单。上传和删除仍然只有你能做，随时可以收回。`}
+                        ? `「${active.name}」的分享设置`
+                        : `分享「${active.name}」到广场？同学可查看并检索公开资料。`}
                     </span>
                     <label className="kbp-pub-desc" htmlFor="kbp-pub-desc">
                       <span>一句话简介（选填）</span>
@@ -892,7 +890,7 @@ export default function KnowledgePage() {
                       <em>{pubDesc.length}/200</em>
                     </label>
                     <div className="kbp-access">
-                      <span>别人能做什么</span>
+                      <span>访问权限</span>
                       <div className="kbp-access-pick" role="radiogroup" aria-label="访问方式">
                         <button
                           type="button"
@@ -901,7 +899,7 @@ export default function KnowledgePage() {
                           className={"kbp-access-opt" + (pubAccess === "preview" ? " on" : "")}
                           onClick={() => setPubAccess("preview")}
                         >
-                          仅观看<span>能看清单和预览，不能下载</span>
+                          仅观看<span>在线预览</span>
                         </button>
                         <button
                           type="button"
@@ -910,7 +908,7 @@ export default function KnowledgePage() {
                           className={"kbp-access-opt" + (pubAccess === "download" ? " on" : "")}
                           onClick={() => setPubAccess("download")}
                         >
-                          可以下载<span>还能把原件存到本地</span>
+                          可以下载<span>在线预览并下载原件</span>
                         </button>
                       </div>
                     </div>
@@ -1006,24 +1004,9 @@ export default function KnowledgePage() {
                   <label><CornIcon name="search"/><input type="search" aria-label="搜索库内文件" placeholder="搜索库内文件" value={fileQuery} onChange={e => setFileQuery(e.target.value)}/></label>
                   <label className="zs-file-sort">排序<select aria-label="文件排序" value={fileOrder} onChange={e => setFileOrder(e.target.value)}><option value="recent">最近添加</option><option value="name">文件名称</option></select></label>
                 </div>
-                {files.length === 0 ? <p className="kbp-hint">这个资料库还没有文件，上传课件或笔记后即可开始学习。</p> :
-                  <div className="zs-file-table-wrap"><table className="zs-file-table">
-                    <thead><tr><th>文件名</th><th>文件类型</th><th>状态</th><th>添加时间</th><th><span className="sr-only">文件操作</span></th></tr></thead>
-                    <tbody>{shownFiles.map(f => <tr key={f.name}>
-                      <td><button className="zs-file-name" onClick={() => void openPreview(f.name)} title={f.name}>
-                        <i className="zs-file-icon" data-kind={kindOf(f.name)}>{f.origin === "dialogue" ? "对话" : extOf(f.name)}</i>
-                        <span>{f.name}<small className="zs-file-origin">{f.origin === "web" ? "来自网页" : f.origin === "dialogue" ? "来自对话" : "上传文件"}</small><small className="zs-file-mobile-meta">{f.origin === "web" ? "网页" : f.origin === "dialogue" ? "对话" : extOf(f.name)}{f.added_at ? ` · ${fmtWhen(f.added_at)}` : ""}</small></span>
-                      </button></td>
-                      <td className="zs-file-type">{f.origin === "web" ? "网页" : f.origin === "dialogue" ? "对话" : ({doc:"Word 文档",slides:"演示文稿",pdf:"PDF 文档",text:"文本",other:extOf(f.name)})[kindOf(f.name)]}</td>
-                      <td className="zs-file-state" data-ready={f.chunks !== 0}>{f.chunks === 0 ? "未识别到正文" : "已收录"}</td>
-                      <td className="zs-file-date">{f.added_at ? fmtWhen(f.added_at) : "时间未记录"}</td>
-                      <td className="zs-file-actions">{confirmDelFile === f.name ? <div>
-                        <button className="btn btn-danger btn-sm" disabled={busy === "delete"} onClick={() => void removeFile(f.name)}>确认删除</button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => setConfirmDelFile(null)}>取消</button>
-                      </div> : <details><summary aria-label={`文件操作：${f.name}`}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></summary><button onClick={() => setConfirmDelFile(f.name)}>删除文件</button></details>}</td>
-                    </tr>)}</tbody>
-                  </table>{!shownFiles.length && <p className="zs-file-empty">没有找到“{fileQuery}”，换个文件名试试。</p>}
-                  <p className="zs-file-count">{fileQuery ? `找到 ${shownFiles.length} / ${files.length} 份资料` : `共 ${files.length} 份资料`}{space && <span> · 全部资料已用 {(space.used / 1048576).toFixed(1)} MB{space.limit ? ` / ${space.limit / 1048576} MB` : ""}</span>}</p></div>}
+                <Organizer key={active.kb_id} id={active.kb_id} title={active.name}
+                  meta={Object.fromEntries(files.map(f=>[f.name,[f.chunks===0?"未识别正文":"已收录",f.added_at?fmtWhen(f.added_at):""]]))} names={files.map(f=>f.name)} results={shownFiles.map(f=>f.name)} query={fileQuery} open={openPreview}
+                  remove={removeFile} upload={()=>setUploadOpen(true)} refresh={()=>void refresh(active.kb_id)} />
               </>
             ) : (
               <div className="kbp-empty">

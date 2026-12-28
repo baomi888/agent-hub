@@ -72,7 +72,8 @@ def _may_read(uid: str, kb_id: str) -> bool:
         owner = pipelines.owner_of(kb_id)
         if owner == uid:
             return True
-        return bool(owner) and pipelines.is_public(kb_id)
+        # 公开库先过总闸；部分公开时具体到每份 source 的白名单在 _usable_urls 里过滤。
+        return bool(owner) and pipelines.is_public(kb_id) and bool(pipelines.public_meta(kb_id))
     except Exception:  # noqa: BLE001 —— 归属表读坏了就一律当"不可读"
         log.warning("知识库归属校验异常 kb_id=%s", kb_id, exc_info=True)
         return False
@@ -156,6 +157,11 @@ def _usable_urls(uid: str, kb_id: str, docs_scores, limit: int) -> list[tuple[st
         # 因为纯文本检索结果本身也是"不该给"的——那由上游 kb_id 认主负责。
         return []
 
+    try:
+        shared_reader = pipelines.owner_of(kb_id) != uid
+    except Exception:  # noqa: BLE001
+        return []
+
     # 延迟导入：doc_extract 会拉 Pillow，只在真要取图时付这个 import 成本
     from core import doc_extract
 
@@ -177,6 +183,17 @@ def _usable_urls(uid: str, kb_id: str, docs_scores, limit: int) -> list[tuple[st
         if not source or source in tried:
             continue
         tried.add(source)
+
+        if shared_reader:
+            # 每张图重新读一次公开状态：部分公开只给白名单内的文件，撤回公开立即停。
+            try:
+                if not pipelines.is_public(kb_id):
+                    break
+                allowed = pipelines.public_visible_names(kb_id)
+            except Exception:  # noqa: BLE001 —— 读不到公开边界就不取图
+                break
+            if allowed is not None and source not in allowed:
+                continue
 
         path = _resolve_image_path(uid, kb_id, source)
         if not path:

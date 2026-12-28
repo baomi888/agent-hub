@@ -226,6 +226,9 @@ def test_strip_fake_images_tolerates_malformed():
 def _fake_ownership(monkeypatch, owner_of, is_public):
     monkeypatch.setattr(pipelines, "owner_of", lambda kb_id: owner_of)
     monkeypatch.setattr(pipelines, "is_public", lambda kb_id: is_public)
+    monkeypatch.setattr(
+        pipelines, "public_meta", lambda kb_id: {"on": True} if is_public else {}
+    )
 
 
 def test_media_endpoint_owner_ok(monkeypatch):

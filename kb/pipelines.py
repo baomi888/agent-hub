@@ -312,6 +312,9 @@ def _load_public() -> None:
                 continue
             loaded[k] = {
                 "on": True,
+                "access": "download" if v.get("access") == "download" else "preview",
+                **({"visible": v["visible"] if isinstance(v["visible"], list) else [],
+                    "auto_share": v.get("auto_share") is True} if "visible" in v else {}),
                 "desc": str(v.get("desc") or ""),
                 "at": int(v.get("at") or 0),
                 # 官方库（2026-11-13）：站点自建的课程资料库。**只有它**允许
@@ -331,7 +334,8 @@ def _save_public() -> None:
         _atomic_write_json(_public_path(), _KB_PUBLIC)
         _KB_PUBLIC_MTIME = _mt(_public_path())
     except Exception as e:
-        logging.getLogger(__name__).warning("公开库登记表落盘失败：%s", e)
+        _load_public()
+        raise OSError("公开范围保存失败") from e
 
 
 def _reload_public_if_changed() -> None:
@@ -381,6 +385,8 @@ def set_public(
     desc: str | None = None,
     official: bool | None = None,
     access: str | None = None,
+    visible: list[str] | None = None,
+    auto_share: bool = False,
 ) -> dict:
     """把库标记为公开 / 收回公开，可顺带写一句简介与访问方式。只有库主有权切换。
 
@@ -410,6 +416,9 @@ def set_public(
         _reload_public_if_changed()
         if on:
             meta = dict(_KB_PUBLIC.get(kb_id) or {})
+            if visible is not None:
+                meta["visible"] = sorted(set(visible))
+                meta["auto_share"] = auto_share
             if desc is not None:
                 meta["desc"] = desc
             if official is not None:
@@ -645,7 +654,100 @@ def get_or_create(owner: str, kb_id: str, *, allow_public: bool = False) -> RagP
     """
     if owner_of(kb_id) != owner and not (allow_public and is_public(kb_id)):
         raise NotOwned(kb_id)
-    return _get_or_create_raw(kb_id)
+    pipe = _get_or_create_raw(kb_id)
+    if owner_of(kb_id) != owner:
+        return public_reader(kb_id, pipe)
+    return pipe
+
+
+def visible_names(kb_id):
+    meta = public_meta(kb_id)
+    if not meta:
+        return set()
+    return set(meta["visible"]) if "visible" in meta else None
+
+
+def public_visible_names(kb_id):
+    """公开库的可见白名单：None=老语义（全库可见），set=仅列出的文件名可见。
+
+    与 visible_names 的唯一区别是「不是公开库」时返回 None 而不是空集：
+    只给已经通过 is_public / 归属校验的只读入口调用（图片、媒体、检索过滤）。
+    """
+    meta = public_meta(kb_id)
+    return set(meta["visible"]) if meta and "visible" in meta else None
+
+
+def shared_files(kb_id, records):
+    allowed = visible_names(kb_id)
+    return records if allowed is None else [r for r in records if r["name"] in allowed]
+
+
+def media_shared(kb_id, filename):
+    """非库主能否读取公开库里的一张图片/媒体文件。
+
+    公开库没有 visible 白名单时沿用全库公开；有白名单时：
+      - 原件文件名在名单里 → 可读；
+      - 库内当前登记的文件全部可见 → 内嵌图也可读（没有隐藏资料可泄露）；
+      - 内嵌图（img-*）若被任一可见文件的片段文本引用 → 可读；
+      - 其余一律拒绝（默认拒绝，避免隐藏资料的内嵌图被猜出）。
+    """
+    meta = public_meta(kb_id)
+    if not meta:
+        return False
+    if "visible" not in meta:
+        return True
+    allowed = set(meta["visible"])
+    if filename in allowed:
+        return True
+    owner = owner_of(kb_id)
+    if not owner:
+        return False
+    try:
+        pipe = _get_or_create_raw(kb_id)
+        names = {r["name"] for r in list_files_view(owner, kb_id, pipe)}
+    except Exception:  # noqa: BLE001 —— 读不到文件清单就按不可读处理
+        return False
+    if not names:
+        return False
+    if names <= allowed:
+        return True
+    if not filename.startswith("img-"):
+        return False
+    needle = f"kbimg:{kb_id}:{filename}"
+    for src in names & allowed:
+        try:
+            if any(needle in (c.get("text") or "") for c in pipe.get_source_chunks(src)):
+                return True
+        except Exception:  # noqa: BLE001
+            continue
+    return False
+
+
+def public_reader(kb_id, pipe):
+    # Never change the shared pipeline. Re-check even cached hits and long-lived tools.
+    from copy import copy
+
+    reader = copy(pipe)
+
+    def retrieve(question, top_k, owner=None):
+        allowed = visible_names(kb_id)
+        if allowed == set():
+            return []
+        hits = pipe.retrieve_with_score(question, top_k if allowed is None else max(32, top_k), owner)
+        allowed = visible_names(kb_id)
+        return [(d, score) for d, score in hits
+                if allowed is None or d.metadata.get("source") in allowed][:top_k]
+
+    def chunks(source):
+        allowed = visible_names(kb_id)
+        if allowed is not None and source not in allowed:
+            return []
+        return pipe.get_source_chunks(source)
+
+    reader.retrieve_with_score = retrieve
+    reader.list_sources = lambda: shared_files(kb_id, pipe.list_sources())
+    reader.get_source_chunks = chunks
+    return reader
 
 
 def exists(owner: str, kb_id: str, *, allow_public: bool = False) -> bool:
@@ -838,7 +940,7 @@ def fork_public(owner: str, src_kb_id: str, name: str | None = None) -> dict:
         raise NotOwned(kid)
 
     src_pipe = get_or_create(src_owner, src_kb_id, allow_public=True)
-    src_files = list_files_view(src_owner, src_kb_id, src_pipe)
+    src_files = shared_files(src_kb_id, list_files_view(src_owner, src_kb_id, src_pipe))
     ensure_source_dir(kid)
 
     from pathlib import Path
@@ -935,12 +1037,13 @@ def list_public() -> list[dict]:
             pipe = _get_or_create_raw(kb_id)
             if pipe._vs is None:
                 pipe.get_or_open()
+            rows = shared_files(kb_id, _KB_FILES.get(kb_id) or [])
             result.append(
                 {
                     "kb_id": kb_id,
                     "name": _KB_NAMES.get(kb_id, kb_id),
-                    "chunks": pipe.count(),
-                    "files": len(_KB_FILES.get(kb_id) or []),
+                    "chunks": sum(r.get("chunks") or 0 for r in rows) if "visible" in meta else pipe.count(),
+                    "files": len(rows),
                     # owner 只给 id，显示名由 API 层补 —— 这一层不认识账户体系
                     "owner": owner,
                     "desc": meta.get("desc") or "",
@@ -1034,6 +1137,13 @@ def add_file_records(owner: str, kb_id: str, records: list[dict]) -> None:
         _load_files()
         _get_or_create_raw(kb_id)  # 确保注册表有记录
         cur = _KB_FILES.setdefault(kb_id, [])
+        _reload_public_if_changed()
+        policy = _KB_PUBLIC.get(kb_id, {})
+        if "visible" in policy:
+            names = {r["name"] for r in records}
+            old = set(policy["visible"])
+            policy["visible"] = sorted(old | names if policy.get("auto_share") else old - names)
+            _save_public()
         for r in records:
             cur[:] = [x for x in cur if x.get("name") != r.get("name")]
             cur.append(r)
@@ -1063,6 +1173,11 @@ def remove_file_record(owner: str, kb_id: str, name: str) -> bool:
         cur = _KB_FILES.get(kb_id)
         if not cur:
             return False
+        _reload_public_if_changed()
+        policy = _KB_PUBLIC.get(kb_id, {})
+        if name in policy.get("visible", []):
+            policy["visible"].remove(name)
+            _save_public()
         before = len(cur)
         cur[:] = [x for x in cur if x.get("name") != name]
         if len(cur) != before:

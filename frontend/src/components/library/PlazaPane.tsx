@@ -562,9 +562,9 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
                           type="button"
                           className="lib-open"
                           disabled={opening !== null}
-                          onClick={() => void openInChat(k)}
+                          onClick={() => minePublic.some(x=>x.kb_id===k.kb_id) ? location.assign("/knowledge?kb="+encodeURIComponent(k.kb_id)) : void openInChat(k)}
                         >
-                          {opening === k.kb_id ? "打开中…" : "挂到我的对话"}
+                          {minePublic.some(x=>x.kb_id===k.kb_id) ? "我的分享 · 管理" : opening === k.kb_id ? "打开中…" : "挂到我的对话"}
                           {opening !== k.kb_id && <CornIcon name="arrow" className="h-3.5 w-3.5" />}
                         </button>
                       </div>
@@ -628,7 +628,7 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
                     <span className="lib-count">{favs.length} 个</span>
                   </div>
                   <p className="lib-sec-lead">
-                    收藏的库会出现在你工作台的资料库面板里，随时能挂到对话上检索。
+                    可在工作台选择收藏的资料库提问。
                     每条都标了来源和上传日期 —— 官方的、同学分享的，一眼分得清。
                   </p>
                   <ul className="lib-favs">
@@ -758,7 +758,7 @@ function ShareSheet({
   const usable = useMemo(() => kbs.filter((k) => k.chunks > 0), [kbs]);
   const [picked, setPicked] = useState<string | null>(usable[0]?.kb_id ?? null);
   const [desc, setDesc] = useState(usable[0]?.public_desc ?? "");
-  /** 别人能做什么。默认"仅观看"：新增能力要用户自己点开，不该替他放开下载 */
+  /** 访问权限。默认"仅观看"：新增能力要用户自己点开，不该替他放开下载 */
   const [access, setAccess] = useState<AccessMode>("preview");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -818,8 +818,8 @@ function ShareSheet({
             </p>
             <p className="lib-empty-d">
               {kbs.length === 0
-                ? "先去资料库传一份资料，再回来分享。"
-                : "空库分享出去别人也检索不到东西，先传几份资料吧。"}
+                ? "创建资料库并上传资料后即可分享。"
+                : "上传资料后即可分享。"}
             </p>
             <Link href="/knowledge" className="lib-share">
               <NavIcon name="book" size={18} />
@@ -828,7 +828,7 @@ function ShareSheet({
           </div>
         ) : (
           <>
-            <div className="lib-sheet-label">选哪个库</div>
+            <div className="lib-sheet-label">选择资料库</div>
             <ul className="lib-pick">
               {usable.map((k, i) => (
                 <li key={k.kb_id}>
@@ -869,7 +869,7 @@ function ShareSheet({
               onChange={(e) => setDesc(e.target.value)}
             />
 
-            <div className="lib-sheet-label">别人能做什么</div>
+            <div className="lib-sheet-label">访问权限</div>
             <div className="lib-access-pick" role="radiogroup" aria-label="访问方式">
               <button
                 type="button"
@@ -879,7 +879,7 @@ function ShareSheet({
                 onClick={() => setAccess("preview")}
               >
                 <b>仅观看</b>
-                <span>能看清单、能在线预览，不提供下载按钮</span>
+                <span>在线预览</span>
               </button>
               <button
                 type="button"
@@ -889,7 +889,7 @@ function ShareSheet({
                 onClick={() => setAccess("download")}
               >
                 <b>可以下载</b>
-                <span>在上面基础上，还能把原件存到本地</span>
+                <span>在线预览并下载原件</span>
               </button>
             </div>
 
