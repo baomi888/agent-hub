@@ -48,6 +48,13 @@ export const CAMPUS_KEYS = {
   /** 提示音偏好：音色、音量（0.3.3 起不再有自定义音频链接字段） */
   focusSound: "campus.pomodoro.sound.v1",
   /**
+   * 番茄钟本轮计时快照。
+   *
+   * 计时状态原先只活在组件里，切去别的工具会随卸载丢失；这里只存「这一轮」
+   * （timer + 任务 id + 时长选择），历史会话仍归 focusSessions 管。
+   */
+  focusTimer: "campus.pomodoro.timer.v1",
+  /**
    * 大学年历表的用户状态：已处置标记、置顶提醒、年级、视图偏好。
    *
    * 赛事数据本身是静态文件（tools/events/data.ts），不进 localStorage ——

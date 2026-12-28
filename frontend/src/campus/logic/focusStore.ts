@@ -9,9 +9,11 @@
  */
 
 import { CAMPUS_KEYS } from "../storage/keys";
-import { readJson, writeJson } from "../storage";
-import type { FocusSession, FocusTask } from "../types";
+import { readJson, removeJson, writeJson } from "../storage";
+import type { FocusDirection, FocusSession, FocusTask } from "../types";
 import { trimSessions } from "./focus";
+import { MAX_MINUTES } from "./pomodoro";
+import type { TimerState } from "./timer";
 
 /** 把任意来源的数据洗成任务数组，坏行直接丢 */
 export function sanitizeTasks(raw: unknown): FocusTask[] {
@@ -111,4 +113,90 @@ export function loadSessions(): FocusSession[] {
 
 export function saveSessions(sessions: readonly FocusSession[]): void {
   writeJson(CAMPUS_KEYS.focusSessions, trimSessions(sessions));
+}
+
+/** 番茄钟本轮计时快照：只保存「正在进行/暂停中」的这一轮，不承担历史统计 */
+export interface FocusTimerSnapshot {
+  timer: TimerState;
+  activeTaskId: string;
+  minutes: number;
+}
+
+/** 同页变更通知：导航上的运行态小圆点靠它即时刷新 */
+const FOCUS_TIMER_EVENT = "campus:focus-timer-change";
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** 把任意来源的快照洗成可信结构；字段不全直接丢弃，坏数据不能让番茄钟白屏 */
+function sanitizeFocusTimer(raw: unknown): FocusTimerSnapshot | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const rawTimer = row.timer;
+  if (!rawTimer || typeof rawTimer !== "object") return null;
+
+  const t = rawTimer as Record<string, unknown>;
+  const direction: FocusDirection = t.direction === "countup" ? "countup" : "countdown";
+  const startedAt = finiteNumber(t.startedAt);
+  const plannedSeconds = finiteNumber(t.plannedSeconds);
+  const accumulatedSeconds = finiteNumber(t.accumulatedSeconds);
+  const segmentStartAt = t.segmentStartAt === null ? null : finiteNumber(t.segmentStartAt);
+  const pausedCount = finiteNumber(t.pausedCount);
+  const activeTaskId = typeof row.activeTaskId === "string" ? row.activeTaskId.trim() : "";
+  const minutes = finiteNumber(row.minutes);
+
+  if (
+    startedAt === null || startedAt <= 0 ||
+    plannedSeconds === null || plannedSeconds < 0 ||
+    accumulatedSeconds === null || accumulatedSeconds < 0 ||
+    pausedCount === null || pausedCount < 0 ||
+    activeTaskId === "" ||
+    minutes === null || minutes < 1
+  ) {
+    return null;
+  }
+
+  return {
+    timer: {
+      direction,
+      startedAt: Math.round(startedAt),
+      plannedSeconds: Math.round(plannedSeconds),
+      accumulatedSeconds,
+      segmentStartAt,
+      pausedCount: Math.round(pausedCount),
+    },
+    activeTaskId,
+    minutes: Math.min(MAX_MINUTES, Math.round(minutes)),
+  };
+}
+
+export function loadFocusTimer(): FocusTimerSnapshot | null {
+  return sanitizeFocusTimer(readJson<unknown>(CAMPUS_KEYS.focusTimer));
+}
+
+function notifyFocusTimer(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(FOCUS_TIMER_EVENT));
+}
+
+export function saveFocusTimer(snapshot: FocusTimerSnapshot): void {
+  writeJson(CAMPUS_KEYS.focusTimer, snapshot);
+  notifyFocusTimer();
+}
+
+export function clearFocusTimer(): void {
+  const hadSnapshot = loadFocusTimer() !== null;
+  removeJson(CAMPUS_KEYS.focusTimer);
+  if (hadSnapshot) notifyFocusTimer();
+}
+
+/** 订阅计时快照变化（当前页自定义事件 + 跨标签页 storage 事件） */
+export function subscribeFocusTimer(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(FOCUS_TIMER_EVENT, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(FOCUS_TIMER_EVENT, listener);
+    window.removeEventListener("storage", listener);
+  };
 }

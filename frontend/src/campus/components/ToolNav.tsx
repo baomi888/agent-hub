@@ -10,6 +10,9 @@
  * 这样迁移进度一眼可见，也不会假装能用。
  */
 
+import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { loadFocusTimer, subscribeFocusTimer, type FocusTimerSnapshot } from "../logic/focusStore";
 import type { ToolId, ToolMeta } from "../types";
 
 export const TOOL_LIST: readonly ToolMeta[] = [
@@ -194,27 +197,87 @@ interface ToolNavProps {
 }
 
 export default function ToolNav({ active, onChange }: ToolNavProps) {
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [focusTimer, setFocusTimer] = useState<FocusTimerSnapshot | null>(null);
+
+  useEffect(() => {
+    const sync = () => setFocusTimer(loadFocusTimer());
+    sync();
+    return subscribeFocusTimer(sync);
+  }, []);
+
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    const last = TOOL_LIST.length - 1;
+    let nextIndex: number | null = null;
+
+    switch (event.key) {
+      case "ArrowRight":
+      case "ArrowDown":
+        nextIndex = index === last ? 0 : index + 1;
+        break;
+      case "ArrowLeft":
+      case "ArrowUp":
+        nextIndex = index === 0 ? last : index - 1;
+        break;
+      case "Home":
+        nextIndex = 0;
+        break;
+      case "End":
+        nextIndex = last;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    const next = TOOL_LIST[nextIndex];
+    if (next.id !== active) onChange(next.id);
+    window.requestAnimationFrame(() => tabRefs.current[nextIndex]?.focus());
+  }
+
   return (
     <div className="campus-tabs" role="tablist" aria-label="校园工具切换">
-      {TOOL_LIST.map((tool) => (
-        <button
-          key={tool.id}
-          type="button"
-          role="tab"
-          aria-selected={tool.id === active}
-          aria-controls={`campus-panel-${tool.id}`}
-          data-migrated={tool.migrated}
-          /* 给每个标签带上工具 id：番茄钟已换成自己的身份色（赤陶），
-             样式靠 .campus-tab[data-tool="pomodoro"] 精确命中，
-             就不必为「只是某一次选中」去改其余五格的类名 */
-          data-tool={tool.id}
-          className={`campus-tab${tool.id === active ? " is-active" : ""}`}
-          onClick={() => onChange(tool.id)}
-        >
-          {tool.icon}
-          {tool.label}
-        </button>
-      ))}
+      {TOOL_LIST.map((tool, index) => {
+        const isActive = tool.id === active;
+        const hasLiveTimer = tool.id === "pomodoro" && focusTimer !== null;
+        const timerPaused = hasLiveTimer && focusTimer.timer.segmentStartAt === null;
+
+        return (
+          <button
+            key={tool.id}
+            ref={(el) => {
+              tabRefs.current[index] = el;
+            }}
+            id={`campus-tab-${tool.id}`}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            aria-controls={isActive ? `campus-panel-${tool.id}` : undefined}
+            aria-label={
+              hasLiveTimer ? `番茄钟，${timerPaused ? "计时已暂停" : "专注计时进行中"}` : undefined
+            }
+            tabIndex={isActive ? 0 : -1}
+            title={tool.hint}
+            data-migrated={tool.migrated}
+            /* 给每个标签带上工具 id：番茄钟已换成自己的身份色（赤陶），
+               样式靠 .campus-tab[data-tool="pomodoro"] 精确命中，
+               就不必为「只是某一次选中」去改其余五格的类名 */
+            data-tool={tool.id}
+            className={`campus-tab${isActive ? " is-active" : ""}`}
+            onClick={() => onChange(tool.id)}
+            onKeyDown={(event) => handleKeyDown(event, index)}
+          >
+            {tool.icon}
+            {tool.label}
+            {hasLiveTimer && (
+              <span
+                className={`campus-tab-live${timerPaused ? " is-paused" : ""}`}
+                aria-hidden="true"
+              />
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }

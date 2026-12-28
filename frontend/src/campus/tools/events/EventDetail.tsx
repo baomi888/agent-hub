@@ -10,9 +10,8 @@
  * 滚动锁走 `lockPageScroll()`，因为页面真正的滚动容器是 `.campus-scroll` 而不是 body。
  */
 
-import { useEffect } from "react";
 import type { EventMark, EventItem } from "../../types";
-import { lockPageScroll } from "../../logic/scrollLock";
+import { useDialogFocus } from "../../components/useDialogFocus";
 import { CATEGORY_MAP, cycleText, fitsGrade, isAllYear } from "../../logic/events";
 import { syncedDay, type SyncedNotice } from "./notices";
 
@@ -58,25 +57,14 @@ export default function EventDetail({
   onMark,
   onTogglePin,
 }: EventDetailProps) {
-  useEffect(() => {
-    const release = lockPageScroll();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      release();
-    };
-  }, [onClose]);
-
+  const cardRef = useDialogFocus(onClose);
   const cat = CATEGORY_MAP[item.category];
   const fit = fitsGrade(item, grade);
 
   return (
     <div className="campus-modal" role="dialog" aria-modal="true" aria-labelledby="campus-ev-detail-title">
       <button type="button" className="campus-modal-mask" aria-label="关闭详情" onClick={onClose} />
-      <div className="campus-modal-card campus-ev-detail">
+      <div ref={cardRef} tabIndex={-1} className="campus-modal-card campus-ev-detail">
         <div className="campus-modal-head">
           <div>
             <p className="campus-ev-detail-cat">

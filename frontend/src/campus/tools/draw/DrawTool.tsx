@@ -110,7 +110,7 @@ export default function DrawTool() {
   }
 
   return (
-    <div id="campus-panel-draw" role="tabpanel" aria-label="群抽签">
+    <div id="campus-panel-draw" role="tabpanel" aria-labelledby="campus-tab-draw">
       <div className="campus-card">
         <div className="campus-draw-setup">
           <label className="campus-field campus-draw-title">

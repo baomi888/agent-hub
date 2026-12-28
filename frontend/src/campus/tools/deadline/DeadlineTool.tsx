@@ -24,6 +24,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import UndoToast from "../../components/UndoToast";
 import {
   daysLeft,
   migrateLegacyDeadline,
@@ -75,7 +76,7 @@ export default function DeadlineTool() {
    */
   if (loading) {
     return (
-      <div id="campus-panel-deadline" role="tabpanel" aria-label="倒计时">
+      <div id="campus-panel-deadline" role="tabpanel" aria-labelledby="campus-tab-deadline">
         <div className="campus-card">
           <p className="campus-empty">正在读取…</p>
         </div>
@@ -110,8 +111,23 @@ function DeadlinePanel({
   const [editName, setEditName] = useState("");
   const [editDate, setEditDate] = useState("");
   const [localMsg, setLocalMsg] = useState("");
+  /** 刚删掉的那一条：5 秒内可撤销，撤销就是按原名原日期重新加回去 */
+  const [deleted, setDeleted] = useState<DeadlineRow | null>(null);
 
   const shown = message || localMsg;
+
+  function removeRow(row: DeadlineRow) {
+    if (busy) return;
+    setDeleted(row);
+    haltEdit();
+    void actions.remove(row);
+  }
+
+  function undoDelete() {
+    if (!deleted) return;
+    void actions.add(deleted.name, deleted.date);
+    setDeleted(null);
+  }
 
   function add() {
     const name = normalizeName(draftName);
@@ -152,7 +168,7 @@ function DeadlinePanel({
   }
 
   return (
-    <div id="campus-panel-deadline" role="tabpanel" aria-label="倒计时">
+    <div id="campus-panel-deadline" role="tabpanel" aria-labelledby="campus-tab-deadline">
       <div className="campus-card">
         <div className="campus-card-head">
           <h2 className="campus-card-title">还有什么没交</h2>
@@ -258,13 +274,10 @@ function DeadlinePanel({
                         删除是危险且低频的，不该和它在同一排抢注意力 */}
                     <button
                       type="button"
-                      className="campus-btn is-danger"
+                      className="campus-btn is-danger campus-dl-btn"
                       disabled={busy}
                       aria-label={`删除「${row.name}」`}
-                      onClick={() => {
-                        void actions.remove(row);
-                        haltEdit();
-                      }}
+                      onClick={() => removeRow(row)}
                     >
                       删
                     </button>
@@ -274,28 +287,32 @@ function DeadlinePanel({
 
               return (
                 <li key={row.id} className={`campus-dl-item is-${status}`}>
-                  <span className="campus-dl-name">{row.name}</span>
-                  <span className="campus-dl-date">{toDateInput(row.date)}</span>
+                  <span className="campus-dl-info">
+                    <span className="campus-dl-name">{row.name}</span>
+                    <span className="campus-dl-date">{toDateInput(row.date)}</span>
+                  </span>
                   <span className="campus-dl-days">{statusText(days)}</span>
-                  <button
-                    type="button"
-                    className="campus-btn"
-                    aria-label={`编辑「${row.name}」`}
-                    onClick={() => beginEdit(row)}
-                  >
-                    改
-                  </button>
-                  {actions.complete ? (
+                  <span className="campus-dl-actions">
                     <button
                       type="button"
-                      className="campus-btn"
-                      disabled={busy}
-                      aria-label={`标记「${row.name}」已完成`}
-                      onClick={() => void actions.complete?.(row)}
+                      className="campus-btn campus-dl-btn"
+                      aria-label={`编辑「${row.name}」`}
+                      onClick={() => beginEdit(row)}
                     >
-                      交了
+                      改
                     </button>
-                  ) : null}
+                    {actions.complete ? (
+                      <button
+                        type="button"
+                        className="campus-btn campus-dl-btn"
+                        disabled={busy}
+                        aria-label={`标记「${row.name}」已完成`}
+                        onClick={() => void actions.complete?.(row)}
+                      >
+                        交了
+                      </button>
+                    ) : null}
+                  </span>
                 </li>
               );
             })}
@@ -307,6 +324,14 @@ function DeadlinePanel({
             前者在用户点「交了」时自己会看见两边都变；后者是颜色图例，
             标红的东西不需要先读一段说明书才知道它红得要紧。 */}
       </div>
+
+      {deleted && (
+        <UndoToast
+          message={`已删除「${deleted.name}」`}
+          onUndo={undoDelete}
+          onDismiss={() => setDeleted(null)}
+        />
+      )}
     </div>
   );
 }
@@ -502,7 +527,7 @@ function CloudDeadline({ uid }: { uid: string }) {
 
   if (!ready) {
     return (
-      <div id="campus-panel-deadline" role="tabpanel" aria-label="倒计时">
+      <div id="campus-panel-deadline" role="tabpanel" aria-labelledby="campus-tab-deadline">
         <div className="campus-card">
           <p className="campus-empty">正在读取…</p>
         </div>

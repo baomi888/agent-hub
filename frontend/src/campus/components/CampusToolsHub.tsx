@@ -3,7 +3,7 @@
 /**
  * 校园工具集 · 板块容器
  *
- * 职责只有两件：工具切换、渲染当前工具。
+ * 职责只有两件：工具切换（含地址栏 ?tool= 状态）、渲染当前工具。
  * 任何具体业务逻辑都不写在这里 —— 这一层要薄，薄到换工具时不需要动它。
  *
  * 六个工具已全部迁移到新实现，旧的静态页 /tools.html 仍然保留但不再被这里引用。
@@ -40,21 +40,33 @@ const PANELS: Record<ToolId, ComponentType> = {
   events: EventsTool,
 };
 
+const DEFAULT_TOOL: ToolId = "gpa";
+const VALID_TOOLS = new Set<ToolId>(TOOL_LIST.map((tool) => tool.id));
+
 /**
- * `?tool=pomodoro` 里指定的工具。
- *
- * 存在的理由只有一个：提醒的「开始专注」要能**一步到位**。通知点开落到工具集
- * 首页，用户还得自己找到番茄钟再点一次 —— 那条通知就等于没起作用。
+ * 从当前地址读工具 id；缺失或非法都返回 null，由调用方回退到默认工具。
  *
  * 只在客户端读（`window` 不存在时返回 null）：SSR 期间没有 URL 查询串，
- * 若在这里就返回 pomodoro，服务端渲染 gpa、客户端渲染番茄钟，会触发
- * hydration mismatch。所以调用方放在 mount effect 里，不在渲染期调。
+ * 若在渲染期直接读，服务端渲染 gpa、客户端渲染番茄钟，会触发 hydration
+ * mismatch。所以调用方放在 mount effect 里，不在渲染期调。
+ *
+ * 提醒的「开始专注」也靠它一步到位：通知点开带着 `?tool=pomodoro`，
+ * 落地就在番茄钟上，不用用户自己再找一次。
  */
-function toolFromQuery(): ToolId | null {
+function toolFromLocation(): ToolId | null {
   if (typeof window === "undefined") return null;
-  const want = new URLSearchParams(window.location.search).get("tool");
-  if (!want) return null;
-  return Object.prototype.hasOwnProperty.call(PANELS, want) ? (want as ToolId) : null;
+  const raw = new URLSearchParams(window.location.search).get("tool");
+  return raw !== null && VALID_TOOLS.has(raw as ToolId) ? (raw as ToolId) : null;
+}
+
+/** 用查询参数保存当前工具，保留 theme 等其他参数；push 用于用户切换，replace 用于首屏补齐 */
+function writeToolToLocation(tool: ToolId, mode: "push" | "replace"): void {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("tool") === tool) return;
+  url.searchParams.set("tool", tool);
+  if (mode === "push") window.history.pushState({ tool }, "", url);
+  else window.history.replaceState({ tool }, "", url);
 }
 
 /**
@@ -97,7 +109,7 @@ function canRefreshQuietly(root: HTMLElement | null, typed: boolean): boolean {
 }
 
 export default function CampusToolsHub() {
-  const [active, setActive] = useState<ToolId>("gpa");
+  const [active, setActive] = useState<ToolId>(DEFAULT_TOOL);
   /** 自增即重挂当前工具：它自己的 mount effect 会重新读一次 localStorage */
   const [reload, setReload] = useState(0);
   /** 有外部更新但不适合静默刷新 —— 不动界面，挂一条提示等用户点 */
@@ -113,14 +125,26 @@ export default function CampusToolsHub() {
     void pullCampusState();
   }, []);
 
-  // 从「开始专注」那条通知点进来时带着 `?tool=pomodoro`，落地就在番茄钟上。
+  // 当前工具与地址栏 ?tool= 双向同步：首屏从 URL 恢复（提醒里的
+  // ?tool=pomodoro 也走这条），用户切换时 push 一条历史，浏览器后退再读回来。
   // setState 推在 setTimeout(0) 里：本项目开了 react-hooks/set-state-in-effect，
   // 在 effect 体里同步 set 会判红（MailAccess 的倒计时是同一套处理）。
   useEffect(() => {
-    const want = toolFromQuery();
-    if (!want) return;
-    const timer = window.setTimeout(() => setActive(want), 0);
-    return () => window.clearTimeout(timer);
+    let timer: number | undefined;
+    const fromUrl = toolFromLocation();
+    if (fromUrl === null) {
+      writeToolToLocation(DEFAULT_TOOL, "replace");
+    } else if (fromUrl !== DEFAULT_TOOL) {
+      timer = window.setTimeout(() => setActive(fromUrl), 0);
+    }
+    const onPop = () => {
+      setActive(toolFromLocation() ?? DEFAULT_TOOL);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
   }, []);
 
   const Panel = PANELS[active] ?? GpaTool;
@@ -138,11 +162,16 @@ export default function CampusToolsHub() {
     setReload((n) => n + 1);
   }, []);
 
-  const changeTool = useCallback((id: ToolId) => {
-    typedRef.current = false;
-    setStale(false);
-    setActive(id);
-  }, []);
+  const changeTool = useCallback(
+    (id: ToolId) => {
+      if (id === active) return;
+      typedRef.current = false;
+      setStale(false);
+      setActive(id);
+      writeToolToLocation(id, "push");
+    },
+    [active],
+  );
 
   // 「用户正在用这个面板」的判定：面板内任何 input/change 都算（捕获阶段，React 拦不住）
   useEffect(() => {
@@ -193,13 +222,10 @@ export default function CampusToolsHub() {
        * 外面这层 div 是 `display: contents`（campus.css 的 .campus-panel-slot），
        * 不产生盒子，所以版式与「Panel 直接挂在 shell 下」完全一致；
        * 它存在的唯一目的是给宿主一个可以 `contains()` 的边界（判焦点、判弹窗）。
-       * id 与 ToolNav 里按钮的 aria-controls 对应 —— 这一对原来悬着，没有落地元素。
+       * 面板的 id / aria-labelledby 在各自工具根节点上，ToolNav 的 aria-controls
+       * 直接指向它 —— 外层这里不再重复挂 id，避免同屏两个 campus-panel-* 撞 id。
        */}
-      <div
-        id={`campus-panel-${active}`}
-        ref={panelRef}
-        className="campus-panel-slot"
-      >
+      <div ref={panelRef} className="campus-panel-slot">
         <Panel key={reload} />
       </div>
 

@@ -682,7 +682,7 @@ export default function ScheduleTool() {
 
   if (!ready) {
     return (
-      <div id="campus-panel-schedule" role="tabpanel" aria-label="课程表">
+      <div id="campus-panel-schedule" role="tabpanel" aria-labelledby="campus-tab-schedule">
         <div className="campus-card">
           <p className="campus-empty">正在读取这台设备上的课表…</p>
         </div>
@@ -691,7 +691,7 @@ export default function ScheduleTool() {
   }
 
   return (
-    <div id="campus-panel-schedule" role="tabpanel" aria-label="课程表">
+    <div id="campus-panel-schedule" role="tabpanel" aria-labelledby="campus-tab-schedule">
       <div className="campus-card">
         {/*
          * 手机不渲染这一行（B6）：标题「我的课表」在只有一个工具的面板里是废话，

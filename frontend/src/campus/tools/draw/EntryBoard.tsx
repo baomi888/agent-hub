@@ -43,6 +43,11 @@ export default function EntryBoard({ entries, onChange }: Props) {
   const [editingText, setEditingText] = useState("");
   const [note, setNote] = useState("");
 
+  function stepDraft(delta: number) {
+    const next = Math.min(MAX_ENTRY_COUNT, Math.max(1, toCount(draftCount) + delta));
+    setDraftCount(String(next));
+  }
+
   function addDraft() {
     const parsed = parseEntryInput(draft);
     if (parsed === null) {
@@ -215,26 +220,44 @@ export default function EntryBoard({ entries, onChange }: Props) {
             }
           }}
         />
-        <label className="campus-draw-count">
-          <span aria-hidden="true">×</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={MAX_ENTRY_COUNT}
-            value={draftCount}
-            aria-label="这一项占几份"
-            title="这个条目在签池里占几份"
-            onChange={(event) => setDraftCount(event.target.value)}
-            onBlur={() => setDraftCount(String(toCount(draftCount)))}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                addDraft();
-              }
-            }}
-          />
-        </label>
+        <div className="campus-draw-count-stepper">
+          <button
+            type="button"
+            aria-label="少一份"
+            disabled={toCount(draftCount) <= 1}
+            onClick={() => stepDraft(-1)}
+          >
+            −
+          </button>
+          <label className="campus-draw-count">
+            <span aria-hidden="true">×</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_ENTRY_COUNT}
+              value={draftCount}
+              aria-label="这一项占几份"
+              title="这个条目在签池里占几份"
+              onChange={(event) => setDraftCount(event.target.value)}
+              onBlur={() => setDraftCount(String(toCount(draftCount)))}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addDraft();
+                }
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            aria-label="多一份"
+            disabled={toCount(draftCount) >= MAX_ENTRY_COUNT}
+            onClick={() => stepDraft(1)}
+          >
+            +
+          </button>
+        </div>
         <button type="button" className="campus-btn is-primary" onClick={addDraft} disabled={draft.trim() === ""}>
           添加
         </button>

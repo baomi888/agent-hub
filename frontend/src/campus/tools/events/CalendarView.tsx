@@ -276,7 +276,22 @@ export default function CalendarView({
                   aria-label={`对「${occ.item.name}」不感兴趣，从日历上收走`}
                   title="不感兴趣，从日历上收走"
                 >
-                  ×
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 3l18 18" />
+                    <path d="M10.6 6.2A10.6 10.6 0 0 1 12 6c5 0 8.5 4.2 9.7 6a1 1 0 0 1 0 1.1 17 17 0 0 1-3.4 4" />
+                    <path d="M6.1 7.9A17 17 0 0 0 2.3 13a1 1 0 0 0 0 .9C3.5 16 7 20 12 20c1.8 0 3.4-.5 4.8-1.3" />
+                    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+                  </svg>
                 </button>
               </li>
               );
