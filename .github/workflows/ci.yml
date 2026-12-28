@@ -219,8 +219,8 @@ jobs:
       - name: TypeScript 类型检查
         run: npx tsc --noEmit
 
-      - name: Practice state and protocol tests
-        run: node --test tests/practice.test.mjs
+      - name: Frontend state, protocol and viewport tests
+        run: node --test tests/practice.test.mjs tests/viewport.test.mjs
 
       - name: ESLint（非阻塞，先暴露问题）
         continue-on-error: true

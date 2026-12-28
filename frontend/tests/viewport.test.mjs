@@ -9,10 +9,11 @@ const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 });
 
-function mount(installed, viewport = true) {
+function mount(installed, viewport = true, isChat = true) {
+  let writes = 0;
   const vars = new Map();
   const root = { dataset: {}, style: {
-    setProperty: (key, value) => vars.set(key, value),
+    setProperty: (key, value) => { writes++; vars.set(key, value); },
     removeProperty: key => vars.delete(key),
   }};
   const document = Object.assign(new EventTarget(), { documentElement: root });
@@ -29,7 +30,7 @@ function mount(installed, viewport = true) {
       ? { useEffect: fn => { cleanup = fn(); } }
       : { isInstalled: () => installed },
   });
-  exports.default();
+  exports.default({ isChat });
   function fire(target, event) {
     target.dispatchEvent(new Event(event));
     assert.ok(frame);
@@ -41,7 +42,7 @@ function mount(installed, viewport = true) {
     document.activeElement = { closest: () => ({ querySelector: () => list }), matches: s => s === "textarea.composer-input" };
     fire(document, "focusin");
   }
-  return { window, document, vv, root, vars, focus, fire, cleanup };
+  return { window, document, vv, root, vars, focus, fire, cleanup, writes: () => writes };
 }
 
 for (const installed of [false, true]) {
@@ -79,6 +80,9 @@ test("resizing WebView without visualViewport uses current height once", () => {
   assert.equal(vars.get("--chat-visible-height"), "480px");
   document.activeElement = null;
   fire(document, "focusout");
+  assert.equal(vars.get("--chat-visible-height"), "480px");
+  window.innerHeight = 800;
+  fire(window, "resize");
   assert.equal(vars.has("--chat-visible-height"), false);
   cleanup();
 });
@@ -97,11 +101,73 @@ test("ignore unrelated focus and pinch zoom", () => {
 test("only follow messages when already at the bottom", () => {
   for (const position of [100, 500]) {
     const { vv, focus, fire, cleanup } = mount(false);
-    const list = { scrollHeight: 1000, clientHeight: 500, scrollTop: position };
+    const list = { scrollHeight: 1000, clientHeight: 500, scrollTop: position, querySelector: () => null };
     focus(list);
     vv.height = 480;
     fire(vv, "resize");
     assert.equal(list.scrollTop, position === 500 ? 1000 : 100);
     cleanup();
   }
+});
+
+test("blur before visual viewport recovers does not jump the composer", () => {
+  const { document, vv, root, vars, focus, fire, cleanup } = mount(false);
+  focus();
+  vv.height = 450;
+  fire(vv, "resize");
+  document.activeElement = null;
+  fire(document, "focusout");
+  assert.equal(root.dataset.chatKeyboard, "open");
+  assert.equal(vars.get("--chat-visible-height"), "450px");
+  vv.height = 800;
+  fire(vv, "resize");
+  assert.equal(root.dataset.chatKeyboard, undefined);
+  assert.equal(vars.has("--chat-visible-top"), false);
+  cleanup();
+});
+
+test("unchanged viewport events do not rewrite CSS variables", () => {
+  const { vv, focus, fire, writes, cleanup } = mount(false);
+  focus();
+  vv.height = 450;
+  fire(vv, "resize");
+  const count = writes();
+  fire(vv, "scroll");
+  assert.equal(writes(), count);
+  vv.offsetTop = 10;
+  fire(vv, "scroll");
+  assert.equal(writes(), count + 2);
+  cleanup();
+});
+
+test("other routes never activate chat keyboard layout", () => {
+  const { vv, root, focus, fire, cleanup } = mount(false, true, false);
+  focus();
+  vv.height = 400;
+  fire(vv, "resize");
+  assert.equal(root.dataset.chatKeyboard, undefined);
+  cleanup();
+});
+
+test("rotation resets the layout baseline", () => {
+  const { window, vv, root, focus, fire, cleanup } = mount(true);
+  focus();
+  window.innerWidth = 800;
+  window.innerHeight = vv.height = 390;
+  fire(window, "orientationchange");
+  assert.equal(root.dataset.chatKeyboard, undefined);
+  vv.height = 190;
+  fire(vv, "resize");
+  assert.equal(root.dataset.chatKeyboard, "open");
+  cleanup();
+});
+
+test("keyboard resize does not override streaming answer scroll anchoring", () => {
+  const { vv, focus, fire, cleanup } = mount(false);
+  const list = { scrollHeight: 1000, clientHeight: 500, scrollTop: 500, querySelector: () => ({}) };
+  focus(list);
+  vv.height = 480;
+  fire(vv, "resize");
+  assert.equal(list.scrollTop, 500);
+  cleanup();
 });
