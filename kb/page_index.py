@@ -52,7 +52,10 @@ def _page_texts(pdf_path: Path) -> list[str]:
     from pypdf import PdfReader
 
     reader = PdfReader(str(pdf_path))
-    texts = [(page.extract_text() or "") for page in reader.pages]
+    texts = [
+        (page.extract_text() or "").encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
+        for page in reader.pages
+    ]
     _TEXT_CACHE[key] = texts
     while len(_TEXT_CACHE) > _TEXT_CACHE_MAX:
         _TEXT_CACHE.popitem(last=False)

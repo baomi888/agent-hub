@@ -3,7 +3,7 @@
 /**
  * 公开资料页（/library/{kb_id}）。
  *
- * 2026-11-13 起**同学分享的库也能进这一页**（由库主决定仅观看还是可下载），
+ * 2026-11-13 起**同学分享的库也能进这一页**（由库主决定可复制还是可下载），
  * 所以页面上不再写死"官方"：徽标、副标题、页脚按 `data.official` 分叉。
  *
  * 广场上点「查看资料」进到这里：一门课一页，列出这门课的全部官方资料，
@@ -25,6 +25,8 @@ import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import OriginalReader from "@/components/OriginalReader";
+import "@/components/original-reader.css";
 import PublicFiles from "@/components/library/PublicFiles";
 import CornIcon from "@/components/CornIcon";
 import KbBoard from "@/components/library/KbBoard";
@@ -252,10 +254,10 @@ export default function CourseLibraryPage() {
                 )}
                 <div className="pd-name">
                   <span className="lib-badge-off">
-                    {data.official ? "官方资料" : `由 ${data.owner_name || "同学"} 分享`}
+                    {data.official ? "官方知识库" : `由 ${data.owner_name || "同学"} 分享`}
                   </span>
                   <h2>{data.name}</h2>
-                  <p>{data.files.length} 份资料 · {data.views||0} 人看过 · {data.access==="download"?"可下载":"仅观看"}</p>
+                  <p>{data.files.length} 份资料 · {data.views||0} 人看过 · {data.access==="download"?"可下载":"可预览和复制"}</p>
                 </div>
               </div>
               {data.desc?.trim()&&<p className="pd-desc">{data.desc}</p>}
@@ -353,7 +355,7 @@ function FileViewer({
   narrow: boolean;
   onClose: () => void;
 }) {
-  const isInline = INLINE_EXT.has(file.ext);
+  const isInline = INLINE_EXT.has(file.ext) || file.ext==="docx";
   /**
    * 预览模式：
    *   pdf  —— 浏览器阅读器，看的是"原版"（Word 用导入时导出的 PDF，PDF 原件直接读）
@@ -501,9 +503,9 @@ function FileViewer({
                 {mode === "pdf" ? "文字版" : "原版"}
               </button>
             )}
-            <a className="lib-ghost" href={api.officialKbFileUrl(kbId, file.name)}>
+            {file.download&&<a className="lib-ghost" href={api.officialKbFileUrl(kbId, file.name)}>
               下载
-            </a>
+            </a>}
             <button type="button" className="lib-sheet-x" onClick={onClose} aria-label="关闭预览">
               <CornIcon name="close" className="h-4 w-4" />
             </button>
@@ -511,34 +513,18 @@ function FileViewer({
         </div>
 
         <div className="lib-viewer-b">
-          {/* 窄屏不给 iframe：iOS/微信里它只画第一页、滑不动、也没有全屏入口。
-              这里只留一个明确的出口，把 PDF 交给系统阅读器（滚动/缩放/全屏都原生支持）。 */}
-          {showPdf && narrow && (file.ext === "pdf" || previewFile) && (
-            <div className="lib-viewer-tip">
-              <p>手机上看原版 PDF 需要交给系统阅读器，才能上下滚动、双指缩放和全屏。</p>
-              <a className="lib-share" href={src} target="_blank" rel="noopener noreferrer">
-                全屏打开
-              </a>
-            </div>
-          )}
-
-          {showPdf && !narrow && (file.ext === "pdf" || previewFile) && (
-            <iframe className="lib-viewer-frame" src={src} title={base} />
-          )}
-
-          {showPdf && file.ext !== "pdf" && !previewFile && (
-            // eslint-disable-next-line @next/next/no-img-element -- 认证直链，不走 next/image
-            <img className="lib-viewer-img" src={src} alt={base} />
-          )}
+          {showPdf && <div style={{display:"flex",flexDirection:"column",width:"100%",height:"100%",minHeight:"48dvh"}}>
+            <OriginalReader url={src} title={base} kind={previewFile||file.ext==="pdf"?"pdf":file.ext==="docx"?"docx":"image"}/>
+          </div>}
 
           {!showPdf && !msg && text === null && <p className="lib-viewer-tip">正在读取…</p>}
 
           {!showPdf && msg && (
             <div className="lib-viewer-tip">
               <p>{msg}</p>
-              <a className="lib-share" href={api.officialKbFileUrl(kbId, file.name)}>
+              {file.download&&<a className="lib-share" href={api.officialKbFileUrl(kbId, file.name)}>
                 下载到本地看
-              </a>
+              </a>}
             </div>
           )}
 

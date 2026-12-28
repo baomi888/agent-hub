@@ -17,7 +17,7 @@
  *
  * 三条边界（后端也在守，前端只是不误导）：
  *   1. 别人的库只能读：可以挂进对话检索、可以点进去看清单和预览；
- *      **能不能下载由库主决定**（仅观看 / 可下载），改内容永远只有库主能做；
+ *      **能不能直接下载由库主决定**（可复制 / 可下载），改内容永远只有库主能做；
  *   2. 自己的库主动公开才会出现在这里，随时可以收回；
  *   3. 简介是唯一由库主写的展示信息 —— 不写就不编，卡片上直说"还没写简介"。
  */
@@ -541,7 +541,7 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
                       </p>
                       <div className="lib-sc-foot">
                         <span className={"lib-pill " + (k.access === "preview" ? "view" : "dl")}>
-                          {k.access === "preview" ? "仅观看" : "可下载"}
+                          {k.access === "preview" ? "可复制" : "可下载"}
                         </span>
                         {starBtn(k)}
                         <span className="lib-sc-go">
@@ -647,7 +647,7 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
                             {k.at > 0 && <span>{fmtWhen(k.at)}上传</span>}
                             <span>{fmtNum(k.views)} 人看过</span>
                             <span>{fmtNum(k.files)} 份资料</span>
-                            {k.access === "preview" && <span className="lib-access">仅观看</span>}
+                            {k.access === "preview" && <span className="lib-access">可复制</span>}
                           </span>
                         </div>
                         <span className="lib-card-acts">
@@ -758,7 +758,7 @@ function ShareSheet({
   const usable = useMemo(() => kbs.filter((k) => k.chunks > 0), [kbs]);
   const [picked, setPicked] = useState<string | null>(usable[0]?.kb_id ?? null);
   const [desc, setDesc] = useState(usable[0]?.public_desc ?? "");
-  /** 访问权限。默认"仅观看"：新增能力要用户自己点开，不该替他放开下载 */
+  /** 访问权限。默认"可复制"：新增能力要用户自己点开，不该替他放开下载 */
   const [access, setAccess] = useState<AccessMode>("preview");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -870,6 +870,7 @@ function ShareSheet({
             />
 
             <div className="lib-sheet-label">访问权限</div>
+            <p>同学可复制公开文件的原件，隐藏文件不会复制。已复制的副本会保留。</p>
             <div className="lib-access-pick" role="radiogroup" aria-label="访问方式">
               <button
                 type="button"
@@ -878,8 +879,8 @@ function ShareSheet({
                 className={"lib-access-opt" + (access === "preview" ? " on" : "")}
                 onClick={() => setAccess("preview")}
               >
-                <b>仅观看</b>
-                <span>在线预览</span>
+                <b>可复制</b>
+                <span>在线预览和复制</span>
               </button>
               <button
                 type="button"
@@ -889,7 +890,7 @@ function ShareSheet({
                 onClick={() => setAccess("download")}
               >
                 <b>可以下载</b>
-                <span>在线预览并下载原件</span>
+                <span>另可直接下载原件</span>
               </button>
             </div>
 

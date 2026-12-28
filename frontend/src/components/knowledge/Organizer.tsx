@@ -17,6 +17,7 @@ export default function Organizer({meta,id,title,names,results,query,open,remove
  const url='/api/kb/'+encodeURIComponent(id)
  const [data,set]=useState<State>(),[dir,go]=useState(''),[sel,pick]=useState<string[]>([]),[mode,show]=useState(''),[name,edit]=useState(''),[target,focus]=useState(''),[err,error]=useState(''),[busy,wait]=useState(false),[undo,remember]=useState<State>(),[preview,propose]=useState<State>(),[draft,change]=useState<string[]>([]),[download,dl]=useState(false),[auto,au]=useState(false),[filter,filterBy]=useState(''),[rule,instruct]=useState(''),[skip,exclude]=useState<string[]>([])
  const [selecting,setSelecting]=useState(false)
+ const [destination,chooseDestination]=useState('')
  function exitSelection(){setSelecting(false);pick([])}
  const dialog=useRef<HTMLDialogElement>(null)
  useEffect(()=>{setSelecting(false);pick([])},[query])
@@ -42,7 +43,7 @@ export default function Organizer({meta,id,title,names,results,query,open,remove
    show('');exitSelection();filterBy('')
   }catch(e){error(e instanceof Error?e.message:'保存失败，请重试')}finally{wait(false)}
  }
- function start(m:string,k=''){focus(k);edit(F[k]?.[0]||'');error('');show(m)}
+ function start(m:string,k=''){chooseDestination(here);focus(k);edit(F[k]?.[0]||'');error('');show(m)}
  function folder(x:State,label:string,p:string,t='folder'){const k='f'+Date.now().toString(36)+Math.random().toString(36).slice(2);x.folders[k]=[label,p,t];return k}
  function move(p:string,list=sel){let x=structuredClone(s);if(target&&mode=='移动目录'){if(path(p).includes(target))return;x.folders[target][1]=p}else list.forEach(n=>x.paths[n]=p);void save(x)}
  function create(){let x=structuredClone(s),n=name.trim();if(!n)return error('请输入名称')
@@ -63,7 +64,7 @@ export default function Organizer({meta,id,title,names,results,query,open,remove
  const response=await request<{rows:[number,string,string,string][]}>(url+'/suggest-organization',{method:'POST',body:JSON.stringify({names:input,instruction:rule})},{timeoutMs:90000})
  for(const [i,cat,group,label] of response.rows){
  const n=input[i];let p=parent(n)
- if(cat.trim())p=ensure(cat.trim(),p)
+ if(cat.trim()&&F[p]?.[0]!==cat.trim())p=ensure(cat.trim(),p)
  if(group.trim())p=ensure(group.trim(),p,'group')
  if(label)x.labels[n]=label
  x.paths[n]=p
@@ -79,6 +80,7 @@ export default function Organizer({meta,id,title,names,results,query,open,remove
  if(label&&base&&a.some(y=>y!=n&&parent(y)==parent(n)&&y.startsWith(base))){p=ensure(base,p,'group');x.labels[n]=label}
  x.paths[n]=p
  }
+ if(JSON.stringify(x)===JSON.stringify(s))return error("当前资料已整理好")
  propose(x);exclude([]);show('整理预览')
  }
  function apply(){if(!preview)return;let x=structuredClone(preview)
@@ -117,12 +119,14 @@ export default function Organizer({meta,id,title,names,results,query,open,remove
  {mode=='目录管理'&&<><button onClick={()=>start('重命名',target)}>重命名</button><button onClick={()=>start('移动目录',target)}>移动目录</button><button onClick={unpack}>移除目录，内容移至上一级</button></>}
  {mode=='文件操作'&&<><button onClick={()=>{setSelecting(true);pick([target]);start('移动文件')}}>移动到</button><button onClick={()=>start('版本标签',target)}>编辑版本标签</button><button onClick={()=>start('确认删除',target)}>删除文件</button></>}
  {mode=='确认删除'&&<><p>{target}</p><button onClick={()=>{show('');remove(target)}}>确认删除</button></>}
- {mode.startsWith('移动')&&['',...keys].filter(k=>!target||!path(k).includes(target)).map(k=><button key={k} onClick={()=>move(k)}>{path(k).map(i=>F[i][0]).join(' / ')||'全部文件'}</button>)}
+ {mode.startsWith('移动')&&<><p>{mode==='移动文件'?'已选 '+sel.length+' 份资料':'移动目录'} · 选择目标位置</p>
+ {['',...keys].filter(k=>!target||!path(k).includes(target)).map(k=><button key={k} aria-pressed={destination===k} onClick={()=>chooseDestination(k)}>{destination===k?'✓ ':''}{path(k).map(i=>F[i][0]).join(' / ')||'全部文件'}</button>)}
+ <button className="btn btn-primary" disabled={busy||destination===target&&!!target} onClick={()=>move(destination)}>移动到这里</button></>}
  {['新建文件夹','创建分组','重命名','版本标签'].includes(mode)&&<><input placeholder="输入名称" maxLength={60} value={name} onChange={e=>edit(e.target.value)}/><button onClick={create}>保存</button></>}
  {mode=='智能整理'&&!(sel.length||scoped.length)&&<p>{query?'未找到匹配的资料。':folders.length?'打开文件夹后即可整理其中的资料。':'请先添加资料。'}</p>}
  {mode=='智能整理'&&!!(sel.length||scoped.length)&&<><p>{sel.length?'已选':'当前范围'} {sel.length||scoped.length} 份资料</p><input placeholder="整理要求（选填），如按题型分类" value={rule} onChange={e=>instruct(e.target.value)}/><button disabled={busy} onClick={()=>organize()}>本地整理<small>不消耗额度</small></button><button disabled={busy} onClick={()=>organize(true)}>{busy?"正在生成建议…":"AI 整理"}<small>消耗 1 次问答额度</small></button></>}
  {mode=='整理预览'&&preview&&<>{!changed.length&&'没有可归类的资料'}{changed.map(n=><label key={n}><input type="checkbox" checked={!skip.includes(n)} onChange={()=>exclude(toggle(skip,n))}/><span>{n}<small>移至 {path(preview.paths[n],preview.folders).map(k=>preview.folders[k][0]).join(' / ')}</small></span></label>)}</>}
- {['分享管理','同学视角'].includes(mode)&&<><h3>{title}</h3><p>{draft.length} 份公开资料 · {download?'允许下载':'仅观看'}</p>{mode=='分享管理'&&<><label><input type="checkbox" checked={auto} onChange={()=>au(!auto)}/>后续上传自动公开</label><label><input type="checkbox" checked={download} onChange={()=>dl(!download)}/>允许下载</label><button onClick={()=>change(draft.length===names.length?[]:names)}>{draft.length===names.length?'全部隐藏':'全部公开'}</button></>}{mode=='分享管理'?tree('',false):<PublicFiles files={names.filter(n=>draft.includes(n)).map(n=>({name:n,version:s.labels[n],trail:path(parent(n)).map(k=>({title:F[k][0],group:F[k][2]=='group'}))}))} open={f=>{show('');open(f.name)}}/>}</>}
+ {['分享管理','同学视角'].includes(mode)&&<><h3>{title}</h3><p>{draft.length} 份公开资料 · {download?'允许直接下载':'可复制'}</p>{mode=='分享管理'&&<><label><input type="checkbox" checked={auto} onChange={()=>au(!auto)}/>后续上传自动公开</label><label><input type="checkbox" checked={download} onChange={()=>dl(!download)}/>允许直接下载</label><p>公开资料可被复制到同学自己的库，隐藏资料不会复制。已复制的副本会保留。</p><button onClick={()=>change(draft.length===names.length?[]:names)}>{draft.length===names.length?'全部隐藏':'全部公开'}</button></>}{mode=='分享管理'?tree('',false):<PublicFiles files={names.filter(n=>draft.includes(n)).map(n=>({name:n,version:s.labels[n],trail:path(parent(n)).map(k=>({title:F[k][0],group:F[k][2]=='group'}))}))} open={f=>{show('');open(f.name)}}/>}</>}
  </article>
  {err&&<p role="alert">{err}</p>}
  <footer>{mode=='整理预览'&&<button disabled={busy||changed.length==skip.length} onClick={apply}>确认应用</button>}{mode=='分享管理'&&<><button onClick={()=>show('同学视角')}>同学视角预览</button><button disabled={busy} onClick={()=>save(s,true)}>保存设置</button></>}{mode=='同学视角'&&<button onClick={()=>show('分享管理')}>返回分享设置</button>}</footer>

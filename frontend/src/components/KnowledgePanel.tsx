@@ -20,6 +20,7 @@ import {
 import FilePreviewModal, { shortName } from "./FilePreviewModal";
 import CornIcon from "./CornIcon";
 import { fmtWhen } from "@/lib/time";
+import UploadFilesDialog from "./knowledge/UploadFilesDialog";
 import { validateUpload } from "@/lib/uploadLimits";
 
 /** 面板里「处理方式」的选择结果：三档之一，或用户改过数字后的自定义 */
@@ -153,6 +154,7 @@ interface Props {
   /** 收藏 / 取消收藏（星标点了要立刻亮，乐观更新在 hook 里做） */
   onToggleFavorite?: (kbId: string, on: boolean) => void;
   boundKb: string | null;
+  refreshUploads?:()=>Promise<void>;
   onUpload: (kbId: string, files: File[], size?: number, overlap?: number) => Promise<void>;
   onSearch: (keyword: string) => Promise<SearchResult[]>;
   /** 联网建库：逐条抓并回调进度，完成后由页面层自动绑定 + 预填问题 */
@@ -203,7 +205,7 @@ export default function KnowledgePanel({
   favKbs,
   onToggleFavorite,
   boundKb,
-  onUpload,
+  refreshUploads, onUpload,
   onSearch,
   onWebImport,
   onDeleteKb,
@@ -220,7 +222,6 @@ export default function KnowledgePanel({
   onOpenSediment,
 }: Props) {
   const [feed, setFeed] = useState<"upload" | "web" | null>(null);
-  const [uploadKb, setUploadKb] = useState("");
   const [keyword, setKeyword] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -228,7 +229,7 @@ export default function KnowledgePanel({
   const [busy, setBusy] = useState(false);
   // 联网建库逐条抓取时的进度：「正在抓第 3/10 篇」
   const [importProgress, setImportProgress] = useState<{ i: number; total: number; title: string } | null>(null);
-  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [justBuilt,setJustBuilt]=useState<string|null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [netError, setNetError] = useState<string | null>(null);
   // 删除资料库会连带丢掉它的全部片段，先确认再删
@@ -246,7 +247,6 @@ export default function KnowledgePanel({
     name: string;
     chunks: number | null;
   } | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   // 这份资料的「处理方式」：默认均衡；用户改过数字才转成自定义
   const [readMode, setReadMode] = useState<ReadMode>(DEFAULT_PROFILE_ID);
@@ -254,7 +254,6 @@ export default function KnowledgePanel({
   const [customOverlap, setCustomOverlap] = useState<number | null>(null);
   const [advanced, setAdvanced] = useState(false);
   // 刚建好的库名：给一句「接下来怎么用」。很多用户卡在建完之后不知道下一步
-  const [justBuilt, setJustBuilt] = useState<string | null>(null);
 
   // 当前生效的参数：自定义档用输入框的值，其余按档位查表
   const effSize = customSize ?? chunkSize;
@@ -325,42 +324,6 @@ export default function KnowledgePanel({
       setImportKb("");
     } catch (e) {
       setNetError(e instanceof Error ? e.message : "导入失败，请稍后重试");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const onFileChange = (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    setUploadError(null);
-    const arr = Array.from(files);
-    // 用共享规则：单文件 100MB / 总量 200MB / 格式白名单，选完当场挡掉，
-    // 不再等传完 + 建完库才被后端拒绝（2026-11-18 用户反馈）。
-    const invalid = validateUpload(arr);
-    if (invalid) {
-      setUploadError(invalid);
-      if (fileRef.current) fileRef.current.value = "";
-      return;
-    }
-    setSelectedFiles(arr);
-    if (uploadKb.trim()) {
-      doUpload(arr);
-    }
-  };
-
-  const doUpload = async (files?: File[]) => {
-    const list = files ?? selectedFiles;
-    if (list.length === 0 || !uploadKb.trim()) return;
-    setBusy(true);
-    setUploadError(null);
-    try {
-      await onUpload(uploadKb.trim(), list, activeParams.size, activeParams.overlap);
-      setSelectedFiles([]);
-      setJustBuilt(uploadKb.trim());
-      if (fileRef.current) fileRef.current.value = "";
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "上传失败";
-      setUploadError(msg);
     } finally {
       setBusy(false);
     }
@@ -458,22 +421,10 @@ export default function KnowledgePanel({
       </datalist>
 
       {/* 进料①：上传文档 */}
-      {feed === "upload" && (
-        <div className="fade-up mt-3 flex flex-col gap-2.5">
-          {/* 上传文档 */}
-          <div className="rounded-xl border border-line-strong bg-panel p-4">
-            <h3 className="eyebrow">我的文件</h3>
-            <div className="mt-2 flex flex-col gap-2">
-              <input
-                value={uploadKb}
-                onChange={(e) => setUploadKb(e.target.value)}
-                placeholder="资料库名称，如「高数上册」"
-                aria-label="资料库名称"
-                list="kbNameList"
-                className="underline-input py-1.5 text-sm"
-              />
-
-              <ReadModePicker
+      {feed==="upload"&&<UploadFilesDialog open simple failure={uploadError} sourceId={boundKb} libraries={kbs} initialLibraryId={boundKb??null} busy={busy}
+          refresh={refreshUploads} accept=".txt,.md,.pdf,.doc,.docx,.csv,.json,.jsonl,.xlsx,.pptx,.png,.jpg,.jpeg,.webp,.gif,.bmp,image/*"
+          onClose={()=>{setFeed(null);setUploadError(null)}} onImportUrl={()=>{}} onImportConversation={()=>{}}
+          organize={()=><ReadModePicker
                 value={readMode}
                 onPick={pickReadMode}
                 advanced={advanced}
@@ -482,74 +433,16 @@ export default function KnowledgePanel({
                 overlap={activeParams.overlap}
                 onSizeChange={changeSize}
                 onOverlapChange={changeOverlap}
-              />
+              />}
+          onUpload={async(files,id)=>{
+            const invalid=validateUpload(files)
+            if(invalid){setUploadError(invalid);return}
+            setBusy(true);setUploadError(null)
+            try{await onUpload(id,files,activeParams.size,activeParams.overlap);setFeed(null);setJustBuilt(kbs.find(l=>l.kb_id===id)?.name||null)}
+            catch(e){setUploadError(e instanceof Error?e.message:"上传失败")}
+            finally{setBusy(false)}
+          }}/>}
 
-              <input
-                ref={fileRef}
-                type="file"
-                multiple
-                accept=".txt,.md,.pdf,.doc,.docx,.csv,.json,.jsonl,.xlsx,.pptx,image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp"
-                onChange={(e) => onFileChange(e.target.files)}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                disabled={busy}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-bg py-5 text-center transition hover:bg-fill-2 disabled:opacity-50"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 text-muted">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="17 8 12 3 7 8" />
-                  <line x1="12" y1="3" x2="12" y2="15" />
-                </svg>
-                <span className="text-sm font-medium text-ink">
-                  {busy ? "正在上传并整理…" : "点击选择文件"}
-                </span>
-                <span className="text-fs-xs text-faint">
-                  {busy
-                    ? "正在解析文档、生成向量，这一步较慢，请勿重复点击或关闭页面"
-                    : "支持 PDF / Word / Markdown / TXT / CSV / Excel / PPT / 图片，可多选"}
-                </span>
-              </button>
-
-              {selectedFiles.length > 0 && (
-                // 文件多了让列表自己滚：下面的「上传到…」按钮必须始终可见
-                <div className="flex max-h-40 flex-col gap-1 overflow-y-auto overscroll-contain pr-1">
-                  {selectedFiles.map((f, i) => (
-                    <div key={i} className="flex items-center gap-1.5 rounded-lg border border-line bg-bg px-2 py-1.5 text-xs text-muted">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-3 w-3 shrink-0 text-ink">
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                        <path d="M14 2v6h6" />
-                      </svg>
-                      <span className="truncate flex-1">{f.name}</span>
-                      <span className="text-faint">{fmtSize(f.size)}</span>
-                    </div>
-                  ))}
-                  {uploadError && (
-                    <p className="rounded-lg border border-line-strong bg-red/5 px-2 py-1 text-fs-xs text-red-ink">
-                      {uploadError}
-                    </p>
-                  )}
-                  {!uploadKb.trim() && !uploadError && (
-                    <p className="text-fs-xs text-muted">请先填写资料库名称后自动上传</p>
-                  )}
-                  {uploadKb.trim() && selectedFiles.length > 0 && !busy && (
-                    <button
-                      onClick={() => doUpload()}
-                      className="btn-import mt-1 w-full py-1.5 text-xs"
-                    >
-                      上传到「{uploadKb}」
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-        {/* 进料②：联网搜索导入（带逐条进度） */}
         {feed === "web" && (
           <div className="fade-up mt-3 flex flex-col gap-2.5">
             <div className="rounded-xl border border-line-strong bg-panel p-4">

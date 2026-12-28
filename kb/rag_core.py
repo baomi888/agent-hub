@@ -1670,6 +1670,9 @@ def load_document(file_path: str, source_name: str | None = None):
         fixed = math_text.clean_text(d.page_content or "", mt_codes=mt_codes)
         if fixed != d.page_content:
             d.page_content = fixed
+    for doc in docs:
+        # Repair surrogate pairs from PDF fonts before hashing and embedding.
+        doc.page_content = doc.page_content.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
     digest = anchors.text_digest(docs)
     original = anchors.original_digest(file_path)
     validity = policy.extract_validity(docs)

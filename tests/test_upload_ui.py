@@ -42,8 +42,16 @@ def test_attachment_lists_scroll_instead_of_pushing_send_button():
         "聊天附件条必须有内部滚动，否则附件多了会把发送键顶出视口"
     )
     panel = _read("components/KnowledgePanel.tsx")
-    assert "max-h-40" in panel and "overflow-y-auto" in panel, (
-        "知识库已选文件列表必须内部滚动，否则「上传到…」按钮会看不见"
+    assert "UploadFilesDialog" in panel, "资料库上传入口应复用上传弹窗"
+    dialog = _read("components/knowledge/UploadFilesDialog.tsx")
+    assert "zs-upload-filelist" in dialog, "待上传文件列表丢了内部滚动容器"
+    study_css = _read("app/styles/study-library.css")
+    assert ".zs-upload-dialog .zs-upload-filelist{flex:none;max-height:165px}" in study_css, (
+        "上传弹窗内已选文件列表必须限制高度，否则「上传到…」按钮会被顶出视口"
+    )
+    ws_css = _read("app/styles/workspace.css")
+    assert ".zs-upload-filelist{min-height:0;flex:1;overflow:auto;" in ws_css, (
+        "已选文件列表必须内部滚动，文件多了也不能撑爆弹窗"
     )
 
 

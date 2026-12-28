@@ -204,16 +204,16 @@ def test_fork_with_custom_name_uses_it():
     assert pipelines.name_of(out["kb_id"]) == "物理复习（我的）"
 
 
-def test_fork_twice_same_name_updates_instead_of_duplicating():
-    """第二次复制同一个库 → 还是同一个 kb_id（收藏卡片指向稳定）。"""
+def test_fork_twice_creates_independent_copies():
+    """同名副本独立保存。"""
     src = _seed(OTHER, "概率论", {"p.txt": "大数定律" * 100})
     pipelines.set_public(OTHER, src, True)
 
     first = pipelines.fork_public(ME, src)
     second = pipelines.fork_public(ME, src)
 
-    assert first["kb_id"] == second["kb_id"]
-    # 更新不是追加：同名文件记录仍只有一条
+    assert first["kb_id"] != second["kb_id"]
+    # 原副本保持独立
     assert [r["name"] for r in pipelines.get_files(ME, first["kb_id"])] == ["p.txt"]
 
 

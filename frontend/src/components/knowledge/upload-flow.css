@@ -1,0 +1,12 @@
+
+dialog.zs-upload-dialog[open]{position:fixed;inset:0;height:fit-content;min-height:0;margin:auto;transform:none;width:min(480px,calc(100vw - 32px));max-height:85dvh;overflow:auto;padding:22px;gap:14px;border-radius:var(--r-card);background:var(--step-1);color:var(--ink);box-shadow:0 20px 68px #231d1633}
+dialog.zs-upload-dialog::backdrop{background:#221c1659}
+.zs-upload-dialog[open]>*{flex-shrink:0}
+.uf-line,.uf-target{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.uf-link,.uf-target small{color:var(--accent-ink);font-size:14px;text-align:left}
+.uf-form,.uf-list{display:grid;gap:12px}
+.uf-list button,.uf-target,.uf-form input,.zs-upload-dialog input[type=search]{border:1px solid var(--line-strong);border-radius:var(--r-ctl);padding:12px;text-align:left;width:100%;font-size:16px;overflow-wrap:anywhere}
+.uf-form input{margin-top:10px}
+.uf-list button:hover,.uf-target:hover{background:var(--accent-soft)}
+.zs-upload-dialog summary{font-size:14px;cursor:pointer}
+@media(max-width:600px){dialog.zs-upload-dialog[open]{padding:16px;gap:12px}.zs-upload-dialog[open] .zs-upload-drop{min-height:108px}}

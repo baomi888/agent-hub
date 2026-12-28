@@ -214,6 +214,11 @@ export default function Home() {
   // encodeURIComponent 写入、就是刚点的库名；显示时优先用会话实际绑定的
   // kbNameMap[boundKb]（最真），拿不到才回退它，最后才是 id —— 避免显示一串 id。
   const [justAttached, setJustAttached] = useState<string | null>(null);
+  useEffect(()=>{
+    if(!justAttached)return;
+    const timer=window.setTimeout(()=>setJustAttached(null),10000);
+    return ()=>window.clearTimeout(timer);
+  },[justAttached]);
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
     const sid = sp.get("sid");
@@ -1117,8 +1122,8 @@ export default function Home() {
       favKbs={favKbs}
       onToggleFavorite={(kbId, on) => void toggleFavorite(kbId, on)}
       boundKb={boundKb}
-      onUpload={async (kbName, files, size, overlap) => {
-        const kbId = await uploadFiles(kbName, files, size, overlap);
+      refreshUploads={async()=>{await refreshKbs()}} onUpload={async (kbName, files, size, overlap) => {
+        const kbId = await uploadFiles(kbName, files, size, overlap, kbName);
         // 导入成功就顺手绑上：建库的意图本来就是「要用它」，
         // 之前让用户自己去勾方框，等于把系统分内事推给用户。
         if (kbId) await bindKb(kbId);
@@ -1185,16 +1190,16 @@ export default function Home() {
             role="status"
             style={{
               display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
-              margin: "8px 12px 0", padding: "9px 12px",
+              position:"fixed",top:"calc(env(safe-area-inset-top) + 12px)",left:"50%",transform:"translateX(-50%)",width:"min(430px,92vw)",zIndex:80,boxShadow:"0 8px 28px #392e2126",padding:"12px 16px",
               border: "1px solid var(--accent-line, rgba(200,137,42,.25))",
               borderRadius: "var(--r-ctl)",
-              background: "var(--accent-soft, rgba(200,137,42,.10))",
+              background: "var(--step-1)",
               color: "var(--accent-ink, #7A510D)", fontSize: "var(--fs-xs, .8125rem)",
             }}
           >
             <span aria-hidden="true" style={{ fontWeight: 700 }}>✓</span>
             <span style={{ flex: "1 1 auto", minWidth: 0 }}>
-              已挂上「{kbNameMap?.[boundKb] || justAttached || boundKb}」，下面的提问会优先查它
+              已挂上「{kbNameMap?.[boundKb] || justAttached || boundKb}」· 下面的提问会优先查它
             </span>
             <button
               type="button"

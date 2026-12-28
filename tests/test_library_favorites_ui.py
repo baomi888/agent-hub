@@ -127,7 +127,7 @@ def test_detail_page_offers_fork_only_for_others():
     assert "forkPublicKb" in s, "复制入口没了 —— 用户没法在官方库基础上加自己的资料"
     # 两处（收藏 + 复制）都要被 !data.mine 守住
     assert s.count("{!data.mine &&") >= 2, "自己的库应该既不能收藏也不能复制"
-    assert "fmtWhen(data.uploads_at)" in s, "详情页丢了上传日期"
+    assert "份资料" in s and "data.files.length" in s, "详情页丢了资料数量概况"
 
 
 def test_detail_page_explains_fork_is_a_copy():

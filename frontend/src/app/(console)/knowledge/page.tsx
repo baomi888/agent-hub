@@ -165,9 +165,10 @@ export default function KnowledgePage() {
   const [confirmPub, setConfirmPub] = useState<string | null>(null);
   /** 确认条里那句简介的草稿。打开确认条时用 public_desc 预填，收进 state 才能编辑 */
   const [pubDesc, setPubDesc] = useState("");
-  /** 公开期间访问权限：仅观看 / 可下载（2026-11-13） */
+  /** 公开期间访问权限：可复制 / 可下载（2026-11-13） */
   const [pubAccess, setPubAccess] = useState<AccessMode>("preview");
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   /** 每个库上次用的切法（kb_id → 参数）。后端不记这件事，存在本地，
       和首页资料库面板共用同一份 baomi.kbChunk.v1 —— 两个入口改的是同一件事，
       不能各存一套。 */
@@ -382,11 +383,11 @@ export default function KnowledgePage() {
     }
   };
 
-  const upload = async (files: FileList | File[] | null, targetId = active?.kb_id) => {
+  const upload = async (files: FileList | File[] | null, targetId = active?.kb_id): Promise<boolean> => {
     const target = kbs.find((library) => library.kb_id === targetId);
-    if (!target || !files) return;
+    if (!target || !files) return false;
     const arr = Array.from(files);
-    if (arr.length === 0) return;
+    if (arr.length === 0) return false;
     // ★ 2026-12-03：库可能已经被删了，但页面还停在旧快照上
     //   （用户实测：删库后上传，报 InvalidCollectionException: Collection xxx does not exist，
     //    而且换成别的格式也一样传不上去 —— 因为坏的是库，不是文件）。
@@ -394,9 +395,11 @@ export default function KnowledgePage() {
     try {
       const fresh = await api.listKbs();
       if (!fresh.kbs.some((k) => k.kb_id === target.kb_id)) {
-        showToast("error", "这个资料库已经不存在了，已为你刷新列表，请重新选择要上传的库");
+        const msg = "这个资料库已经不存在了，已为你刷新列表，请重新选择要上传的库";
+        setUploadError(msg);
+        showToast("error", msg);
         await refresh();
-        return;
+        return false;
       }
     } catch {
       /* 校验本身失败不挡上传：后端还会再兜一层 */
@@ -405,8 +408,9 @@ export default function KnowledgePage() {
     // 校验失败时保留文件选择框的清空，让用户能立刻重选合规文件。
     const invalid = validateUpload(arr);
     if (invalid) {
+      setUploadError(invalid);
       showToast("error", invalid);
-      return;
+      return false;
     }
     const targetParams = chunkMap[target.kb_id] || fallbackParams;
     setBusy("upload");
@@ -437,14 +441,18 @@ export default function KnowledgePage() {
       showToast("success", `收进 ${fmtNum(result.chunks)} 段`);
       // 扫描版 PDF 这类「只转写了少量图、内容可能不全」的提示：留够阅读时间
       for (const w of result.warnings) showToast("info", w, 9000);
+      return true;
     } catch (e) {
       // 用户点了取消：不是错误，告诉他后台还在跑，并留下"查看结果"入口
       if (e instanceof DOMException && e.name === "AbortError") {
         showToast("info", "已收起进度。资料还在后台收，去资料库顶部点「查看结果」就知道好了没");
       } else {
+        const msg = errMsg(e, "上传失败，请稍后重试");
         clearPendingUpload();
-        showToast("error", errMsg(e, "上传失败，请稍后重试"));
+        setUploadError(msg);
+        showToast("error", msg);
       }
+      return false;
     } finally {
       buildAbort.current = null;
       setBusy(null);
@@ -524,7 +532,7 @@ export default function KnowledgePage() {
       showToast(
         "success",
         `「${active.name}」已分享到广场，其他用户可以在对话里检索它${
-          pubAccess === "download" ? "并下载原件" : "、在线预览（不提供下载）"
+          pubAccess === "download" ? "、复制并直接下载公开原件" : "、在线预览并复制公开原件"
         }`,
       );
     } catch (e) {
@@ -890,6 +898,7 @@ export default function KnowledgePage() {
                       <em>{pubDesc.length}/200</em>
                     </label>
                     <div className="kbp-access">
+                      <p>同学可复制公开文件的原件，隐藏文件不会复制。已复制的副本会保留。</p>
                       <span>访问权限</span>
                       <div className="kbp-access-pick" role="radiogroup" aria-label="访问方式">
                         <button
@@ -899,7 +908,7 @@ export default function KnowledgePage() {
                           className={"kbp-access-opt" + (pubAccess === "preview" ? " on" : "")}
                           onClick={() => setPubAccess("preview")}
                         >
-                          仅观看<span>在线预览</span>
+                          可复制<span>在线预览</span>
                         </button>
                         <button
                           type="button"
@@ -908,7 +917,7 @@ export default function KnowledgePage() {
                           className={"kbp-access-opt" + (pubAccess === "download" ? " on" : "")}
                           onClick={() => setPubAccess("download")}
                         >
-                          可以下载<span>在线预览并下载原件</span>
+                          可以下载<span>另可直接下载原件</span>
                         </button>
                       </div>
                     </div>
@@ -963,43 +972,7 @@ export default function KnowledgePage() {
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => setUrlOpen(false)}>取消</button>
                   </div>
                 )}
-                <UploadFilesDialog
-                  open={uploadOpen}
-                  libraries={kbs}
-                  initialLibraryId={active?.kb_id ?? null}
-                  accept={(defaults?.supported_extensions ?? [...UPLOAD_ACCEPT]).join(",")}
-                  busy={busy !== null}
-                  onClose={() => setUploadOpen(false)}
-                  onUpload={(selectedFiles, targetId) => {
-                    const invalid = validateUpload(selectedFiles);
-                    if (invalid) {
-                      showToast("error", invalid);
-                      return;
-                    }
-                    setUploadOpen(false);
-                    void upload(selectedFiles, targetId);
-                  }}
-                  onImportUrl={(targetId) => { setActiveId(targetId); setUploadOpen(false); setUrlOpen(true); }}
-                  onImportConversation={(targetId) => { setActiveId(targetId); setUploadOpen(false); setSedimentOpen(true); }}
-                  organize={(targetId) => {
-                    const targetParams = chunkMap[targetId] || fallbackParams;
-                    const targetMode = nearestProfileId(targetParams.size, targetParams.overlap);
-                    const targetHasFiles = kbs.find((library) => library.kb_id === targetId)?.files.length ?? 0;
-                    return (
-                      <details className="zs-upload-organize" open>
-                        <summary>整理方式 <span>每段约 {targetParams.size} 字</span></summary>
-                        <div className="kbp-read-seg" role="group" aria-label="资料整理方式">
-                          {CHUNK_PROFILES.map((profile) => (
-                            <button key={profile.id} type="button" aria-pressed={targetMode === profile.id} onClick={() => pickMode(profile.id, targetId)}>
-                              {profile.label}
-                            </button>
-                          ))}
-                        </div>
-                        {targetHasFiles > 0 && <small>更改后可在资料库操作中重新整理</small>}
-                      </details>
-                    );
-                  }}
-                />
+
                 <div className="zs-file-toolbar">
                   <label><CornIcon name="search"/><input type="search" aria-label="搜索库内文件" placeholder="搜索库内文件" value={fileQuery} onChange={e => setFileQuery(e.target.value)}/></label>
                   <label className="zs-file-sort">排序<select aria-label="文件排序" value={fileOrder} onChange={e => setFileOrder(e.target.value)}><option value="recent">最近添加</option><option value="name">文件名称</option></select></label>
@@ -1021,7 +994,7 @@ export default function KnowledgePage() {
       {/* 手机资料库底部主操作条（桌面隐藏）：上传文件 / 选资料提问 */}
       {kbs.length > 0 && (
         <div className={"kbp-mobile-actions" + (mobilePane === "detail" ? " is-hidden" : "")} aria-label="资料库快捷操作">
-          <button type="button" className="kbp-m-act kbp-m-upload" disabled={!active || busy !== null} onClick={() => setUploadOpen(true)}>
+          <button type="button" className="kbp-m-act kbp-m-upload" disabled={busy !== null} onClick={() => setUploadOpen(true)}>
             <CornIcon name="upload" />上传文件
           </button>
           <button type="button" className="kbp-m-act kbp-m-ask" disabled={!active || busy !== null || sending || !active.chunks} onClick={() => void askWithActive()}>
@@ -1044,6 +1017,39 @@ export default function KnowledgePage() {
         />
       )}
 
+                <UploadFilesDialog
+                  open={uploadOpen} refresh={refresh} failure={uploadError}
+                  libraries={kbs}
+                  initialLibraryId={active?.kb_id ?? null}
+                  accept={(defaults?.supported_extensions ?? [...UPLOAD_ACCEPT]).join(",")}
+                  busy={busy !== null}
+                  onClose={() => { setUploadOpen(false); setUploadError(null); }}
+                  onUpload={async (selectedFiles, targetId) => {
+                    setUploadError(null);
+                    const ok = await upload(selectedFiles, targetId);
+                    if (ok) setUploadOpen(false);
+                  }}
+                  onImportUrl={(targetId) => { setActiveId(targetId); setUploadOpen(false); setUrlOpen(true); }}
+                  onImportConversation={(targetId) => { setActiveId(targetId); setUploadOpen(false); setSedimentOpen(true); }}
+                  organize={(targetId) => {
+                    const targetParams = chunkMap[targetId] || fallbackParams;
+                    const targetMode = nearestProfileId(targetParams.size, targetParams.overlap);
+                    const targetHasFiles = kbs.find((library) => library.kb_id === targetId)?.files.length ?? 0;
+                    return (
+                      <details className="zs-upload-organize" open>
+                        <summary>整理方式 <span>每段约 {targetParams.size} 字</span></summary>
+                        <div className="kbp-read-seg" role="group" aria-label="资料整理方式">
+                          {CHUNK_PROFILES.map((profile) => (
+                            <button key={profile.id} type="button" aria-pressed={targetMode === profile.id} onClick={() => pickMode(profile.id, targetId)}>
+                              {profile.label}
+                            </button>
+                          ))}
+                        </div>
+                        {targetHasFiles > 0 && <small>更改后可在资料库操作中重新整理</small>}
+                      </details>
+                    );
+                  }}
+                />
       {preview && active?.kb_id === preview.kbId && <FilePreviewModal kbId={preview.kbId} name={preview.name} onAskPage={sending || busy ? undefined : askWithActive}
         onClose={() => setPreview(null)}/>}
         </>

@@ -226,10 +226,10 @@ def test_backend_display_string_matches_ui():
             continue
         assert f'"source": "{old}"' not in kb, f"api/kb.py 的展示串退回了「{old}」"
 
-    # 详情页副标题也要同词（它是在另一个文件里手写的，最容易漏）
+    # 详情页的官方徽标也要同词（它是在另一个文件里手写的，最容易漏）
     detail = _code(SRC / "app" / "library" / "[kbId]" / "page.tsx")
-    assert f'"{name} · 在线预览或下载"' in detail, (
-        f"库详情页的副标题没跟着叫「{name}」（每人各自手写一遍，就会分叉）"
+    assert f'"{name}"' in detail, (
+        f"库详情页的官方徽标没跟着叫「{name}」（每人各自手写一遍，就会分叉）"
     )
 
 

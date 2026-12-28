@@ -600,7 +600,7 @@ def rename_kb(owner: str, kb_id: str, name: str) -> str:
     return name
 
 
-def create_kb(owner: str, name: str) -> tuple[str, str]:
+def create_kb(owner: str, name: str, *, unique: bool = False) -> tuple[str, str]:
     """登记一个知识库（中文名亦可），返回 (kb_id, display_name)。
 
     ★ 同一个人重复建同名库 → 返回**已有的那个**，不新建。
@@ -610,6 +610,11 @@ def create_kb(owner: str, name: str) -> tuple[str, str]:
     """
     name = (name or "").strip()
     with _REGISTRY_LOCK, _name_lock():
+        if unique:
+            original, index = name, 2
+            while find_by_name(owner, name):
+                name = f"{original} ({index})"
+                index += 1
         existing = find_by_name(owner, name)
         if existing:
             return existing, name
@@ -930,8 +935,7 @@ def fork_public(owner: str, src_kb_id: str, name: str | None = None) -> dict:
     语义：
       - 复制原文件 + 原版 PDF 预览件，重建向量（不共享 collection，
         否则用户往自己的库里传东西会把官方库改脏）；
-      - 同名库**复用**（`create_kb` 已经这么做）：第二次复制是"更新"，
-        不会堆出第二个库，别人收藏的卡片也还指向同一个 kb_id；
+      - 同名自动编号，保留已有副本和个人文件。
       - 只读源库：调用方必须先确认它是公开库（API 层用 `_public_detail_or_404`）。
 
     解析失败的文件登记 0 段但原件照样复制 —— 和导入脚本同一个策略：
@@ -943,7 +947,7 @@ def fork_public(owner: str, src_kb_id: str, name: str | None = None) -> dict:
     src_name = (name_of(src_kb_id) or src_kb_id).strip() or src_kb_id
     target_name = (name or src_name).strip() or src_name
 
-    kid, display = create_kb(owner, target_name)
+    kid, display = create_kb(owner, target_name, unique=True)
     if owner_of(kid) != owner:
         raise NotOwned(kid)
 
