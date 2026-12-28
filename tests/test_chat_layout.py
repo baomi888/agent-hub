@@ -36,6 +36,7 @@ LAYOUT_CSS = SRC / "app" / "styles" / "layout.css"
 SCENES_CSS = SRC / "app" / "styles" / "scenes.css"
 COMPONENTS_CSS = SRC / "app" / "styles" / "components.css"
 CHAT_AREA = SRC / "components" / "ChatArea.tsx"
+STUDY_HOME = SRC / "components" / "chat" / "StudyHome.tsx"
 BUBBLE = SRC / "components" / "chat" / "Bubble.tsx"
 CONTENT_TSX = SRC / "components" / "chat" / "content.tsx"
 
@@ -817,13 +818,16 @@ def test_phone_composer_height_is_a_floor_not_padding_math():
     assert re.search(r"padding:\s*8px 6px", m.group(1)), "文本域上下内边距不对称"
 
 
-def test_phone_home_composer_stays_fixed_above_tabbar():
-    """手机首页输入框固定，不随内容滚走（2026-12-24 用户截图）。
+def test_phone_home_composer_outside_scrolling_feed():
+    """手机首页输入栏移出滚动区，由 .zs-home flex 布局钉在底部（2026-12-28 键盘修复）。
 
-    现象：scenes.css 给 .zs-scroll 加了 position:relative 之后，手机档
-    .zs-ask 的 absolute 相对对象从 .zs-home 变成滚动容器 → 滑一下输入框
-    上移 124px，和今日安排 / PushNudge 重叠，页面底部还空出一条。
-    现在手机档 fixed 贴在底栏上方；bottom 口径与 main 高度一致。
+    历史：2026-12-24 曾把手机档 .zs-ask 改成 fixed 贴在底栏上方，避免随
+    .zs-scroll 滚走（scenes.css 给滚动容器加了 position:relative）。但 fixed
+    锚的是布局视口，软键盘弹出时与可视视口错位 —— 首页滚到今日安排时，
+    输入框和发送按钮被键盘挡住（PR #58 用户实测）。
+    现在改为：手机档 .zs-home 变 flex column，.zs-scroll 独立滚动，
+    .zs-ask / .zs-tools 是 .zs-home 的直接子项、flex:none 固定在底部；
+    不再使用 fixed 与 --chat-bottom-gap 补偿。
     """
     css = _css(_read(WORKSPACE_CSS))
     media = _media(css)
@@ -831,24 +835,24 @@ def test_phone_home_composer_stays_fixed_above_tabbar():
     assert phone, "workspace.css 没有 max-width:740px 档"
     asks = re.findall(r"\.zs-ask\s*\{([^}]*)\}", phone)
     assert asks, "手机档找不到 .zs-ask 规则"
-    assert not any("position:absolute" in a for a in asks), (
-        "手机档 .zs-ask 又变回 absolute（会随滚动内容漂走）"
+    assert not any("position:fixed" in a or "position:absolute" in a for a in asks), (
+        "手机档 .zs-ask 又回到 fixed/absolute（键盘弹出时会与可视视口错位）"
     )
-    fixed = [a for a in asks if "position:fixed" in a]
-    assert fixed, "手机档 .zs-ask 没设 fixed"
-    for a in fixed:
-        assert (
-            "var(--tabbar-h" in a
-            and "env(safe-area-inset-bottom" in a
-            and "var(--vv-occlusion" in a
-        ), "fixed 的 bottom 没让开底栏 / 安全区 / 浏览器底栏"
-    # 收起态：--tabbar-h 已含安全区与遮挡，不能再叠 env()
-    assert (
-        'html[data-tabbar="collapsed"]:not([data-tabbar-live="1"]) .zs-ask'
-        "{bottom:calc(var(--tabbar-h) + 10px)}"
-    ) in phone, (
-        "底栏收起态没把输入框 bottom 对齐到手柄高度"
+    # 外层 .zs-home 撑成纵向 flex，滚动区独立占满，输入栏/工具区贴底
+    assert re.search(r"\.zs-home\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column", phone), (
+        "手机档 .zs-home 没改成 flex column"
     )
+    assert re.search(r"\.zs-home\s*>\s*\.zs-scroll\s*\{[^}]*flex:\s*1[^}]*min-height:\s*0", phone), (
+        "手机档 .zs-scroll 没独立占满滚动区"
+    )
+    assert re.search(r"\.zs-home\s*>\s*:is\(\.zs-ask,\s*\.zs-tools\)\s*\{[^}]*flex:\s*none", phone), (
+        "手机档输入栏/工具区没固定在 .zs-home 底部"
+    )
+    # DOM 层：手机端 composer 必须渲染在 .zs-scroll 之外（否则仍随内容滚动）
+    home = _code(_read(STUDY_HOME))
+    assert "{mobile && composer}" in home, "StudyHome 手机端没把输入栏移到滚动区外"
+    # 旧补偿变量已删除，不得回流
+    assert "chat-bottom-gap" not in css, "--chat-bottom-gap 已废弃，不应再出现在 workspace.css"
     # 反证：桌面档（min-width:741px）不得把输入框 fixed 掉
     desktop = "".join(v for k, v in media.items() if k.replace(" ", "") == "min-width:741px")
     assert desktop, "workspace.css 没有 min-width:741px 档"
