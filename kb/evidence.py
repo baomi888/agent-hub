@@ -50,7 +50,9 @@ def check(question, hits, tokenize):
     years = set(_YEAR.findall(question))
     period = policy.query_period(question) if years else None
     details = [(name, pattern) for name, cue, pattern in _DETAILS if cue.search(question)]
-    # A fee is not always requested merely because the topic is fees.
+    # Listing fee types or explaining payment is not asking for a monetary value.
+    if not re.search(r"多少|几元|多少钱|具体金额", question):
+        details = [(name, pattern) for name, pattern in details if name != "money"]
     if not re.search(r"多少|多少钱|几|什么|具体|哪|何|截止日期", question):
         details = []
     topic = _YEAR.sub(" ", question)
@@ -65,10 +67,11 @@ def check(question, hits, tokenize):
         section = _normalize(doc.metadata.get("section_path") or "")
         scope_text = body + "\n" + section
         facts = body if re.search(r"发布|更新|发文", question) else _PUBLICATION.sub(" ", body)
-        explicit_years = set(_YEAR.findall(facts))
+        explicit_years = set(_YEAR.findall(facts + "\n" + _PUBLICATION.sub(" ", section)))
         # A declared validity interval can establish applicability, not an answer value.
-        covered = policy.time_bias(doc.metadata, period) > 0 if period else False
-        if policy.time_bias(doc.metadata, period) < 0:
+        validity = policy.time_bias(doc.metadata, period)
+        covered = validity > 0
+        if validity < 0:
             explicit_years = set()
         topical = not terms or bool(terms.intersection(tokenize(facts + "\n" + section)))
         found = set()

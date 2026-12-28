@@ -475,6 +475,8 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
         })
     relevant = [r for r in rows if r["required"]]
     unanswered = [r for r in rows if not r["required"]]
+    strong = [r for r in relevant if r["grounding"]["strength"] == "high"]
+    rejected = [r for r in unanswered if r["grounding"]["weak"] or r["grounding"]["strength"] == "none"]
     return {
         "mode": "fake_embedding" if use_fake else "real_embedding",
         "dataset_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
@@ -482,9 +484,12 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
         **summarize_evidence(rows),
         "by_scope": evidence_by_scope(rows),
         "relevant_weak": sum(r["grounding"]["weak"] for r in relevant),
-        "unanswerable_weak_or_none": sum(
-            r["grounding"]["weak"] or r["grounding"]["strength"] == "none" for r in unanswered
-        ),
+        "answerable_strong": len(strong),
+        "answerable_strong_rate": len(strong) / len(relevant) if relevant else None,
+        "incomplete_strong": sum(bool(r["missing"]) for r in strong),
+        "unanswerable_weak_or_none": len(rejected),
+        "unanswerable_weak_or_none_rate": len(rejected) / len(unanswered) if unanswered else None,
+        "unanswerable_strong": len(unanswered) - len(rejected),
         "rows": rows,
     }
 
@@ -498,6 +503,7 @@ def main() -> int:
     ap.add_argument("--k", type=int, default=3, help="校园检索的 Top-k")
     ap.add_argument("--min-evidence-recall", type=float, help="校园验收门槛；同时要求无答案题不为强依据")
     ap.add_argument("--min-multi-source-recall", type=float, help="跨来源证据召回独立门槛")
+    ap.add_argument("--min-answerable-strong-rate", type=float, help="有答案题强依据比例门槛，防止全部示弱")
     ap.add_argument("--json", default="", help="把结果另存为 JSON")
     args = ap.parse_args()
 
@@ -512,10 +518,11 @@ def main() -> int:
             thresholds = [
                 (args.min_evidence_recall, report["evidence_recall"]),
                 (args.min_multi_source_recall, report["by_scope"]["multi_source"]["evidence_recall"]),
+                (args.min_answerable_strong_rate, report["answerable_strong_rate"]),
             ]
             if any(limit is not None for limit, _ in thresholds):
                 if any(limit is not None and not 0 <= limit <= 1 for limit, _ in thresholds):
-                    ap.error("召回率门槛必须位于 0 到 1")
+                    ap.error("验收比例门槛必须位于 0 到 1")
                 ok = all(limit is None or (score is not None and score >= limit)
                          for limit, score in thresholds)
                 ok = ok and report["unanswerable_weak_or_none"] == report["unanswerable"]
