@@ -1,6 +1,6 @@
 {
-  "version": "0.2.1",
-  "versionCode": 3,
+  "version": "0.2.2",
+  "versionCode": 4,
   "url": "https://github.com/baomi888/agent-hub/releases/download/android-demo/zhisui-android-demo.apk",
-  "notes": "开场动画改为 App 内自绘，安卓启动不再一闪而过；图标完整不被裁切。"
+  "notes": "修复 Android 全屏 WebView 键盘遮挡输入框的问题。"
 }
