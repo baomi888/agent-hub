@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import OriginalReader, { readOriginal } from "./OriginalReader";
 import "./original-reader.css";
 import { api } from "@/lib/api";
+import PagedReader from "./PagedReader";
 import { useAuth } from "@/lib/hooks/useAuth";
 import type { FilePreview } from "@/lib/types";
 import { copyText } from "@/lib/useCopy";
@@ -70,7 +71,11 @@ function Reader({ onAskPage, kbId, name, version, chunks, onClose, fromChat = fa
   // ima 式引用带页码进来时，docx 直接落到「按页提问」tab——Word 连续视图
   // 没有分页概念，落页/荧光标注只在转换 PDF 的分页视图里有意义
   const [mode,setMode] = useState(initialPage && native==="docx" ? "print" : native);
-  const textMode = mode === "text" || available === false;
+  const rich=available && ["pdf","docx","print"].includes(native);
+  const textMode = mode==="plain" || (mode === "text" && !rich) || available === false;
+  const reading=mode==="text";
+  const view=reading?native:mode;
+  const src=base+(view==="docx"?"download":view==="print"?"print":"inline");
   useEffect(()=>{
     if (!authedId) return;
     const ctrl = new AbortController();
@@ -147,7 +152,7 @@ function Reader({ onAskPage, kbId, name, version, chunks, onClose, fromChat = fa
     if (state.status !== "ok") return;
     // 走 useCopy 里那份共用实现：公网 http 下 navigator.clipboard 不存在，
     // 内部会自动降级到 execCommand（安全上下文下才用现代 API）
-    const ok = await copyText(state.data.content);
+    const ok = await copyText(state.data.content.replace(/〔(?:图|公式|kbimg:[^〕]+)〕/g,""));
     if (!ok) {
       setCopyError("复制失败：当前环境不允许写入剪贴板，请手动选中文本复制");
       return;
@@ -206,12 +211,12 @@ function Reader({ onAskPage, kbId, name, version, chunks, onClose, fromChat = fa
             <button aria-pressed={mode===native} onClick={()=>setMode(native)}>原文预览</button>
             {native==="docx" && <button aria-pressed={mode==="print"} onClick={()=>setMode("print")}>按页提问</button>}
           </>}
-          <button aria-pressed={textMode} onClick={()=>setMode("text")}>提取正文</button>
+          <button aria-pressed={reading||textMode} onClick={()=>setMode("text")}>阅读模式</button>
           {available && <a href={base+"download"} download={title}>下载原件</a>}
         </div>
-        {!textMode ? (available ? <OriginalReader key={base+mode+"::"+(initialPage||"")+"::"+(highlightText||"")} title={title} onAskPage={onAskPage} kind={mode}
-          url={base+(mode==="docx"?"download":mode==="print"?"print":"inline")}
-          initialPage={initialPage} highlight={highlightText}/> :
+        {!textMode ? (available ? (["pdf","print"].includes(view)&&(!highlightText||reading)?
+          <PagedReader onText={()=>setMode("plain")} key={src+mode} url={src} title={title} reading={reading} onAskPage={onAskPage} initialPage={reading?null:initialPage}/>:
+          <OriginalReader onText={()=>setMode("plain")} key={src+String(initialPage)+highlightText} title={title} onAskPage={onAskPage} kind={view} reading={reading} url={src} initialPage={initialPage} highlight={highlightText}/>) :
           <div className="zr-message">正在检查原件…</div>) : <>
         {error ? (
           <div className="pv-body">
@@ -239,7 +244,7 @@ function Reader({ onAskPage, kbId, name, version, chunks, onClose, fromChat = fa
                   <p className="pv-note">PDF 预览显示的是文字层内容，不含版式与图片。</p>
                 )}
                 {data.origin === "archive" && !isPdf && <p className="pv-note">这里展示提取的正文，不包含原文件的版式与图片。</p>}
-                <article className="zs-document-paper"><div className="zs-paper-title">{title}</div><pre className="pv-text">{data.content}</pre></article>
+                <article className="zs-document-paper"><div className="zs-paper-title">{title}</div><div className="pv-text">{data.content.replace(/〔(?:图|公式|kbimg:[^〕]+)〕/g,"").split(/\n+/).map((line,i)=>line.trim()?<p key={i}>{line}</p>:null)}</div></article>
                 {data.truncated && (
                   <p className="pv-note">
                     内容较长，预览只截取前 {data.content.length.toLocaleString()} 字。

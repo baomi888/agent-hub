@@ -1864,3 +1864,24 @@ def _serve_original(uid, kb_id, name, view, source):
         raise HTTPException(400, "暂不支持此预览格式")
     return FileResponse(source, filename=filename, media_type=mime, headers=headers,
                         content_disposition_type="attachment" if view == "download" else "inline")
+
+
+@router.get("/{kb_id}/reader-page")
+async def reader_page(kb_id: str, name: str, page: int = 1, mode: str = "image",
+                      width: int = 1440, public: bool = False, printable: bool = False,
+                      version: str | None = None, uid: str = Depends(get_current_user)):
+    from service.reader_pages import render_page
+    if mode not in ("info", "image", "read", "ocr") or not 240 <= width <= 2400:
+        raise HTTPException(400, "预览参数错误")
+    if public:
+        original = await get_official_file(kb_id, name, 1, uid)
+    else:
+        original = await asyncio.to_thread(private_original, kb_id, name,
+                                           "print" if printable else "inline", uid, version)
+    try:
+        if not isinstance(original, FileResponse) or not str(original.path).lower().endswith(".pdf"):
+            raise HTTPException(422, "需要 PDF 文件")
+        return await asyncio.to_thread(render_page, original.path, page, mode, width)
+    finally:
+        if original.background:
+            await original.background()

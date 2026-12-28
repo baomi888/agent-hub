@@ -25,6 +25,7 @@ import NavIcon from "@/components/NavIcon";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import PagedReader from "@/components/PagedReader";
 import OriginalReader from "@/components/OriginalReader";
 import "@/components/original-reader.css";
 import PublicFiles from "@/components/library/PublicFiles";
@@ -363,11 +364,11 @@ function FileViewer({
    * 有原版 PDF 时默认走 pdf，因为那才是学生要的"和原来一样"。
    */
   const previewFile = file.preview_file || "";
-  const [mode, setMode] = useState<"pdf" | "text">(previewFile || isInline ? "pdf" : "text");
+  const [mode, setMode] = useState<"pdf" | "text" | "plain">(previewFile || isInline ? "pdf" : "text");
   const [text, setText] = useState<string | null>(null);
   const [truncated, setTruncated] = useState(false);
   const [msg, setMsg] = useState("");
-  const showPdf = mode === "pdf" && (isInline || !!previewFile);
+  const showPdf = mode!=="plain" && (isInline || !!previewFile);
 
   /**
    * 焦点管理（2026-12-17）：预览是个 aria-modal dialog，但此前打开后焦点还留在
@@ -489,18 +490,18 @@ function FileViewer({
         <div className="lib-viewer-h">
           <b title={file.name}>{base}</b>
           <span className="lib-viewer-acts">
-            {previewFile && (
+            {(previewFile || ["pdf","docx"].includes(file.ext)) && (
               <button
                 type="button"
                 className="lib-ghost"
                 onClick={() => setMode((m) => (m === "pdf" ? "text" : "pdf"))}
                 title={
                   mode === "pdf"
-                    ? "看抽出来的纯文字（可复制；图片公式请看原版）"
+                    ? "阅读模式"
                     : "回到原版排版（公式、表格都在）"
                 }
               >
-                {mode === "pdf" ? "文字版" : "原版"}
+                {mode === "pdf" ? "阅读模式" : "原文预览"}
               </button>
             )}
             {file.download&&<a className="lib-ghost" href={api.officialKbFileUrl(kbId, file.name)}>
@@ -514,7 +515,7 @@ function FileViewer({
 
         <div className="lib-viewer-b">
           {showPdf && <div style={{display:"flex",flexDirection:"column",width:"100%",height:"100%",minHeight:"48dvh"}}>
-            <OriginalReader url={src} title={base} kind={previewFile||file.ext==="pdf"?"pdf":file.ext==="docx"?"docx":"image"}/>
+            {previewFile||file.ext==="pdf"?<PagedReader onText={()=>setMode("plain")} key={src+mode} url={src} title={base} reading={mode==="text"}/>:<OriginalReader onText={()=>setMode("plain")} reading={mode==="text"} url={src} title={base} kind={file.ext==="docx"?"docx":"image"}/>}
           </div>}
 
           {!showPdf && !msg && text === null && <p className="lib-viewer-tip">正在读取…</p>}
@@ -532,11 +533,10 @@ function FileViewer({
             <>
               {hasFormulaGap && (
                 <p className="lib-viewer-tip lib-viewer-formula-note">
-                  这份资料的公式是图片对象，文字版里显示为「〔公式〕」占位、表格排版也可能错位。
-                  {previewFile ? "要看公式和表格，请点上方「原版」。" : "要看公式和表格，请下载原件。"}
+                  部分图表和公式需要在原文中查看。
                 </p>
               )}
-              <pre className="lib-viewer-text">{text}</pre>
+              <div className="lib-viewer-text">{text.replace(/〔(?:图|公式|kbimg:[^〕]+)〕/g,"").split(/\n+/).map((line,i)=>line.trim()?<p key={i}>{line}</p>:null)}</div>
               {truncated && (
                 <p className="lib-viewer-tip">
                   内容较长，只显示了前面一部分。完整内容请下载原件。

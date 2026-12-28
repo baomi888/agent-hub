@@ -1,0 +1,19 @@
+.pg-view,.pg-main,.pg-scroll{display:flex;min-height:0;min-width:0;flex:1}
+.pg-view,.pg-scroll{flex-direction:column}
+.pg-scroll{position:relative;display:block;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;background:var(--fill-2);padding:0 8px 16px}
+.pg-scroll section{display:flow-root;min-height:min-content;background:white;color:#292521;margin:10px auto;box-shadow:0 2px 10px #392e211a;overflow-wrap:anywhere}
+.pg-scroll img,.pg-main aside img{width:100%;display:block;max-width:none}
+.pg-scroll article{line-height:1.85;padding:1em 0}
+.pg-scroll p,.pg-scroll h3{margin:.5em 1.2em;white-space:pre-wrap}
+.pg-scroll h3{font-weight:700;font-size:1.12em}
+.pg-scroll button,.pg-loading,.pg-main aside button{display:block;padding:12px;margin:auto;cursor:pointer}
+.pg-main aside{width:120px;overflow:auto;background:var(--panel);text-align:center}
+.pg-main aside button[aria-current=true]{background:var(--accent-soft);color:var(--accent-ink)}
+.pg-view .zr-tools input{width:3em;font-size:16px;text-align:center;padding:6px 0;border-radius:var(--r-ctl);background:var(--fill-2)}
+.pg-view .zr-tools{overflow:auto;justify-content:safe center}
+.pg-focus{position:fixed;inset:0;z-index:20;background:var(--paper);padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}
+@media(max-width:700px){.pg-view .pg-index{display:none}.pg-main aside{display:none}.pg-view .zr-tools button{min-width:34px}}
+
+.pg-view .pg-index{font-size:14px}.pg-scroll section{height:auto}.pg-scroll article img{max-width:none!important}.pg-scroll article>div{background:white}.pg-scroll article p{line-height:1.85}.pg-main aside button{width:100%;min-height:56px}.pg-view .zr-tools{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+
+.pg-scroll article p,.pg-scroll article h3{height:auto!important;line-height:1.85!important;letter-spacing:normal;position:static;white-space:pre-wrap}.pg-loading{min-height:48vh}.pg-view .pg-scroll article>div{position:relative}.pg-view .pg-scroll article>div img{position:absolute;top:0;left:0;height:auto}

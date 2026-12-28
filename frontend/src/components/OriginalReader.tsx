@@ -2,18 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import PagedReader from "./PagedReader";
 import { normZh } from "@/lib/quoteMatch";
 
-export async function readOriginal(url: string, signal: AbortSignal) {
-  const res = await fetch(url, { credentials: "include", signal });
-  if (res.status === 401) window.dispatchEvent(new Event("baomi:unauthorized"));
-  if (!res.ok) {
-    const body = await res.json().catch(() => null);
-    throw new Error(body?.detail || "读取失败，请重试或下载原件");
-  }
-  return res;
-}
-
+import { readOriginal } from "./readOriginal";
+export { readOriginal };
 /** 高亮矩形（相对画布左上角的 CSS 像素坐标） */
 interface HlRect { l: number; t: number; w: number; h: number }
 
@@ -77,7 +70,7 @@ function findMatchRangeLoose(pageNorm: string, needle: string): [number, number]
   return null;
 }
 
-export default function OriginalReader({url, kind, title, onAskPage, initialPage, highlight}: {url:string; kind:string; title:string; onAskPage?:(file:File,prompt:string)=>Promise<void>; initialPage?: number | null; highlight?: string | null}) {
+export default function OriginalReader({onText,reading,url, kind, title, onAskPage, initialPage, highlight}: {onText?:()=>void;reading?:boolean;url:string; kind:string; title:string; onAskPage?:(file:File,prompt:string)=>Promise<void>; initialPage?: number | null; highlight?: string | null}) {
   const [rendered,setRendered] = useState(0);
   const [pdf,setPdf] = useState<PDFDocumentProxy>();
   const [image,setImage] = useState("");
@@ -90,7 +83,7 @@ export default function OriginalReader({url, kind, title, onAskPage, initialPage
   const [rects,setRects] = useState<HlRect[]>([]);
   useEffect(()=>{
     const box = area.current;
-    if (!box) return;
+    if (!box || typeof ResizeObserver==="undefined") return;
     const observer = new ResizeObserver(()=>setSize(v=>v+1));
     observer.observe(box);
     return ()=>observer.disconnect();
@@ -115,7 +108,7 @@ export default function OriginalReader({url, kind, title, onAskPage, initialPage
     async function open() {
       const res = await readOriginal(url,signal);
       const blob = await res.blob();
-      signal.throwIfAborted();
+      if(signal.aborted)return;
       if (kind === "image") {
         const src = URL.createObjectURL(blob);
         dispose = () => URL.revokeObjectURL(src);
@@ -124,14 +117,14 @@ export default function OriginalReader({url, kind, title, onAskPage, initialPage
         const {renderAsync} = await import("docx-preview");
         const host = document.createElement("div");
         await renderAsync(blob,host,undefined,{useBase64URL:true,renderAltChunks:false});
-        signal.throwIfAborted();
+        if(signal.aborted)return;
         host.querySelectorAll("a").forEach(a=>a.removeAttribute("href"));
         setHtml(host.innerHTML);
       } else {
         const lib = await import("pdfjs-dist");
         lib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
         const data = await blob.arrayBuffer();
-        signal.throwIfAborted();
+        if(signal.aborted)return;
         const task = lib.getDocument({data});
         dispose = () => { void task.destroy(); };
         const doc = await task.promise;
@@ -255,8 +248,9 @@ export default function OriginalReader({url, kind, title, onAskPage, initialPage
   },[pdf, rendered, page, rects, highlight]);
   // ↑ rects.length>0 时本 effect 直接 return，不会因 setRects 再循环
 
+  if (error && (kind==="pdf"||kind==="print")) return <PagedReader onText={onText} url={url} title={title} reading initialPage={initialPage} onAskPage={onAskPage}/>;
   if (error) return <div className="zr-message" role="alert">{error}
-    <button className="pv-btn" onClick={()=>{setError("");retry(v=>v+1);}}>重试</button></div>;
+    <button className="pv-btn" onClick={()=>{setError("");retry(v=>v+1);}}>重试</button>{onText&&<button onClick={onText}>查看可用文字</button>}</div>;
   const ready = pdf || image || html;
   return <>
     <div className="zr-area" ref={area}>
@@ -268,7 +262,7 @@ export default function OriginalReader({url, kind, title, onAskPage, initialPage
       {/* Private blob URL, never send it to the image optimizer. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {image && <img src={image} alt="资料原图" style={{width:zoom+"%"}} onError={()=>setError("图片无法显示，请下载原件")}/>}
-      {html && <iframe title="Word 图文预览" sandbox="" srcDoc={`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"><style>body{margin:0;zoom:${zoom/100}}.docx-wrapper{background:transparent!important;padding:8px!important}section.docx{max-width:100%;box-sizing:border-box}section.docx div:has(>img),section.docx img{max-width:100%!important;height:auto!important}@media(max-width:650px){section.docx{padding:18px!important;min-height:auto!important}}</style>${html}`}/>}
+      {html && <iframe title="Word 图文预览" sandbox="" srcDoc={`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"><style>body{margin:0;zoom:${zoom/100}}.docx-wrapper{background:transparent!important;padding:8px!important}section.docx{max-width:100%;box-sizing:border-box}section.docx div:has(>img),section.docx img{max-width:100%!important;height:auto!important}@media(max-width:650px){section.docx{padding:18px!important;min-height:auto!important}}${reading?"section.docx{width:100%!important;height:auto!important;padding:5%!important;min-height:0!important}section.docx p{line-height:1.8!important;margin:0 0 .8em!important;white-space:normal!important;overflow-wrap:anywhere}section.docx span{font-size:max(17px,1em)!important}table{display:block;overflow:auto;max-width:100%}section.docx img{display:inline-block;object-fit:contain}":""}</style>${html}`}/>}
     </div>
     {pdf && onAskPage && <button className="zr-ask" disabled={rendered!==page} onClick={async ()=>{
       const el = canvas.current;
