@@ -61,6 +61,7 @@ from api.sessions import router as sessions_router
 # 待办（2026-11-10）：tasks 表 + CRUD + linked reminder。
 # 与 reminders 分两张表：提醒是「投递规则」，待办是「用户意图」，生命周期不同。
 from api.tasks import router as tasks_router
+from api.teach import router as teach_router
 from api.templates import router as templates_router
 from api.today import router as today_router
 from api.usage import router as usage_router
@@ -242,6 +243,7 @@ app.include_router(feedback_router, prefix="/api/feedback", tags=["反馈"])
 # 公网 http 下浏览器 geolocation 不可用，由服务端按来源 IP 兜底定位（api/geo.py 有说明）
 app.include_router(geo_router, prefix="/api/geo", tags=["定位"])
 app.include_router(templates_router, prefix="/api/templates", tags=["模板广场"])
+app.include_router(teach_router, prefix="/api/teach", tags=["教小穗"])
 # 用量/反馈看板：只读聚合，鉴权沿用默认（get_current_user）
 app.include_router(usage_router, prefix="/api/usage", tags=["用量"])
 # 调度可观测与手动触发：只读调度库 + 写「待执行」行，
