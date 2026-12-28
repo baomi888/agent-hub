@@ -1,0 +1,111 @@
+"""Check explicit evidence requirements without changing retrieval or claiming entailment."""
+
+import re
+import unicodedata
+
+from kb import policy
+
+_ORG = re.compile(r"(?:^|[、,，]|以及|和|与|及)([\u4e00-\u9fff]{2,16}?(?:大学|学院|医院|公司|研究院))")
+_YEAR = re.compile(r"(?<!\d)(20\d{2})(?:年(?!级|届)|[-/]\d{1,2})")
+_DATE = r"(?:20\d{2}年)?\d{1,2}月\d{1,2}[日号]|20\d{2}[-/]\d{1,2}[-/]\d{1,2}"
+_PUBLICATION = re.compile(r"(?:网页)?(?:发布日期|发布时间|更新日期|更新时间|发文日期)\s*[:：]?\s*(?:" + _DATE + r")")
+_NUMBER = r"(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万]+)"
+_DETAILS = (
+    ("date", re.compile(r"具体日期|截止日期|哪[一]?天|几月几[日号]|几号|何日"), re.compile(_DATE)),
+    ("money", re.compile(r"票价|费用|收费|多少钱|价格|金额|学费"), re.compile(
+        rf"(?:[¥￥]\s*{_NUMBER}|{_NUMBER}\s*(?:元|人民币)|免费|免收|不收费)"
+    )),
+    ("floor", re.compile(r"楼层|几楼|第几层|哪[一]?层"), re.compile(rf"(?:第|地下)?{_NUMBER}[楼层]|[Bb]\d+层")),
+)
+_QUESTION = re.compile(
+    r"请问|请|比较|对比|对照|具体|分别|是否|多少|什么|如何|哪些|哪个|在哪|什么时候|可以|能否|是多少|有关|相关"
+)
+_GENERIC = {
+    "本科", "科生", "研究", "究生", "学生", "图书", "书馆", "日期",
+    "时间", "政策", "规定", "规则", "新规", "办理", "申请", "截止",
+}
+
+
+def _normalize(text):
+    return unicodedata.normalize("NFKC", text or "").lower()
+
+
+def _scopes(question):
+    question = re.sub(r"^(?:请问|请|比较|对比|对照)+", "", question)
+    return list(dict.fromkeys(
+        m[1] for m in _ORG.finditer(question)
+        if not m[1].startswith(("本", "该", "所在", "学校", "任课"))
+    ))
+
+
+def check(question, hits, tokenize):
+    """Return missing explicit requirements, not a binary factual verdict.
+
+    Match requirements on a candidate, not on a bag of unrelated snippets.
+    Comparison objects may be supported by different candidates. A passed check
+    only means no obvious missing requirement was detected.
+    """
+    question = _normalize(question)
+    scopes = _scopes(question)
+    years = set(_YEAR.findall(question))
+    period = policy.query_period(question) if years else None
+    details = [(name, pattern) for name, cue, pattern in _DETAILS if cue.search(question)]
+    # A fee is not always requested merely because the topic is fees.
+    if not re.search(r"多少|多少钱|几|什么|具体|哪|何|截止日期", question):
+        details = []
+    topic = _YEAR.sub(" ", question)
+    for scope in scopes:
+        topic = topic.replace(scope, " ")
+    for _, cue, _ in _DETAILS:
+        topic = cue.sub(" ", topic)
+    terms = {t for t in tokenize(_QUESTION.sub(" ", topic)) if len(t) >= 2} - _GENERIC
+    candidates = []
+    for doc, _ in hits:
+        body = _normalize(doc.page_content)
+        section = _normalize(doc.metadata.get("section_path") or "")
+        scope_text = body + "\n" + section
+        facts = body if re.search(r"发布|更新|发文", question) else _PUBLICATION.sub(" ", body)
+        explicit_years = set(_YEAR.findall(facts))
+        # A declared validity interval can establish applicability, not an answer value.
+        covered = policy.time_bias(doc.metadata, period) > 0 if period else False
+        if policy.time_bias(doc.metadata, period) < 0:
+            explicit_years = set()
+        topical = not terms or bool(terms.intersection(tokenize(facts + "\n" + section)))
+        found = set()
+        for name, pattern in details:
+            # Do not borrow a date or amount from an unrelated paragraph.
+            for clause in re.split(r"[。；;\n]", facts):
+                if not pattern.search(clause):
+                    continue
+                if (name == "date" and "截止" in question
+                        and not re.search(r"截止|截至|最迟|之前|以前|报名时间|申请时间", clause)):
+                    continue
+                if terms and not terms.intersection(tokenize(clause + "\n" + section)):
+                    continue
+                found.add(name)
+                break
+        candidates.append((scope_text, explicit_years, covered, topical, found))
+
+    issues = []
+    for scope in scopes or [""]:
+        matches = [c for c in candidates if not scope or scope in c[0]]
+        if not matches:
+            issues.append("scope:" + scope if scope else "no_evidence")
+            continue
+        if years or details:
+            topical = [c for c in matches if c[3]]
+            if not topical:
+                issues.append("topic")
+                continue
+            for year in sorted(years):
+                if not any(year in c[1] or c[2] for c in topical):
+                    issues.append("year:" + year)
+            eligible = [c for c in topical if not years or c[2] or bool(years & c[1])]
+            if eligible:
+                for name, _ in details:
+                    if not any(name in c[4] for c in eligible):
+                        issues.append(name)
+                if details and not any(all(name in c[4] for name, _ in details) for c in eligible):
+                    if all(any(name in c[4] for c in eligible) for name, _ in details):
+                        issues.append("combined_requirements")
+    return list(dict.fromkeys(issues))
