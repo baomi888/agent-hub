@@ -60,7 +60,7 @@ for (const installed of [false, true]) {
     vv.offsetTop = 260;
     fire(vv, "scroll");
     assert.equal(vars.get("--chat-visible-top"), "260px");
-    assert.equal(vars.get("--chat-bottom-gap"), "80px");
+    assert.equal(vars.get("--chat-visible-height"), "460px");
     assert.equal(vars.get("--vv-occlusion"), "0px");
     vv.height = 800;
     vv.offsetTop = 0;
@@ -136,7 +136,7 @@ test("unchanged viewport events do not rewrite CSS variables", () => {
   assert.equal(writes(), count);
   vv.offsetTop = 10;
   fire(vv, "scroll");
-  assert.equal(writes(), count + 2);
+  assert.equal(writes(), count + 1);
   cleanup();
 });
 

@@ -59,7 +59,6 @@ export default function ViewportOcclusion({ isChat }: { isChat: boolean }) {
     let keyboard = false;
     let lastHeight = -1;
     let lastTop = -1;
-    let lastGap = -1;
     let lastNav = -1;
 
     let raf = 0;
@@ -86,7 +85,6 @@ export default function ViewportOcclusion({ isChat }: { isChat: boolean }) {
         const list = shrinking && document.activeElement?.closest(".zs-conversation")?.querySelector(".chat-scroll");
         const pinned = list && !list.querySelector('[data-streaming="true"]') &&
           list.scrollHeight - list.clientHeight - list.scrollTop <= 2;
-        const gap = Math.max(0, window.innerHeight - height - top);
         if (height !== lastHeight) {
           root.style.setProperty("--chat-visible-height", `${height}px`);
           lastHeight = height;
@@ -94,10 +92,6 @@ export default function ViewportOcclusion({ isChat }: { isChat: boolean }) {
         if (top !== lastTop) {
           root.style.setProperty("--chat-visible-top", `${top}px`);
           lastTop = top;
-        }
-        if (gap !== lastGap) {
-          root.style.setProperty("--chat-bottom-gap", `${gap}px`);
-          lastGap = gap;
         }
         if (!keyboard) root.dataset.chatKeyboard = "open";
         keyboard = true;
@@ -135,11 +129,10 @@ export default function ViewportOcclusion({ isChat }: { isChat: boolean }) {
 
     const clearKeyboard = () => {
       keyboard = false;
-      lastHeight = lastTop = lastGap = -1;
+      lastHeight = lastTop = -1;
       delete root.dataset.chatKeyboard;
       root.style.removeProperty("--chat-visible-height");
       root.style.removeProperty("--chat-visible-top");
-      root.style.removeProperty("--chat-bottom-gap");
     };
 
     const schedule = () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useMedia } from "../console/ConsoleLayout";
 import AnnounceSlot from "@/components/announce/AnnounceSlot";
 import Scene from "./Scene";
 import NavIcon from "@/components/NavIcon";
@@ -130,6 +131,44 @@ export default function StudyHome(p:Props){
   const recent = ordered.filter(s => titled(s) || (confirmed?.owner === authedId && confirmed?.ids.includes(s.id))).slice(0,3);
   const date=new Date().toLocaleDateString("zh-CN",{month:"long",day:"numeric",weekday:"long"});
   const name=user?.nickname||user?.username;
+  // 只在跨越布局断点时移动输入栏，键盘开合不会重新挂载文本框。
+  const mobile = useMedia("(max-width: 740px)");
+  const composer = p.expanded ? (
+    <div className="zs-tools book-spine">
+      <div className="zs-tools-head">
+        <button onClick={p.onKb}><NavIcon name="book" size={20}/>{p.scope}</button>
+        {p.unbind&&<button onClick={p.unbind}>解绑</button>}
+        {p.canCollapse&&<button onClick={p.collapse}>收起工具</button>}
+      </div>
+      {p.children}
+    </div>
+  ) : (
+    <div className="zs-ask">
+      {p.children}
+      {p.voiceBar}
+      <div className="zs-controls">
+        <div className="zs-plus" ref={plus}>
+          <button className="zs-add" aria-haspopup="menu" aria-expanded={plusOpen}
+            onClick={()=>setPlusOpen(v=>!v)} aria-label="添加资料或选择资料库" title="添加资料 / 选择资料库">
+            <Icon name="add"/>
+          </button>
+          {plusOpen && <div className="zs-plus-pop" role="menu" aria-label="资料" onClick={()=>setPlusOpen(false)}>
+            <button type="button" role="menuitem" onClick={p.attach}><Icon name="file"/><span><b>添加资料</b><small>课件、笔记、图片</small></span></button>
+            <button type="button" role="menuitem" onClick={p.onKb}><NavIcon name="book" size={20}/><span><b>选择资料库</b><small>{p.scope === "选择资料库" ? "尚未选择资料库" : p.scope}</small></span></button>
+          </div>}
+        </div>
+        {p.onKb && <button className="zs-scope" onClick={p.pickLibrary ?? p.onKb} title={p.scope} aria-haspopup="dialog">
+          <NavIcon name="book" size={20}/><span>{p.scope}</span>
+        </button>}
+        {p.capabilities}
+        {p.toolsChip}
+        {p.voiceControl}
+        <button className="zs-send" onClick={p.send} disabled={!p.ready} aria-label="发送"><Icon name="send"/></button>
+      </div>
+      {p.notice&&<div role="status">{p.notice}</div>}
+    </div>
+  );
+
   return <section className="zs-home">
     <div className="zs-scroll">
       <Scene />
@@ -148,47 +187,13 @@ export default function StudyHome(p:Props){
       </header>
       <div className="zs-center">
         <div className="zs-field"><span className="zs-greeting-label">知穗 · 你的学习伙伴</span><h1>{p.greeting}{name?"，"+name:""}</h1><p>今天想从哪里开始？</p><time>{date}</time></div>
-        {p.expanded ? (
-          <div className="zs-tools book-spine">
-            <div className="zs-tools-head">
-              <button onClick={p.onKb}><NavIcon name="book" size={20}/>{p.scope}</button>
-              {p.unbind&&<button onClick={p.unbind}>解绑</button>}
-              {p.canCollapse&&<button onClick={p.collapse}>收起工具</button>}
-            </div>
-            {p.children}
-          </div>
-        ) : (
-        <>
+        {!p.expanded && (
         <div className="zs-shortcuts">
           <button onClick={p.camera}><NavIcon name="camera"/>拍照提问</button>
           {actions.map(([icon,label,text])=><button key={icon} onClick={()=>p.draft(text)}><NavIcon name={icon}/>{label}</button>)}
         </div>
-        <div className="zs-ask">
-          {p.children}
-          {p.voiceBar}
-          <div className="zs-controls">
-            <div className="zs-plus" ref={plus}>
-              <button className="zs-add" aria-haspopup="menu" aria-expanded={plusOpen}
-                onClick={()=>setPlusOpen(v=>!v)} aria-label="添加资料或选择资料库" title="添加资料 / 选择资料库">
-                <Icon name="add"/>
-              </button>
-              {plusOpen && <div className="zs-plus-pop" role="menu" aria-label="资料" onClick={()=>setPlusOpen(false)}>
-                <button type="button" role="menuitem" onClick={p.attach}><Icon name="file"/><span><b>添加资料</b><small>课件、笔记、图片</small></span></button>
-                <button type="button" role="menuitem" onClick={p.onKb}><NavIcon name="book" size={20}/><span><b>选择资料库</b><small>{p.scope === "选择资料库" ? "尚未选择资料库" : p.scope}</small></span></button>
-              </div>}
-            </div>
-            {p.onKb && <button className="zs-scope" onClick={p.pickLibrary ?? p.onKb} title={p.scope} aria-haspopup="dialog">
-              <NavIcon name="book" size={20}/><span>{p.scope}</span>
-            </button>}
-            {p.capabilities}
-            {p.toolsChip}
-            {p.voiceControl}
-            <button className="zs-send" onClick={p.send} disabled={!p.ready} aria-label="发送"><Icon name="send"/></button>
-          </div>
-          {p.notice&&<div role="status">{p.notice}</div>}
-        </div>
-        </>
         )}
+        {!mobile && composer}
         <div className="zs-recent">
           <h2>{recent.length ? "继续学习" : "开始学习"}{recent.length > 2 && <button aria-expanded={showMore} onClick={()=>setShowMore(v=>!v)}>{showMore ? "收起" : "更多对话"} <Icon name="right"/></button>}{recent.length <= 2 && p.openMenu&&<button onClick={p.openMenu}>全部对话 <Icon name="right"/></button>}</h2>
           <div className="zs-courses">
@@ -217,5 +222,6 @@ export default function StudyHome(p:Props){
         </nav>
       </div>
     </div>
+    {mobile && composer}
   </section>
 }

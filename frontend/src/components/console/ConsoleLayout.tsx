@@ -118,7 +118,7 @@ export function useShell(): ShellUi {
  * 现在 640–1023 单独成一档：常驻 64px 图标栏，复用侧栏已有的收起态，
  * 不新建组件。桌面（≥1024）与手机（<640）行为不变。
  */
-function useMedia(query: string): boolean {
+export function useMedia(query: string): boolean {
   const subscribe = useCallback(
     (cb: () => void) => {
       const mq = window.matchMedia(query);
