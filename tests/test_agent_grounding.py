@@ -5,7 +5,7 @@
 
   · 检索偏弱（low / medium）时，kb_search 返回的串**前面**带上
     grounding_note 产出的【…必须遵守】约束；
-  · 强检索（high）时不吐任何 constraint，只回片段；
+  · 强检索（high）仍提醒核对原文，不把相似度当作事实支持；
   · GROUNDING_NOTICE 关掉后，即便偏弱也不吐提示；
   · 返回的开头严格等于 grounding_note(assessment) —— 证明它调的是共享函数，
     而不是旧版自己硬编码的那段「⚠️ 检索到的片段相似度全部偏低…」（回归护栏）。
@@ -114,7 +114,7 @@ print("\n[A] 弱检索（low）复用了 RAG 路径的 grounding_note")
 saved = _install_stub(LOW)
 try:
     r = kb_search.invoke({"query": "量子纠缠是什么"}, config=cfg())
-    exp = grounding_note(assess_grounding(LOW))
+    exp = grounding_note(assess_grounding(LOW, "量子纠缠是什么"))
     check("low 档 grounding_note 非空", exp != "", repr(exp))
     check("kb_search 开头 == grounding_note（单来源）", r.startswith(exp), r[:60])
     check("返回含【…必须遵守】约束", "必须遵守" in r, r[:60])
@@ -126,21 +126,22 @@ print("\n[B] 灰色地带（medium）同样吐约束，但用沾边话术")
 saved = _install_stub(MED)
 try:
     r = kb_search.invoke({"query": "玉米什么时候播种"}, config=cfg())
-    exp = grounding_note(assess_grounding(MED))
+    exp = grounding_note(assess_grounding(MED, "玉米什么时候播种"))
     check("medium 档 grounding_note 非空", exp != "", repr(exp))
     check("kb_search 开头 == grounding_note（单来源）", r.startswith(exp), r[:60])
     check("medium 用『沾边内容』话术", "沾边" in r, r[:60])
 finally:
     _restore(saved)
 
-print("\n[C] 强检索（high）不吐任何约束，只回片段")
+print("\n[C] 强检索（high）仍要求核对事实")
 saved = _install_stub(HIGH)
 try:
     r = kb_search.invoke({"query": "苞米是什么"}, config=cfg())
-    check("high 档 grounding_note 为空", grounding_note(assess_grounding(HIGH)) == "", "")
-    check("强检索不吐【必须遵守】", "必须遵守" not in r, r[:60])
-    check("强检索直接返回片段（[1] 角标开头）", _unwrapped(r).lstrip().startswith("**[1]**"), r[:60])
-    check("片段被包进来源边界（注入防线）", r.lstrip().startswith("【资料开始"), r[:60])
+    exp = grounding_note(assess_grounding(HIGH, "苞米是什么"))
+    check("high 档提醒核对原文", "证据核对" in exp and r.startswith(exp), r[:60])
+    check("强检索不吐低相似度约束", "必须遵守" not in r, r[:60])
+    check("片段仍有引用角标", "**[1]**" in r, r[:60])
+    check("片段被包进来源边界（注入防线）", "【资料开始" in r, r[:60])
 finally:
     _restore(saved)
 

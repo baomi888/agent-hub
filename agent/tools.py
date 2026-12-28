@@ -158,7 +158,7 @@ def kb_search(query: str, top_k: int = 3, config: RunnableConfig = None) -> str:
         if not docs_scores:
             return f"知识库中未找到与 '{query}' 相关的内容。"
 
-        assessment = assess_grounding(docs_scores)
+        assessment = assess_grounding(docs_scores, query)
         # L0：按入库来源给片段分类（用户上传 / 联网导入 / 知识库自带），
         # 下面逐条包进对应标签——边界声明在 system 里，这里负责"哪段是资料"。
         origin_map = data_boundary.kb_origin_map(owner, kb_id)
@@ -185,7 +185,7 @@ def kb_search(query: str, top_k: int = 3, config: RunnableConfig = None) -> str:
         # 开关统一控制。单来源、措辞与 RAG 路径完全一致，避免两套话术各写各的。
         note = grounding_note(assessment)
         if note:
-            return f"{note}\n\n（以下为检索到的片段，仅供你判断是否真的不相关）\n{body}"
+            return f"{note}\n\n（以下为检索候选，请核对原文）\n{body}"
         return body
     except Exception as exc:  # noqa: BLE001
         # 与 web_search 同一条规矩：**只回文案不记日志，等于把排障入口焊死**。

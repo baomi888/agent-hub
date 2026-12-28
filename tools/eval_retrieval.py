@@ -271,7 +271,7 @@ def _evaluate(pipe: RagPipeline) -> dict:
     for q, expect in QUESTIONS:
         res = pipe.retrieve_with_score(q, top_k=TOP_K)
         sources = [_src_of(d) for d, _ in res]
-        assess = assess_grounding(res)
+        assess = assess_grounding(res, q)
         hit_rank = 0
         if expect is not None:
             for i, s in enumerate(sources, start=1):
@@ -459,7 +459,7 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
         start = time.perf_counter_ns()
         hits = pipe.retrieve_with_score(question, top_k=k)
         cards = pipe.build_sources(hits)
-        grounding = assess_grounding(hits)
+        grounding = assess_grounding(hits, question)
         # 核对引用编号、来源和原文，绝不将候选命中当作生成答案正确。
         assert len(cards) <= k
         assert all(card["id"] == i for i, card in enumerate(cards, 1))

@@ -5,7 +5,7 @@ import pytest
 from langchain_core.documents import Document
 
 from kb import evidence
-from kb.rag_core import _tokenize
+from kb.rag_core import _tokenize, assess_grounding, grounding_note
 
 
 def check(question, *texts):
@@ -41,3 +41,14 @@ def test_campus_explicit_requirements(dataset):
             assert check(question, *texts.values()), question
         else:
             assert not check(question, *(texts[key] for key in expected)), question
+
+
+def test_high_similarity_does_not_override_missing_facts():
+    hits = [(Document(page_content="甲乙大学图书馆2026年借阅规则：可借30册。"), 0.05)]
+    g = assess_grounding(hits, "甲乙大学2028年国家奖学金具体日期？")
+    assert g["similarity_strength"] == "high"
+    assert g["strength"] == "medium" and g["weak"]
+    assert g["best"] == assess_grounding(hits)["best"]
+    assert "限定条件未核实" in grounding_note(g)
+    assert "只回答有直接证据的部分" in grounding_note(g)
+    assert assess_grounding(hits, "甲乙大学图书馆借阅额度多少？")["strength"] == "high"

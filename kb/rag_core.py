@@ -35,7 +35,7 @@ from pypdf import PdfReader
 
 from core import config, embed_guard, metrics, prompt_store
 from core.llm import get_embeddings, get_llm
-from kb import anchors, index_rebuild, math_text, policy
+from kb import anchors, evidence, index_rebuild, math_text, policy
 
 # ==================== Chroma 客户端单例 ====================
 
@@ -450,9 +450,19 @@ STRENGTH_LOW = "low"  # 全都不够格：必须示弱，不许硬答
 STRENGTH_NONE = "none"  # 什么都没检索到
 
 
-def assess_grounding(docs_scores) -> dict:
+def assess_grounding(docs_scores, question: str = "") -> dict:
+    """Keep retrieval similarity separate from explicit evidence sufficiency."""
     items = list(docs_scores or [])
     result = _assess_similarity(items)
+    if question and items:
+        issues = evidence.check(question, items, _tokenize)
+        result["similarity_strength"] = result["strength"]
+        result["evidence_status"] = "needs_verification" if issues else "unchecked_entailment"
+        if issues:
+            result["evidence_issues"] = issues
+            if result["strength"] == STRENGTH_HIGH:
+                result["strength"] = STRENGTH_MEDIUM
+            result["weak"] = True
     dates = policy.citation_dates(items)
     if dates:
         result["policy_dates"] = dates
@@ -607,10 +617,27 @@ def grounding_note(assessment: dict) -> str:
     if not config.GROUNDING_NOTICE:
         return ""
     return "\n\n".join(filter(None, (
-        _similarity_note(assessment), policy.validity_note(assessment or {}),
+        _similarity_note(assessment), _evidence_note(assessment or {}),
+        policy.validity_note(assessment or {}),
         policy.conflict_note(assessment or {}),
         _supplement_note(assessment or {}),
     )))
+
+
+def _evidence_note(assessment):
+    if not assessment.get("evidence_status"):
+        return ""
+    if assessment.get("evidence_issues"):
+        return (
+            "\n【证据限定条件未核实】候选未能覆盖部分明确条件（对象、年份、事项或所询具体值）。"
+            "不要将高相似度当作事实支持，也不要用其他对象或年份的值代替。"
+            "逐项核对原文，只回答有直接证据的部分并引用；其余明确说明资料不足。"
+            "检查结果只是风险提示，如果原文确实支持，请按原文回答。"
+        )
+    return (
+        "\n【证据核对】检索相似度不等于事实支持。逐项核对问题的限定条件与引用原文，"
+        "只回答原文直接支持的部分，未覆盖的细节明确说明资料不足，不猜测。"
+    )
 
 
 def _supplement_note(assessment):
@@ -651,7 +678,7 @@ def _similarity_note(assessment: dict) -> str:
             "能核实的部分正常回答并引用，缺失的条件说明不足，冲突的原文并列指出。"
             "不要从未写明的内容推断明确结论。"
         )
-    strength = (assessment or {}).get("strength")
+    strength = (assessment or {}).get("similarity_strength", (assessment or {}).get("strength"))
     if strength == STRENGTH_LOW:
         return prompt_store.resolve("rag_note_low", LOW_CONFIDENCE_NOTE)[0]
     if strength == STRENGTH_MEDIUM:
@@ -2501,7 +2528,7 @@ class RagPipeline:
         )
         user_prompt = f"【参考资料】\n{references}\n\n【用户问题】\n{question}"
 
-        system = SYSTEM_PROMPT + grounding_note(assess_grounding(docs_scores))
+        system = SYSTEM_PROMPT + grounding_note(assess_grounding(docs_scores, question))
         response = get_llm().invoke(
             [SystemMessage(content=system), HumanMessage(content=user_prompt)]
         )
