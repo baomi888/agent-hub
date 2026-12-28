@@ -11,7 +11,7 @@ from urllib.parse import urljoin
 import httpx
 
 from core.netsafe import assert_safe_url
-from core.serper import search_serper
+from core.serper import missing_web_search_key_message, search_web, web_search_configured
 from kb import pipelines
 from kb.rag_core import load_document, split_documents
 
@@ -225,13 +225,12 @@ def _safe_name(title: str, ext: str) -> str:
 
 
 def search_preview(keyword: str, max_results: int = 10) -> list[dict]:
-    """Serper 联网搜索预览（走 core.serper 统一入口：连接复用 + 缓存 + App 查询补官网）。"""
-    from core import config
+    """联网搜索预览（走 core.serper 统一入口：默认 Serper，可选 Keenable）。"""
 
-    if not config.SERPER_API_KEY:
-        raise RuntimeError("联网搜索需要 SERPER_API_KEY，请在 .env 中配置后重启服务。")
+    if not web_search_configured():
+        raise RuntimeError(missing_web_search_key_message())
 
-    data = search_serper(keyword, max_results)
+    data = search_web(keyword, max_results)
     if data is None:
         raise RuntimeError("联网搜索暂时不可用，请稍后再试。")
     items = data.get("organic") or []

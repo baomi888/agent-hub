@@ -346,6 +346,14 @@ AMAP_API_KEY = os.getenv("AMAP_API_KEY", "")
 # ---------- 可选：联网搜索备选 ----------
 SERPER_API_KEY = os.getenv("SERPER_API_KEY", "")
 
+# 可选：把联网搜索换成 Keenable（默认仍是 Serper，不设置则行为完全不变）。
+#   WEB_SEARCH_PROVIDER=keenable 时改用 Keenable：
+#     - 填了 KEENABLE_API_KEY → 走带 key 的 /v1/search
+#     - 没填 key 且 KEENABLE_KEYLESS=1 → 走免 key 的 /v1/search/public（按 IP 限流，需用户显式选择）
+WEB_SEARCH_PROVIDER = os.getenv("WEB_SEARCH_PROVIDER", "serper").strip().lower() or "serper"
+KEENABLE_API_KEY = os.getenv("KEENABLE_API_KEY", "").strip()
+KEENABLE_KEYLESS = os.getenv("KEENABLE_KEYLESS", "").strip().lower() in ("1", "true", "yes", "on")
+
 # ---------- 混合执行架构（工作流 × 自主 Agent）----------
 # 注意与上面的检索混合（HYBRID_ENABLED）区分：这组是 mode=hybrid 执行模式的配置
 HYBRID_MODE_ENABLED = bool(int(os.getenv("HYBRID_MODE_ENABLED", "1")))

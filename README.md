@@ -300,6 +300,9 @@ cp .env.example .env
 |---|---|
 | `AMAP_API_KEY` | 天气工具 + 逆地理定位 |
 | `SERPER_API_KEY` | 联网搜索（缺省时用内置通道） |
+| `WEB_SEARCH_PROVIDER` | 联网搜索后端，默认 `serper`；设为 `keenable` 改用 Keenable |
+| `KEENABLE_API_KEY` | `WEB_SEARCH_PROVIDER=keenable` 时使用的 Keenable key |
+| `KEENABLE_KEYLESS` | 设为 `1` 且未填 `KEENABLE_API_KEY` 时，Keenable 走免 key 接口（按 IP 限流） |
 | `VISION_API_KEY` | 图片理解（不填时回落 `EMBEDDING_API_KEY`） |
 | `VISION_MODEL` | 视觉模型名，默认 `qwen3-vl-plus`；`qwen-vl-plus` 已下线，写它必报 `Model not exist` |
 | `TENCENT_ASR_*` | 语音输入；`SECRET_ID` / `SECRET_KEY` 都填才出现麦克风，`APPID` 只影响「边说边出字」 |

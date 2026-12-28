@@ -309,14 +309,13 @@ def _search_organic(query: str, max_results: int):
     ★ 两条路径必须走同一份过滤与编号，否则混用时"模型看到的 [Wn]"和"来源卡 id"
       会错位。
     """
-    from core import config as app_config
-    from core.serper import search_serper
+    from core.serper import missing_web_search_key_message, search_web, web_search_configured
 
-    if not app_config.SERPER_API_KEY:
-        return "联网搜索需要 SERPER_API_KEY，请在 .env 中配置后重启服务。", [], []
+    if not web_search_configured():
+        return missing_web_search_key_message(), [], []
     try:
         # 统一入口：连接复用 + TTL 缓存 + App 查询补官网（与搜索预览同一套规则）
-        data = search_serper(query, max_results)
+        data = search_web(query, max_results)
     except Exception as exc:  # noqa: BLE001 —— 搜索失败不该让整轮提问崩掉
         logger.warning("web_search 异常 query=%r: %s: %s", query, type(exc).__name__, exc)
         return "联网搜索暂时不可用，请稍后再试或换个问法。", [], []
