@@ -7,6 +7,7 @@ import {
   Animated,
   BackHandler,
   Easing,
+  KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
@@ -221,8 +222,14 @@ function AppInner() {
     Linking.openURL(update.url).catch(() => {});
   }, [update]);
 
+  // Android edge-to-edge windows can remain full height with the IME visible.
+  // Padding compensates only for the remaining overlap; iOS keeps its existing layout.
   return (
-    <View style={styles.root}>
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior="padding"
+      enabled={Platform.OS === "android"}
+    >
       {/* auto：跟随系统深浅色。配合 app.json 的 userInterfaceStyle: "automatic"，
           深色模式下状态栏自动转白字 —— 与 Web 侧的黑透状态栏是同一套观感。
           注意 expo-status-bar 没有 translucent（那是 RN 内置 StatusBar 的属性），
@@ -345,7 +352,7 @@ function AppInner() {
           </View>
         </View>
       </Modal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
