@@ -9,23 +9,28 @@ const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 });
 
-function mount(installed, viewport = true, isChat = true) {
+function mount(installed, viewport = true, isChat = true, android = false, shell = false) {
   let writes = 0;
   const vars = new Map();
   const root = { dataset: {}, style: {
     setProperty: (key, value) => { writes++; vars.set(key, value); },
     removeProperty: key => vars.delete(key),
   }};
-  const document = Object.assign(new EventTarget(), { documentElement: root });
+  const meta = { content: "width=device-width, initial-scale=1, viewport-fit=cover" };
+  const document = Object.assign(new EventTarget(), {
+    documentElement: root, querySelector: () => meta,
+    createElement: () => ({ style: {}, remove() {} }), body: { appendChild() {} },
+  });
   const vv = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 });
   let frame, cleanup;
   const window = Object.assign(new EventTarget(), {
+    matchMedia: () => ({ matches: installed }), __zhisuiApp: shell,
     innerHeight: 800, innerWidth: 390, visualViewport: viewport ? vv : null,
     requestAnimationFrame(fn) { frame = fn; return 1; },
     cancelAnimationFrame() { frame = undefined; },
   });
   const exports = {};
-  runInNewContext(outputText, { navigator: { userAgent: "iPhone" }, window, document, exports,
+  runInNewContext(outputText, { navigator: { userAgent: android ? "Android" : "iPhone" }, getComputedStyle: () => ({ paddingBottom: "0px" }), window, document, exports,
     require: name => name === "react"
       ? { useEffect: fn => { cleanup = fn(); } }
       : { isInstalled: () => installed },
@@ -42,7 +47,7 @@ function mount(installed, viewport = true, isChat = true) {
     document.activeElement = { closest: () => ({ querySelector: () => list }), matches: s => s === "textarea.composer-input" };
     fire(document, "focusin");
   }
-  return { window, document, vv, root, vars, focus, fire, cleanup, writes: () => writes };
+  return { meta, window, document, vv, root, vars, focus, fire, cleanup, writes: () => writes };
 }
 
 for (const installed of [false, true]) {
@@ -170,4 +175,32 @@ test("keyboard resize does not override streaming answer scroll anchoring", () =
   fire(vv, "resize");
   assert.equal(list.scrollTop, 500);
   cleanup();
+});
+
+test("Android PWA keeps the smaller viewport during staggered IME events", () => {
+  const { meta, window, vv, vars, root, focus, fire, cleanup } = mount(true, true, true, true);
+  assert.match(meta.content, /viewport-fit=cover, interactive-widget=resizes-content$/);
+  focus();
+  window.innerHeight = 460;
+  fire(window, "resize");
+  assert.equal(vars.get("--chat-visible-height"), "460px");
+  vv.height = 440;
+  fire(vv, "resize");
+  assert.equal(vars.get("--chat-visible-height"), "440px");
+  window.innerHeight = 800;
+  fire(window, "resize");
+  assert.equal(root.dataset.chatKeyboard, "open");
+  vv.height = 800;
+  fire(vv, "resize");
+  assert.equal(root.dataset.chatKeyboard, undefined);
+  cleanup();
+  assert.equal(meta.content, "width=device-width, initial-scale=1, viewport-fit=cover");
+});
+
+test("Android browser, native shell and non-chat routes keep their viewport policy", () => {
+  for (const args of [[false,true,true,true], [true,true,true,true,true], [true,true,false,true]]) {
+    const { meta, cleanup } = mount(...args);
+    assert.doesNotMatch(meta.content, /interactive-widget/);
+    cleanup();
+  }
 });
