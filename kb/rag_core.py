@@ -806,7 +806,7 @@ def _expand_comparison_keywords(question, pairs, docs, index):
 
 def _query_facets(question, weights):
     """并列子问题的独立词集合；共享词不算作任一子问题的专属证据。"""
-    parts = re.split(r"[，,；;、]|以及|并且|同时|和|与|及", question, maxsplit=5)
+    parts = re.split(r"[，,；;、]|以及|并且|同时|另外|此外|和|与|及(?!格|时|早)", question, maxsplit=5)
     if len(parts) < 2:
         return []
     facets = [set(_tokenize(part)) & weights.keys() for part in parts if len(part.strip()) >= 4]
@@ -815,6 +815,43 @@ def _query_facets(question, weights):
     distinct = [sorted(t for t in f if counts[t] == 1) for f in facets]
     distinct = [f for f in distinct if f]
     return [(f, sum(weights[t] for t in f)) for f in distinct] if len(distinct) >= 2 else []
+
+
+def _heading_only(doc):
+    lines = [line.strip() for line in doc.page_content.splitlines() if line.strip()]
+    return bool(lines) and all(re.match(r"^#{1,6}\s+", line) for line in lines)
+
+
+def _retain_missing_facets(question, merged, keyword_ids):
+    """Rescue lexical evidence for an otherwise uncovered subquestion, not all weak hits."""
+    if not keyword_ids or config.RETRIEVE_MIN_SIM <= 0:
+        return merged
+    tokens = set(_tokenize(question))
+    matched = [tokens.intersection(_tokenize(d.page_content)) if not _heading_only(d) else set()
+               for d, _, _ in merged]
+    present = set().union(*matched)
+    facets = _query_facets(question, dict.fromkeys(present, 1.0))
+    if not facets:
+        return merged
+
+    def mask(words):
+        return {i for i, (facet, _) in enumerate(facets)
+                if len(words.intersection(facet)) >= max(2, math.ceil(len(facet) * 0.6))}
+
+    masks = [mask(words) for words in matched]
+    covered = set().union(*(m for m, (_, distance, _) in zip(masks, merged, strict=True)
+                            if distance is None or (_to_similarity(distance) is None
+                            or _to_similarity(distance) >= config.RETRIEVE_MIN_SIM)))
+    retained = []
+    for i, (doc, distance, rank) in enumerate(merged):
+        sim = _to_similarity(distance)
+        missing = masks[i] - covered
+        if (missing and doc.id in keyword_ids and sim is not None
+                and sim < config.RETRIEVE_MIN_SIM):
+            doc = doc.model_copy(update={"metadata": {**doc.metadata, "lexical_fallback": True}})
+            covered.update(missing)
+        retained.append((doc, distance, rank))
+    return retained
 
 
 def select_diverse(
@@ -840,6 +877,16 @@ def select_diverse(
         return []
     lam = config.RETRIEVE_MMR_LAMBDA if lambda_mult is None else lambda_mult
     lam = min(max(lam, 0.0), 1.0)
+
+    if lam < 1:
+        # An isolated Markdown heading adds no evidence when a body chunk from
+        # the same version is available. Do not collapse distinct passages/files.
+        def source_key(c):
+            meta = c[0].metadata
+            return meta.get("source"), meta.get("original_digest")
+
+        body_sources = {source_key(c) for c in cands if c[0].metadata.get("source") and not _heading_only(c[0])}
+        cands = [c for c in cands if not _heading_only(c[0]) or source_key(c) not in body_sources]
 
     def _dist(c):
         return c[1]
@@ -2500,6 +2547,9 @@ class RagPipeline:
         added_ids = {kw_docs[i].id for i, _ in expanded[len(kw_pairs):] if kw_docs[i].id}
         fallback = _lexical_fallback(question, vec_cands, expanded, kw_docs)
         merged = fallback or _rrf_merge(vec_cands, expanded, kw_docs, config.HYBRID_RRF_K)
+        if not fallback:
+            keyword_ids = {kw_docs[i].id for i, _ in expanded if kw_docs[i].id}
+            merged = _retain_missing_facets(question, merged, keyword_ids)
         if not added_ids:
             return merged
         # 补查来源沿用现有核实提示，强相关首条也不能替代逐项核实。
@@ -2543,8 +2593,8 @@ class RagPipeline:
         # 就是为了让我们自己控制这层缓存。
         vec = _embed_query(question)
         mult = config.RETRIEVE_FETCH_MULT
-        if mult <= 1 or (top_k <= 1 and not policy.query_period(question)):
-            # 只要一条（或关掉了候选池）时，多捞没有意义
+        if mult <= 1 or (top_k <= 1 and not config.HYBRID_ENABLED and not policy.query_period(question)):
+            # 纯向量单条检索可以直接取；混合检索仍需比较关键词与向量候选。
             result = self._vs.similarity_search_by_vector_with_relevance_scores(vec, k=top_k)
         else:
             fetch_k = min(max(top_k * mult, top_k + 6, config.RETRIEVE_MIN_FETCH), total)

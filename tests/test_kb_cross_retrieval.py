@@ -1,0 +1,63 @@
+"""Regression for mixed-channel and cross-document retrieval."""
+
+from types import SimpleNamespace
+
+from langchain_core.documents import Document
+
+from kb import rag_core as rc
+
+
+def doc(key, text, source=None, digest="v1"):
+    return Document(id=key, page_content=text, metadata={
+        "source": source or key + ".md", "original_digest": digest,
+    })
+
+
+def test_missing_clause_keeps_only_matching_keyword_candidate(monkeypatch):
+    monkeypatch.setattr(rc.config, "RETRIEVE_MIN_SIM", 0.25)
+    standard = doc("standard", "财务差旅住宿报销上限每晚350元。")
+    voucher = doc("voucher", "报销凭证必须包含电子发票和行程单。")
+    noise = doc("noise", "其他制度：员工考勤登记。")
+    question = "差旅住宿报销上限及报销凭证分别是什么？"
+    merged = [(standard, 0.4, 1.0), (voucher, 1.6, 0.97), (noise, 1.8, 0.9)]
+    retained = rc._retain_missing_facets(question, merged, {"standard", "voucher", "noise"})
+    assert retained[1][0].metadata["lexical_fallback"]
+    assert retained[1][1:] == (1.6, 0.97)
+    assert not retained[2][0].metadata.get("lexical_fallback")
+    assert not voucher.metadata.get("lexical_fallback")
+    hits = rc.select_diverse(retained, 2, question=question)
+    assert {d.id for d, _ in hits} == {"standard", "voucher"}
+    assert "向量依据不足" in rc.grounding_note(rc.assess_grounding(hits, question))
+
+
+def test_heading_does_not_displace_other_document_or_merge_versions():
+    title = doc("title", "# 甲乙学院补充规定", "a.md")
+    body = doc("body", "甲乙学院申请材料需提交成绩单及申请书。", "a.md")
+    other = doc("other", "丙丁学院申请材料需提交获奖证明。", "b.md")
+    different_version = doc("new", "# 新版甲乙学院补充规定", "a.md", "v2")
+    hits = rc.select_diverse([(title, 0.02), (body, 0.1), (other, 0.25)], 2)
+    assert {d.id for d, _ in hits} == {"body", "other"}
+    hits = rc.select_diverse([(different_version, 0.01), (body, 0.1)], 2)
+    assert {d.id for d, _ in hits} == {"new", "body"}
+
+
+def test_top_one_mixed_search_does_not_bypass_keywords(monkeypatch):
+    pipe = rc.RagPipeline("kb_top_one_cross_regression")
+    noise = doc("noise", "设备运行日志和人员登记。")
+    target = doc("target", "设备编号 AX-731 的保修期限为三年。")
+    docs = [noise, target]
+    index = rc._BM25([rc._tokenize(d.page_content) for d in docs])
+    monkeypatch.setattr(rc.embed_guard, "check", lambda _: None)
+    monkeypatch.setattr(rc.config, "HYBRID_ENABLED", True)
+    monkeypatch.setattr(rc.config, "RETRIEVE_FETCH_MULT", 3)
+    monkeypatch.setattr(rc, "_embed_query", lambda _: [1.0])
+    monkeypatch.setattr(rc, "_get_bm25", lambda *_: (docs, index))
+    pipe._vs = SimpleNamespace(
+        _collection=SimpleNamespace(count=lambda: len(docs)),
+        similarity_search_by_vector_with_relevance_scores=lambda *_, k: [(noise, 0.1), (target, 0.2)][:k],
+    )
+    try:
+        hits = pipe.retrieve_with_score("AX-731 保修期限", 1)
+        assert [(d.id, score) for d, score in hits] == [("target", 0.2)]
+    finally:
+        rc._cache_invalidate(pipe.collection_name)
