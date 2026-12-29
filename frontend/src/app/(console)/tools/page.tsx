@@ -23,6 +23,8 @@
  *   真实入口本来就都在登录后（侧栏、首页工具行），直连 /tools 的访客会被挡到登录页。
  */
 import type { Metadata } from "next";
+import Link from "next/link";
+import CornIcon from "@/components/CornIcon";
 import PageShell from "@/components/console/PageShell";
 import CampusToolsHub from "@/campus/components/CampusToolsHub";
 import "@/campus/styles/campus.css";
@@ -36,6 +38,12 @@ export default function CampusToolsPage() {
   return (
     <PageShell
       title="工具集"
+      actions={
+        <Link className="btn btn-primary" href="/tools/teach">
+          <CornIcon name="corn" className="h-5 w-5" />
+          教小穗
+        </Link>
+      }
       // 页头说明退场（2026-11-17）：「不用连教务，打开就能用。」原来挂在这里。
       // 它讲的是「这页为什么能直接用」，用户点开就发现能用 —— 属于自证，
       // 留着反而把标题挤成 18px 的小字。删掉后标题走 pg-head--solo 放大。
