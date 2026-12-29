@@ -2,6 +2,7 @@
 import PublicFiles from "@/components/library/PublicFiles"
 import {useEffect,useState,useRef} from 'react'
 import {request} from '@/lib/api'
+import {useAuth} from '@/lib/hooks/useAuth'
 import './organizer.css'
 
 type Folder=[string,string,string]
@@ -14,6 +15,8 @@ function MoreIcon(){
 }
 
 export default function Organizer({meta,id,title,names,results,query,open,remove,upload,refresh}:Props){
+ const authedId=useAuth().me?.user.id
+ const [lastPlan,rememberPlan]=useState<{key:string,plan:State}>()
  const url='/api/kb/'+encodeURIComponent(id)
  const [data,set]=useState<State>(),[dir,go]=useState(''),[sel,pick]=useState<string[]>([]),[mode,show]=useState(''),[name,edit]=useState(''),[target,focus]=useState(''),[err,error]=useState(''),[busy,wait]=useState(false),[undo,remember]=useState<State>(),[preview,propose]=useState<State>(),[draft,change]=useState<string[]>([]),[download,dl]=useState(false),[auto,au]=useState(false),[filter,filterBy]=useState(''),[rule,instruct]=useState(''),[skip,exclude]=useState<string[]>([])
  const [selecting,setSelecting]=useState(false)
@@ -22,7 +25,7 @@ export default function Organizer({meta,id,title,names,results,query,open,remove
  const dialog=useRef<HTMLDialogElement>(null)
  useEffect(()=>{setSelecting(false);pick([])},[query])
  const fingerprint=JSON.stringify([...names].sort())
- useEffect(()=>{let live=true;request<State>(url+'/organization').then(x=>{if(live)set(x)}).catch(()=>{if(live)error('无法读取目录，请刷新')});return()=>{live=false}},[url,fingerprint])
+ useEffect(()=>{if(!authedId)return;let live=true;request<State>(url+'/organization').then(x=>{if(live)set(x)}).catch(()=>{if(live)error('无法读取目录，请刷新')});return()=>{live=false}},[url,fingerprint,authedId])
  useEffect(()=>{if(mode)dialog.current?.showModal();else dialog.current?.close()},[mode])
  useEffect(()=>{function manage(){if(data){change(data.visible);dl(data.download);au(data.auto);show('分享管理')}}window.addEventListener('zs-manage-share',manage);return()=>window.removeEventListener('zs-manage-share',manage)},[data])
  if(!data)return <p>{err||'正在读取目录…'}</p>
@@ -53,7 +56,11 @@ export default function Organizer({meta,id,title,names,results,query,open,remove
  let k=folder(x,n,here,mode=='创建分组'?'group':'folder');if(mode=='创建分组')sel.forEach(a=>x.paths[a]=k)}
  void save(x)}
  function unpack(){let x=structuredClone(s),p=F[target][1];keys.forEach(k=>{if(F[k][1]==target)x.folders[k][1]=p});Object.keys(x.paths).forEach(n=>{if(parent(n)==target)x.paths[n]=p});delete x.folders[target];void save(x)}
+ // Only reuse the unmodified preview for this account, scope and library revision.
+ const planKey=JSON.stringify([authedId,id,s.revision,fingerprint,sel.length?sel:scoped,rule.trim()])
+ const cachedPlan=lastPlan?.key===planKey?lastPlan.plan:undefined
  async function organize(model=false){
+ if(model&&cachedPlan){propose(cachedPlan);exclude([]);show('整理预览');return}
  let x=structuredClone(s),a=sel.length?sel:scoped
  const ensure=(n:string,p:string,t='folder')=>Object.keys(x.folders).find(k=>x.folders[k][0]==n&&x.folders[k][1]==p&&x.folders[k][2]==t)||folder(x,n,p,t)
  if(model){
@@ -81,6 +88,7 @@ export default function Organizer({meta,id,title,names,results,query,open,remove
  x.paths[n]=p
  }
  if(JSON.stringify(x)===JSON.stringify(s))return error("当前资料已整理好")
+ if(model)rememberPlan({key:planKey,plan:x})
  propose(x);exclude([]);show('整理预览')
  }
  function apply(){if(!preview)return;let x=structuredClone(preview)
@@ -110,7 +118,7 @@ export default function Organizer({meta,id,title,names,results,query,open,remove
  <select aria-label="筛选可见范围" value={filter} onChange={e=>filterBy(e.target.value)}><option value="">全部权限</option><option>公开</option><option>仅自己</option></select>
  {!!files.length&&<button onClick={()=>setSelecting(true)}>多选</button>}</>}</div>
  {folders.map(k=><div className="zo-row" key={k} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const n=e.dataTransfer.getData('text/plain');if(names.includes(n))move(k,sel.includes(n)?sel:[n])}}><i className={F[k][2]}/><button onClick={()=>enter(k)}>{F[k][0]}<small>{members(k).length} {F[k][2]=='group'?'个版本':'份资料'}</small></button><button className="zo-more" aria-label={"目录管理："+F[k][0]} onClick={()=>start('目录管理',k)}><MoreIcon/></button></div>)}
- {files.map(n=><div className="zo-row" key={n} draggable onDragStart={e=>e.dataTransfer.setData('text/plain',n)}>{selecting&&<input type="checkbox" aria-label={'选择'+n} checked={sel.includes(n)} onChange={()=>pick(toggle(sel,n))}/>}<i>{n.split('.').pop()?.slice(0,4).toUpperCase()}</i><button onClick={()=>selecting?pick(toggle(sel,n)):open(n)}>{n}<small>{[s.labels[n],...meta[n]].filter(Boolean).join(" · ")}</small></button><button data-public={s.visible.includes(n)} className="zo-status" onClick={()=>share()}>{s.visible.includes(n)?'公开':'仅自己'}</button><button className="zo-more" aria-label={'文件操作：'+n} onClick={()=>start('文件操作',n)}><MoreIcon/></button></div>)}
+ {files.map(n=><div className="zo-row" key={n} draggable onDragStart={e=>e.dataTransfer.setData('text/plain',n)}>{selecting&&<input type="checkbox" aria-label={'选择'+n} checked={sel.includes(n)} onChange={()=>pick(toggle(sel,n))}/>}<i data-type={n.split(".").pop()?.toLowerCase()}>{n.split('.').pop()?.slice(0,4).toUpperCase()}</i><button onClick={()=>selecting?pick(toggle(sel,n)):open(n)}>{n}<small>{[s.labels[n],...meta[n]].filter(Boolean).join(" · ")}</small></button><button data-public={s.visible.includes(n)} className="zo-status" onClick={()=>share()}>{s.visible.includes(n)?'公开':'仅自己'}</button><button className="zo-more" aria-label={'文件操作：'+n} onClick={()=>start('文件操作',n)}><MoreIcon/></button></div>)}
  {!folders.length&&!files.length&&<p>这里暂无匹配的文件</p>}
  {!mode&&err}
  <dialog ref={dialog} onCancel={e=>busy?e.preventDefault():show('')}><header><strong>{mode}</strong><button disabled={busy} onClick={()=>show('')}>关闭</button></header>
@@ -124,7 +132,7 @@ export default function Organizer({meta,id,title,names,results,query,open,remove
  <button className="btn btn-primary" disabled={busy||destination===target&&!!target} onClick={()=>move(destination)}>移动到这里</button></>}
  {['新建文件夹','创建分组','重命名','版本标签'].includes(mode)&&<><input placeholder="输入名称" maxLength={60} value={name} onChange={e=>edit(e.target.value)}/><button onClick={create}>保存</button></>}
  {mode=='智能整理'&&!(sel.length||scoped.length)&&<p>{query?'未找到匹配的资料。':folders.length?'打开文件夹后即可整理其中的资料。':'请先添加资料。'}</p>}
- {mode=='智能整理'&&!!(sel.length||scoped.length)&&<><p>{sel.length?'已选':'当前范围'} {sel.length||scoped.length} 份资料</p><input placeholder="整理要求（选填），如按题型分类" value={rule} onChange={e=>instruct(e.target.value)}/><button disabled={busy} onClick={()=>organize()}>本地整理<small>不消耗额度</small></button><button disabled={busy} onClick={()=>organize(true)}>{busy?"正在生成建议…":"AI 整理"}<small>消耗 1 次问答额度</small></button></>}
+ {mode=='智能整理'&&!!(sel.length||scoped.length)&&<><p>{sel.length?'已选':'当前范围'} {sel.length||scoped.length} 份资料</p><input placeholder="整理要求（选填），如按题型分类" value={rule} onChange={e=>instruct(e.target.value)}/><button disabled={busy} onClick={()=>organize()}>本地整理<small>不消耗额度</small></button><button disabled={busy} onClick={()=>organize(true)}>{busy?"正在生成建议…":"AI 整理"}<small>{cachedPlan?"查看上次建议 · 不扣额度":"消耗 1 次问答额度"}</small></button></>}
  {mode=='整理预览'&&preview&&<>{!changed.length&&'没有可归类的资料'}{changed.map(n=><label key={n}><input type="checkbox" checked={!skip.includes(n)} onChange={()=>exclude(toggle(skip,n))}/><span>{n}<small>移至 {path(preview.paths[n],preview.folders).map(k=>preview.folders[k][0]).join(' / ')}</small></span></label>)}</>}
  {['分享管理','同学视角'].includes(mode)&&<><h3>{title}</h3><p>{draft.length} 份公开资料 · {download?'允许直接下载':'可复制'}</p>{mode=='分享管理'&&<><label><input type="checkbox" checked={auto} onChange={()=>au(!auto)}/>后续上传自动公开</label><label><input type="checkbox" checked={download} onChange={()=>dl(!download)}/>允许直接下载</label><p>公开资料可被复制到同学自己的库，隐藏资料不会复制。已复制的副本会保留。</p><button onClick={()=>change(draft.length===names.length?[]:names)}>{draft.length===names.length?'全部隐藏':'全部公开'}</button></>}{mode=='分享管理'?tree('',false):<PublicFiles files={names.filter(n=>draft.includes(n)).map(n=>({name:n,version:s.labels[n],trail:path(parent(n)).map(k=>({title:F[k][0],group:F[k][2]=='group'}))}))} open={f=>{show('');open(f.name)}}/>}</>}
  </article>

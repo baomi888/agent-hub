@@ -17,7 +17,7 @@ import {
   type ChunkParams,
   type ChunkProfileId,
 } from "@/lib/chunkProfiles";
-import FilePreviewModal, { shortName } from "./FilePreviewModal";
+import LibraryManager from "./knowledge/LibraryManager";
 import CornIcon from "./CornIcon";
 import { fmtWhen } from "@/lib/time";
 import UploadFilesDialog from "./knowledge/UploadFilesDialog";
@@ -155,7 +155,8 @@ interface Props {
   onToggleFavorite?: (kbId: string, on: boolean) => void;
   boundKb: string | null;
   refreshUploads?:()=>Promise<void>;
-  onUpload: (kbId: string, files: File[], size?: number, overlap?: number) => Promise<void>;
+  onAskPage?: (id:string,file:File,prompt:string)=>Promise<void>;
+  onUpload: (kbId: string, files: File[], size?: number, overlap?: number, keepBinding?:boolean) => Promise<void>;
   onSearch: (keyword: string) => Promise<SearchResult[]>;
   /** 联网建库：逐条抓并回调进度，完成后由页面层自动绑定 + 预填问题 */
   onWebImport: (
@@ -205,7 +206,7 @@ export default function KnowledgePanel({
   favKbs,
   onToggleFavorite,
   boundKb,
-  refreshUploads, onUpload,
+  refreshUploads, onUpload, onAskPage,
   onSearch,
   onWebImport,
   onDeleteKb,
@@ -215,7 +216,7 @@ export default function KnowledgePanel({
   onBind,
   chunkSize,
   chunkOverlap,
-  onCollapse,
+  onCollapse, overlay,
   open = false,
   containerRef,
   loading = false,
@@ -239,14 +240,7 @@ export default function KnowledgePanel({
   const [expandedKb, setExpandedKb] = useState<string | null>(null);
   /** 全站公开库那一组默认收起：铺开会把用户自己的库挤到看不见 */
   const [pubOpen, setPubOpen] = useState(false);
-  // 待确认删除的单个文件，格式 `${kb_id}::${name}`
-  const [confirmFile, setConfirmFile] = useState<string | null>(null);
-  // 正在预览的文件（kb_id + 原始文件名 + 片段数）
-  const [preview, setPreview] = useState<{
-    kbId: string;
-    name: string;
-    chunks: number | null;
-  } | null>(null);
+  const managed = kbs.find(k=>k.kb_id===expandedKb);
 
   // 这份资料的「处理方式」：默认均衡；用户改过数字才转成自定义
   const [readMode, setReadMode] = useState<ReadMode>(DEFAULT_PROFILE_ID);
@@ -421,7 +415,7 @@ export default function KnowledgePanel({
       </datalist>
 
       {/* 进料①：上传文档 */}
-      {feed==="upload"&&<UploadFilesDialog open simple failure={uploadError} sourceId={boundKb} libraries={kbs} initialLibraryId={boundKb??null} busy={busy}
+      {feed==="upload"&&<UploadFilesDialog open simple failure={uploadError} sourceId={managed?.kb_id??boundKb} libraries={kbs} initialLibraryId={managed?.kb_id??boundKb??null} busy={busy}
           refresh={refreshUploads} accept=".txt,.md,.pdf,.doc,.docx,.csv,.json,.jsonl,.xlsx,.pptx,.png,.jpg,.jpeg,.webp,.gif,.bmp,image/*"
           onClose={()=>{setFeed(null);setUploadError(null)}} onImportUrl={()=>{}} onImportConversation={()=>{}}
           organize={()=><ReadModePicker
@@ -438,7 +432,7 @@ export default function KnowledgePanel({
             const invalid=validateUpload(files)
             if(invalid){setUploadError(invalid);return}
             setBusy(true);setUploadError(null)
-            try{await onUpload(id,files,activeParams.size,activeParams.overlap);setFeed(null);setJustBuilt(kbs.find(l=>l.kb_id===id)?.name||null)}
+            try{await onUpload(id,files,activeParams.size,activeParams.overlap,!!managed);setFeed(null);if(!managed)setJustBuilt(kbs.find(l=>l.kb_id===id)?.name||null)}
             catch(e){setUploadError(e instanceof Error?e.message:"上传失败")}
             finally{setBusy(false)}
           }}/>}
@@ -666,116 +660,21 @@ export default function KnowledgePanel({
                       <path d="M20 6L9 17l-5-5" />
                     </svg>
                   </button>
-                  <div className="min-w-0 flex-1">
-                    <button type="button" className="kb-name kb-select" onClick={() => setExpandedKb(expanded ? null : k.kb_id)} aria-expanded={expanded}>
-                      <KbCover name={k.name || k.kb_id} className="rail-cover"/><span>{k.name || k.kb_id}</span>
+                  <div className="rail-library">
+                    <button type="button" className="kb-name kb-select" title={k.name || k.kb_id}
+                      onClick={() => setExpandedKb(k.kb_id)} aria-haspopup="dialog" aria-expanded={expanded}>
+                      <KbCover name={k.name || k.kb_id} className="rail-cover"/>
+                      <span>{k.name || k.kb_id}</span>
                     </button>
                     <div className="kb-meta">
-                      <span className="tag">{files.length} 文件</span>
-                      <span className="tag">{k.chunks} 片段</span>
-                      <span className="tag" title={`每段约 ${cp.size} 字，相邻重叠 ${cp.overlap} 字`}>
-                        {cpLabel}
-                      </span>
-                      {k.public && <span className="tag pub">公开</span>}
-                      {files.length > 0 && (
-                        <button
-                          type="button"
-                          className="kb-manage"
-                          aria-expanded={expanded}
-                          onClick={() => setExpandedKb(expanded ? null : k.kb_id)}
-                        >
-                          {expanded ? "收起" : "管理文件"}
-                        </button>
-                      )}
+                      <span className="rail-count" title={`${k.chunks} 片段 · ${cpLabel}`}>{files.length} 份文件</span>
+                      {k.public && <span className="rail-public">公开</span>}
+                      <button type="button" className="kb-manage rail-files" aria-haspopup="dialog"
+                        onClick={()=>setExpandedKb(k.kb_id)}>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/></svg>
+                        管理文件
+                      </button>
                     </div>
-
-                    {expanded && files.length > 0 && (
-                      <ul className="kb-files">
-                        {files.map((f) => {
-                          const key = `${k.kb_id}::${f.name}`;
-                          return (
-                            <li key={f.name} className="kb-file">
-                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                <path d="M14 2v6h6" />
-                              </svg>
-                              <button
-                                type="button"
-                                className="kb-file-name"
-                                title={`预览全文：${shortName(f.name)}`}
-                                onClick={() =>
-                                  setPreview({ kbId: k.kb_id, name: f.name, chunks: f.chunks })
-                                }
-                              >
-                                {shortName(f.name)}
-                              </button>
-                              <span className="kb-file-meta">{f.chunks ?? "—"} 片段</span>
-                              {f.origin === "web" && <span className="tag web">网上</span>}
-                              {f.origin === "upload" && <span className="tag up">上传</span>}
-                              {confirmFile === key ? (
-                                <span
-                                  className="kb-file-confirm"
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Escape") setConfirmFile(null);
-                                  }}
-                                >
-                                  <button
-                                    title="确认删除这个文件"
-                                    aria-label={`确认删除文件：${f.name}`}
-                                    className="kb-del confirm"
-                                    onClick={() => {
-                                      onDeleteFile?.(k.kb_id, f.name);
-                                      setConfirmFile(null);
-                                    }}
-                                  >
-                                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                                      <path d="M20 6L9 17l-5-5" />
-                                    </svg>
-                                  </button>
-                                  <button
-                                    autoFocus
-                                    title="取消"
-                                    aria-label="取消删除"
-                                    className="kb-del"
-                                    onClick={() => setConfirmFile(null)}
-                                  >
-                                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                                      <path d="M6 6l12 12M18 6L6 18" />
-                                    </svg>
-                                  </button>
-                                </span>
-                              ) : (
-                                <button
-                                  title="从库里删除这个文件"
-                                  aria-label={`删除文件：${f.name}`}
-                                  className="kb-del"
-                                  onClick={() => setConfirmFile(key)}
-                                >
-                                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                                  </svg>
-                                </button>
-                              )}
-                            </li>
-                          );
-                        })}
-                        {onRebuildKb && (
-                          <li className="kb-file-foot">
-                            {/* 2026-11-13：tooltip 里原来写「会用当前处理方式重新向量化」，
-                                「向量化」是内部实现。用户按下这颗键要知道的是
-                                "会重算一遍、之前的问题可能对不上"，不是灌向量库。 */}
-                            <button
-                              type="button"
-                              className="kb-rebuild"
-                              title={`按「${cpLabel}」把库里全部资料重新切一遍（会重新算一遍，之前问过的回答可能对不上新切法）`}
-                              onClick={() => onRebuildKb(k.kb_id)}
-                            >
-                              按「{cpLabel}」重新整理
-                            </button>
-                          </li>
-                        )}
-                      </ul>
-                    )}
                   </div>
                   {confirmDelId === k.kb_id ? (
                     <span
@@ -956,14 +855,11 @@ export default function KnowledgePanel({
         )}
       </div>
 
-      {preview && (
-        <FilePreviewModal
-          kbId={preview.kbId}
-          name={preview.name}
-          chunks={preview.chunks}
-          onClose={() => setPreview(null)}
-        />
-      )}
+      {managed && <LibraryManager key={managed.kb_id} library={managed}
+        close={()=>setExpandedKb(null)} refresh={()=>void refreshUploads?.()}
+        upload={()=>setFeed("upload")} remove={n=>onDeleteFile?.(managed.kb_id,n)}
+        rebuild={onRebuildKb?()=>onRebuildKb(managed.kb_id):undefined}
+        askPage={onAskPage?async(file,prompt)=>{await onAskPage(managed.kb_id,file,prompt);setExpandedKb(null);if(overlay)onCollapse?.()}:undefined}/>}
     </aside>
   );
 }

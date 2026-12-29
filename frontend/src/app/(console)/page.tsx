@@ -3,6 +3,7 @@
 // 主页面：三栏布局（会话栏 + 对话区 + 知识库面板）与跨域编排
 // 2026-09 重构：toast/偏好/会话/知识库各域逻辑拆到 lib/hooks/*，
 // 本文件只保留：断点与主题、抽屉管理、聊天流（SSE）、联网建库编排、布局
+import { preparePage } from "@/lib/pageQuestion";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import ChatArea, { type ChatAttachment } from "@/components/ChatArea";
@@ -1078,7 +1079,7 @@ export default function Home() {
     // 等浮层开始滑入再抢焦点，否则会被 transform 过渡打断
     const t = window.setTimeout(() => panel?.focus(), 60);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
       e.preventDefault();
       closeOverlays();
     };
@@ -1122,11 +1123,17 @@ export default function Home() {
       favKbs={favKbs}
       onToggleFavorite={(kbId, on) => void toggleFavorite(kbId, on)}
       boundKb={boundKb}
-      refreshUploads={async()=>{await refreshKbs()}} onUpload={async (kbName, files, size, overlap) => {
+      onAskPage={sending || !authedId ? undefined : async(id,file,prompt)=>{
+        const conv=await api.createSession("新对话",id);
+        preparePage(authedId,conv.id,file,prompt);
+        setSessions(prev=>[conv,...prev]);
+        setActiveSid(conv.id);
+      }}
+      refreshUploads={async()=>{await refreshKbs()}} onUpload={async (kbName, files, size, overlap, keepBinding) => {
         const kbId = await uploadFiles(kbName, files, size, overlap, kbName);
         // 导入成功就顺手绑上：建库的意图本来就是「要用它」，
         // 之前让用户自己去勾方框，等于把系统分内事推给用户。
-        if (kbId) await bindKb(kbId);
+        if (kbId && !keepBinding) await bindKb(kbId);
       }}
       onSearch={searchPreview}
       onWebImport={webImport}

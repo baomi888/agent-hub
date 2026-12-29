@@ -14,6 +14,7 @@ import type { FilePreview } from "@/lib/types";
 import { copyText } from "@/lib/useCopy";
 
 interface Props {
+  portalHost?: HTMLElement;
   onAskPage?: (file:File, prompt:string)=>Promise<void>;
   fromChat?: boolean;
   initialData?: FilePreview;
@@ -52,7 +53,7 @@ export default function FilePreviewModal(props: Props) {
   return id ? <Reader key={JSON.stringify([id,props.kbId,props.name,props.version])} {...props}/> : null;
 }
 
-function Reader({ onAskPage, kbId, name, version, chunks, onClose, fromChat = false, initialData, initialPage, highlightText }: Props) {
+function Reader({ portalHost, onAskPage, kbId, name, version, chunks, onClose, fromChat = false, initialData, initialPage, highlightText }: Props) {
   const authedId = useAuth().me?.user.id;
   const [expanded, setExpanded] = useState(false);
   const reqKey = `${authedId ?? ""}::${kbId}::${name}::${version ?? ""}`;
@@ -125,6 +126,7 @@ function Reader({ onAskPage, kbId, name, version, chunks, onClose, fromChat = fa
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         e.stopPropagation();
         onClose();
         return;
@@ -272,6 +274,6 @@ function Reader({ onAskPage, kbId, name, version, chunks, onClose, fromChat = fa
         </footer></>}
       </div>
     </div>,
-    document.body
+    portalHost ?? document.body
   );
 }

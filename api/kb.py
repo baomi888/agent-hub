@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 import time
@@ -451,6 +452,14 @@ def suggest_organization(kb_id: str, body: OrganizeSuggestion, uid: str = Depend
                               "同行不同版本放同组。"),
                 HumanMessage(content=json.dumps(body.model_dump(), ensure_ascii=False)),
             ])
+        except Exception as exc:
+            # Never log provider payloads, instructions, or student filenames.
+            logging.getLogger(__name__).warning(
+                "kb.organize provider failure attempt=%d type=%s status=%s",
+                attempt + 1, type(exc).__name__, getattr(exc, "status_code", None),
+            )
+            raise HTTPException(502, "整理服务暂时不可用，请稍后重试") from None
+        try:
             raw = str(reply.content)
             rows, _ = json.JSONDecoder().raw_decode(raw[raw.index("["):])
             # 模型只给一份文件时偶尔返回扁平的单条 [索引,目录,分组,版本]，
@@ -466,12 +475,13 @@ def suggest_organization(kb_id: str, body: OrganizeSuggestion, uid: str = Depend
                     raise ValueError
             if len({row[0] for row in rows}) != len(rows):
                 raise ValueError
-        except (ValueError, TypeError, IndexError):
+        except (ValueError, TypeError, IndexError, AttributeError) as exc:
+            logging.getLogger(__name__).warning(
+                "kb.organize invalid response attempt=%d type=%s", attempt + 1, type(exc).__name__,
+            )
             if not attempt:
                 continue
             raise HTTPException(502, "整理结果不完整，请稍后重试") from None
-        except Exception:
-            raise HTTPException(502, "整理服务暂时不可用，请稍后重试") from None
         if rows:
             quota.consume(uid, "ask")
         return {"rows": rows}

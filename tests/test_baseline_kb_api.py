@@ -366,6 +366,34 @@ def test_ai_plan_only_suggests(monkeypatch):
     pipelines.delete_kb(OWNER, kid)
 
 
+def test_organize_retry_boundary(monkeypatch, caplog):
+    from types import SimpleNamespace
+
+    import core.llm
+    _no_quota(monkeypatch)
+    kid, _ = pipelines.create_kb(OWNER, "重试边界")
+    _upload(kid, [_uf("private.txt", "课程资料" * 20)])
+    req = kb_api.OrganizeSuggestion(names=["private.txt"])
+    calls = []
+    replies = iter(["bad", '[[0,"课件","",""]]'])
+
+    def invoke(messages):
+        calls.append(1)
+        if len(calls) > 2:
+            raise ValueError("private.txt")
+        return SimpleNamespace(content=next(replies))
+
+    monkeypatch.setattr(core.llm, "get_llm", lambda **kw: SimpleNamespace(invoke=invoke))
+    assert kb_api.suggest_organization(kid, req, OWNER)["rows"][0][1] == "课件"
+    assert len(calls) == 2
+    with pytest.raises(HTTPException) as err:
+        kb_api.suggest_organization(kid, req, OWNER)
+    assert err.value.status_code == 502 and len(calls) == 3
+    assert "invalid response" in caplog.text and "provider failure" in caplog.text
+    assert "private.txt" not in caplog.text
+    pipelines.delete_kb(OWNER, kid)
+
+
 def test_ai_plan_quota_and_single_row_compat(monkeypatch):
     """AI 整理扣 1 次问答额度、本地整理不扣；模型对单文件返回扁平单条时可兼容。"""
     from types import SimpleNamespace
