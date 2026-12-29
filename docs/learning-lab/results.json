@@ -1,0 +1,46 @@
+[
+  {
+    "topic": "mean",
+    "inputs": 3136,
+    "coincidence": 784,
+    "ties": 0,
+    "examples": 2352,
+    "activeSolved": 2352,
+    "uniformSolved": 7056,
+    "uniformPairs": 14112,
+    "bestFixed": 1176
+  },
+  {
+    "topic": "range",
+    "inputs": 264,
+    "coincidence": 180,
+    "ties": 0,
+    "examples": 84,
+    "activeSolved": 84,
+    "uniformSolved": 252,
+    "uniformPairs": 420,
+    "bestFixed": 84
+  },
+  {
+    "topic": "path",
+    "inputs": 15552,
+    "coincidence": 7294,
+    "ties": 730,
+    "examples": 7528,
+    "activeSolved": 7528,
+    "uniformSolved": 15056,
+    "uniformPairs": 37640,
+    "bestFixed": 3764
+  },
+  {
+    "topic": "probability",
+    "inputs": 4096,
+    "coincidence": 512,
+    "ties": 0,
+    "examples": 3584,
+    "activeSolved": 3584,
+    "uniformSolved": 7168,
+    "uniformPairs": 17920,
+    "bestFixed": 1792
+  }
+]
