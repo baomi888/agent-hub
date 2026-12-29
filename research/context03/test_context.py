@@ -5,6 +5,16 @@ import pytest
 from .context import Archive, Message, Scope
 
 
+def test_recovery_is_conditional_deduplicated_and_bounded():
+    from .history_checks import augment
+
+    original = "recent material"
+    fragments = [Message(str(i), "restored", text) for i, text in enumerate(("recent", "answer", "answer", "x" * 100))]
+    assert augment(original, fragments, compressed=False) == original
+    result = augment(original, fragments, compressed=True, limit=30)
+    assert result == original + "\n[restored] answer"
+
+
 def test_cross_user_artifact_access_denied():
     scope = Scope("alice", "session-1")
     archive = Archive()

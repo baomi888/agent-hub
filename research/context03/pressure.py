@@ -52,6 +52,10 @@ def recover(archive: Archive, scope: Scope, observed: Message, query: str, limit
 _FULL = re.compile(r"\b(?:entire|complete|full|every|all)\b|全文|全部|整份|所有|逐条", re.I)
 
 
+def wants_full(query: str) -> bool:
+    return bool(_FULL.search(query))
+
+
 def route(archive: Archive, scope: Scope, msg: Message, query: str, profile: ModelProfile, overhead: int) -> Message:
     """Choose before sending the first observation. Never inspect the expected answer."""
     if msg.origin != "tool":
@@ -60,7 +64,7 @@ def route(archive: Archive, scope: Scope, msg: Message, query: str, profile: Mod
     keys = terms(query)
     scores = [len(keys & terms(line)) for line in msg.text.splitlines()]
     best = max(scores, default=0)
-    if not _FULL.search(query) and best >= 2 and scores.count(best) == 1 and len(msg.text) > 1200:
+    if not wants_full(query) and best >= 2 and scores.count(best) == 1 and len(msg.text) > 1200:
         bookmark = preview(archive, scope, msg, profile, overhead)
         found = recover(archive, scope, bookmark, query, 600)
         text = f"[tool:{msg.call_id} ref={bookmark.mid}]\n{found.text}"

@@ -5,10 +5,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import subprocess
 from pathlib import Path
 
 from .context import Archive, Message, Scope
+from .meter import Meter
 from .pressure import ModelProfile, route
 
 # query, early entry, later entry, required fragments (empty tuple means the entire document).
@@ -29,32 +29,21 @@ CASES = [
 ]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    for arg in ("model", "tokenizer", "out"):
-        parser.add_argument("--" + arg, type=Path, required=True)
-    args = parser.parse_args()
+def source_text(early, late):
+    filler = "\n".join(f"资料第{j}条，值班人员核对座位并在离开前关闭门窗。" for j in range(50))
+    return f"{early}\n{filler}\n{late}"
 
-    def count(text):
-        proc = subprocess.run(
-            [str(args.tokenizer), "-m", str(args.model), "--ids", "--stdin", "--no-escape"],
-            input=text.encode(),
-            capture_output=True,
-            check=True,
-            timeout=60,
-        )
-        return len(json.loads(proc.stdout))
 
+def measure(count):
     rows = []
     profile = ModelProfile(4096, 256, count)
     for i, (query, early, late, required) in enumerate(CASES, 1):
-        filler = "\n".join(f"资料第{j}条，值班人员核对座位并在离开前关闭门窗。" for j in range(50))
-        source = f"{early}\n{filler}\n{late}"
+        source = source_text(early, late)
         assert 1200 < len(source) < 12000
         msg = Message("m1", "tool", source, "call-1")
         prompt = f"[user] {query}\n[assistant] kb_read_file\n[tool] "
         result = route(Archive(), Scope("lab", str(i)), msg, query, profile, count(prompt))
-        row = {"query": query, "early": early, "late": late, "need": required}
+        row = {"query": query, "early": early, "late": late, "need": list(required)}
         for group, text in (("R", source), ("F", result.text)):
             n = count(prompt + text)
             if n > profile.window - profile.reserved:
@@ -65,6 +54,15 @@ def main():
                 "visible": all(s in text for s in required) if required else text == source,
             }
         rows.append(row)
+    return rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("model", "tokenizer", "out"):
+        parser.add_argument("--" + arg, type=Path, required=True)
+    args = parser.parse_args()
+    rows = measure(Meter(args.tokenizer, args.model).count)
     record = {"model_sha256": hashlib.sha256(args.model.read_bytes()).hexdigest(), "cases": rows}
     args.out.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     for g in ("R", "F"):

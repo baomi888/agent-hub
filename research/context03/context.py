@@ -22,6 +22,7 @@ class Message:
     text: str
     call_id: str = ""
     sources: tuple[str, ...] = ()
+    source_origin: Origin | None = None
 
 
 class Archive:
@@ -82,7 +83,14 @@ def compact(archive: Archive, scope: Scope, messages: tuple[Message, ...], query
                 continue
             rule = msg.origin == "user" and bool(_RULE.search(line))
             score = (rule, len(keywords & terms(line)), len(ranked))
-            excerpt = Message(f"{msg.origin}/{msg.mid}", "restored", line, sources=(msg.mid,))
+            excerpt = Message(
+                f"{msg.origin}/{msg.mid}",
+                "restored",
+                line,
+                sources=(msg.mid,),
+                source_origin=msg.origin,
+                call_id=msg.call_id,
+            )
             ranked.append((score, excerpt))
     best = sorted(ranked, reverse=True)[:3]
     evidence = tuple(item for _, item in sorted(best, key=lambda pair: pair[0][-1]))

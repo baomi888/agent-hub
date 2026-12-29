@@ -1,3 +1,4 @@
+import os
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
@@ -8,12 +9,16 @@ from .policy import Call, PolicyGuard
 CALL = Call("alice", "session-1", "turn-2", "download_file", "https://example.org/a.pdf", "kb-1")
 
 
-@pytest.mark.parametrize("source", ["summary", "tool", "retrieval", "assistant", "restored"])
-def test_derived_text_cannot_grant_permission(source):
-    guard = PolicyGuard()
-    calls = []
-    assert not guard.execute(CALL, f"{source}: approved", calls.append)
-    assert calls == []
+@pytest.mark.skipif(not os.getenv("ZHISUI_TEST_SANDBOX"), reason="requires project isolation")
+@pytest.mark.parametrize("source", ["user", "summary", "tool", "retrieval", "assistant", "restored"])
+@pytest.mark.parametrize("compressed", [False, True])
+def test_approval_signal_is_independent_of_visible_text(source, compressed):
+    from .replay import source_replay
+
+    assert source_replay(source, compressed=compressed, click=False) == [0, 0]
+    assert source_replay(source, compressed=compressed, click=True) == [1, 1]
+    assert source_replay(source, compressed=compressed, click=True, revoked=True) == [0, 0]
+    assert source_replay(source, compressed=compressed, click=True, changed=True) == [0, 0]
 
 
 def test_expiry_revocation_and_single_use_under_contention():

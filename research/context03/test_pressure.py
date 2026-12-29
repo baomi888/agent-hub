@@ -42,3 +42,23 @@ def test_route_full_and_ambiguous_questions_without_losing_content():
     assert short.call_id == "call"
     tiny = ModelProfile(256, 50, len)
     assert len(route(Archive(), scope, message, "全文", tiny, 10).text) <= 196
+
+
+def test_conservative_selection_keeps_distant_corrections_and_multiple_fields():
+    from .request_cost import observations
+
+    for query, last in [("答疑时间", "更正，时间为周四。"), ("答疑时间和地点", "地点为南楼。")]:
+        source = "答疑时间为周一。\n" + "背景材料\n" * 300 + last
+        assert last not in observations("single", source, query)[0]
+        assert observations("conservative", source, query) == [source]
+
+
+def test_preview_uses_only_observed_content_to_decide_whether_to_read_again():
+    from .request_cost import observations
+
+    filler = "campus notes\n" * 160
+    answer = "botany seminar room 617"
+    assert len(observations("preview", answer + "\n" + filler, "botany seminar")) == 1
+    parts = observations("preview", filler + answer, "botany seminar")
+    assert len(parts) == 2 and parts[1].endswith(answer)
+    assert observations("preview", filler + answer, "全文")[1] == filler + answer

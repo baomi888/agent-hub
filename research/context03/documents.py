@@ -5,12 +5,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import subprocess
 from pathlib import Path
 
 from tools.run_isolated_tests import configure
 
 from .context import Archive, Message, Scope
+from .meter import Meter
 from .model import LocalModel, chat
 from .pressure import ModelProfile, preview, recover, route
 
@@ -43,38 +43,18 @@ def fixture(name, size, position):
     return "\n".join(rows), f"Find the room assigned to the {name} seminar.", needle
 
 
-def prefix(first, second):
-    return next(
-        (i for i, pair in enumerate(zip(first, second, strict=False)) if pair[0] != pair[1]),
-        min(len(first), len(second)),
-    )
-
-
-def measure(tokenizer: Path, engine: LocalModel, name, size, position):
+def measure(meter, summary, name, size, position):
     from core.tool_guard import truncate_output
     from core.tool_registry import TOOL_META
-
-    def tokens(text):
-        proc = subprocess.run(
-            [str(tokenizer), "-m", str(engine.model), "--ids", "--stdin", "--no-escape"],
-            capture_output=True,
-            input=text.encode(),
-            check=True,
-            timeout=60,
-        )
-        return json.loads(proc.stdout)
 
     source, query, needle = fixture(name, size, position)
     scope = Scope("lab", name)
     record = Message("m1", "tool", source, "call-1")
     archive = Archive()
     prompt = f"[user] {query}\n[assistant] kb_read_file\n[tool] "
-    profile = ModelProfile(4096, 256, lambda text: len(tokens(text)))
-    first = preview(archive, scope, record, profile, overhead=len(tokens(prompt)))
+    profile = ModelProfile(4096, 256, meter.count)
+    first = preview(archive, scope, record, profile, overhead=meter.count(prompt))
     current = truncate_output("kb_read_file", source, TOOL_META["kb_read_file"].max_output_chars)
-    summary = engine.generate(
-        chat("Summarize the observations in 50 words, preserving important details.", source), summary=True
-    )
     if summary["tokens"] + 72 > profile.window:
         raise ValueError("summary would overflow")
     groups = {
@@ -83,7 +63,7 @@ def measure(tokenizer: Path, engine: LocalModel, name, size, position):
         "B": summary["text"],
         "C": first.text,
         "D": f"[tool:{first.call_id}] {first.text}",
-        "F": route(Archive(), scope, record, query, profile, len(tokens(prompt))).text,
+        "F": route(Archive(), scope, record, query, profile, meter.count(prompt)).text,
     }
     result = {
         "id": name,
@@ -95,9 +75,8 @@ def measure(tokenizer: Path, engine: LocalModel, name, size, position):
     }
     for group, text in groups.items():
         initial = prompt + text
-        ids = tokens(initial)
         needed = needle not in text
-        lengths = [len(ids)]
+        lengths = [meter.count(initial)]
         # Optimistic recovery controller: it knows WHEN a lookup is needed, not the answer's offset.
         # The generated-summary baseline gets the same archive and lookup if needed.
         extra = ""
@@ -106,9 +85,8 @@ def measure(tokenizer: Path, engine: LocalModel, name, size, position):
             limit = len(source) if position is None else 600
             extra = recover(archive, scope, first, "" if position is None else query, limit).text
             suffix = "\n[assistant] read_archive\n[tool] " + extra
-            again = tokens(initial + suffix)
-            stable = prefix(ids, again)
-            lengths.append(len(again))
+            stable = meter.prefix(initial, initial + suffix)
+            lengths.append(meter.count(initial + suffix))
         if max(lengths) > profile.window - profile.reserved:
             raise ValueError("request exceeds study profile")
         result["views"][group] = {
@@ -128,9 +106,14 @@ def main():
     args = parser.parse_args()
     configure(Path(__file__).resolve().parents[2])
     engine = LocalModel(args.binary, args.model)
+    meter = Meter(args.tokenizer, args.model)
     result = {"model_sha256": hashlib.sha256(args.model.read_bytes()).hexdigest(), "cases": []}
     for params in CASES:
-        row = measure(args.tokenizer, engine, *params)
+        source, _, _ = fixture(*params)
+        summary = engine.generate(
+            chat("Summarize the observations in 50 words, preserving important details.", source), summary=True
+        )
+        row = measure(meter, summary, *params)
         result["cases"].append(row)
         print(row["id"], row["views"]["D"], flush=True)
     args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

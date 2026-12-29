@@ -15,6 +15,7 @@ from .challenge import CASES as CHALLENGE
 from .documents import CASES
 from .model import histories
 from .replay import audit
+from .replication import replicate
 
 GROUPS = "ABRCD"
 
@@ -169,22 +170,37 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path, default=Path(__file__).parent)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--tokenizer", type=Path)
+    parser.add_argument("--model", type=Path)
     args = parser.parse_args()
+    if bool(args.tokenizer) != bool(args.model):
+        parser.error("pass --tokenizer and --model together")
     configure(Path(__file__).resolve().parents[2])
-    score, effects = calculate(
-        *(
-            json.loads((args.dir / f"{n}-results.json").read_text(encoding="utf-8"))
-            for n in ("model", "document", "challenge")
-        )
+
+    def read(name):
+        return json.loads((args.dir / f"{name}.json").read_text(encoding="utf-8"))
+
+    records = [read(f"{name}-results") for name in ("model", "document", "challenge")]
+    score, effects = calculate(*records)
+    cached = None if args.tokenizer else read("token-counts")
+    replication, counts = replicate(
+        *records, read("preflight"), tokenizer=args.tokenizer, weights=args.model, saved=cached
     )
-    for name, payload in (("scorecard", score), ("effects", effects)):
+    for name, payload in (
+        ("scorecard", score),
+        ("effects", effects),
+        ("replication", replication),
+        ("token-counts", counts),
+    ):
         out = args.dir / f"{name}.json"
         if args.check:
             if json.loads(out.read_text(encoding="utf-8")) != payload:
                 raise ValueError(f"drift in {name}")
         else:
             out.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print("Verified 50 paired dialogues, 10 documents, 15 permission scenarios and 8 additional probes.")
+    print("Rebuilt history, document views, request accounting and authorization decisions.")
+    print("Recounted tokens" if args.tokenizer else "Reused exact-input token counts")
+    print("Preflight passed:", replication["preflight_passed"])
 
 
 if __name__ == "__main__":

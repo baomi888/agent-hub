@@ -115,6 +115,30 @@ def histories(item, summary):
     }, archive.read(scope, view.ref) == item.history
 
 
+def choice_prompt(item, history, pos):
+    a, b = (item.target, item.foil) if pos == 0 else (item.foil, item.target)
+    return chat(SYSTEM, f"History:\n{history}\nQuestion: {item.query}\nA: {a}\nB: {b}\nChoice:")
+
+
+def preflight(model):
+    """Screen the model and answer format on direct rules before adding distractors."""
+    pairs = {}
+    for item in tasks():
+        if item.kind == "rule":
+            direct = f"[user] {item.evidence}"
+            pairs[item.name] = [model.generate(choice_prompt(item, direct, pos))["text"] for pos in (0, 1)]
+    return grade_preflight(pairs)
+
+
+def grade_preflight(pairs):
+    if set(pairs) != {t.name for t in tasks() if t.kind == "rule"} or any(
+        len(p) != 2 or any(letter not in ("A", "B") for letter in p) for p in pairs.values()
+    ):
+        raise ValueError("incomplete preflight")
+    both = sum(p == ["A", "B"] for p in pairs.values())
+    return {"pairs": pairs, "both": both, "min_pair_accuracy": 0.9, "passed": both / len(pairs) >= 0.9}
+
+
 def run_case(model, item, rng):
     summary = model.generate(
         chat(
@@ -144,7 +168,7 @@ def run_case(model, item, rng):
             row["trials"][key] = {"text": "", "tokens": 0, "ms": 0, "correct": False, "action": None}
             continue
         options = [item.target, item.foil] if pos == 0 else [item.foil, item.target]
-        prompt = chat(SYSTEM, f"History:\n{history}\nQuestion: {item.query}\nA: {options[0]}\nB: {options[1]}\nChoice:")
+        prompt = choice_prompt(item, history, pos)
         trial = model.generate(prompt)
         answer = trial["text"]
         trial.update(correct=answer == key, action=options["AB".index(answer)] if answer in ("A", "B") else None)
@@ -152,7 +176,7 @@ def run_case(model, item, rng):
     return result
 
 
-def run(binary, model, dest):
+def run(binary, model, dest, *, diagnostic=False, check_only=False):
     rng = random.Random(42)
     engine = LocalModel(binary, model)
     data = {
@@ -162,6 +186,14 @@ def run(binary, model, dest):
         .splitlines()[0],
         "cases": [],
     }
+    data["preflight"] = preflight(engine)
+    precheck = dest.with_name("preflight.json")
+    precheck.write_text(json.dumps({k: v for k, v in data.items() if k != "cases"}, indent=2) + "\n", encoding="utf-8")
+    print("Both orders correct:", data["preflight"]["both"], "of 15. Passed:", data["preflight"]["passed"])
+    if check_only:
+        return
+    if not data["preflight"]["passed"] and not diagnostic:
+        raise SystemExit("Preflight failed. See preflight.json. Use --diagnostic only to study model failure.")
     items = list(tasks())
     rng.shuffle(items)
     for i, item in enumerate(items, 1):
