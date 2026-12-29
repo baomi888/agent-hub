@@ -356,7 +356,7 @@ class DeepSeekPracticeAdapter:
                     q.question_id = f"q{len(result)+1}"
                 result.append(q)
         if len(plan) == 1 and batch is not None:
-            if len(got) == len(batch.questions):
+            if got == batch.questions:
                 return batch
             for index, q in enumerate(got, 1):
                 q.question_id = f"q{index}"
