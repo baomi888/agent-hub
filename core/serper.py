@@ -224,3 +224,78 @@ def boost_app_query(keyword: str) -> str:
     if any(s in low for s in _DOWNLOAD_INTENT):
         return f"{kw} 官网下载"
     return f"{kw} 官网"
+
+
+# ==================== 可选：Keenable 作为联网搜索的替代后端 ====================
+# 只有 WEB_SEARCH_PROVIDER=keenable 时才会走到这里；默认（serper）路径完全不变。
+# Keenable 返回 {"results": [{"title", "url", "snippet", ...}]}，这里映射回 Serper 的
+# organic 形状（title / link / snippet），这样 web_search、预检索和搜索预览都不用改。
+
+_KEENABLE_ENDPOINT = "https://api.keenable.ai/v1/search"
+_KEENABLE_PUBLIC_ENDPOINT = "https://api.keenable.ai/v1/search/public"
+_KEENABLE_TITLE = "agent-hub"
+
+
+def web_search_provider() -> str:
+    """当前联网搜索后端：只有显式设置 WEB_SEARCH_PROVIDER=keenable 才是 keenable，其余一律 serper。"""
+    return "keenable" if getattr(config, "WEB_SEARCH_PROVIDER", "serper") == "keenable" else "serper"
+
+
+def web_search_configured() -> bool:
+    """当前后端是否具备发请求的条件（Serper 需要 SERPER_API_KEY；Keenable 需要 key 或显式 keyless）。"""
+    if web_search_provider() == "keenable":
+        return bool(config.KEENABLE_API_KEY) or bool(config.KEENABLE_KEYLESS)
+    return bool(config.SERPER_API_KEY)
+
+
+def missing_web_search_key_message() -> str:
+    """缺少凭据时给用户/模型看的提示。Serper 文案保持原样。"""
+    if web_search_provider() == "keenable":
+        return (
+            "联网搜索需要 KEENABLE_API_KEY（或设置 KEENABLE_KEYLESS=1 使用免 key 接口），"
+            "请在 .env 中配置后重启服务。"
+        )
+    return "联网搜索需要 SERPER_API_KEY，请在 .env 中配置后重启服务。"
+
+
+def search_web(query: str, count: int = 10) -> dict | None:
+    """统一入口：默认调用 Serper；WEB_SEARCH_PROVIDER=keenable 时调用 Keenable。"""
+    if web_search_provider() == "keenable":
+        return search_keenable(query, count)
+    return search_serper(query, count)
+
+
+def search_keenable(query: str, count: int = 10) -> dict | None:
+    """调 Keenable 搜索，返回 Serper 形状的 {"organic": [...]}；未配置 / 失败返回 None。"""
+    q = boost_app_query(query)
+    if not q or not web_search_configured():
+        return None
+    n = max(1, min(int(count or 10), 50))
+    api_key = config.KEENABLE_API_KEY
+    if api_key:
+        url = _KEENABLE_ENDPOINT
+        headers = {"X-API-Key": api_key, "Content-Type": "application/json"}
+    else:
+        url = _KEENABLE_PUBLIC_ENDPOINT
+        headers = {"X-Keenable-Title": _KEENABLE_TITLE, "Content-Type": "application/json"}
+    try:
+        resp = _get_client().post(url, headers=headers, json={"query": q, "max_results": n})
+        resp.raise_for_status()
+        data = resp.json() or {}
+    except Exception as exc:
+        logger.warning(
+            "keenable 请求失败 query=%r count=%s: %s: %s", q, count, type(exc).__name__, exc
+        )
+        return None
+    organic = []
+    for r in data.get("results") or []:
+        if not isinstance(r, dict):
+            continue
+        organic.append(
+            {
+                "title": r.get("title") or "",
+                "link": r.get("url") or "",
+                "snippet": r.get("snippet") or "",
+            }
+        )
+    return {"organic": organic}
