@@ -14,7 +14,7 @@ from core.auth import get_current_user
 from core.practice_schema import validate_batch_review
 from core.practice_store import PracticeConflict, PracticeNotFound
 from service.practice_dependencies import _adapter, get_practice_store
-from service.practice_review import enforce_objective_review
+from service.practice_review import enforce_objective_review, question_anchors, refers_to_other_question
 
 Identifier = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=200)]
 
@@ -140,6 +140,8 @@ def _enforce_batch_verdicts(context: dict, review) -> int:
     返回被改判的题数；无法核对的解析不会随更正后的结论一起下发。
     """
     questions = {q["question_id"]: q for q in context["questions"]}
+    anchors = {qid: question_anchors(q) for qid, q in questions.items()}
+    all_anchors = set().union(*anchors.values())
     overridden = 0
     inconsistent = False
     for item in review.items:
@@ -147,7 +149,14 @@ def _enforce_batch_verdicts(context: dict, review) -> int:
         local = q.get("local_correct")
         if local is not None and item.verdict != ("correct" if local else "incorrect"):
             overridden += 1
-        inconsistent |= enforce_objective_review(item, q, local)
+        foreign = refers_to_other_question(item.feedback, anchors[item.question_id], all_anchors)
+        if local is None and foreign:
+            item.verdict = "uncertain"
+            item.feedback = "解析疑似对应其他题目，暂不展示，请重新核对。"
+            item.reference_answer = q.get("example_answer", "")
+            inconsistent = True
+        else:
+            inconsistent |= enforce_objective_review(item, q, local, foreign_feedback=foreign)
     order = {qid: i for i, qid in enumerate(questions)}
     review.items.sort(key=lambda item: order[item.question_id])
     # Total verdicts are data, not a second independent model prediction.
