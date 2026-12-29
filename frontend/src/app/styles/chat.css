@@ -94,6 +94,25 @@
   .chat-topbar {
     min-height: 62px;
   }
+  /* ★ 2026-12-29 顶栏右侧控件统一高度（线上截图反馈「高矮不一」）：
+     库胶囊 .kb-chip ≈25px、管理 .ms-toggle 26px、分享到论坛 .fw-share-chat 34px、
+     资料库开关 .icon-btn ≈30px，四个挤在一行视觉参差。
+     桌面档统一到 34px（=分享按钮，行内最高的一档）；手机档不动 ——
+     2026-12-02 的顶栏挤窄问题靠的就是这些控件低矮，别碰。 */
+  .chat-topbar .kb-chip {
+    height: 34px;
+    padding: 0 12px;
+  }
+  .chat-topbar .ms-toggle {
+    height: 34px;
+    padding: 0 14px;
+  }
+  .chat-topbar .icon-btn {
+    height: 34px;
+    width: 34px;
+    justify-content: center;
+    padding: 0;
+  }
 }
 /* 标题：图标 + 会话名。图标与「底栏 · 对话」、功能页页头是同一个图案 ——
    合并外壳之后，左边那一竖列不会忽有忽无，它是「在同一本书里」的锚点。 */

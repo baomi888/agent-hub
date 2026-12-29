@@ -2785,6 +2785,12 @@
   align-items: center;
   gap: 11px;
   min-width: 0;
+  /* ★ 2026-12-29 对齐修复：头部高度钉死在封面高度上。
+     标题里的全角括号（如「大学物理二（48学时）」）字形会把 1.4 倍行距的
+     行盒撑高 4-5px，align-items:center 一居中，整块文字就比旁边的卡高
+     出 2-3px，一排卡看下来标题不在同一条水平线上（线上实测）。
+     头部定高 + 标题/meta 用像素行高，字形差异不再影响盒子高度。 */
+  height: 54px;
 }
 .lib-sc-id {
   flex: 1;
@@ -2796,16 +2802,19 @@
   color: var(--ink);
   font-size: 16px;
   font-weight: 650;
-  line-height: 1.4;
+  line-height: 22px;
+  height: 22px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .lib-sc-id span {
   display: block;
-  margin-top: 3px;
+  margin-top: 4px;
   overflow: hidden;
   color: var(--text-3);
   font-size: 12.5px;
+  line-height: 18px;
+  height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
