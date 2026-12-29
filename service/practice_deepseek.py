@@ -186,6 +186,52 @@ def check_figures(draft, source):
             raise ValueError("缺少对应原图")
 
 
+def check_original_answers(draft, source: str) -> None:
+    """Validate unambiguous copied choices against their original option text.
+
+    Only contiguous stem/options/answer records count; a bare question number
+    in another document is never evidence. Unstructured material remains a
+    model task rather than being guessed by a regex.
+    """
+    material = source.split("【对话上下文", 1)[0]
+    sections = re.split(r"【(?:材料|答案解析)\d+】", material)
+    def normalized(value: str) -> str:
+        return re.sub(r"\s+", "", value).rstrip("。")
+
+    for q in draft.questions:
+        if q.kind != "single_choice":
+            continue
+        options = {o.id: normalized(o.text) for o in q.options}
+        if len(set(options.values())) != len(options):
+            raise ValueError("选择题包含重复选项")
+        stem = normalized(q.prompt)
+        if len(stem) < 4:
+            continue
+        supported: set[str] = set()
+        for section in sections:
+            # Preserve line breaks: answer must immediately follow the options
+            # of the matched stem, not a later question or an independent key.
+            lines = [line.strip() for line in section.splitlines() if line.strip()]
+            for i, line in enumerate(lines):
+                if normalized(re.sub(r"^\d+[.、．)]\s*", "", line)) != stem:
+                    continue
+                original: dict[str, str] = {}
+                for following in lines[i+1:i+8]:
+                    option = re.fullmatch(r"([A-FＡ-Ｆ])[.、．:：)]\s*(.+)", following)
+                    if option:
+                        label = chr(ord(option[1]) - 0xFEE0) if ord(option[1]) > 127 else option[1]
+                        original[label] = normalized(option[2])
+                        continue
+                    answer = re.match(
+                        r"^(?:【答案】|(?:参考|正确|标准)?答案\s*[:：是为])\s*([A-F])(?:\b|[。．、])", following
+                    )
+                    if answer and answer[1] in original and set(original.values()) == set(options.values()):
+                        supported.add(original[answer[1]])
+                    break
+        if supported and supported != {options[q.answers[0]]}:
+            raise ValueError("选择题答案与原题选项或标准答案不一致")
+
+
 def _question_key(question) -> str:
     """去重口径：忽略空白差异的题干。"""
     return re.sub(r"\s+", "", question.prompt or "")
@@ -267,13 +313,14 @@ class DeepSeekPracticeAdapter:
                         "把具体条件、对象和设问写进题干，确保每道题题干都与前文明显不同。"
                     )
                 if attempt:
-                    task += "\n请修正题数、题型、重复或缺图问题。没有匹配原图时改出条件完整的纯文字题。"
+                    task += "\n请修正题数、题型、重复、缺图或原题答案不一致问题。没有匹配原图时改出条件完整的纯文字题。"
                 batch = await self._generate_batch(
                     task + ("\n" + extra if extra else ""), source_snapshot,
                     diverse=bool(prior) or attempt > 0,
                 )
                 try:
                     check_figures(batch, source_snapshot)
+                    check_original_answers(batch, source_snapshot)
                     if expected and any(q.kind != expected for q in batch.questions):
                         raise ValueError("出题类型不符")
                     if kind == "判断题" and any(len(q.options) != 2 for q in batch.questions):
@@ -370,6 +417,10 @@ class DeepSeekPracticeAdapter:
             "**材料里的原题若自带标准答案/解析（题库类文档）：**"
             "该题的正确答案必须与材料给出的标准答案完全一致，"
             "绝对不要凭自己的理解改判；材料没给答案的题才由你按材料内容确定答案。"
+            "每道原题的题干、选项、标准答案和解析必须对应同一题及同一来源标识（文档D编号）；"
+            "不同文档的相同题号不是同一道题，即使文件同名也不要混用。"
+            "独立答案表只有能核对原题题干、选项及明确来源时才可引用；无从确认的原题不要出。"
+            "若改变选项顺序，必须按正确选项文本重新计算 answers 中的 ID。"
             # ★ 2026-12-27：出题带图第二档。材料里的 〔kbimg:{kb_id}:{文件名}〕
             #   是入库转写时生成的图片引用（kb/kb_media.py），前端的图片访问
             #   接口按它出图。模型只能照抄材料里真实存在的标记，编造的 src
@@ -424,7 +475,8 @@ class DeepSeekPracticeAdapter:
             "② 答错时**具体错在哪一步**（不是笼统说「不对」），并纠正那个误区；\\n"
             "③ 答对时说明**关键判断依据**，顺带提一句容易踩的坑；\\n"
             "④ 结尾给**一句下一步建议**：指出该巩固什么，或提议做一道同类变式题。\\n"
-            "参考表达（reference_answer）写成学生能直接读懂的完整讲解，不要只给答案。"
+            "客观题 reference_answer 必须只写冻结标准答案：选择题写“选项ID. 选项全文”，填空题按 answers 原样用 / 分隔；"
+            "完整讲解放在 feedback。简答题 reference_answer 写完整讲解。"
             "依据不足或题意不清时返回 uncertain，不要自信编造。",
         )
 
@@ -462,6 +514,9 @@ class DeepSeekPracticeAdapter:
             "local_correct=true 的题 verdict 只能写 correct，false 只能写 incorrect，"
             "绝对不要自己重新推理题目改结论；你的任务是结合标准答案和选项"
             "讲清楚**为什么对/为什么错、卡在哪一步**。"
+            "每道题只根据该题 question_id 对应的题干、选项和答案讲解，不能引用相邻题。"
+            "客观题 reference_answer 只写冻结标准答案：选择题写“选项ID. 选项全文”，"
+            "填空题按 answers 原样用 / 分隔；解释写在 feedback。"
             "overview 的整体结论也必须按各题 local_correct 统计，不许出现"
             "与逐题判定矛盾的表述。只有 local_correct 为空的简答题才按 rubric 由你评。"
             # ★★ 2026-12-05 用户实测：「解析排版不好看，一整段字放在一起，"

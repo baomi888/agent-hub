@@ -63,6 +63,11 @@ _ANSWER_MARK_RE = re.compile(
 )
 
 
+def _document_key(doc) -> str:
+    # 文件实际路径优先于展示名；同名文件不能共用答案。
+    return str(doc.metadata.get("source_path") or doc.metadata.get("source") or "")
+
+
 def is_pure_followup(question: str) -> bool:
     return bool(_PURE_FOLLOWUP.match(question or ""))
 
@@ -92,17 +97,21 @@ def kb_material(uid: str, kb_id: str, query: str, top_k: int = 12) -> str:
             log.info("kb_material 弱相关放弃 kb=%s q=%r strength=%s", kb_id, query[:40], assessment.get("strength"))
             return ""
         lines: list[str] = []
+        document_ids: dict[str, int] = {}
         for i, (doc, score) in enumerate(docs_scores):
+            key = _document_key(doc)
+            group = document_ids.setdefault(key, len(document_ids) + 1) if key else i + 1
+            provenance = f" [文档D{group}]" if key else " [来源未知]"
             src = doc.metadata.get("source", "?")
             page = doc.metadata.get("page")
             loc = f" 第{page + 1}页" if page is not None else ""
             sim = _to_similarity(score)
             score_txt = f"（相关度 {sim:.2f}）" if sim is not None else ""
             # 不截片段：截断后出题模型只看到开头，出不了覆盖材料的题（kb_search 12-16 同教训）
-            lines.append(f"【材料{i + 1}】{src}{loc}{score_txt}\n{doc.page_content}")
+            lines.append(f"【材料{i + 1}】{src}{loc}{score_txt}{provenance}\n{doc.page_content}")
         # 答案邻近检索：主题检索命中的块里若没有答案标记，捞答案段补进快照。
         # 失败/无命中静默跳过 —— 增益不是必需，绝不影响主材料。
-        seen = {doc.page_content for doc, _ in docs_scores}
+        seen = {(_document_key(doc), doc.page_content) for doc, _ in docs_scores}
         try:
             extra = pipe.retrieve_with_score(f"{query.strip()} 参考答案 解析 答案", 4, uid)
         except Exception as exc:  # noqa: BLE001
@@ -111,16 +120,17 @@ def kb_material(uid: str, kb_id: str, query: str, top_k: int = 12) -> str:
         added = 0
         for doc, _score in extra:
             content = doc.page_content or ""
-            if not content or content in seen:
+            key = _document_key(doc)
+            if not content or not key or key not in document_ids or (key, content) in seen:
                 continue
             if not _ANSWER_MARK_RE.search(content):
-                continue  # 只收真含答案标记的块，相似度只是初筛
-            seen.add(content)
+                continue  # 只收同一已命中文档的答案标记块
+            seen.add((key, content))
             src = doc.metadata.get("source", "?")
             page = doc.metadata.get("page")
             loc = f" 第{page + 1}页" if page is not None else ""
             added += 1
-            lines.append(f"【答案解析{added}】{src}{loc}\n{content}")
+            lines.append(f"【答案解析{added}】{src}{loc} [文档D{document_ids[key]}]\n{content}")
             if added >= 3:
                 break
         if added:

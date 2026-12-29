@@ -237,6 +237,15 @@ class PracticeStore:
                 return self._public_attempt(self._attempt(conn, owner, sid, artifact_id, attempt_id)[1])
             if question.kind == "single_choice" and answer.strip() not in {o.id for o in question.options}:
                 raise ValueError("answer must be an option ID")
+            batch = self._batch(conn, artifact_id)
+            if batch and (
+                batch["state"] == "running"
+                or (batch["state"] == "reserved" and time.time() - batch["reserved_at"] <= 600)
+            ):
+                raise PracticeConflict("batch review is already in progress")
+            if batch:
+                # A new attempt invalidates any review of the previous answers.
+                conn.execute("DELETE FROM practice_batch_reviews WHERE artifact_id=?", (artifact_id,))
             conn.execute(
                 "INSERT INTO practice_attempts (artifact_id,attempt_id,question_id,revision,"
                 "answer,correct,example_answer,created_at) VALUES (?,?,?,?,?,?,?,?)",

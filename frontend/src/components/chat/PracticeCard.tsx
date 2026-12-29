@@ -659,6 +659,12 @@ export default function PracticeCard(props: PracticeCardProps) {
   } | null>(null);
 
   const handleAttempt = (artifactId: string, attempt: PracticeAttempt) => {
+    const previous = receipts[attempt.question_id] ??
+      props.part.questions.find((q) => q.question_id === attempt.question_id)?.attempts.at(-1);
+    if (previous?.attempt_id !== attempt.attempt_id) {
+      setBatch(null);
+      setBatchError("");
+    }
     setReceipts((old) => ({ ...old, [attempt.question_id]: attempt }));
     props.onAttempt(artifactId, attempt);
   };
@@ -687,6 +693,7 @@ export default function PracticeCard(props: PracticeCardProps) {
           key={question.question_id}
           {...props}
           onAttempt={handleAttempt}
+          disabled={props.disabled || batchBusy}
           question={question}
           index={index}
           total={props.part.questions.length}
