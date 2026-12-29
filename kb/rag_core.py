@@ -432,7 +432,9 @@ def _rrf_merge(vec_cands, kw_pairs, kw_docs, rrf_k: int) -> list:
 def _lexical_fallback(question, vec_cands, kw_pairs, kw_docs):
     """向量通道全部低于闸门时，保留多词命中的关键词候选，不伪造向量分。"""
     min_sim = config.RETRIEVE_MIN_SIM
-    sims = [_to_similarity(score) for _, score in vec_cands]
+    # A title alone cannot prove the body was retrieved. Do not let a strong
+    # heading suppress lexical fallback when all substantive chunks are weak.
+    sims = [_to_similarity(score) for doc, score in vec_cands if not _heading_only(doc)]
     if not sims or min_sim <= 0 or any(sim is None or sim >= min_sim for sim in sims):
         return None
     tokens = {t for t in _tokenize(question) if len(t) >= 2}
@@ -442,8 +444,12 @@ def _lexical_fallback(question, vec_cands, kw_pairs, kw_docs):
     result = []
     for idx, score in kw_pairs:
         doc = kw_docs[idx]
-        # 至少两个不同的多字符词元命中，仅命中单个词元不走这个回退。
-        if len(tokens.intersection(_tokenize(doc.page_content))) < 2:
+        # 至少两个正文词，或一个正文词 + 两个独立章节词。标题不能自己证明事实。
+        if _heading_only(doc):
+            continue
+        body = tokens.intersection(_tokenize(doc.page_content))
+        context = tokens.intersection(_section_terms(doc)) - body
+        if len(body) < 2 and not (body and len(context) >= 2):
             continue
         candidate = doc.model_copy(update={"metadata": {**doc.metadata, "lexical_fallback": True}})
         result.append((candidate, distances.get(doc.id), score))
@@ -535,6 +541,10 @@ def assess_grounding(docs_scores, question: str = "", *, ref_offset: int = 0) ->
     lexical = [i for i, (d, _) in enumerate(items, 1 + ref_offset) if d.metadata.get("lexical_fallback")]
     if lexical:
         result["lexical_fallback_refs"] = lexical
+    image_refs = [i for i, (d, _) in enumerate(items, 1 + ref_offset)
+                  if d.metadata.get("image_only") or d.metadata.get("image_description")]
+    if image_refs:
+        result["image_description_refs"] = image_refs
     return result
 
 
@@ -680,7 +690,7 @@ def grounding_note(assessment: dict) -> str:
         _similarity_note(assessment), _evidence_note(assessment or {}),
         policy.validity_note(assessment or {}),
         policy.conflict_note(assessment or {}),
-        _supplement_note(assessment or {}),
+        _supplement_note(assessment or {}), _image_description_note(assessment or {}),
     )))
 
 
@@ -698,6 +708,14 @@ def _evidence_note(assessment):
         "\n【证据核对】检索相似度不等于事实支持。逐项核对问题的限定条件与引用原文，"
         "只回答原文直接支持的部分，未覆盖的细节明确说明资料不足，不猜测。"
     )
+
+
+def _image_description_note(assessment):
+    refs = assessment.get("image_description_refs") or []
+    if not refs:
+        return ""
+    return ("【图片转写候选】" + "、".join(f"[{i}]" for i in refs)
+            + " 来自图片描述而非可靠文字层。核对原图；仅有占位说明时不能据此回答具体内容。")
 
 
 def _supplement_note(assessment):
@@ -1758,17 +1776,15 @@ def load_document(file_path: str, source_name: str | None = None):
     # 统一 source：用稳定的文件名而不是临时路径，并按页码保留定位信息
     for d in docs:
         d.metadata["source_path"] = file_path
-        if source_name:
-            d.metadata["source"] = source_name
+        d.metadata["source"] = source_name or d.metadata.get("source") or file_path
 
-    # 把还没拼进去的插图段挂到最后一段之后（纯图片文档已经直接是正文，跳过）
+    # Images may belong to different pages/slides. Keep transcribed descriptions
+    # separate from the original text layer; preserve image labels rather than
+    # assigning a guessed page or text offset to the whole appendix.
     if _illust and not (docs[0].metadata or {}).get("image_only"):
-        last = docs[-1]
-        body = (last.page_content or "").rstrip()
-        if _illust not in body:
-            # 用变量拼，避免源码里出现易被转义搞坏的字面量换行
-            sep = chr(10) + chr(10)
-            last.page_content = body + sep + _illust
+        docs.append(Document(page_content=_illust, metadata={
+            "source": docs[-1].metadata["source"], "source_path": file_path, "image_description": True,
+        }))
 
     # 公式字体修复：PDF 里的 α、Σ、≤、矩阵括号常常以私有区字符出现
     # （U+F0xx），不清掉就是"入库即乱码"。见 kb/math_text.py 的说明。
@@ -1782,7 +1798,9 @@ def load_document(file_path: str, source_name: str | None = None):
         doc.page_content = doc.page_content.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
     digest = anchors.text_digest(docs)
     original = anchors.original_digest(file_path)
-    validity = policy.extract_validity(docs)
+    validity = policy.extract_validity([
+        d for d in docs if not (d.metadata.get("image_only") or d.metadata.get("image_description"))
+    ])
     for d in docs:
         d.metadata.update(validity)
         d.metadata["text_digest"] = digest
@@ -2685,8 +2703,12 @@ class RagPipeline:
                         for key in (
                             "section_path", "char_start", "char_end", "text_digest", "original_digest",
                             "effective_from", "effective_through", "supplemental", "lexical_fallback",
+                            "image_only", "image_description",
                         )
-                        if key in d.metadata
+                        if key in d.metadata and not (
+                            (d.metadata.get("image_only") or d.metadata.get("image_description"))
+                            and key in {"char_start", "char_end", "text_digest"}
+                        )
                     },
                 }
             )

@@ -61,3 +61,15 @@ def test_top_one_mixed_search_does_not_bypass_keywords(monkeypatch):
         assert [(d.id, score) for d, score in hits] == [("target", 0.2)]
     finally:
         rc._cache_invalidate(pipe.collection_name)
+
+
+def test_high_scoring_title_cannot_block_body_keyword_fallback(monkeypatch):
+    monkeypatch.setattr(rc.config, "RETRIEVE_MIN_SIM", 0.25)
+    heading = doc("title", "# 甲乙学院", "a.md")
+    body = doc("body", "申请材料需提交成绩单与申请表。", "a.md")
+    result = rc._lexical_fallback(
+        "甲乙学院申请材料", [(heading, 0.05), (body, 1.9)], [(0, 3.0), (1, 2.0)], [heading, body],
+    )
+    assert result is not None
+    assert [(d.id, score) for d, score, _ in result] == [("body", 1.9)]
+    assert result[0][0].metadata["lexical_fallback"]

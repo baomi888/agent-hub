@@ -120,7 +120,7 @@ jobs:
                  tests/test_kb_policy.py tests/test_kb_anchors.py tests/test_eval_campus.py \
                  tests/test_bm25_ranking.py tests/test_kb_cache_revision.py tests/test_kb_index_rebuild.py \
                  tests/test_kb_comparison.py tests/test_kb_evidence.py tests/test_kb_cross_retrieval.py \
-                 tests/test_kb_answer_evidence.py tests/test_citations.py -q
+                 tests/test_kb_answer_evidence.py tests/test_citations.py tests/test_kb_document_chain.py -q
 
       - name: Campus retrieval acceptance (isolated Chroma, fake embedding)
         env:
@@ -131,7 +131,7 @@ jobs:
           python tools/eval_retrieval.py --fake --campus-dataset tools/campus_public_cases.json \
                  --k 3 --min-evidence-recall 0.90 --min-multi-source-recall 0.90
           python tools/eval_retrieval.py --fake --campus-dataset tools/campus_holdout_cases.json \
-                 --k 3 --min-evidence-recall 0.80 --min-multi-source-recall 0.70
+                 --k 3 --min-evidence-recall 0.85 --min-multi-source-recall 0.85 --min-multi-source-complete-rate 0.80
           python tools/eval_retrieval.py --fake --campus-dataset tools/cross_document_cases.json \
                  --k 3 --min-evidence-recall 0.95 --min-multi-source-recall 0.95 --min-multi-source-complete-rate 0.95
           python tools/eval_retrieval.py --fake
