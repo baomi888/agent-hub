@@ -16,6 +16,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getRuntimeMode } from "@/lib/pwa";
+import { readSafeInsets } from "@/lib/viewport";
 
 type Sample = {
   displayStandalone: boolean;
@@ -37,6 +39,7 @@ type Sample = {
   innerHMax: number;
   barCollapse: number;
   ua: string;
+  inputBox?: { top: number; bottom: number };
 };
 
 const ZERO: Sample = {
@@ -61,41 +64,37 @@ const ZERO: Sample = {
   ua: "",
 };
 
-/** 把 env(safe-area-inset-*) 变成一个能读的像素值。
- *  env() 不能直接 getComputedStyle 读，必须挂到一个真实元素的 padding 上再取。 */
-function readInsets(): { top: number; right: number; bottom: number; left: number } {
-  const el = document.createElement("div");
-  el.style.cssText =
-    "position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;" +
-    "padding-top:env(safe-area-inset-top,0px);" +
-    "padding-right:env(safe-area-inset-right,0px);" +
-    "padding-bottom:env(safe-area-inset-bottom,0px);" +
-    "padding-left:env(safe-area-inset-left,0px);";
-  document.body.appendChild(el);
-  const cs = getComputedStyle(el);
-  const px = (v: string) => Math.round(parseFloat(v) || 0);
-  const out = {
-    top: px(cs.paddingTop),
-    right: px(cs.paddingRight),
-    bottom: px(cs.paddingBottom),
-    left: px(cs.paddingLeft),
-  };
-  el.remove();
-  return out;
-}
-
 export default function DiagProbe() {
   const [s, setS] = useState<Sample>(ZERO);
   const hMax = useRef(0);
+  const width = useRef(0);
+  const input = useRef<HTMLInputElement>(null);
+  const [keyboardSample, setKeyboardSample] = useState<Sample | null>(null);
+  const [copyStatus, setCopyStatus] = useState("");
+
+  const [env, setEnv] = useState({
+    shell: "(读中)",
+    inApp: "-",
+    standalone: "-",
+    webview: "-",
+    occlusion: "(无)",
+    tabbarH: "(无)",
+    chrome: "(无)",
+    tabbarState: "(无)",
+  });
 
   const measure = useCallback(() => {
     const vv = window.visualViewport;
-    const ins = readInsets();
-    // 记录本次会话见过的最大 innerHeight：Safari 底栏收起时它才等于整屏，
-    // 两者之差就是"栏当前占掉的高度"，比任何常量都准。
+    const ins = readSafeInsets();
+    if (width.current !== window.innerWidth) {
+      width.current = window.innerWidth;
+      hMax.current = 0;
+      setKeyboardSample(null);
+    }
+    // 当前方向内的最大高度，仅用于对比，可能包含地址栏或键盘变化。
     hMax.current = Math.max(hMax.current, window.innerHeight);
     const nav = (navigator as Navigator & { standalone?: boolean }).standalone;
-    setS({
+    const sample: Sample = {
       displayStandalone: window.matchMedia("(display-mode: standalone)").matches,
       displayBrowser: window.matchMedia("(display-mode: browser)").matches,
       navStandalone: nav === undefined ? "undefined" : String(nav),
@@ -115,29 +114,24 @@ export default function DiagProbe() {
       innerHMax: hMax.current,
       barCollapse: hMax.current - window.innerHeight,
       ua: navigator.userAgent,
-    });
-  }, []);
-
-  /* 环境判断（应用端排障用）：壳标记、display-mode、几个布局变量。
-     全部是只读量，读不到就显示 (无)，不要编默认值。 */
-  const [env, setEnv] = useState({
-    shell: "(读中)",
-    inApp: "-",
-    standalone: "-",
-    webview: "-",
-    occlusion: "(无)",
-    tabbarH: "(无)",
-    chrome: "(无)",
-    tabbarState: "(无)",
-  });
-
-  useEffect(() => {
+      inputBox: input.current ? {
+        top: Math.round(input.current.getBoundingClientRect().top),
+        bottom: Math.round(input.current.getBoundingClientRect().bottom),
+      } : undefined,
+    };
+    setS(sample);
+    if (document.activeElement === input.current && input.current) {
+      setKeyboardSample(previous => {
+        const visible = (value: Sample) => Math.min(value.innerH, value.vvH || value.innerH);
+        return !previous || visible(sample) <= visible(previous) ? sample : previous;
+      });
+    }
     const cs = getComputedStyle(document.documentElement);
     const v = (n: string) => cs.getPropertyValue(n).trim() || "(无)";
     setEnv({
       shell: (window as unknown as { __zhisuiApp?: boolean }).__zhisuiApp === true ? "true" : "false/未注入",
       inApp: document.documentElement.classList.contains("in-app") ? "有" : "无",
-      standalone: window.matchMedia("(display-mode: standalone)").matches ? "是" : "否",
+      standalone: getRuntimeMode(),
       // 安卓 WebView 的 UA 会带 "; wv)"，浏览器不会
       webview: /\bwv\b/.test(navigator.userAgent) ? "是" : "否",
       occlusion: v("--vv-occlusion"),
@@ -147,8 +141,8 @@ export default function DiagProbe() {
     });
   }, []);
 
+
   useEffect(() => {
-    measure();
     let raf = 0;
     const onAny = () => {
       if (raf) return;
@@ -157,20 +151,49 @@ export default function DiagProbe() {
         measure();
       });
     };
+    onAny();
     window.addEventListener("resize", onAny);
     window.addEventListener("scroll", onAny, { passive: true });
     window.addEventListener("pageshow", onAny);
+    document.addEventListener("focusin", onAny);
+    document.addEventListener("focusout", onAny);
     window.visualViewport?.addEventListener("resize", onAny);
     window.visualViewport?.addEventListener("scroll", onAny);
     return () => {
       window.removeEventListener("resize", onAny);
       window.removeEventListener("scroll", onAny);
       window.removeEventListener("pageshow", onAny);
+      document.removeEventListener("focusin", onAny);
+      document.removeEventListener("focusout", onAny);
       window.visualViewport?.removeEventListener("resize", onAny);
       window.visualViewport?.removeEventListener("scroll", onAny);
       if (raf) window.cancelAnimationFrame(raf);
     };
   }, [measure]);
+
+  const report = () => {
+    const { ua: _ua, ...current } = s;
+    void _ua;
+    const focused = keyboardSample ? {
+      innerH: keyboardSample.innerH, vvH: keyboardSample.vvH, vvOffsetTop: keyboardSample.vvOffsetTop,
+      vvScale: keyboardSample.vvScale, innerW: keyboardSample.innerW, inputBox: keyboardSample.inputBox,
+    } : null;
+    // UA hints are best-effort (OEM browsers may identify as Chrome).
+    const browserHint = s.ua.match(/(?:MicroMessenger|MQQBrowser|UCBrowser|Quark|HuaweiBrowser|VivoBrowser|HeyTapBrowser|MiuiBrowser|SamsungBrowser|EdgA|EdgiOS|FxiOS|Firefox|CriOS|Chrome|Version)\/[\d.]+/gi) ?? [];
+    return JSON.stringify({ runtime: env.standalone, browserHint, current, focused, capabilities: {
+      visualViewport: !!window.visualViewport, dvh: !!window.CSS?.supports("height", "100dvh"),
+      has: !!window.CSS?.supports("selector(:has(*))"), clipboard: !!navigator.clipboard,
+    } }, null, 2);
+  };
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(report());
+      setCopyStatus("报告已复制");
+    } catch {
+      setCopyStatus("无法自动复制，请长按下方报告手动复制");
+    }
+  };
 
   return (
     <main className="dg-stage">
@@ -179,7 +202,7 @@ export default function DiagProbe() {
         <p className="dg-sub">
           把这一屏截图发我：上面三条色带看边缘，下面的数字是要抄的。
           <br />
-          请分别在「主屏幕 PWA」和「Safari 标签页」各截一张。
+          请在发生异常的浏览器或独立窗口中测量，并通过下方测试输入框复现键盘问题。
         </p>
       </header>
 
@@ -204,7 +227,7 @@ export default function DiagProbe() {
         {/* 一行摘要：拍照给对方看的时候，最上面这行字足够大就能读清，
             下面的等宽表是给"要抄准"时用的 */}
         <p className="dg-key">
-          H {s.innerH} · VV {s.vvH} · 底栏 {s.barCollapse} · 安全区下 {s.insetBottom} · PWA{" "}
+          H {s.innerH} · VV {s.vvH} · 高度差 {s.barCollapse} · 安全区下 {s.insetBottom} · PWA{" "}
           {s.displayStandalone ? "是" : "否"}
         </p>
         <pre className="dg-pre">{`显示模式 standalone : ${s.displayStandalone ? "是" : "否"}
@@ -213,7 +236,7 @@ navigator.standalone: ${s.navStandalone}
 
 窗口 innerWidth×innerHeight : ${s.innerW} × ${s.innerH}
 会话内最大 innerHeight     : ${s.innerHMax}
-底栏当前占掉             : ${s.barCollapse} px
+窗口高度较峰值缩小       : ${s.barCollapse} px
 
 visualViewport     : ${s.vvW} × ${s.vvH}
 visualViewport 顶偏移 : ${s.vvOffsetTop}
@@ -223,6 +246,18 @@ screen             : ${s.screenW} × ${s.screenH}
 devicePixelRatio   : ${s.dpr}
 
 safe-area-inset 上/右/下/左 : ${s.insetTop} / ${s.insetRight} / ${s.insetBottom} / ${s.insetLeft} px`}</pre>
+      </section>
+
+      <section className="dg-panel">
+        <div className="dg-panel-head"><span>键盘兼容性测试</span></div>
+        <div className="dg-test">
+          <label htmlFor="dg-keyboard-test">点击输入框弹出键盘（不需要输入文字）</label>
+          <input id="dg-keyboard-test" ref={input} onFocus={() => setKeyboardSample(null)} type="text" autoComplete="off" placeholder="测试键盘" />
+          <p>{keyboardSample ? `聚焦时窗口 ${keyboardSample.innerH} / 可视区 ${keyboardSample.vvH}px` : "尚未记录聚焦状态"}</p>
+          <button type="button" className="dg-btn" onClick={copy}>复制诊断报告</button>
+          <p role="status">{copyStatus}</p>
+          <details><summary>查看可手动复制的报告</summary><pre className="dg-pre">{s.innerH > 0 ? report() : "等待测量"}</pre></details>
+        </div>
       </section>
 
       <section className="dg-panel">
@@ -242,7 +277,7 @@ safe-area-inset 上/右/下/左 : ${s.insetTop} / ${s.insetRight} / ${s.insetBot
         <div className="dg-panel-head"><span>环境判断（应用端问题先用这页定位）</span></div>
         <pre className="dg-pre">{`原生壳 __zhisuiApp : ${env.shell}
 html.in-app          : ${env.inApp}
-display-mode stand   : ${env.standalone}
+运行模式             : ${env.standalone}
 UA 含 wv（安卓壳）    : ${env.webview}
 
 --vv-occlusion       : ${env.occlusion}

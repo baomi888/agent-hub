@@ -38,15 +38,22 @@ export function isNativeShell(): boolean {
   return window.__zhisuiApp === true;
 }
 
-/** 判断当前是不是"已经从桌面图标打开"的状态（此时不该再提示安装） */
+export type RuntimeMode = "native" | "standalone" | "minimal-ui" | "fullscreen" | "browser";
+
+/** 区分独立窗口、系统 WebView 和浏览器标签页；UA 仅用于平台识别。 */
+export function getRuntimeMode(): RuntimeMode {
+  if (typeof window === "undefined") return "browser";
+  if (isNativeShell()) return "native";
+  if ((navigator as Navigator & { standalone?: boolean }).standalone === true) return "standalone";
+  if (window.matchMedia("(display-mode: standalone)").matches) return "standalone";
+  if (window.matchMedia("(display-mode: minimal-ui)").matches) return "minimal-ui";
+  // 网页主动进入 Fullscreen API 不等于安装了 PWA。
+  if (!document.fullscreenElement && window.matchMedia("(display-mode: fullscreen)").matches) return "fullscreen";
+  return "browser";
+}
+
 export function isInstalled(): boolean {
-  if (typeof window === "undefined") return false;
-  // 原生壳里等于「已经装好了」，别再劝人安装
-  if (isNativeShell()) return true;
-  const standalone = window.matchMedia("(display-mode: standalone)").matches;
-  // iOS Safari 不实现 display-mode，用自己的私有标记
-  const iosStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return standalone || iosStandalone;
+  return getRuntimeMode() !== "browser";
 }
 
 export function detectPlatform(): Platform {
