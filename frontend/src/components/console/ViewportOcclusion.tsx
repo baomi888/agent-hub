@@ -56,7 +56,8 @@ export default function ViewportOcclusion({ isChat }: { isChat: boolean }) {
     const installed = isInstalled() && !android;
     // 仅在 Android 独立窗口请求浏览器随键盘收缩布局，保留原有缩放和安全区。
     const pwa = isChat && android && !window.__zhisuiApp &&
-      window.matchMedia("(display-mode: standalone)").matches;
+      (window.matchMedia("(display-mode: standalone)").matches ||
+       window.matchMedia("(display-mode: minimal-ui)").matches);
     const meta = pwa ? document.querySelector<HTMLMetaElement>('meta[name="viewport"]') : null;
     const original = meta?.content ?? "";
     const resized = original + ", interactive-widget=resizes-content";

@@ -9,7 +9,7 @@ const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 });
 
-function mount(installed, viewport = true, isChat = true, android = false, shell = false) {
+function mount(installed, viewport = true, isChat = true, android = false, shell = false, mode = installed ? "standalone" : "browser") {
   let writes = 0;
   const vars = new Map();
   const root = { dataset: {}, style: {
@@ -24,7 +24,7 @@ function mount(installed, viewport = true, isChat = true, android = false, shell
   const vv = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 });
   let frame, cleanup;
   const window = Object.assign(new EventTarget(), {
-    matchMedia: () => ({ matches: installed }), __zhisuiApp: shell,
+    matchMedia: query => ({ matches: query === `(display-mode: ${mode})` }), __zhisuiApp: shell,
     innerHeight: 800, innerWidth: 390, visualViewport: viewport ? vv : null,
     requestAnimationFrame(fn) { frame = fn; return 1; },
     cancelAnimationFrame() { frame = undefined; },
@@ -203,4 +203,15 @@ test("Android browser, native shell and non-chat routes keep their viewport poli
     assert.doesNotMatch(meta.content, /interactive-widget/);
     cleanup();
   }
+});
+
+test("Android minimal-ui launch uses the same keyboard policy as standalone", () => {
+  const { meta, window, vars, focus, fire, cleanup } = mount(false, true, true, true, false, "minimal-ui");
+  assert.match(meta.content, /interactive-widget=resizes-content/);
+  focus();
+  window.innerHeight = 460;
+  fire(window, "resize");
+  assert.equal(vars.get("--chat-visible-height"), "460px");
+  cleanup();
+  assert.doesNotMatch(meta.content, /interactive-widget/);
 });
