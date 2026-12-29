@@ -34,6 +34,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 
 from core import config, embed_guard, metrics, prompt_store
+from core.citations import citation_warning, strip_phantom_citations
 from core.llm import get_embeddings, get_llm
 from kb import anchors, evidence, index_rebuild, math_text, policy
 
@@ -509,7 +510,7 @@ STRENGTH_LOW = "low"  # 全都不够格：必须示弱，不许硬答
 STRENGTH_NONE = "none"  # 什么都没检索到
 
 
-def assess_grounding(docs_scores, question: str = "") -> dict:
+def assess_grounding(docs_scores, question: str = "", *, ref_offset: int = 0) -> dict:
     """Keep retrieval similarity separate from explicit evidence sufficiency."""
     items = list(docs_scores or [])
     result = _assess_similarity(items)
@@ -524,14 +525,14 @@ def assess_grounding(docs_scores, question: str = "") -> dict:
             result["weak"] = True
     dates = policy.citation_dates(items)
     if dates:
-        result["policy_dates"] = dates
+        result["policy_dates"] = [{**d, "ref": d["ref"] + ref_offset} for d in dates]
     conflicts = policy.possible_conflicts(items)
     if conflicts:
-        result["policy_conflicts"] = conflicts
-    supplements = [i for i, (d, _) in enumerate(items, 1) if d.metadata.get("supplemental")]
+        result["policy_conflicts"] = [[a + ref_offset, b + ref_offset] for a, b in conflicts]
+    supplements = [i for i, (d, _) in enumerate(items, 1 + ref_offset) if d.metadata.get("supplemental")]
     if supplements:
         result["supplemental_refs"] = supplements
-    lexical = [i for i, (d, _) in enumerate(items, 1) if d.metadata.get("lexical_fallback")]
+    lexical = [i for i, (d, _) in enumerate(items, 1 + ref_offset) if d.metadata.get("lexical_fallback")]
     if lexical:
         result["lexical_fallback_refs"] = lexical
     return result
@@ -2732,7 +2733,11 @@ class RagPipeline:
         response = get_llm().invoke(
             [SystemMessage(content=system), HumanMessage(content=user_prompt)]
         )
-        return response.content, refs_md
+        answer = response.content
+        if isinstance(answer, str):
+            answer += citation_warning(answer, [d.page_content for d, _ in docs_scores])
+            answer = strip_phantom_citations(answer, has_kb=True, kb_ids=set(range(1, len(docs_scores) + 1)))
+        return answer, refs_md
 
     # 说明：answer_stream（流式版）仍不保留——`POST /api/kb/{kb_id}/query` 是同步
     # 接口，没有第二个调用方；生产流式路径在 api/chat.py，自己检索 + 组装 + 流式 LLM，

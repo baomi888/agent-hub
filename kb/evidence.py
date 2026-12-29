@@ -12,7 +12,7 @@ _PUBLICATION = re.compile(r"(?:网页)?(?:发布日期|发布时间|更新日期
 _NUMBER = r"(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万]+)"
 _DETAILS = (
     ("date", re.compile(r"具体日期|截止日期|哪[一]?天|几月几[日号]|几号|何日"), re.compile(_DATE)),
-    ("money", re.compile(r"票价|费用|收费|多少钱|价格|金额|学费"), re.compile(
+    ("money", re.compile(r"票价|费用|收费|多少钱|价格|金额|学费|费(?:各|分别)?(?:是)?多少"), re.compile(
         rf"(?:[¥￥]\s*{_NUMBER}|{_NUMBER}\s*(?:元|人民币)|免费|免收|不收费)"
     )),
     ("floor", re.compile(r"楼层|几楼|第几层|哪[一]?层"), re.compile(rf"(?:第|地下)?{_NUMBER}[楼层]|[Bb]\d+层")),
@@ -103,8 +103,12 @@ def check(question, hits, tokenize):
             for year in sorted(years):
                 if not any(year in c[1] or c[2] for c in topical):
                     issues.append("year:" + year)
-            eligible = [c for c in topical if not years or c[2] or bool(years & c[1])]
-            if eligible:
+            # The requested value must be supported for each requested year:
+            # a 2026 price cannot fill a missing 2027 price.
+            for year in sorted(years) or [None]:
+                eligible = [c for c in topical if year is None or c[2] or year in c[1]]
+                if not eligible:
+                    continue
                 for name, _ in details:
                     if not any(name in c[4] for c in eligible):
                         issues.append(name)

@@ -565,6 +565,7 @@ class WorkflowEngine:
                 # 与 AgentEngine 同一只收集袋：工作流里的 web_search 节点
                 # （直接配在 workflow 上、不经 Agent）也要能回流到收尾。
                 "web_sources": ctx.shared.setdefault("web_sources", []),
+                "kb_hits": ctx.shared.setdefault("kb_hits", []),
             }
         }
         out = await tool.ainvoke(args, config=cfg)

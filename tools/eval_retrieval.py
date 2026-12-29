@@ -441,6 +441,9 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
         llm._EMBEDDINGS = FakeEmbeddings(list(documents.values()))
     paths, labels = [], {}
     formats = dataset.get("formats", {})
+    anchors = dataset.get("evidence_contains", {})
+    if any(label not in documents or not text or text not in documents[label] for label, text in anchors.items()):
+        raise ValueError("证据原文标注不在对应文档中")
     if not set(formats) <= documents.keys() or any(ext not in {"txt", "md"} for ext in formats.values()):
         raise ValueError("题库格式目前仅支持 txt 和 md")
     for i, (label, body) in enumerate(documents.items()):
@@ -464,11 +467,17 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
         assert len(cards) <= k
         assert all(card["id"] == i for i, card in enumerate(cards, 1))
         assert all(card["text"] == d.page_content[:1500] for card, (d, _) in zip(cards, hits, strict=True))
-        sources = [labels[card["source"]] for card in cards]
+        candidates = [labels[card["source"]] for card in cards]
+        # A file-name hit alone is not evidence if the cited text misses the value.
+        sources = [
+            source if source not in anchors or anchors[source] in card["text"] else f"unverified:{source}"
+            for source, card in zip(candidates, cards, strict=True)
+        ]
         missing = sorted(set(required) - set(sources))
         first_rank = next((i for i, source in enumerate(sources, 1) if source in required), None)
         rows.append({
             "kind": kind, "question": question, "required": required, "expected": expected, "hits": sources,
+            "candidate_hits": candidates,
             "reciprocal_rank": 1 / first_rank if first_rank else 0.0,
             "missing": missing, "grounding": grounding, "grounding_note": grounding_note(grounding),
             "latency_ms": (time.perf_counter_ns() - start) / 1e6,
@@ -483,6 +492,11 @@ def _evaluate_campus(path: Path, k: int, use_fake: bool) -> dict:
         "chunks": chunks, "k": k, "llm_calls": 0,
         **summarize_evidence(rows),
         "by_scope": evidence_by_scope(rows),
+        "by_source_count": {
+            str(n): summarize_evidence([r for r in rows if len(r["required"]) == n])
+            for n in sorted({len(r["required"]) for r in rows})
+        },
+        "source_only": summarize_evidence([{**r, "hits": r["candidate_hits"]} for r in rows]),
         "relevant_weak": sum(r["grounding"]["weak"] for r in relevant),
         "answerable_strong": len(strong),
         "answerable_strong_rate": len(strong) / len(relevant) if relevant else None,
@@ -503,6 +517,7 @@ def main() -> int:
     ap.add_argument("--k", type=int, default=3, help="校园检索的 Top-k")
     ap.add_argument("--min-evidence-recall", type=float, help="校园验收门槛；同时要求无答案题不为强依据")
     ap.add_argument("--min-multi-source-recall", type=float, help="跨来源证据召回独立门槛")
+    ap.add_argument("--min-multi-source-complete-rate", type=float, help="跨来源题全部证据找齐的比例门槛")
     ap.add_argument("--min-answerable-strong-rate", type=float, help="有答案题强依据比例门槛，防止全部示弱")
     ap.add_argument("--json", default="", help="把结果另存为 JSON")
     args = ap.parse_args()
@@ -518,6 +533,7 @@ def main() -> int:
             thresholds = [
                 (args.min_evidence_recall, report["evidence_recall"]),
                 (args.min_multi_source_recall, report["by_scope"]["multi_source"]["evidence_recall"]),
+                (args.min_multi_source_complete_rate, report["by_scope"]["multi_source"]["complete_rate"]),
                 (args.min_answerable_strong_rate, report["answerable_strong_rate"]),
             ]
             if any(limit is not None for limit, _ in thresholds):
