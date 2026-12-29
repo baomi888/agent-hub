@@ -6,6 +6,7 @@ import asyncio
 import re
 from typing import Protocol
 
+from core.practice_evidence import check_original_answers
 from core.practice_schema import PracticeDraft, validate_draft
 
 
@@ -182,10 +183,12 @@ def _fit_material(text: str, budget: int) -> str:
     groups: set[str] = set()
     for answers in (False, True):
         for i, block in enumerate(blocks):
-            if block.startswith("【答案解析") != answers:
+            if i in keep or block.startswith("【答案解析") != answers:
                 continue
             group = re.search(r"\[文档D(\d+)\]", block.split("\n", 1)[0])
-            if answers and group and group[1] not in groups:
+            target = re.search(r"\[对应文档D(\d+)\]", block.split("\n", 1)[0])
+            linked = target or group
+            if answers and linked and linked[1] not in groups:
                 continue
             if total + len(block) + 2 > budget:
                 continue
@@ -193,6 +196,16 @@ def _fit_material(text: str, budget: int) -> str:
             total += len(block) + 2
             if not answers and group:
                 groups.add(group[1])
+                # Reserve the explicitly linked answer sheet before less
+                # relevant primary blocks consume the remaining budget.
+                for j, candidate in enumerate(blocks):
+                    if j in keep or not candidate.startswith("【答案解析"):
+                        continue
+                    if f"[对应文档D{group[1]}]" not in candidate.split("\n", 1)[0]:
+                        continue
+                    if total + len(candidate) + 2 <= budget:
+                        keep.append(j)
+                        total += len(candidate) + 2
     if not keep:
         # 未结构化附件仍可按长度裁剪；结构化题库不可留下半道原题。
         return "" if text.startswith("【材料") else text[:budget]
@@ -299,6 +312,7 @@ class PracticeService:
             material_label=material_label,
         )
         draft = validate_draft(await self.generator.generate(question, source))
+        check_original_answers(draft, source)
         # Once started, SQLite commit must finish before cancellation cleanup reads
         # the message. Keep the event loop free while the synchronous repository writes.
         write = asyncio.create_task(

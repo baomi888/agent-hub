@@ -15,6 +15,17 @@ from __future__ import annotations
 
 import logging
 import re
+from collections import defaultdict
+
+from core.practice_evidence import (
+    ChoiceEvidence,
+    MaterialBlock,
+    answer_sheet_title,
+    choice_records,
+    numbered_keys,
+    sheet_target,
+    source_title,
+)
 
 log = logging.getLogger(__name__)
 
@@ -63,9 +74,63 @@ _ANSWER_MARK_RE = re.compile(
 )
 
 
-def _document_key(doc) -> str:
+def _source_identity(metadata: dict) -> str:
     # 文件实际路径优先于展示名；同名文件不能共用答案。
-    return str(doc.metadata.get("source_path") or doc.metadata.get("source") or "")
+    source = str(metadata.get("source_path") or metadata.get("source") or "")
+    digest = metadata.get("original_digest")
+    return f"{source}\0{digest}" if source and digest else source
+
+
+def _document_key(doc) -> str:
+    return _source_identity(doc.metadata)
+
+
+def _exact_answer_sources(pipe, records, document_ids):
+    """Bounded source lookup with version identity and exact exam-name indexing."""
+    pending = [r for r in records if r.number and not r.answer]
+    if not pending:
+        return
+    try:
+        sources = pipe.list_sources()
+        by_name = {s["name"]: s for s in sources}
+        titles, sheets = defaultdict(list), defaultdict(list)
+        for name in by_name:
+            titles[source_title(name)].append(name)
+            sheets[answer_sheet_title(name)].append(name)
+        identities = {f"D{number}": key for key, number in document_ids.items()}
+        pending_numbers: dict[tuple[str, str], set[str]] = defaultdict(set)
+        for record in pending:
+            pending_numbers[record.document, record.source].add(record.number)
+        source_chunks = {}
+        for (group, name), numbers in pending_numbers.items():
+            if name not in by_name or by_name[name].get("chunks", 0) > 64:
+                continue
+            if name not in source_chunks:
+                source_chunks[name] = pipe.get_source_chunks(name, include_identity=True)
+            chunks = source_chunks[name]
+            content = "\n\n".join(item["text"] for item in chunks
+                                    if _source_identity({"source": name, **item}) == identities.get(group))
+            if len(content) <= 16000 and numbers.intersection(numbered_keys(content)):
+                yield name, content, group, group
+        for title in dict.fromkeys(source_title(r.source) for r in pending):
+            if not title or len(titles[title]) != 1 or len(sheets[title]) != 1:
+                continue
+            exam_name = titles[title][0]
+            exam_chunks = source_chunks.get(exam_name)
+            if not exam_chunks or len({_source_identity({"source": exam_name, **item}) for item in exam_chunks}) != 1:
+                continue  # includes same display-name versions not in initial hits
+            name = sheets[title][0]
+            if by_name[name].get("chunks", 0) > 64:
+                continue
+            chunks = pipe.get_source_chunks(name, include_identity=True)
+            if len({_source_identity({"source": name, **item}) for item in chunks}) != 1:
+                continue  # multiple versions hidden behind one display name
+            content = "\n".join(item["text"] for item in chunks)
+            target = sheet_target(name, content, records)
+            if target and len(content) <= 16000:
+                yield name, content, target, None
+    except Exception as exc:  # noqa: BLE001 - source lookup is auxiliary
+        log.info("kb_material 精确答案表查找失败: %s", type(exc).__name__)
 
 
 def is_pure_followup(question: str) -> bool:
@@ -100,38 +165,53 @@ def kb_material(uid: str, kb_id: str, query: str, top_k: int = 12) -> str:
         document_ids: dict[str, int] = {}
         for i, (doc, score) in enumerate(docs_scores):
             key = _document_key(doc)
+            src = str(doc.metadata.get("source") or "?")
+            if answer_sheet_title(src) and not choice_records(MaterialBlock(key, src, doc.page_content)):
+                # Standalone keys may appear among the initial vector hits;
+                # do not publish them as primary question material.
+                continue
             group = document_ids.setdefault(key, len(document_ids) + 1) if key else i + 1
             provenance = f" [文档D{group}]" if key else " [来源未知]"
-            src = doc.metadata.get("source", "?")
             page = doc.metadata.get("page")
             loc = f" 第{page + 1}页" if page is not None else ""
             sim = _to_similarity(score)
             score_txt = f"（相关度 {sim:.2f}）" if sim is not None else ""
             # 不截片段：截断后出题模型只看到开头，出不了覆盖材料的题（kb_search 12-16 同教训）
             lines.append(f"【材料{i + 1}】{src}{loc}{score_txt}{provenance}\n{doc.page_content}")
+        if not lines:
+            return ""
         # 答案邻近检索：主题检索命中的块里若没有答案标记，捞答案段补进快照。
         # 失败/无命中静默跳过 —— 增益不是必需，绝不影响主材料。
         seen = {(_document_key(doc), doc.page_content) for doc, _ in docs_scores}
+        records = ChoiceEvidence("\n\n".join(lines)).records
+        added = 0
+        for src, content, target, group in _exact_answer_sources(pipe, records, document_ids):
+            if group is None:
+                group = f"D{document_ids.setdefault(f'sheet:{src}', len(document_ids) + 1)}"
+            added += 1
+            lines.append(f"【答案解析{added}】{src} [文档{group}] [对应文档{target}]\n{content}")
+            if added >= 3:
+                break
         try:
             extra = pipe.retrieve_with_score(f"{query.strip()} 参考答案 解析 答案", 4, uid)
         except Exception as exc:  # noqa: BLE001
             log.info("kb_material 答案补充检索失败 kb=%s: %s", kb_id, type(exc).__name__)
             extra = []
-        added = 0
+        adjacent_limit = added + 3
         for doc, _score in extra:
             content = doc.page_content or ""
             key = _document_key(doc)
             if not content or not key or key not in document_ids or (key, content) in seen:
                 continue
             if not _ANSWER_MARK_RE.search(content):
-                continue  # 只收同一已命中文档的答案标记块
-            seen.add((key, content))
+                continue
             src = doc.metadata.get("source", "?")
+            seen.add((key, content))
             page = doc.metadata.get("page")
             loc = f" 第{page + 1}页" if page is not None else ""
             added += 1
             lines.append(f"【答案解析{added}】{src}{loc} [文档D{document_ids[key]}]\n{content}")
-            if added >= 3:
+            if added >= adjacent_limit:
                 break
         if added:
             log.info("kb_material 答案补充 +%d 块 kb=%s q=%r", added, kb_id, query[:40])

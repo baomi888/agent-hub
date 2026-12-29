@@ -9,6 +9,7 @@ from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel
 
+from core.practice_evidence import check_original_answers
 from core.practice_schema import (
     PracticeAssessment,
     PracticeBatchReview,
@@ -184,52 +185,6 @@ def check_figures(draft, source):
             q.diagram = ""
         elif re.search("如图|下图|见图|图中|图示", q.prompt) and (refs or not sanitize_svg(q.diagram)):
             raise ValueError("缺少对应原图")
-
-
-def check_original_answers(draft, source: str) -> None:
-    """Validate unambiguous copied choices against their original option text.
-
-    Only contiguous stem/options/answer records count; a bare question number
-    in another document is never evidence. Unstructured material remains a
-    model task rather than being guessed by a regex.
-    """
-    material = source.split("【对话上下文", 1)[0]
-    sections = re.split(r"【(?:材料|答案解析)\d+】", material)
-    def normalized(value: str) -> str:
-        return re.sub(r"\s+", "", value).rstrip("。")
-
-    for q in draft.questions:
-        if q.kind != "single_choice":
-            continue
-        options = {o.id: normalized(o.text) for o in q.options}
-        if len(set(options.values())) != len(options):
-            raise ValueError("选择题包含重复选项")
-        stem = normalized(q.prompt)
-        if len(stem) < 4:
-            continue
-        supported: set[str] = set()
-        for section in sections:
-            # Preserve line breaks: answer must immediately follow the options
-            # of the matched stem, not a later question or an independent key.
-            lines = [line.strip() for line in section.splitlines() if line.strip()]
-            for i, line in enumerate(lines):
-                if normalized(re.sub(r"^\d+[.、．)]\s*", "", line)) != stem:
-                    continue
-                original: dict[str, str] = {}
-                for following in lines[i+1:i+8]:
-                    option = re.fullmatch(r"([A-FＡ-Ｆ])[.、．:：)]\s*(.+)", following)
-                    if option:
-                        label = chr(ord(option[1]) - 0xFEE0) if ord(option[1]) > 127 else option[1]
-                        original[label] = normalized(option[2])
-                        continue
-                    answer = re.match(
-                        r"^(?:【答案】|(?:参考|正确|标准)?答案\s*[:：是为])\s*([A-F])(?:\b|[。．、])", following
-                    )
-                    if answer and answer[1] in original and set(original.values()) == set(options.values()):
-                        supported.add(original[answer[1]])
-                    break
-        if supported and supported != {options[q.answers[0]]}:
-            raise ValueError("选择题答案与原题选项或标准答案不一致")
 
 
 def _question_key(question) -> str:
@@ -417,9 +372,9 @@ class DeepSeekPracticeAdapter:
             "**材料里的原题若自带标准答案/解析（题库类文档）：**"
             "该题的正确答案必须与材料给出的标准答案完全一致，"
             "绝对不要凭自己的理解改判；材料没给答案的题才由你按材料内容确定答案。"
-            "每道原题的题干、选项、标准答案和解析必须对应同一题及同一来源标识（文档D编号）；"
+            "每道原题的题干、选项、标准答案和解析必须对应同一试卷及题号；"
             "不同文档的相同题号不是同一道题，即使文件同名也不要混用。"
-            "独立答案表只有能核对原题题干、选项及明确来源时才可引用；无从确认的原题不要出。"
+            "独立答案表仅在明确标记对应文档、试卷名称及题号一致时才可引用；无从确认的原题不要出。"
             "若改变选项顺序，必须按正确选项文本重新计算 answers 中的 ID。"
             # ★ 2026-12-27：出题带图第二档。材料里的 〔kbimg:{kb_id}:{文件名}〕
             #   是入库转写时生成的图片引用（kb/kb_media.py），前端的图片访问

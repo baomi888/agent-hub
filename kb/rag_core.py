@@ -2276,7 +2276,7 @@ class RagPipeline:
             return False
         return bool(got.get("ids"))
 
-    def get_source_chunks(self, source: str) -> list[dict]:
+    def get_source_chunks(self, source: str, *, include_identity: bool = False) -> list[dict]:
         """按来源取该文件的全部片段（按页码与片段顺序排好）。
 
         用途：老库没有原始文件留档时，预览只能从向量库把片段拼回来。
@@ -2297,6 +2297,8 @@ class RagPipeline:
                 {
                     "page": md.get("page"),
                     "chunk_index": md.get("chunk_index"),
+                    **({"source_path": md.get("source_path"), "original_digest": md.get("original_digest")}
+                       if include_identity else {}),
                     "text": text or "",
                 }
             )
