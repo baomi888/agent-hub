@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 
-def request(key, messages, think):
+def request(key, messages, think, *, byte_limit=30000):
     payload = json.dumps(
         dict(
             model="deepseek-flash",
@@ -17,7 +17,7 @@ def request(key, messages, think):
         ),
         ensure_ascii=False,
     ).encode()
-    if len(payload) > 30000:
+    if len(payload) > min(byte_limit, 66000):
         raise ValueError("input cap")
     conn = http.client.HTTPSConnection("api.deepseek.com", timeout=60)
     start = time.monotonic()
