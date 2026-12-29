@@ -203,3 +203,23 @@ def test_composition_import_is_lazy_and_adapter_uses_expected_options(monkeypatc
     adapter = practice_dependencies._adapter()
     assert adapter.client is client
     assert calls == [{"temperature": 0.1, "max_tokens": 7168}]
+
+
+def test_retry_returns_accepted_questions_not_last_batch_with_equal_length():
+    module = adapter_module()
+
+    def payload(stems):
+        result = module.GENERATE_PAIR.example
+        sample = result["questions"][0]
+        result["questions"] = [
+            {**sample, "question_id": f"q{i}", "prompt": stem}
+            for i, stem in enumerate(stems, 1)
+        ]
+        return json.dumps(result)
+
+    first = ["第一题：___", "第二题：___"]
+    final = ["第三题：___", "第三题：___", "第三题：___"]
+    client = Client([payload(first), payload(final)])
+    result = asyncio.run(module.DeepSeekPracticeAdapter(client).generate("出3道题", "source"))
+    assert [q.prompt for q in result.questions] == [*first, final[0]]
+    assert [q.question_id for q in result.questions] == ["q1", "q2", "q3"]

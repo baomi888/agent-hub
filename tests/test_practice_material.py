@@ -406,3 +406,32 @@ def test_snapshot_budget_prefers_answer_blocks():
 def test_snapshot_no_material_path_unchanged():
     history = [{"role": "user", "content": "hi"}]
     assert freeze_source_snapshot(history) == "user: hi"
+
+
+def test_supplement_never_borrows_other_document_answers(monkeypatch):
+    original = _FakeDoc("题库.pdf", 0, "1. 第一题")
+    other = _FakeDoc("题库.pdf", 1, "答案：C")
+    original.metadata["source_path"] = "bank/version1.pdf"
+    other.metadata["source_path"] = "bank/version2.pdf"
+    matched = _FakeDoc("题库.pdf", 2, "答案：A")
+    matched.metadata["source_path"] = original.metadata["source_path"]
+    unrelated = _FakeDoc("其他题库.pdf", 0, "答案：B")
+    _patch_pipe(monkeypatch, _TwoStagePipe([(original, .4)], [(other, .1), (unrelated, .1), (matched, .3)]))
+    material = practice_material.kb_material("u1", "kb1", "题库")
+    assert "答案：A" in material
+    assert "答案：B" not in material and "答案：C" not in material
+    assert material.count("[文档D1]") == 2
+
+
+def test_snapshot_keeps_document_provenance_when_trimming():
+    from service.practice import _fit_material
+
+    material = (
+        "【材料1】甲.pdf [文档D1]\\n题干\\n\\nA. 甲"
+        "\\n\\n【材料2】乙.pdf [文档D2]\\n" + "x" * 1000
+        + "\\n\\n【答案解析1】乙.pdf [文档D2]\\n答案：B"
+        + "\\n\\n【答案解析2】甲.pdf [文档D1]\\n答案：A"
+    ).replace("\\n", "\n")
+    trimmed = _fit_material(material, 90)
+    assert "题干\n\nA. 甲" in trimmed
+    assert "答案：A" in trimmed and "答案：B" not in trimmed

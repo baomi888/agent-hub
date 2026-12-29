@@ -12,8 +12,9 @@ import time
 import uuid
 from contextlib import contextmanager
 
+from core.practice_evidence import ChoiceEvidence
 from core.practice_migration import migrate_practice
-from core.practice_schema import PracticeAssessment, grade_rule, public_part, validate_draft
+from core.practice_schema import PracticeAssessment, PracticeQuestion, grade_rule, public_part, validate_draft
 
 
 class PracticeNotFound(LookupError):
@@ -237,6 +238,15 @@ class PracticeStore:
                 return self._public_attempt(self._attempt(conn, owner, sid, artifact_id, attempt_id)[1])
             if question.kind == "single_choice" and answer.strip() not in {o.id for o in question.options}:
                 raise ValueError("answer must be an option ID")
+            batch = self._batch(conn, artifact_id)
+            if batch and (
+                batch["state"] == "running"
+                or (batch["state"] == "reserved" and time.time() - batch["reserved_at"] <= 600)
+            ):
+                raise PracticeConflict("batch review is already in progress")
+            if batch:
+                # A new attempt invalidates any review of the previous answers.
+                conn.execute("DELETE FROM practice_batch_reviews WHERE artifact_id=?", (artifact_id,))
             conn.execute(
                 "INSERT INTO practice_attempts (artifact_id,attempt_id,question_id,revision,"
                 "answer,correct,example_answer,created_at) VALUES (?,?,?,?,?,?,?,?)",
@@ -261,6 +271,10 @@ class PracticeStore:
         with self._connection(write=True) as conn:
             artifact, attempt = self._attempt(conn, owner, sid, artifact_id, attempt_id)
             question = next(q for q in artifact["draft"]["questions"] if q["question_id"] == attempt["question_id"])
+            evidence = ChoiceEvidence(artifact["source_snapshot"])
+            explanation = evidence.explanation(PracticeQuestion.model_validate(question))
+            if explanation:
+                question = {**question, "source_explanation": explanation}
             review = self._review(conn, artifact_id, attempt_id)
             result = {
                 "title": artifact["draft"]["title"],
@@ -551,6 +565,7 @@ class PracticeStore:
         with self._connection(write=True) as conn:
             artifact = self._artifact(conn, owner, sid, artifact_id)
             draft = validate_draft(artifact["draft"])
+            evidence = ChoiceEvidence(artifact["source_snapshot"])
             questions = []
             for q in draft.questions:
                 row = conn.execute(
@@ -569,6 +584,7 @@ class PracticeStore:
                         "answers": list(q.answers),
                         "rubric": q.rubric,
                         "example_answer": q.example_answer,
+                        "source_explanation": evidence.explanation(q),
                         "student_answer": row["answer"],
                         # 本地按标准答案判的分（2026-12-27 批阅分流）：客观题
                         # True/False 由代码判出，简答题 None 才轮到模型评。

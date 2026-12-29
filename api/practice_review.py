@@ -15,6 +15,7 @@ from core import doc_extract, llm_gate, quota
 from core import session as sessions
 from core.practice_store import PracticeConflict, PracticeNotFound
 from service.practice_dependencies import get_practice_service, get_practice_store, get_review_service
+from service.practice_review import enforce_objective_review
 
 _log = logging.getLogger(__name__)
 HEADERS = {"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"}
@@ -62,30 +63,6 @@ async def durable_call(function, *args, on_result=None, **kwargs):
 def _answer(assessment) -> str:
     labels = {"correct": "回答正确", "partial": "部分正确", "incorrect": "需要修正", "uncertain": "暂无法确定"}
     return f"{labels[assessment.verdict]}\n\n{assessment.feedback}\n\n参考表达：{assessment.reference_answer}"
-
-
-def _enforce_local_verdict(assessment, local_correct):
-    """批阅分流的数据闸（2026-12-27）：客观题 verdict 强制跟随本地判分。
-
-    提示词已经硬约束模型照 local_correct 判（service 层），但模型输出不可信 ——
-    用户实测标准答案非 B、模型仍判"选 B 正确"。这里在落库/下发前按
-    practice_attempts.correct（代码按标准答案判的）再覆盖一次：
-    True→correct、False→incorrect；None（简答题）不动，模型按 rubric 评。
-    讲解文字仍出自模型，verdict 与文字冲突时以 verdict 为准 —— 前端判定
-    徽标读的就是这个字段。
-    """
-    expected = "correct" if local_correct else "incorrect"
-    # 注意是 == 不是 in：("correct" if x else "incorrect") 是单个字符串，
-    # "correct" in "incorrect" 是子串判断恒真 —— 第一版正好踩了这个坑
-    # （测试抓到）。简答题（local_correct None）跳过闸门。
-    if local_correct is None or assessment.verdict == expected:
-        return assessment
-    _log.warning(
-        "practice review verdict overridden by local grading: model=%s local=%s",
-        assessment.verdict,
-        local_correct,
-    )
-    return assessment.model_copy(update={"verdict": expected})
 
 
 async def _replay(uid, sid, reference, completed):
@@ -356,7 +333,7 @@ async def stream_practice(req, request, uid: str, *, review: bool = False, inten
             if review:
                 assessment = await service.assess(context)
                 # 数据闸：客观题 verdict 强制跟随本地判分（提示词约束的兜底）
-                assessment = _enforce_local_verdict(assessment, context.get("local_correct"))
+                enforce_objective_review(assessment, context["question"], context.get("local_correct"))
                 content = _answer(assessment)
                 attempt = await durable_call(
                     repository.complete_review,

@@ -34,6 +34,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 
 from core import config, embed_guard, metrics, prompt_store
+from core.citations import citation_warning, strip_phantom_citations
 from core.llm import get_embeddings, get_llm
 from kb import anchors, evidence, index_rebuild, math_text, policy
 
@@ -431,7 +432,9 @@ def _rrf_merge(vec_cands, kw_pairs, kw_docs, rrf_k: int) -> list:
 def _lexical_fallback(question, vec_cands, kw_pairs, kw_docs):
     """向量通道全部低于闸门时，保留多词命中的关键词候选，不伪造向量分。"""
     min_sim = config.RETRIEVE_MIN_SIM
-    sims = [_to_similarity(score) for _, score in vec_cands]
+    # A title alone cannot prove the body was retrieved. Do not let a strong
+    # heading suppress lexical fallback when all substantive chunks are weak.
+    sims = [_to_similarity(score) for doc, score in vec_cands if not _heading_only(doc)]
     if not sims or min_sim <= 0 or any(sim is None or sim >= min_sim for sim in sims):
         return None
     tokens = {t for t in _tokenize(question) if len(t) >= 2}
@@ -441,8 +444,12 @@ def _lexical_fallback(question, vec_cands, kw_pairs, kw_docs):
     result = []
     for idx, score in kw_pairs:
         doc = kw_docs[idx]
-        # 至少两个不同的多字符词元命中，仅命中单个词元不走这个回退。
-        if len(tokens.intersection(_tokenize(doc.page_content))) < 2:
+        # 至少两个正文词，或一个正文词 + 两个独立章节词。标题不能自己证明事实。
+        if _heading_only(doc):
+            continue
+        body = tokens.intersection(_tokenize(doc.page_content))
+        context = tokens.intersection(_section_terms(doc)) - body
+        if len(body) < 2 and not (body and len(context) >= 2):
             continue
         candidate = doc.model_copy(update={"metadata": {**doc.metadata, "lexical_fallback": True}})
         result.append((candidate, distances.get(doc.id), score))
@@ -509,7 +516,7 @@ STRENGTH_LOW = "low"  # 全都不够格：必须示弱，不许硬答
 STRENGTH_NONE = "none"  # 什么都没检索到
 
 
-def assess_grounding(docs_scores, question: str = "") -> dict:
+def assess_grounding(docs_scores, question: str = "", *, ref_offset: int = 0) -> dict:
     """Keep retrieval similarity separate from explicit evidence sufficiency."""
     items = list(docs_scores or [])
     result = _assess_similarity(items)
@@ -524,16 +531,20 @@ def assess_grounding(docs_scores, question: str = "") -> dict:
             result["weak"] = True
     dates = policy.citation_dates(items)
     if dates:
-        result["policy_dates"] = dates
+        result["policy_dates"] = [{**d, "ref": d["ref"] + ref_offset} for d in dates]
     conflicts = policy.possible_conflicts(items)
     if conflicts:
-        result["policy_conflicts"] = conflicts
-    supplements = [i for i, (d, _) in enumerate(items, 1) if d.metadata.get("supplemental")]
+        result["policy_conflicts"] = [[a + ref_offset, b + ref_offset] for a, b in conflicts]
+    supplements = [i for i, (d, _) in enumerate(items, 1 + ref_offset) if d.metadata.get("supplemental")]
     if supplements:
         result["supplemental_refs"] = supplements
-    lexical = [i for i, (d, _) in enumerate(items, 1) if d.metadata.get("lexical_fallback")]
+    lexical = [i for i, (d, _) in enumerate(items, 1 + ref_offset) if d.metadata.get("lexical_fallback")]
     if lexical:
         result["lexical_fallback_refs"] = lexical
+    image_refs = [i for i, (d, _) in enumerate(items, 1 + ref_offset)
+                  if d.metadata.get("image_only") or d.metadata.get("image_description")]
+    if image_refs:
+        result["image_description_refs"] = image_refs
     return result
 
 
@@ -679,7 +690,7 @@ def grounding_note(assessment: dict) -> str:
         _similarity_note(assessment), _evidence_note(assessment or {}),
         policy.validity_note(assessment or {}),
         policy.conflict_note(assessment or {}),
-        _supplement_note(assessment or {}),
+        _supplement_note(assessment or {}), _image_description_note(assessment or {}),
     )))
 
 
@@ -697,6 +708,14 @@ def _evidence_note(assessment):
         "\n【证据核对】检索相似度不等于事实支持。逐项核对问题的限定条件与引用原文，"
         "只回答原文直接支持的部分，未覆盖的细节明确说明资料不足，不猜测。"
     )
+
+
+def _image_description_note(assessment):
+    refs = assessment.get("image_description_refs") or []
+    if not refs:
+        return ""
+    return ("【图片转写候选】" + "、".join(f"[{i}]" for i in refs)
+            + " 来自图片描述而非可靠文字层。核对原图；仅有占位说明时不能据此回答具体内容。")
 
 
 def _supplement_note(assessment):
@@ -806,7 +825,7 @@ def _expand_comparison_keywords(question, pairs, docs, index):
 
 def _query_facets(question, weights):
     """并列子问题的独立词集合；共享词不算作任一子问题的专属证据。"""
-    parts = re.split(r"[，,；;、]|以及|并且|同时|和|与|及", question, maxsplit=5)
+    parts = re.split(r"[，,；;、]|以及|并且|同时|另外|此外|和|与|及(?!格|时|早)", question, maxsplit=5)
     if len(parts) < 2:
         return []
     facets = [set(_tokenize(part)) & weights.keys() for part in parts if len(part.strip()) >= 4]
@@ -815,6 +834,43 @@ def _query_facets(question, weights):
     distinct = [sorted(t for t in f if counts[t] == 1) for f in facets]
     distinct = [f for f in distinct if f]
     return [(f, sum(weights[t] for t in f)) for f in distinct] if len(distinct) >= 2 else []
+
+
+def _heading_only(doc):
+    lines = [line.strip() for line in doc.page_content.splitlines() if line.strip()]
+    return bool(lines) and all(re.match(r"^#{1,6}\s+", line) for line in lines)
+
+
+def _retain_missing_facets(question, merged, keyword_ids):
+    """Rescue lexical evidence for an otherwise uncovered subquestion, not all weak hits."""
+    if not keyword_ids or config.RETRIEVE_MIN_SIM <= 0:
+        return merged
+    tokens = set(_tokenize(question))
+    matched = [tokens.intersection(_tokenize(d.page_content)) if not _heading_only(d) else set()
+               for d, _, _ in merged]
+    present = set().union(*matched)
+    facets = _query_facets(question, dict.fromkeys(present, 1.0))
+    if not facets:
+        return merged
+
+    def mask(words):
+        return {i for i, (facet, _) in enumerate(facets)
+                if len(words.intersection(facet)) >= max(2, math.ceil(len(facet) * 0.6))}
+
+    masks = [mask(words) for words in matched]
+    covered = set().union(*(m for m, (_, distance, _) in zip(masks, merged, strict=True)
+                            if distance is None or (_to_similarity(distance) is None
+                            or _to_similarity(distance) >= config.RETRIEVE_MIN_SIM)))
+    retained = []
+    for i, (doc, distance, rank) in enumerate(merged):
+        sim = _to_similarity(distance)
+        missing = masks[i] - covered
+        if (missing and doc.id in keyword_ids and sim is not None
+                and sim < config.RETRIEVE_MIN_SIM):
+            doc = doc.model_copy(update={"metadata": {**doc.metadata, "lexical_fallback": True}})
+            covered.update(missing)
+        retained.append((doc, distance, rank))
+    return retained
 
 
 def select_diverse(
@@ -840,6 +896,16 @@ def select_diverse(
         return []
     lam = config.RETRIEVE_MMR_LAMBDA if lambda_mult is None else lambda_mult
     lam = min(max(lam, 0.0), 1.0)
+
+    if lam < 1:
+        # An isolated Markdown heading adds no evidence when a body chunk from
+        # the same version is available. Do not collapse distinct passages/files.
+        def source_key(c):
+            meta = c[0].metadata
+            return meta.get("source"), meta.get("original_digest")
+
+        body_sources = {source_key(c) for c in cands if c[0].metadata.get("source") and not _heading_only(c[0])}
+        cands = [c for c in cands if not _heading_only(c[0]) or source_key(c) not in body_sources]
 
     def _dist(c):
         return c[1]
@@ -1710,17 +1776,15 @@ def load_document(file_path: str, source_name: str | None = None):
     # 统一 source：用稳定的文件名而不是临时路径，并按页码保留定位信息
     for d in docs:
         d.metadata["source_path"] = file_path
-        if source_name:
-            d.metadata["source"] = source_name
+        d.metadata["source"] = source_name or d.metadata.get("source") or file_path
 
-    # 把还没拼进去的插图段挂到最后一段之后（纯图片文档已经直接是正文，跳过）
+    # Images may belong to different pages/slides. Keep transcribed descriptions
+    # separate from the original text layer; preserve image labels rather than
+    # assigning a guessed page or text offset to the whole appendix.
     if _illust and not (docs[0].metadata or {}).get("image_only"):
-        last = docs[-1]
-        body = (last.page_content or "").rstrip()
-        if _illust not in body:
-            # 用变量拼，避免源码里出现易被转义搞坏的字面量换行
-            sep = chr(10) + chr(10)
-            last.page_content = body + sep + _illust
+        docs.append(Document(page_content=_illust, metadata={
+            "source": docs[-1].metadata["source"], "source_path": file_path, "image_description": True,
+        }))
 
     # 公式字体修复：PDF 里的 α、Σ、≤、矩阵括号常常以私有区字符出现
     # （U+F0xx），不清掉就是"入库即乱码"。见 kb/math_text.py 的说明。
@@ -1734,7 +1798,9 @@ def load_document(file_path: str, source_name: str | None = None):
         doc.page_content = doc.page_content.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
     digest = anchors.text_digest(docs)
     original = anchors.original_digest(file_path)
-    validity = policy.extract_validity(docs)
+    validity = policy.extract_validity([
+        d for d in docs if not (d.metadata.get("image_only") or d.metadata.get("image_description"))
+    ])
     for d in docs:
         d.metadata.update(validity)
         d.metadata["text_digest"] = digest
@@ -2276,7 +2342,7 @@ class RagPipeline:
             return False
         return bool(got.get("ids"))
 
-    def get_source_chunks(self, source: str) -> list[dict]:
+    def get_source_chunks(self, source: str, *, include_identity: bool = False) -> list[dict]:
         """按来源取该文件的全部片段（按页码与片段顺序排好）。
 
         用途：老库没有原始文件留档时，预览只能从向量库把片段拼回来。
@@ -2297,6 +2363,8 @@ class RagPipeline:
                 {
                     "page": md.get("page"),
                     "chunk_index": md.get("chunk_index"),
+                    **({"source_path": md.get("source_path"), "original_digest": md.get("original_digest")}
+                       if include_identity else {}),
                     "text": text or "",
                 }
             )
@@ -2500,6 +2568,9 @@ class RagPipeline:
         added_ids = {kw_docs[i].id for i, _ in expanded[len(kw_pairs):] if kw_docs[i].id}
         fallback = _lexical_fallback(question, vec_cands, expanded, kw_docs)
         merged = fallback or _rrf_merge(vec_cands, expanded, kw_docs, config.HYBRID_RRF_K)
+        if not fallback:
+            keyword_ids = {kw_docs[i].id for i, _ in expanded if kw_docs[i].id}
+            merged = _retain_missing_facets(question, merged, keyword_ids)
         if not added_ids:
             return merged
         # 补查来源沿用现有核实提示，强相关首条也不能替代逐项核实。
@@ -2543,8 +2614,8 @@ class RagPipeline:
         # 就是为了让我们自己控制这层缓存。
         vec = _embed_query(question)
         mult = config.RETRIEVE_FETCH_MULT
-        if mult <= 1 or (top_k <= 1 and not policy.query_period(question)):
-            # 只要一条（或关掉了候选池）时，多捞没有意义
+        if mult <= 1 or (top_k <= 1 and not config.HYBRID_ENABLED and not policy.query_period(question)):
+            # 纯向量单条检索可以直接取；混合检索仍需比较关键词与向量候选。
             result = self._vs.similarity_search_by_vector_with_relevance_scores(vec, k=top_k)
         else:
             fetch_k = min(max(top_k * mult, top_k + 6, config.RETRIEVE_MIN_FETCH), total)
@@ -2634,8 +2705,12 @@ class RagPipeline:
                         for key in (
                             "section_path", "char_start", "char_end", "text_digest", "original_digest",
                             "effective_from", "effective_through", "supplemental", "lexical_fallback",
+                            "image_only", "image_description",
                         )
-                        if key in d.metadata
+                        if key in d.metadata and not (
+                            (d.metadata.get("image_only") or d.metadata.get("image_description"))
+                            and key in {"char_start", "char_end", "text_digest"}
+                        )
                     },
                 }
             )
@@ -2682,7 +2757,11 @@ class RagPipeline:
         response = get_llm().invoke(
             [SystemMessage(content=system), HumanMessage(content=user_prompt)]
         )
-        return response.content, refs_md
+        answer = response.content
+        if isinstance(answer, str):
+            answer += citation_warning(answer, [d.page_content for d, _ in docs_scores])
+            answer = strip_phantom_citations(answer, has_kb=True, kb_ids=set(range(1, len(docs_scores) + 1)))
+        return answer, refs_md
 
     # 说明：answer_stream（流式版）仍不保留——`POST /api/kb/{kb_id}/query` 是同步
     # 接口，没有第二个调用方；生产流式路径在 api/chat.py，自己检索 + 组装 + 流式 LLM，

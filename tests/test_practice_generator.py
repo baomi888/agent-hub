@@ -177,3 +177,26 @@ def test_review_rejects_unstructured_or_empty_feedback():
 
     with pytest.raises(ValueError):
         asyncio.run(ReviewService(Reviewer(), object()).assess({}))
+
+
+def test_original_choice_answer_checks_text_not_original_letter():
+    from core.practice_schema import PracticeDraft
+    from service.practice_deepseek import check_original_answers
+
+    source = "【材料1】甲题库\n1. 数据清洗工具是什么？\nA. Kettle\nB. Word\n答案：A"
+    draft = PracticeDraft.model_validate({
+        "title": "练习", "introduction": "作答",
+        "questions": [{
+            "question_id": "q1", "kind": "single_choice", "prompt": "数据清洗工具是什么？",
+            "options": [{"id": "A", "text": "Word"}, {"id": "B", "text": "Kettle"}],
+            "answers": ["B"],
+        }],
+    })
+    check_original_answers(draft, source)
+    draft.questions[0].answers = ["A"]
+    with pytest.raises(ValueError, match="标准答案不一致"):
+        check_original_answers(draft, source)
+    draft.questions[0].answers = ["B"]
+    conflicting = source + "\n\n【材料2】乙题库\n1. 数据清洗工具是什么？\nA. Kettle\nB. Word\n答案：B"
+    with pytest.raises(ValueError, match="标准答案不一致"):
+        check_original_answers(draft, conflicting)
