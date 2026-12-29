@@ -12,7 +12,7 @@ import DiagProbe from "@/components/diag/DiagProbe";
 
 export const metadata: Metadata = {
   title: "设备探针 · 知穗Agent",
-  description: "用来测量 iOS 浏览器底栏与 PWA 窗口安全区的临时页面。",
+  description: "移动端浏览器、PWA 和原生 WebView 视口与键盘兼容性诊断。",
   robots: { index: false, follow: false },
 };
 
