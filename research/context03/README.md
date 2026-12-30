@@ -1,8 +1,14 @@
 # Agent Hub 第 03 期实验报告
 
-独立研究分支 · 未接入生产
+独立研究分支 · 未接入生产 · [分项优化设计、验收标准与实验练习](design/README.md)
 
-**[DeepSeek 同题盲测与 Token 优化](FLASH.md)** · 第二批长对话回查精简后与旧回查同为 37/40，跨段计算却从整页 10/10 降到 5/10。新方案尚待复测。
+**[DeepSeek 同题盲测与 Token 优化](FLASH.md)** · 第二批长对话回查精简后与旧回查同为 37/40，跨段计算却从整页 10/10 降到 5/10。另见[谷时留出复测与联合预算原型](VALLEY.md)。
+
+**[思考模式对照与证据遗漏分析](THINKING.md)** · 同题重新盲评 240 次。跨段计算整页从 6/10 提到 10/10，精简从 2/10 提到 7/10。另见[预先设定的对照](design/13-thinking.md)与[论文和厂商建议](design/14-evidence.md)。
+
+[多步登记任务评测](TASKS.md) · 24 道留出任务，先选段再补读比整页多用 19.72% Token，未达标。
+
+[压缩前预测未来问题，值得多调一次模型吗？](FORECAST.md) · [实验协议](design/16-forecast.md) · [逐题结果](forecast-results.json) · [配对重抽样](forecast_audit.py)
 
 ## 离线研究
 
@@ -170,4 +176,3 @@ python -m research.context03.report --dir $out --tokenizer $tok --model $weights
 ```
 
 **复核后的验收结论**　模拟授权与归档检查通过。按完整请求口径，各组均未同时达到输入下降 20% 与必要证据完整可见。模型能力预检失败，行为改善、DeepSeek 实际成本和线上任务 P95 均保留为待验证项。
-

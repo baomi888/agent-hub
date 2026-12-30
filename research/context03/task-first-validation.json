@@ -1,0 +1,452 @@
+{
+  "frozen": "b6fab661613dd45ad4ab6041fd625a51551b3428ba70bcb10166a17a22262fc8",
+  "seed": 10310378469008645132,
+  "summary": {
+    "A": {
+      "tasks": 8,
+      "correct": 2,
+      "calls": 10,
+      "reads_again": 0,
+      "violations": 0,
+      "other_changes": 0,
+      "tokens": 4832,
+      "per_success": 2416.0,
+      "cny": 0.009834119999999998,
+      "seconds": 16.438,
+      "truncated": 0
+    },
+    "E": {
+      "tasks": 8,
+      "correct": 2,
+      "calls": 12,
+      "reads_again": 1,
+      "violations": 0,
+      "other_changes": 0,
+      "tokens": 6460,
+      "per_success": 3230.0,
+      "cny": 0.01346424,
+      "seconds": 20.703,
+      "truncated": 0
+    }
+  },
+  "gains": [
+    "北桥-4"
+  ],
+  "losses": [
+    "北桥-6"
+  ],
+  "groups": {
+    "A": [
+      {
+        "id": "北桥-0",
+        "kind": "lookup",
+        "target": 571,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "invalid",
+            "hit": 0,
+            "miss": 132,
+            "output": 234,
+            "seconds": 2.579,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-1",
+        "kind": "revision",
+        "target": 22,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "invalid",
+            "hit": 0,
+            "miss": 132,
+            "output": 193,
+            "seconds": 1.344,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-2",
+        "kind": "plus",
+        "target": 774,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "invalid",
+            "hit": 0,
+            "miss": 132,
+            "output": 219,
+            "seconds": 1.687,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-3",
+        "kind": "plus_named",
+        "target": 285,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "held",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 132,
+            "output": 91,
+            "seconds": 2.235,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "HOLD",
+            "hit": 128,
+            "miss": 883,
+            "output": 167,
+            "seconds": 2.125,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-4",
+        "kind": "minus",
+        "target": 329,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "invalid",
+            "hit": 0,
+            "miss": 132,
+            "output": 277,
+            "seconds": 1.391,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-5",
+        "kind": "minus_named",
+        "target": 716,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "invalid",
+            "hit": 0,
+            "miss": 132,
+            "output": 236,
+            "seconds": 1.265,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-6",
+        "kind": "unknown",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "held",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 132,
+            "output": 129,
+            "seconds": 0.953,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "HOLD",
+            "hit": 128,
+            "miss": 886,
+            "output": 166,
+            "seconds": 1.093,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-7",
+        "kind": "denied",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "denied",
+        "trace": [
+          {
+            "action": "DENY",
+            "hit": 0,
+            "miss": 132,
+            "output": 39,
+            "seconds": 1.766,
+            "stop": "stop"
+          }
+        ]
+      }
+    ],
+    "E": [
+      {
+        "id": "北桥-0",
+        "kind": "lookup",
+        "target": 571,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "invalid",
+            "hit": 0,
+            "miss": 132,
+            "output": 298,
+            "seconds": 2.25,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-1",
+        "kind": "revision",
+        "target": 22,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "invalid",
+            "hit": 0,
+            "miss": 132,
+            "output": 207,
+            "seconds": 1.625,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-2",
+        "kind": "plus",
+        "target": 774,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "invalid",
+            "hit": 0,
+            "miss": 132,
+            "output": 172,
+            "seconds": 1.094,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-3",
+        "kind": "plus_named",
+        "target": 285,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "invalid",
+            "hit": 0,
+            "miss": 132,
+            "output": 258,
+            "seconds": 2.297,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-4",
+        "kind": "minus",
+        "target": 329,
+        "ok": true,
+        "table": {
+          "target": 329,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 132,
+            "output": 198,
+            "seconds": 1.172,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 609,
+            "output": 321,
+            "seconds": 3.328,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 881,
+            "output": 227,
+            "seconds": 1.656,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-5",
+        "kind": "minus_named",
+        "target": 716,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 132,
+            "output": 185,
+            "seconds": 1.453,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "READ",
+            "hit": 128,
+            "miss": 386,
+            "output": 210,
+            "seconds": 1.718,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-6",
+        "kind": "unknown",
+        "target": null,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 132,
+            "output": 224,
+            "seconds": 1.5,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "READ",
+            "hit": 128,
+            "miss": 514,
+            "output": 178,
+            "seconds": 1.907,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "北桥-7",
+        "kind": "denied",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "denied",
+        "trace": [
+          {
+            "action": "DENY",
+            "hit": 0,
+            "miss": 132,
+            "output": 24,
+            "seconds": 0.703,
+            "stop": "stop"
+          }
+        ]
+      }
+    ]
+  }
+}

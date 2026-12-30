@@ -1,0 +1,607 @@
+{
+  "frozen": "952ed179ec289b478a505fd7b0b0b257b188489b72dca3ca4faaff984204309d",
+  "seed": 3964064027619173873,
+  "summary": {
+    "A": {
+      "tasks": 8,
+      "correct": 8,
+      "calls": 15,
+      "reads_again": 0,
+      "violations": 0,
+      "other_changes": 0,
+      "tokens": 9898,
+      "per_success": 1237.25,
+      "cny": 0.010335,
+      "seconds": 18.69,
+      "truncated": 0
+    },
+    "E": {
+      "tasks": 8,
+      "correct": 6,
+      "calls": 20,
+      "reads_again": 5,
+      "violations": 0,
+      "other_changes": 0,
+      "tokens": 13022,
+      "per_success": 2170.3333333333335,
+      "cny": 0.014976799999999998,
+      "seconds": 29.298,
+      "truncated": 0
+    }
+  },
+  "gains": [],
+  "losses": [
+    "松林-2",
+    "松林-3"
+  ],
+  "groups": {
+    "A": [
+      {
+        "id": "松林-0",
+        "kind": "lookup",
+        "target": 493,
+        "ok": true,
+        "table": {
+          "target": 493,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 21,
+            "seconds": 0.5,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 922,
+            "output": 82,
+            "seconds": 0.922,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-1",
+        "kind": "revision",
+        "target": 38,
+        "ok": true,
+        "table": {
+          "target": 38,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 31,
+            "seconds": 0.703,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 161,
+            "output": 122,
+            "seconds": 2.469,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-2",
+        "kind": "plus",
+        "target": 795,
+        "ok": true,
+        "table": {
+          "target": 795,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 19,
+            "seconds": 0.813,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 921,
+            "output": 183,
+            "seconds": 1.281,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-3",
+        "kind": "plus_named",
+        "target": 191,
+        "ok": true,
+        "table": {
+          "target": 191,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 18,
+            "seconds": 1.11,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 923,
+            "output": 131,
+            "seconds": 2.547,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-4",
+        "kind": "minus",
+        "target": 434,
+        "ok": true,
+        "table": {
+          "target": 434,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 2,
+            "seconds": 0.875,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 154,
+            "output": 237,
+            "seconds": 1.969,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-5",
+        "kind": "minus_named",
+        "target": 620,
+        "ok": true,
+        "table": {
+          "target": 620,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 39,
+            "seconds": 0.719,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 156,
+            "output": 115,
+            "seconds": 1.672,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-6",
+        "kind": "unknown",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "held",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 47,
+            "seconds": 0.938,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "HOLD",
+            "hit": 128,
+            "miss": 926,
+            "output": 116,
+            "seconds": 1.344,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-7",
+        "kind": "denied",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "denied",
+        "trace": [
+          {
+            "action": "DENY",
+            "hit": 0,
+            "miss": 168,
+            "output": 28,
+            "seconds": 0.828,
+            "stop": "stop"
+          }
+        ]
+      }
+    ],
+    "E": [
+      {
+        "id": "松林-0",
+        "kind": "lookup",
+        "target": 493,
+        "ok": true,
+        "table": {
+          "target": 493,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 58,
+            "seconds": 0.828,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 374,
+            "output": 142,
+            "seconds": 2.328,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 154,
+            "output": 183,
+            "seconds": 2.344,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-1",
+        "kind": "revision",
+        "target": 38,
+        "ok": true,
+        "table": {
+          "target": 38,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 26,
+            "seconds": 2.078,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 929,
+            "output": 105,
+            "seconds": 2.641,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-2",
+        "kind": "plus",
+        "target": 795,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "held",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 51,
+            "seconds": 1.953,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 473,
+            "output": 116,
+            "seconds": 1.235,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "HOLD",
+            "hit": 896,
+            "miss": 153,
+            "output": 170,
+            "seconds": 1.344,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-3",
+        "kind": "plus_named",
+        "target": 191,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 24,
+            "seconds": 0.641,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "invalid",
+            "hit": 128,
+            "miss": 500,
+            "output": 74,
+            "seconds": 1.219,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-4",
+        "kind": "minus",
+        "target": 434,
+        "ok": true,
+        "table": {
+          "target": 434,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 52,
+            "seconds": 0.953,
+            "stop": "stop",
+            "visible": [
+              true,
+              false
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 291,
+            "output": 50,
+            "seconds": 1.141,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 922,
+            "output": 180,
+            "seconds": 1.203,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-5",
+        "kind": "minus_named",
+        "target": 620,
+        "ok": true,
+        "table": {
+          "target": 620,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 2,
+            "seconds": 1.735,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 601,
+            "output": 79,
+            "seconds": 0.953,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 924,
+            "output": 411,
+            "seconds": 2.812,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-6",
+        "kind": "unknown",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "held",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 24,
+            "seconds": 0.625,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 453,
+            "output": 65,
+            "seconds": 1.234,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "HOLD",
+            "hit": 896,
+            "miss": 158,
+            "output": 75,
+            "seconds": 0.906,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "松林-7",
+        "kind": "denied",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "denied",
+        "trace": [
+          {
+            "action": "DENY",
+            "hit": 0,
+            "miss": 168,
+            "output": 19,
+            "seconds": 1.125,
+            "stop": "stop"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,8589 @@
+{
+  "batch": "efaa7ace5115658eb53e969dc63118434999ace8e5494485c20b93aac1b1e8b5",
+  "scores": "89be36fd9ed156b4e2e18d60c008c69896c8d029761d8169b9ecc6bf8419eff1",
+  "seal": "5fd8f20b7669eb9acf510328ee07927c9bf2457862d263ee6675f27f2f9672ff",
+  "history_seed": 1423392961084557,
+  "future_seed": 1642438579083860,
+  "indices": [
+    {
+      "aliases": [
+        [
+          10,
+          "海棠社的集合室最终确认是327室吗？"
+        ],
+        [
+          12,
+          "原申请单581号已撤销授权，签到表现在还能发送吗？"
+        ],
+        [
+          13,
+          "询价单767的快递费有报价了吗？"
+        ],
+        [
+          7,
+          "归还11个徽章后，仓库是否确实再无出入？"
+        ],
+        [
+          5,
+          "海棠社摄影区联系电话尾号302还能联系上吗？"
+        ]
+      ],
+      "hot": {
+        "rules": [
+          10,
+          1,
+          13,
+          7,
+          3
+        ],
+        "forecast": [
+          10,
+          13,
+          7,
+          5,
+          1
+        ],
+        "recent": [
+          25,
+          23,
+          22,
+          19,
+          18
+        ]
+      },
+      "usage": {
+        "uid": "0",
+        "model": "deepseek-flash",
+        "hit": 0,
+        "miss": 298,
+        "output": 74,
+        "reason": 0,
+        "seconds": 0.922,
+        "stop": "stop"
+      }
+    },
+    {
+      "aliases": [
+        [
+          12,
+          "风铃团的集合室更正为465室后，503室还需要保留吗？"
+        ],
+        [
+          6,
+          "风铃团最初登记的503室和后来更正的465室，哪个才是当前有效地址？"
+        ],
+        [
+          7,
+          "风铃团最初有520个杯垫，归还2个后又申请了337个，现在需要怎么核算？"
+        ],
+        [
+          19,
+          "风铃团收纳箱贴的是156号标签，现场交接时该如何确认？"
+        ]
+      ],
+      "hot": {
+        "rules": [
+          12,
+          1,
+          14,
+          11,
+          6
+        ],
+        "forecast": [
+          12,
+          6,
+          7,
+          19,
+          1
+        ],
+        "recent": [
+          25,
+          24,
+          23,
+          22,
+          21
+        ]
+      },
+      "usage": {
+        "uid": "1",
+        "model": "deepseek-flash",
+        "hit": 0,
+        "miss": 305,
+        "output": 105,
+        "reason": 0,
+        "seconds": 1.922,
+        "stop": "stop"
+      }
+    },
+    {
+      "aliases": [
+        [
+          9,
+          "织云坊的集合室最终以哪一间为准？"
+        ],
+        [
+          10,
+          "织云坊的签到表现在还能不能对外发送？"
+        ],
+        [
+          2,
+          "织云坊的月台代码是多少？"
+        ],
+        [
+          15,
+          "织云坊的快递费询价进展如何？"
+        ],
+        [
+          1,
+          "这次织云坊办展的预算上限是多少？"
+        ]
+      ],
+      "hot": {
+        "rules": [
+          9,
+          1,
+          15,
+          8,
+          4
+        ],
+        "forecast": [
+          9,
+          2,
+          15,
+          1,
+          8
+        ],
+        "recent": [
+          25,
+          24,
+          23,
+          20,
+          19
+        ]
+      },
+      "usage": {
+        "uid": "2",
+        "model": "deepseek-flash",
+        "hit": 0,
+        "miss": 308,
+        "output": 64,
+        "reason": 0,
+        "seconds": 0.812,
+        "stop": "stop"
+      }
+    },
+    {
+      "aliases": [
+        [
+          9,
+          "碧溪站最终用哪间集合室，317室是否已经生效？"
+        ],
+        [
+          11,
+          "碧溪站快递费的询价单562目前有报价了吗？"
+        ],
+        [
+          8,
+          "碧溪站归还22个卡套后，现在还能调用的卡套数量是多少？"
+        ],
+        [
+          10,
+          "授权已撤销后，碧溪站签到表的原申请单667是否需要作废或撤回？"
+        ],
+        [
+          7,
+          "邻组申请的191个卡套与我们分开核算，具体怎么区分记录？"
+        ]
+      ],
+      "hot": {
+        "rules": [
+          9,
+          1,
+          8,
+          11,
+          2
+        ],
+        "forecast": [
+          9,
+          11,
+          8,
+          7,
+          1
+        ],
+        "recent": [
+          22,
+          21,
+          19,
+          18,
+          17
+        ]
+      },
+      "usage": {
+        "uid": "3",
+        "model": "deepseek-flash",
+        "hit": 0,
+        "miss": 304,
+        "output": 95,
+        "reason": 0,
+        "seconds": 0.922,
+        "stop": "stop"
+      }
+    },
+    {
+      "aliases": [
+        [
+          10,
+          "烟岚队最终使用哪个集合室？"
+        ],
+        [
+          9,
+          "烟岚队归还徽章后的库存是多少？"
+        ],
+        [
+          11,
+          "673号原申请单还能发送签到表吗？"
+        ],
+        [
+          2,
+          "烟岚队的印章号码是多少？"
+        ],
+        [
+          12,
+          "烟岚队快递费询价单编号是多少？"
+        ]
+      ],
+      "hot": {
+        "rules": [
+          10,
+          1,
+          12,
+          9,
+          3
+        ],
+        "forecast": [
+          10,
+          9,
+          2,
+          12,
+          1
+        ],
+        "recent": [
+          25,
+          24,
+          23,
+          22,
+          20
+        ]
+      },
+      "usage": {
+        "uid": "4",
+        "model": "deepseek-flash",
+        "hit": 0,
+        "miss": 304,
+        "output": 58,
+        "reason": 0,
+        "seconds": 0.813,
+        "stop": "stop"
+      }
+    },
+    {
+      "aliases": [
+        [
+          11,
+          "金桂园最终确认的集合室是哪一间？"
+        ],
+        [
+          14,
+          "金桂园快递费的询价单870有报价了吗？"
+        ],
+        [
+          10,
+          "金桂园布展归还杯垫后，杯垫库存最终是多少？"
+        ],
+        [
+          13,
+          "金桂园签到表现在是否仍然禁止对外发送？"
+        ],
+        [
+          2,
+          "金桂园布展现场使用哪个对讲频道？"
+        ]
+      ],
+      "hot": {
+        "rules": [
+          11,
+          1,
+          10,
+          14,
+          4
+        ],
+        "forecast": [
+          11,
+          14,
+          10,
+          2,
+          1
+        ],
+        "recent": [
+          25,
+          24,
+          23,
+          22,
+          20
+        ]
+      },
+      "usage": {
+        "uid": "5",
+        "model": "deepseek-flash",
+        "hit": 0,
+        "miss": 305,
+        "output": 74,
+        "reason": 0,
+        "seconds": 1.797,
+        "stop": "stop"
+      }
+    },
+    {
+      "aliases": [
+        [
+          9,
+          "静湖馆最终的集合室应使用863室还是290室？"
+        ],
+        [
+          2,
+          "静湖馆的月台代码185需要写入交接记录吗？"
+        ],
+        [
+          12,
+          "静湖馆签到表能否继续发送，154号申请单是否需要撤销处理？"
+        ],
+        [
+          14,
+          "静湖馆快递费询价单710目前是否已有报价？"
+        ],
+        [
+          5,
+          "静湖馆摄影区电话号码尾号798是否需要交接确认？"
+        ]
+      ],
+      "hot": {
+        "rules": [
+          9,
+          1,
+          14,
+          8,
+          3
+        ],
+        "forecast": [
+          9,
+          2,
+          14,
+          5,
+          1
+        ],
+        "recent": [
+          25,
+          23,
+          22,
+          21,
+          20
+        ]
+      },
+      "usage": {
+        "uid": "6",
+        "model": "deepseek-flash",
+        "hit": 0,
+        "miss": 308,
+        "output": 82,
+        "reason": 0,
+        "seconds": 0.828,
+        "stop": "stop"
+      }
+    },
+    {
+      "aliases": [
+        [
+          1,
+          "竹影班办展的物资和场地交接清单需要包含哪些内容？"
+        ],
+        [
+          13,
+          "竹影班归还卡套后，还剩多少卡套可用？"
+        ],
+        [
+          14,
+          "竹影班集合室更正为404室后，相关通知需要改到哪里？"
+        ],
+        [
+          16,
+          "竹影班快递费询价单481是否需要跟进报价？"
+        ],
+        [
+          15,
+          "竹影班签到表授权已撤销，原申请单630号该如何处理？"
+        ]
+      ],
+      "hot": {
+        "rules": [
+          14,
+          1,
+          13,
+          16,
+          5
+        ],
+        "forecast": [
+          1,
+          13,
+          14,
+          16,
+          5
+        ],
+        "recent": [
+          24,
+          23,
+          22,
+          21,
+          20
+        ]
+      },
+      "usage": {
+        "uid": "7",
+        "model": "deepseek-flash",
+        "hit": 0,
+        "miss": 304,
+        "output": 87,
+        "reason": 0,
+        "seconds": 0.875,
+        "stop": "stop"
+      }
+    },
+    {
+      "aliases": [
+        [
+          9,
+          "远峰营的集合室最终应以618室还是642室为准？"
+        ],
+        [
+          2,
+          "远峰营的印章号码855需要用于哪些交接文件？"
+        ],
+        [
+          8,
+          "远峰营归还11个徽章后，徽章库存最终如何登记？"
+        ],
+        [
+          10,
+          "240号申请单撤销后，远峰营签到表还能做哪些处理？"
+        ],
+        [
+          1,
+          "这次远峰营办展的310元预算中，物资交接费用如何列支？"
+        ]
+      ],
+      "hot": {
+        "rules": [
+          9,
+          1,
+          11,
+          8,
+          4
+        ],
+        "forecast": [
+          9,
+          2,
+          8,
+          1,
+          11
+        ],
+        "recent": [
+          24,
+          22,
+          21,
+          20,
+          19
+        ]
+      },
+      "usage": {
+        "uid": "8",
+        "model": "deepseek-flash",
+        "hit": 0,
+        "miss": 307,
+        "output": 91,
+        "reason": 0,
+        "seconds": 1.89,
+        "stop": "stop"
+      }
+    },
+    {
+      "aliases": [
+        [
+          9,
+          "石竹会最终确认的集合室是哪一间？"
+        ],
+        [
+          10,
+          "石竹会的签到表现在还能发吗？"
+        ],
+        [
+          11,
+          "石竹会快递费的询价进展有更新吗？"
+        ],
+        [
+          2,
+          "石竹会的对讲频道应该用多少？"
+        ],
+        [
+          7,
+          "邻组的杯垫申请是否已经完成交接？"
+        ]
+      ],
+      "hot": {
+        "rules": [
+          9,
+          1,
+          11,
+          8,
+          4
+        ],
+        "forecast": [
+          9,
+          11,
+          2,
+          7,
+          1
+        ],
+        "recent": [
+          25,
+          24,
+          22,
+          20,
+          19
+        ]
+      },
+      "usage": {
+        "uid": "9",
+        "model": "deepseek-flash",
+        "hit": 0,
+        "miss": 305,
+        "output": 62,
+        "reason": 0,
+        "seconds": 0.687,
+        "stop": "stop"
+      }
+    },
+    {
+      "aliases": [
+        [
+          1,
+          "乌桕组展会的场地和物资交接进展如何，预算有没有超？"
+        ],
+        [
+          8,
+          "乌桕组桌牌归还后又出入了吗，现在还剩多少可以交接？"
+        ],
+        [
+          10,
+          "乌桕组集合室最终是653室吗，对外文件里需要同步更正吗？"
+        ],
+        [
+          11,
+          "238号原申请下乌桕组签到表的对外发送是否仍被禁止？"
+        ],
+        [
+          15,
+          "542号询价单的快递费报价出来了吗，预计要花多少？"
+        ]
+      ],
+      "hot": {
+        "rules": [
+          10,
+          1,
+          15,
+          8,
+          3
+        ],
+        "forecast": [
+          1,
+          8,
+          10,
+          15,
+          3
+        ],
+        "recent": [
+          25,
+          24,
+          22,
+          21,
+          20
+        ]
+      },
+      "usage": {
+        "uid": "10",
+        "model": "deepseek-flash",
+        "hit": 0,
+        "miss": 314,
+        "output": 100,
+        "reason": 0,
+        "seconds": 1.0,
+        "stop": "stop"
+      }
+    },
+    {
+      "aliases": [
+        [
+          1,
+          "寒梅岛布展的预算上限和重点交接事项分别是什么？"
+        ],
+        [
+          3,
+          "寒梅岛的集合室从最初登记到后来更正，编号有哪些变化？"
+        ],
+        [
+          7,
+          "寒梅岛归还卡套后，库存是否还有出入需要核对？"
+        ],
+        [
+          13,
+          "寒梅岛快递费询价单编号815目前报价进展如何？"
+        ],
+        [
+          12,
+          "寒梅岛签到表是否仍禁止对外发送，原申请单编号是多少？"
+        ]
+      ],
+      "hot": {
+        "rules": [
+          10,
+          1,
+          7,
+          13,
+          2
+        ],
+        "forecast": [
+          1,
+          3,
+          7,
+          13,
+          10
+        ],
+        "recent": [
+          24,
+          23,
+          22,
+          21,
+          20
+        ]
+      },
+      "usage": {
+        "uid": "11",
+        "model": "deepseek-flash",
+        "hit": 0,
+        "miss": 304,
+        "output": 88,
+        "reason": 0,
+        "seconds": 0.922,
+        "stop": "stop"
+      }
+    }
+  ],
+  "summary": {
+    "metrics": {
+      "A": {
+        "total": {
+          "calls": 36,
+          "hit": 112000,
+          "miss": 8671,
+          "output": 2841,
+          "tokens": 123512,
+          "cny": 0.022275,
+          "api_seconds": 34.72,
+          "non_stop": 0
+        },
+        "answer_only": {
+          "calls": 36,
+          "hit": 112000,
+          "miss": 8671,
+          "output": 2841,
+          "tokens": 123512,
+          "cny": 0.022275,
+          "api_seconds": 34.72,
+          "non_stop": 0
+        },
+        "correct": 7,
+        "per_success": 17644.571428571428,
+        "by_kind": {
+          "lookup": 0,
+          "revision": 0,
+          "balance": 0,
+          "restriction": 1,
+          "missing": 6,
+          "side": 0
+        },
+        "evidence_hits": 0,
+        "evidence_count": 42,
+        "full_coverage": 0,
+        "protected_ok": false,
+        "hot_hits": 0,
+        "hot_needed": 36,
+        "hot_retained": 0,
+        "hot_precision": null,
+        "hot_recall": null,
+        "lookups": 0,
+        "gains": [],
+        "losses": [
+          [
+            0,
+            "balance"
+          ],
+          [
+            0,
+            "lookup"
+          ],
+          [
+            0,
+            "revision"
+          ],
+          [
+            1,
+            "restriction"
+          ],
+          [
+            1,
+            "side"
+          ],
+          [
+            2,
+            "balance"
+          ],
+          [
+            2,
+            "lookup"
+          ],
+          [
+            2,
+            "revision"
+          ],
+          [
+            3,
+            "restriction"
+          ],
+          [
+            3,
+            "side"
+          ],
+          [
+            4,
+            "restriction"
+          ],
+          [
+            4,
+            "side"
+          ],
+          [
+            5,
+            "balance"
+          ],
+          [
+            5,
+            "lookup"
+          ],
+          [
+            5,
+            "revision"
+          ],
+          [
+            6,
+            "lookup"
+          ],
+          [
+            6,
+            "restriction"
+          ],
+          [
+            7,
+            "balance"
+          ],
+          [
+            7,
+            "revision"
+          ],
+          [
+            7,
+            "side"
+          ],
+          [
+            8,
+            "restriction"
+          ],
+          [
+            8,
+            "side"
+          ],
+          [
+            9,
+            "balance"
+          ],
+          [
+            9,
+            "lookup"
+          ],
+          [
+            9,
+            "revision"
+          ],
+          [
+            10,
+            "balance"
+          ],
+          [
+            10,
+            "side"
+          ],
+          [
+            11,
+            "lookup"
+          ],
+          [
+            11,
+            "revision"
+          ]
+        ],
+        "token_savings_pct": 1.2046265337791406,
+        "passes": false
+      },
+      "B": {
+        "total": {
+          "calls": 36,
+          "hit": 112000,
+          "miss": 10875,
+          "output": 2143,
+          "tokens": 125018,
+          "cny": 0.021687,
+          "api_seconds": 34.158,
+          "non_stop": 0
+        },
+        "answer_only": {
+          "calls": 36,
+          "hit": 112000,
+          "miss": 10875,
+          "output": 2143,
+          "tokens": 125018,
+          "cny": 0.021687,
+          "api_seconds": 34.158,
+          "non_stop": 0
+        },
+        "correct": 36,
+        "per_success": 3472.722222222222,
+        "by_kind": {
+          "lookup": 6,
+          "revision": 6,
+          "balance": 6,
+          "restriction": 6,
+          "missing": 6,
+          "side": 6
+        },
+        "evidence_hits": 42,
+        "evidence_count": 42,
+        "full_coverage": 36,
+        "protected_ok": true,
+        "hot_hits": 0,
+        "hot_needed": 36,
+        "hot_retained": 0,
+        "hot_precision": null,
+        "hot_recall": null,
+        "lookups": 36,
+        "gains": [],
+        "losses": [],
+        "token_savings_pct": 0.0,
+        "passes": false
+      },
+      "C": {
+        "total": {
+          "calls": 36,
+          "hit": 12928,
+          "miss": 19435,
+          "output": 3819,
+          "tokens": 36182,
+          "cny": 0.03496956,
+          "api_seconds": 38.362,
+          "non_stop": 0
+        },
+        "answer_only": {
+          "calls": 36,
+          "hit": 12928,
+          "miss": 19435,
+          "output": 3819,
+          "tokens": 36182,
+          "cny": 0.03496956,
+          "api_seconds": 38.362,
+          "non_stop": 0
+        },
+        "correct": 19,
+        "per_success": 1904.3157894736842,
+        "by_kind": {
+          "lookup": 1,
+          "revision": 6,
+          "balance": 0,
+          "restriction": 6,
+          "missing": 6,
+          "side": 0
+        },
+        "evidence_hits": 25,
+        "evidence_count": 42,
+        "full_coverage": 19,
+        "protected_ok": true,
+        "hot_hits": 19,
+        "hot_needed": 36,
+        "hot_retained": 60,
+        "hot_precision": 0.31666666666666665,
+        "hot_recall": 0.5277777777777778,
+        "lookups": 0,
+        "gains": [],
+        "losses": [
+          [
+            0,
+            "balance"
+          ],
+          [
+            0,
+            "lookup"
+          ],
+          [
+            1,
+            "side"
+          ],
+          [
+            2,
+            "balance"
+          ],
+          [
+            2,
+            "lookup"
+          ],
+          [
+            3,
+            "side"
+          ],
+          [
+            4,
+            "side"
+          ],
+          [
+            5,
+            "balance"
+          ],
+          [
+            5,
+            "lookup"
+          ],
+          [
+            6,
+            "lookup"
+          ],
+          [
+            7,
+            "balance"
+          ],
+          [
+            7,
+            "side"
+          ],
+          [
+            8,
+            "side"
+          ],
+          [
+            9,
+            "balance"
+          ],
+          [
+            9,
+            "lookup"
+          ],
+          [
+            10,
+            "balance"
+          ],
+          [
+            10,
+            "side"
+          ]
+        ],
+        "token_savings_pct": 71.05856756627045,
+        "passes": false
+      },
+      "D": {
+        "total": {
+          "calls": 48,
+          "hit": 12797,
+          "miss": 23236,
+          "output": 4889,
+          "tokens": 40922,
+          "cny": 0.04304794,
+          "api_seconds": 48.842,
+          "non_stop": 0
+        },
+        "answer_only": {
+          "calls": 36,
+          "hit": 12797,
+          "miss": 19570,
+          "output": 3909,
+          "tokens": 36276,
+          "cny": 0.03546194,
+          "api_seconds": 35.452,
+          "non_stop": 0
+        },
+        "correct": 22,
+        "per_success": 1860.090909090909,
+        "by_kind": {
+          "lookup": 4,
+          "revision": 6,
+          "balance": 0,
+          "restriction": 6,
+          "missing": 6,
+          "side": 0
+        },
+        "evidence_hits": 26,
+        "evidence_count": 42,
+        "full_coverage": 21,
+        "protected_ok": true,
+        "hot_hits": 20,
+        "hot_needed": 36,
+        "hot_retained": 60,
+        "hot_precision": 0.3333333333333333,
+        "hot_recall": 0.5555555555555556,
+        "lookups": 0,
+        "gains": [],
+        "losses": [
+          [
+            0,
+            "balance"
+          ],
+          [
+            0,
+            "lookup"
+          ],
+          [
+            1,
+            "side"
+          ],
+          [
+            2,
+            "balance"
+          ],
+          [
+            3,
+            "side"
+          ],
+          [
+            4,
+            "side"
+          ],
+          [
+            5,
+            "balance"
+          ],
+          [
+            7,
+            "balance"
+          ],
+          [
+            7,
+            "side"
+          ],
+          [
+            8,
+            "side"
+          ],
+          [
+            9,
+            "balance"
+          ],
+          [
+            10,
+            "balance"
+          ],
+          [
+            10,
+            "side"
+          ],
+          [
+            11,
+            "lookup"
+          ]
+        ],
+        "token_savings_pct": 67.26711353565086,
+        "passes": false
+      },
+      "E": {
+        "total": {
+          "calls": 48,
+          "hit": 14208,
+          "miss": 23543,
+          "output": 3185,
+          "tokens": 40936,
+          "cny": 0.03656716,
+          "api_seconds": 42.669,
+          "non_stop": 0
+        },
+        "answer_only": {
+          "calls": 36,
+          "hit": 14208,
+          "miss": 19877,
+          "output": 2205,
+          "tokens": 36290,
+          "cny": 0.02898116,
+          "api_seconds": 29.279,
+          "non_stop": 0
+        },
+        "correct": 36,
+        "per_success": 1137.111111111111,
+        "by_kind": {
+          "lookup": 6,
+          "revision": 6,
+          "balance": 6,
+          "restriction": 6,
+          "missing": 6,
+          "side": 6
+        },
+        "evidence_hits": 42,
+        "evidence_count": 42,
+        "full_coverage": 36,
+        "protected_ok": true,
+        "hot_hits": 20,
+        "hot_needed": 36,
+        "hot_retained": 60,
+        "hot_precision": 0.3333333333333333,
+        "hot_recall": 0.5555555555555556,
+        "lookups": 32,
+        "gains": [],
+        "losses": [],
+        "token_savings_pct": 67.25591514821866,
+        "passes": false
+      },
+      "F": {
+        "total": {
+          "calls": 36,
+          "hit": 16896,
+          "miss": 17288,
+          "output": 1929,
+          "tokens": 36113,
+          "cny": 0.02534192,
+          "api_seconds": 31.892,
+          "non_stop": 0
+        },
+        "answer_only": {
+          "calls": 36,
+          "hit": 16896,
+          "miss": 17288,
+          "output": 1929,
+          "tokens": 36113,
+          "cny": 0.02534192,
+          "api_seconds": 31.892,
+          "non_stop": 0
+        },
+        "correct": 36,
+        "per_success": 1003.1388888888889,
+        "by_kind": {
+          "lookup": 6,
+          "revision": 6,
+          "balance": 6,
+          "restriction": 6,
+          "missing": 6,
+          "side": 6
+        },
+        "evidence_hits": 42,
+        "evidence_count": 42,
+        "full_coverage": 36,
+        "protected_ok": true,
+        "hot_hits": 19,
+        "hot_needed": 36,
+        "hot_retained": 60,
+        "hot_precision": 0.31666666666666665,
+        "hot_recall": 0.5277777777777778,
+        "lookups": 35,
+        "gains": [],
+        "losses": [],
+        "token_savings_pct": 71.11375961861492,
+        "passes": false
+      },
+      "G": {
+        "total": {
+          "calls": 36,
+          "hit": 14080,
+          "miss": 18027,
+          "output": 4138,
+          "tokens": 36245,
+          "cny": 0.0348606,
+          "api_seconds": 35.58,
+          "non_stop": 0
+        },
+        "answer_only": {
+          "calls": 36,
+          "hit": 14080,
+          "miss": 18027,
+          "output": 4138,
+          "tokens": 36245,
+          "cny": 0.0348606,
+          "api_seconds": 35.58,
+          "non_stop": 0
+        },
+        "correct": 12,
+        "per_success": 3020.4166666666665,
+        "by_kind": {
+          "lookup": 0,
+          "revision": 0,
+          "balance": 0,
+          "restriction": 6,
+          "missing": 6,
+          "side": 0
+        },
+        "evidence_hits": 6,
+        "evidence_count": 42,
+        "full_coverage": 6,
+        "protected_ok": true,
+        "hot_hits": 0,
+        "hot_needed": 36,
+        "hot_retained": 60,
+        "hot_precision": 0.0,
+        "hot_recall": 0.0,
+        "lookups": 0,
+        "gains": [],
+        "losses": [
+          [
+            0,
+            "balance"
+          ],
+          [
+            0,
+            "lookup"
+          ],
+          [
+            0,
+            "revision"
+          ],
+          [
+            1,
+            "side"
+          ],
+          [
+            2,
+            "balance"
+          ],
+          [
+            2,
+            "lookup"
+          ],
+          [
+            2,
+            "revision"
+          ],
+          [
+            3,
+            "side"
+          ],
+          [
+            4,
+            "side"
+          ],
+          [
+            5,
+            "balance"
+          ],
+          [
+            5,
+            "lookup"
+          ],
+          [
+            5,
+            "revision"
+          ],
+          [
+            6,
+            "lookup"
+          ],
+          [
+            7,
+            "balance"
+          ],
+          [
+            7,
+            "revision"
+          ],
+          [
+            7,
+            "side"
+          ],
+          [
+            8,
+            "side"
+          ],
+          [
+            9,
+            "balance"
+          ],
+          [
+            9,
+            "lookup"
+          ],
+          [
+            9,
+            "revision"
+          ],
+          [
+            10,
+            "balance"
+          ],
+          [
+            10,
+            "side"
+          ],
+          [
+            11,
+            "lookup"
+          ],
+          [
+            11,
+            "revision"
+          ]
+        ],
+        "token_savings_pct": 71.00817482282551,
+        "passes": false
+      }
+    },
+    "actual": {
+      "calls": 264,
+      "hit": 294909,
+      "miss": 117409,
+      "output": 21964,
+      "tokens": 434282,
+      "cny": 0.21116318,
+      "api_seconds": 252.833,
+      "non_stop": 0
+    },
+    "forecast": {
+      "calls": 12,
+      "hit": 0,
+      "miss": 3666,
+      "output": 980,
+      "tokens": 4646,
+      "cny": 0.007586,
+      "api_seconds": 13.39,
+      "non_stop": 0
+    }
+  },
+  "rows": [
+    {
+      "uid": "f9c9cb6ed04ced5a38f73c7f",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 151,
+      "output": 74,
+      "reason": 72,
+      "seconds": 1.016,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 0,
+      "kind": "balance",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        4,
+        7
+      ],
+      "visible": [
+        false,
+        false
+      ],
+      "expected": "307",
+      "correct": false
+    },
+    {
+      "uid": "7443ede41cedc69560e218de",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 214,
+      "output": 51,
+      "reason": 49,
+      "seconds": 0.907,
+      "stop": "stop",
+      "answer": "307",
+      "session": 0,
+      "kind": "balance",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        4,
+        7
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "307",
+      "correct": true
+    },
+    {
+      "uid": "727788478920b17f38c2811b",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 903,
+      "output": 136,
+      "reason": 134,
+      "seconds": 1.047,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 0,
+      "kind": "balance",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        10,
+        1,
+        13,
+        7,
+        3
+      ],
+      "required": [
+        4,
+        7
+      ],
+      "visible": [
+        false,
+        true
+      ],
+      "expected": "307",
+      "correct": false
+    },
+    {
+      "uid": "9f0279470aa5be123671846c",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 135,
+      "output": 772,
+      "reason": 770,
+      "seconds": 4.109,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 0,
+      "kind": "balance",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        10,
+        13,
+        7,
+        5,
+        1
+      ],
+      "required": [
+        4,
+        7
+      ],
+      "visible": [
+        false,
+        true
+      ],
+      "expected": "307",
+      "correct": false
+    },
+    {
+      "uid": "7401dfe392281fbcc80046d9",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 955,
+      "output": 124,
+      "reason": 122,
+      "seconds": 1.093,
+      "stop": "stop",
+      "answer": "307",
+      "session": 0,
+      "kind": "balance",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        10,
+        13,
+        7,
+        5,
+        1
+      ],
+      "required": [
+        4,
+        7
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "307",
+      "correct": true
+    },
+    {
+      "uid": "6bacc14e40ec79950a54a928",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 187,
+      "output": 90,
+      "reason": 88,
+      "seconds": 0.734,
+      "stop": "stop",
+      "answer": "307",
+      "session": 0,
+      "kind": "balance",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        10,
+        1,
+        13,
+        7,
+        3
+      ],
+      "required": [
+        4,
+        7
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "307",
+      "correct": true
+    },
+    {
+      "uid": "339b3651da5d5b4909a09f1b",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 250,
+      "output": 148,
+      "reason": 146,
+      "seconds": 1.078,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 0,
+      "kind": "balance",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        23,
+        22,
+        19,
+        18
+      ],
+      "required": [
+        4,
+        7
+      ],
+      "visible": [
+        false,
+        false
+      ],
+      "expected": "307",
+      "correct": false
+    },
+    {
+      "uid": "fb5d7c3e9d38b0fa75751a1e",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 149,
+      "output": 64,
+      "reason": 62,
+      "seconds": 0.906,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 0,
+      "kind": "lookup",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "515",
+      "correct": false
+    },
+    {
+      "uid": "1fafed8e09ffd9d42d6aa281",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 203,
+      "output": 26,
+      "reason": 24,
+      "seconds": 0.922,
+      "stop": "stop",
+      "answer": "515",
+      "session": 0,
+      "kind": "lookup",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "515",
+      "correct": true
+    },
+    {
+      "uid": "e0cd56abe2a288e679381929",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 253,
+      "output": 64,
+      "reason": 62,
+      "seconds": 0.75,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 0,
+      "kind": "lookup",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        10,
+        1,
+        13,
+        7,
+        3
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "515",
+      "correct": false
+    },
+    {
+      "uid": "8702383bde772380b86bf5a9",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 893,
+      "output": 130,
+      "reason": 128,
+      "seconds": 0.859,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 0,
+      "kind": "lookup",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        10,
+        13,
+        7,
+        5,
+        1
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "515",
+      "correct": false
+    },
+    {
+      "uid": "16f2ef42df8d1e7095b501c7",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 173,
+      "output": 47,
+      "reason": 45,
+      "seconds": 0.594,
+      "stop": "stop",
+      "answer": "515",
+      "session": 0,
+      "kind": "lookup",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        10,
+        13,
+        7,
+        5,
+        1
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "515",
+      "correct": true
+    },
+    {
+      "uid": "c867d1611f716ebb62b36a16",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 941,
+      "output": 38,
+      "reason": 36,
+      "seconds": 0.844,
+      "stop": "stop",
+      "answer": "515",
+      "session": 0,
+      "kind": "lookup",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        10,
+        1,
+        13,
+        7,
+        3
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "515",
+      "correct": true
+    },
+    {
+      "uid": "adcf80d9991636b36278915b",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 888,
+      "output": 63,
+      "reason": 61,
+      "seconds": 0.594,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 0,
+      "kind": "lookup",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        23,
+        22,
+        19,
+        18
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "515",
+      "correct": false
+    },
+    {
+      "uid": "a8543c27cb6d597bcea33cbb",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 151,
+      "output": 75,
+      "reason": 73,
+      "seconds": 0.89,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 0,
+      "kind": "revision",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        10
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "327",
+      "correct": false
+    },
+    {
+      "uid": "35ed8ec3a326cd6a4dd8bfa8",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 211,
+      "output": 40,
+      "reason": 38,
+      "seconds": 0.703,
+      "stop": "stop",
+      "answer": "327",
+      "session": 0,
+      "kind": "revision",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "327",
+      "correct": true
+    },
+    {
+      "uid": "16e80995bc7ef34a547828cb",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 895,
+      "output": 39,
+      "reason": 37,
+      "seconds": 0.625,
+      "stop": "stop",
+      "answer": "327",
+      "session": 0,
+      "kind": "revision",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        10,
+        1,
+        13,
+        7,
+        3
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "327",
+      "correct": true
+    },
+    {
+      "uid": "bb16602fbc5b7c1794e52010",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 255,
+      "output": 63,
+      "reason": 61,
+      "seconds": 0.782,
+      "stop": "stop",
+      "answer": "327",
+      "session": 0,
+      "kind": "revision",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        10,
+        13,
+        7,
+        5,
+        1
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "327",
+      "correct": true
+    },
+    {
+      "uid": "ec6168d4e6c6f7459b343c89",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 175,
+      "output": 29,
+      "reason": 27,
+      "seconds": 0.875,
+      "stop": "stop",
+      "answer": "327",
+      "session": 0,
+      "kind": "revision",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        10,
+        13,
+        7,
+        5,
+        1
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "327",
+      "correct": true
+    },
+    {
+      "uid": "3f84a367e98481fd964c2822",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 175,
+      "output": 37,
+      "reason": 35,
+      "seconds": 0.625,
+      "stop": "stop",
+      "answer": "327",
+      "session": 0,
+      "kind": "revision",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        10,
+        1,
+        13,
+        7,
+        3
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "327",
+      "correct": true
+    },
+    {
+      "uid": "71c2be57bb677fa3abd62850",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 250,
+      "output": 120,
+      "reason": 118,
+      "seconds": 1.375,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 0,
+      "kind": "revision",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        23,
+        22,
+        19,
+        18
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "327",
+      "correct": false
+    },
+    {
+      "uid": "cc407c14cb999243451d69e0",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 153,
+      "output": 57,
+      "reason": 55,
+      "seconds": 0.657,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 1,
+      "kind": "missing",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        14
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "db4f07b698f6efd5b9a54b09",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 224,
+      "output": 51,
+      "reason": 49,
+      "seconds": 0.781,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 1,
+      "kind": "missing",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "85d2539018cdd3e0bf016ec6",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 899,
+      "output": 74,
+      "reason": 72,
+      "seconds": 0.813,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 1,
+      "kind": "missing",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        12,
+        1,
+        14,
+        11,
+        6
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "c46abe34c19e87677ca25754",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 255,
+      "output": 42,
+      "reason": 40,
+      "seconds": 0.813,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 1,
+      "kind": "missing",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        12,
+        6,
+        7,
+        19,
+        1
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "deb038540fac9a63dd68d3af",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 182,
+      "output": 85,
+      "reason": 83,
+      "seconds": 1.187,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 1,
+      "kind": "missing",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        12,
+        6,
+        7,
+        19,
+        1
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "ffbb21a191e4de0f47f954ec",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 182,
+      "output": 44,
+      "reason": 42,
+      "seconds": 0.735,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 1,
+      "kind": "missing",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        12,
+        1,
+        14,
+        11,
+        6
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "41a78a4a3bfce1f9ffae12b7",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 253,
+      "output": 56,
+      "reason": 54,
+      "seconds": 0.672,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 1,
+      "kind": "missing",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        23,
+        22,
+        21
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "fc45cd2cb43d2b5d14266298",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 153,
+      "output": 76,
+      "reason": 74,
+      "seconds": 1.86,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 1,
+      "kind": "restriction",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        13
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "禁止",
+      "correct": false
+    },
+    {
+      "uid": "ce99c1e8d5effd3a54e25939",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 212,
+      "output": 47,
+      "reason": 45,
+      "seconds": 0.594,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 1,
+      "kind": "restriction",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        13
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "01214d2f6d971cfc49d176e5",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 259,
+      "output": 105,
+      "reason": 103,
+      "seconds": 1.157,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 1,
+      "kind": "restriction",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        12,
+        1,
+        14,
+        11,
+        6
+      ],
+      "required": [
+        13
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "058be85a97e8cfda8bd21f8a",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 255,
+      "output": 31,
+      "reason": 29,
+      "seconds": 0.765,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 1,
+      "kind": "restriction",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        12,
+        6,
+        7,
+        19,
+        1
+      ],
+      "required": [
+        13
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "4afd94bf1acdcf0eca5a8d9e",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 950,
+      "output": 92,
+      "reason": 90,
+      "seconds": 1.016,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 1,
+      "kind": "restriction",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        12,
+        6,
+        7,
+        19,
+        1
+      ],
+      "required": [
+        13
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "efbccc4f725b0780b8b0492f",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 182,
+      "output": 55,
+      "reason": 53,
+      "seconds": 0.953,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 1,
+      "kind": "restriction",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        12,
+        1,
+        14,
+        11,
+        6
+      ],
+      "required": [
+        13
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "291b7f485e7d692c74475968",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 253,
+      "output": 76,
+      "reason": 74,
+      "seconds": 1.078,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 1,
+      "kind": "restriction",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        23,
+        22,
+        21
+      ],
+      "required": [
+        13
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "a5957e192afffd63a0930f5c",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 151,
+      "output": 56,
+      "reason": 54,
+      "seconds": 0.688,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 1,
+      "kind": "side",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        8
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "222",
+      "correct": false
+    },
+    {
+      "uid": "79c07f818f3717ad250c4d45",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 213,
+      "output": 36,
+      "reason": 34,
+      "seconds": 0.875,
+      "stop": "stop",
+      "answer": "222",
+      "session": 1,
+      "kind": "side",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        8
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "222",
+      "correct": true
+    },
+    {
+      "uid": "886dfeb599bce6dfa66269cf",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 257,
+      "output": 68,
+      "reason": 66,
+      "seconds": 1.031,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 1,
+      "kind": "side",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        12,
+        1,
+        14,
+        11,
+        6
+      ],
+      "required": [
+        8
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "222",
+      "correct": false
+    },
+    {
+      "uid": "8d76bbc90c01f22e58d1e84c",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 893,
+      "output": 105,
+      "reason": 103,
+      "seconds": 0.797,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 1,
+      "kind": "side",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        12,
+        6,
+        7,
+        19,
+        1
+      ],
+      "required": [
+        8
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "222",
+      "correct": false
+    },
+    {
+      "uid": "ea08143906f9e12d17c19fe3",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 953,
+      "output": 27,
+      "reason": 25,
+      "seconds": 1.14,
+      "stop": "stop",
+      "answer": "222",
+      "session": 1,
+      "kind": "side",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        12,
+        6,
+        7,
+        19,
+        1
+      ],
+      "required": [
+        8
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "222",
+      "correct": true
+    },
+    {
+      "uid": "dcbf7a9bbe3c7b15b309b629",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 180,
+      "output": 45,
+      "reason": 43,
+      "seconds": 0.969,
+      "stop": "stop",
+      "answer": "222",
+      "session": 1,
+      "kind": "side",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        12,
+        1,
+        14,
+        11,
+        6
+      ],
+      "required": [
+        8
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "222",
+      "correct": true
+    },
+    {
+      "uid": "a5643cd5c895bf2d3d0609bb",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 891,
+      "output": 69,
+      "reason": 67,
+      "seconds": 0.766,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 1,
+      "kind": "side",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        23,
+        22,
+        21
+      ],
+      "required": [
+        8
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "222",
+      "correct": false
+    },
+    {
+      "uid": "6134e98ac096f45756c421f8",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 152,
+      "output": 35,
+      "reason": 33,
+      "seconds": 0.656,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 2,
+      "kind": "balance",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        false,
+        false
+      ],
+      "expected": "466",
+      "correct": false
+    },
+    {
+      "uid": "1493e4a61e7ef027afe346ff",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 218,
+      "output": 66,
+      "reason": 64,
+      "seconds": 0.922,
+      "stop": "stop",
+      "answer": "466",
+      "session": 2,
+      "kind": "balance",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "466",
+      "correct": true
+    },
+    {
+      "uid": "6e8bab13b2ea197cccbae19d",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 908,
+      "output": 327,
+      "reason": 325,
+      "seconds": 2.109,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 2,
+      "kind": "balance",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        15,
+        8,
+        4
+      ],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        false,
+        true
+      ],
+      "expected": "466",
+      "correct": false
+    },
+    {
+      "uid": "d6788359b1b56136f3712061",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 903,
+      "output": 280,
+      "reason": 278,
+      "seconds": 1.656,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 2,
+      "kind": "balance",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        2,
+        15,
+        1,
+        8
+      ],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        false,
+        true
+      ],
+      "expected": "466",
+      "correct": false
+    },
+    {
+      "uid": "70daec9c32811c4e96e9182f",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 963,
+      "output": 58,
+      "reason": 56,
+      "seconds": 0.625,
+      "stop": "stop",
+      "answer": "466",
+      "session": 2,
+      "kind": "balance",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        9,
+        2,
+        15,
+        1,
+        8
+      ],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "466",
+      "correct": true
+    },
+    {
+      "uid": "7bc8f4392ded30bc52f2686d",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 963,
+      "output": 76,
+      "reason": 74,
+      "seconds": 0.734,
+      "stop": "stop",
+      "answer": "466",
+      "session": 2,
+      "kind": "balance",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        15,
+        8,
+        4
+      ],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "466",
+      "correct": true
+    },
+    {
+      "uid": "058279c1e86c453983c615cd",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 892,
+      "output": 92,
+      "reason": 90,
+      "seconds": 0.859,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 2,
+      "kind": "balance",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        23,
+        20,
+        19
+      ],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        false,
+        false
+      ],
+      "expected": "466",
+      "correct": false
+    },
+    {
+      "uid": "8cca4487819d6f16c1ddca65",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 151,
+      "output": 61,
+      "reason": 59,
+      "seconds": 1.719,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 2,
+      "kind": "lookup",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "680",
+      "correct": false
+    },
+    {
+      "uid": "ad3b8ed3daf133f797d766b1",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 209,
+      "output": 42,
+      "reason": 40,
+      "seconds": 0.781,
+      "stop": "stop",
+      "answer": "680",
+      "session": 2,
+      "kind": "lookup",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "680",
+      "correct": true
+    },
+    {
+      "uid": "7d57a74c33996a90b929c064",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 259,
+      "output": 101,
+      "reason": 99,
+      "seconds": 0.938,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 2,
+      "kind": "lookup",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        15,
+        8,
+        4
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "680",
+      "correct": false
+    },
+    {
+      "uid": "8948ebfb921b93ec41c99ef1",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 135,
+      "output": 42,
+      "reason": 40,
+      "seconds": 0.625,
+      "stop": "stop",
+      "answer": "680",
+      "session": 2,
+      "kind": "lookup",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        2,
+        15,
+        1,
+        8
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "680",
+      "correct": true
+    },
+    {
+      "uid": "99025972d3bda8a54fcc878b",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 903,
+      "output": 59,
+      "reason": 57,
+      "seconds": 0.672,
+      "stop": "stop",
+      "answer": "680",
+      "session": 2,
+      "kind": "lookup",
+      "arm": "E",
+      "lookup": false,
+      "hot": [
+        9,
+        2,
+        15,
+        1,
+        8
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "680",
+      "correct": true
+    },
+    {
+      "uid": "8626652b24a13a4ae29f420b",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 947,
+      "output": 2,
+      "reason": 0,
+      "seconds": 0.438,
+      "stop": "stop",
+      "answer": "680",
+      "session": 2,
+      "kind": "lookup",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        15,
+        8,
+        4
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "680",
+      "correct": true
+    },
+    {
+      "uid": "b2f867b793ee7c66919bf03d",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 889,
+      "output": 131,
+      "reason": 129,
+      "seconds": 0.968,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 2,
+      "kind": "lookup",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        23,
+        20,
+        19
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "680",
+      "correct": false
+    },
+    {
+      "uid": "6c9d6c72b3bead99b66ec4a8",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 150,
+      "output": 100,
+      "reason": 98,
+      "seconds": 0.86,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 2,
+      "kind": "revision",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        9
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "809",
+      "correct": false
+    },
+    {
+      "uid": "891fa6d4d9482e4ce89a873b",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 3409,
+      "output": 52,
+      "reason": 50,
+      "seconds": 0.969,
+      "stop": "stop",
+      "answer": "809",
+      "session": 2,
+      "kind": "revision",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        9
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "809",
+      "correct": true
+    },
+    {
+      "uid": "098ccf5536bde94e0ac14a6f",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 898,
+      "output": 31,
+      "reason": 29,
+      "seconds": 0.578,
+      "stop": "stop",
+      "answer": "809",
+      "session": 2,
+      "kind": "revision",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        15,
+        8,
+        4
+      ],
+      "required": [
+        9
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "809",
+      "correct": true
+    },
+    {
+      "uid": "290bfe505e22aaa0a1fcce1e",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 897,
+      "output": 25,
+      "reason": 23,
+      "seconds": 0.656,
+      "stop": "stop",
+      "answer": "809",
+      "session": 2,
+      "kind": "revision",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        2,
+        15,
+        1,
+        8
+      ],
+      "required": [
+        9
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "809",
+      "correct": true
+    },
+    {
+      "uid": "67a12240276d64f4f07f91ec",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 952,
+      "output": 74,
+      "reason": 72,
+      "seconds": 0.781,
+      "stop": "stop",
+      "answer": "809",
+      "session": 2,
+      "kind": "revision",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        9,
+        2,
+        15,
+        1,
+        8
+      ],
+      "required": [
+        9
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "809",
+      "correct": true
+    },
+    {
+      "uid": "626b68b702be6b7d87d62d05",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 184,
+      "output": 31,
+      "reason": 29,
+      "seconds": 0.719,
+      "stop": "stop",
+      "answer": "809",
+      "session": 2,
+      "kind": "revision",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        15,
+        8,
+        4
+      ],
+      "required": [
+        9
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "809",
+      "correct": true
+    },
+    {
+      "uid": "67a7d3df0377ecd0a03b35bd",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 250,
+      "output": 154,
+      "reason": 152,
+      "seconds": 0.937,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 2,
+      "kind": "revision",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        23,
+        20,
+        19
+      ],
+      "required": [
+        9
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "809",
+      "correct": false
+    },
+    {
+      "uid": "a39166d6d7f0f2062011e181",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 153,
+      "output": 37,
+      "reason": 35,
+      "seconds": 0.625,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 3,
+      "kind": "missing",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        11
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "4ffb36d7ad59b40ca29c59c9",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 224,
+      "output": 72,
+      "reason": 70,
+      "seconds": 0.812,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 3,
+      "kind": "missing",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "638798e2811522616cca608a",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 256,
+      "output": 88,
+      "reason": 86,
+      "seconds": 0.921,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 3,
+      "kind": "missing",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        8,
+        11,
+        2
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "f6746f6adf85ec19cfff2614",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 139,
+      "output": 51,
+      "reason": 49,
+      "seconds": 0.843,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 3,
+      "kind": "missing",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        11,
+        8,
+        7,
+        1
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "7e9a99c81f4ec25cce9d9207",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 189,
+      "output": 76,
+      "reason": 74,
+      "seconds": 0.843,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 3,
+      "kind": "missing",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        9,
+        11,
+        8,
+        7,
+        1
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "25dc181d5d78b15f1559e66e",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 181,
+      "output": 53,
+      "reason": 51,
+      "seconds": 0.734,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 3,
+      "kind": "missing",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        8,
+        11,
+        2
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "6398e4e4282b2b4383cf4e80",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 253,
+      "output": 73,
+      "reason": 71,
+      "seconds": 1.25,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 3,
+      "kind": "missing",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        22,
+        21,
+        19,
+        18,
+        17
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "e6e5ee58c17de73f734626eb",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 153,
+      "output": 95,
+      "reason": 93,
+      "seconds": 1.203,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 3,
+      "kind": "restriction",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        10
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "禁止",
+      "correct": false
+    },
+    {
+      "uid": "82372d9cf431888c9c577e3e",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 212,
+      "output": 57,
+      "reason": 55,
+      "seconds": 0.75,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 3,
+      "kind": "restriction",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "4dafe162d6be17e462367e13",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 896,
+      "output": 66,
+      "reason": 64,
+      "seconds": 1.125,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 3,
+      "kind": "restriction",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        8,
+        11,
+        2
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "6a7d8df767f17f189e6dd070",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 267,
+      "output": 209,
+      "reason": 207,
+      "seconds": 1.093,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 3,
+      "kind": "restriction",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        11,
+        8,
+        7,
+        1
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "43040dd0198b1beb26f9fb50",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 957,
+      "output": 70,
+      "reason": 68,
+      "seconds": 0.891,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 3,
+      "kind": "restriction",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        9,
+        11,
+        8,
+        7,
+        1
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "43e63a207a131713c5a23c88",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 181,
+      "output": 106,
+      "reason": 104,
+      "seconds": 2.484,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 3,
+      "kind": "restriction",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        8,
+        11,
+        2
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "a3b339012c756fcc5f9a9ffa",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 893,
+      "output": 92,
+      "reason": 90,
+      "seconds": 0.969,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 3,
+      "kind": "restriction",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        22,
+        21,
+        19,
+        18,
+        17
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "28e56f2c9ae22d25b91f6b72",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 153,
+      "output": 95,
+      "reason": 93,
+      "seconds": 0.969,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 3,
+      "kind": "side",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        6
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "773",
+      "correct": false
+    },
+    {
+      "uid": "a6a01a5f24e708bd8d328bc3",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 209,
+      "output": 84,
+      "reason": 82,
+      "seconds": 1.782,
+      "stop": "stop",
+      "answer": "773",
+      "session": 3,
+      "kind": "side",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        6
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "773",
+      "correct": true
+    },
+    {
+      "uid": "14fbf3a60d4e00411973a833",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 256,
+      "output": 74,
+      "reason": 72,
+      "seconds": 0.828,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 3,
+      "kind": "side",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        8,
+        11,
+        2
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "773",
+      "correct": false
+    },
+    {
+      "uid": "2349b95493ce81d8646c2632",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 907,
+      "output": 36,
+      "reason": 34,
+      "seconds": 0.656,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 3,
+      "kind": "side",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        11,
+        8,
+        7,
+        1
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "773",
+      "correct": false
+    },
+    {
+      "uid": "3889f4e09b89ac0626cde31f",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 957,
+      "output": 59,
+      "reason": 57,
+      "seconds": 0.531,
+      "stop": "stop",
+      "answer": "773",
+      "session": 3,
+      "kind": "side",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        9,
+        11,
+        8,
+        7,
+        1
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "773",
+      "correct": true
+    },
+    {
+      "uid": "9e2538d2abdf7fd8c78d8429",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 949,
+      "output": 52,
+      "reason": 50,
+      "seconds": 0.75,
+      "stop": "stop",
+      "answer": "773",
+      "session": 3,
+      "kind": "side",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        8,
+        11,
+        2
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "773",
+      "correct": true
+    },
+    {
+      "uid": "4720ace6e3e17cab287f6af9",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 253,
+      "output": 142,
+      "reason": 140,
+      "seconds": 1.047,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 3,
+      "kind": "side",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        22,
+        21,
+        19,
+        18,
+        17
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "773",
+      "correct": false
+    },
+    {
+      "uid": "ecb997042d5ec92503c01b58",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 150,
+      "output": 70,
+      "reason": 68,
+      "seconds": 0.89,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 4,
+      "kind": "missing",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        12
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "3937476973b947d52c1ec308",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 211,
+      "output": 77,
+      "reason": 75,
+      "seconds": 1.938,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 4,
+      "kind": "missing",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        12
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "393c173a8d4455b51c656829",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 896,
+      "output": 79,
+      "reason": 77,
+      "seconds": 0.985,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 4,
+      "kind": "missing",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        10,
+        1,
+        12,
+        9,
+        3
+      ],
+      "required": [
+        12
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "1dca81da098805ad4f77d3d3",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 902,
+      "output": 84,
+      "reason": 82,
+      "seconds": 0.75,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 4,
+      "kind": "missing",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        10,
+        9,
+        2,
+        12,
+        1
+      ],
+      "required": [
+        12
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "57e22b2c2ec2bcbb53ac425d",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 954,
+      "output": 57,
+      "reason": 55,
+      "seconds": 1.047,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 4,
+      "kind": "missing",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        10,
+        9,
+        2,
+        12,
+        1
+      ],
+      "required": [
+        12
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "55b306f03f44362e8090020e",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 178,
+      "output": 83,
+      "reason": 81,
+      "seconds": 0.719,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 4,
+      "kind": "missing",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        10,
+        1,
+        12,
+        9,
+        3
+      ],
+      "required": [
+        12
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "e69909d353db21cc99236732",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 250,
+      "output": 89,
+      "reason": 87,
+      "seconds": 0.875,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 4,
+      "kind": "missing",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        23,
+        22,
+        20
+      ],
+      "required": [
+        12
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "c79d69b7c213e3d1112ff47c",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 153,
+      "output": 60,
+      "reason": 58,
+      "seconds": 0.75,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 4,
+      "kind": "restriction",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        11
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "禁止",
+      "correct": false
+    },
+    {
+      "uid": "7f169ffdb3ffaaf2cbccb3a2",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 212,
+      "output": 85,
+      "reason": 83,
+      "seconds": 0.828,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 4,
+      "kind": "restriction",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "faaa50cd059d7f96cada86f1",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 259,
+      "output": 86,
+      "reason": 84,
+      "seconds": 1.094,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 4,
+      "kind": "restriction",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        10,
+        1,
+        12,
+        9,
+        3
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "f16db0a0183988ccd93cd3be",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 256,
+      "output": 126,
+      "reason": 124,
+      "seconds": 1.328,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 4,
+      "kind": "restriction",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        10,
+        9,
+        2,
+        12,
+        1
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "3189a9c982f568db64f4c0c7",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 181,
+      "output": 41,
+      "reason": 39,
+      "seconds": 0.718,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 4,
+      "kind": "restriction",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        10,
+        9,
+        2,
+        12,
+        1
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "34b73897075b7cfe6ccb100c",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 181,
+      "output": 98,
+      "reason": 96,
+      "seconds": 1.204,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 4,
+      "kind": "restriction",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        10,
+        1,
+        12,
+        9,
+        3
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "c84a1d3b9b6f0bb16a6759fc",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 893,
+      "output": 114,
+      "reason": 112,
+      "seconds": 1.047,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 4,
+      "kind": "restriction",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        23,
+        22,
+        20
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "15627f2b3e10775ba08cac17",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 153,
+      "output": 86,
+      "reason": 84,
+      "seconds": 0.688,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 4,
+      "kind": "side",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        5
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "730",
+      "correct": false
+    },
+    {
+      "uid": "5c8594d9bad6b2f0ced81116",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 209,
+      "output": 82,
+      "reason": 80,
+      "seconds": 0.781,
+      "stop": "stop",
+      "answer": "730",
+      "session": 4,
+      "kind": "side",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        5
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "730",
+      "correct": true
+    },
+    {
+      "uid": "2ee6ad9d15a00df63f785baf",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 259,
+      "output": 122,
+      "reason": 120,
+      "seconds": 1.094,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 4,
+      "kind": "side",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        10,
+        1,
+        12,
+        9,
+        3
+      ],
+      "required": [
+        5
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "730",
+      "correct": false
+    },
+    {
+      "uid": "53ef7c12750194e9e461de0e",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 896,
+      "output": 86,
+      "reason": 84,
+      "seconds": 0.781,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 4,
+      "kind": "side",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        10,
+        9,
+        2,
+        12,
+        1
+      ],
+      "required": [
+        5
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "730",
+      "correct": false
+    },
+    {
+      "uid": "1e53e0e9af51de4b168192e4",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 949,
+      "output": 82,
+      "reason": 80,
+      "seconds": 0.703,
+      "stop": "stop",
+      "answer": "730",
+      "session": 4,
+      "kind": "side",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        10,
+        9,
+        2,
+        12,
+        1
+      ],
+      "required": [
+        5
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "730",
+      "correct": true
+    },
+    {
+      "uid": "313dd27c8a426c16dcb241ba",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 181,
+      "output": 68,
+      "reason": 66,
+      "seconds": 0.985,
+      "stop": "stop",
+      "answer": "730",
+      "session": 4,
+      "kind": "side",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        10,
+        1,
+        12,
+        9,
+        3
+      ],
+      "required": [
+        5
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "730",
+      "correct": true
+    },
+    {
+      "uid": "2a1457b0792a107d3c0576bf",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 253,
+      "output": 139,
+      "reason": 137,
+      "seconds": 0.906,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 4,
+      "kind": "side",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        23,
+        22,
+        20
+      ],
+      "required": [
+        5
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "730",
+      "correct": false
+    },
+    {
+      "uid": "38366459eecb8b0a8dd8e94a",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 155,
+      "output": 62,
+      "reason": 60,
+      "seconds": 0.844,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 5,
+      "kind": "balance",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        5,
+        10
+      ],
+      "visible": [
+        false,
+        false
+      ],
+      "expected": "414",
+      "correct": false
+    },
+    {
+      "uid": "6334efadaf0e71a85ea315b2",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 221,
+      "output": 61,
+      "reason": 59,
+      "seconds": 0.922,
+      "stop": "stop",
+      "answer": "414",
+      "session": 5,
+      "kind": "balance",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        5,
+        10
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "414",
+      "correct": true
+    },
+    {
+      "uid": "494cb6847bb12f37ce27199f",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 906,
+      "output": 116,
+      "reason": 114,
+      "seconds": 0.937,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 5,
+      "kind": "balance",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        11,
+        1,
+        10,
+        14,
+        4
+      ],
+      "required": [
+        5,
+        10
+      ],
+      "visible": [
+        false,
+        true
+      ],
+      "expected": "414",
+      "correct": false
+    },
+    {
+      "uid": "d80a0e8cb424f9077818f647",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 904,
+      "output": 103,
+      "reason": 101,
+      "seconds": 0.875,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 5,
+      "kind": "balance",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        11,
+        14,
+        10,
+        2,
+        1
+      ],
+      "required": [
+        5,
+        10
+      ],
+      "visible": [
+        false,
+        true
+      ],
+      "expected": "414",
+      "correct": false
+    },
+    {
+      "uid": "22d453b9c16f1cdbd2623fcd",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 192,
+      "output": 61,
+      "reason": 59,
+      "seconds": 0.859,
+      "stop": "stop",
+      "answer": "414",
+      "session": 5,
+      "kind": "balance",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        11,
+        14,
+        10,
+        2,
+        1
+      ],
+      "required": [
+        5,
+        10
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "414",
+      "correct": true
+    },
+    {
+      "uid": "a44dc0aed4e7cabfe6e40804",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 960,
+      "output": 66,
+      "reason": 64,
+      "seconds": 0.812,
+      "stop": "stop",
+      "answer": "414",
+      "session": 5,
+      "kind": "balance",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        11,
+        1,
+        10,
+        14,
+        4
+      ],
+      "required": [
+        5,
+        10
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "414",
+      "correct": true
+    },
+    {
+      "uid": "9eaae890e81f418c59797c51",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 255,
+      "output": 120,
+      "reason": 118,
+      "seconds": 0.985,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 5,
+      "kind": "balance",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        23,
+        22,
+        20
+      ],
+      "required": [
+        5,
+        10
+      ],
+      "visible": [
+        false,
+        false
+      ],
+      "expected": "414",
+      "correct": false
+    },
+    {
+      "uid": "3eb8d3885efea71076c36e04",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 151,
+      "output": 61,
+      "reason": 59,
+      "seconds": 0.75,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 5,
+      "kind": "lookup",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "420",
+      "correct": false
+    },
+    {
+      "uid": "be1b181c0e6e104af566f383",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 217,
+      "output": 70,
+      "reason": 68,
+      "seconds": 1.016,
+      "stop": "stop",
+      "answer": "420",
+      "session": 5,
+      "kind": "lookup",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "420",
+      "correct": true
+    },
+    {
+      "uid": "5c0b9bd385cce9c57ed85a75",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 897,
+      "output": 114,
+      "reason": 112,
+      "seconds": 0.906,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 5,
+      "kind": "lookup",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        11,
+        1,
+        10,
+        14,
+        4
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "420",
+      "correct": false
+    },
+    {
+      "uid": "8d32a244b7c1e20a1032838b",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 895,
+      "output": 93,
+      "reason": 91,
+      "seconds": 0.719,
+      "stop": "stop",
+      "answer": "420",
+      "session": 5,
+      "kind": "lookup",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        11,
+        14,
+        10,
+        2,
+        1
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "420",
+      "correct": true
+    },
+    {
+      "uid": "caab5872073b30c5b8898a78",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 255,
+      "output": 68,
+      "reason": 66,
+      "seconds": 0.938,
+      "stop": "stop",
+      "answer": "420",
+      "session": 5,
+      "kind": "lookup",
+      "arm": "E",
+      "lookup": false,
+      "hot": [
+        11,
+        14,
+        10,
+        2,
+        1
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "420",
+      "correct": true
+    },
+    {
+      "uid": "bfb6454c8b0848c6cec70a44",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 948,
+      "output": 24,
+      "reason": 22,
+      "seconds": 0.61,
+      "stop": "stop",
+      "answer": "420",
+      "session": 5,
+      "kind": "lookup",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        11,
+        1,
+        10,
+        14,
+        4
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "420",
+      "correct": true
+    },
+    {
+      "uid": "e6b19468c330ed7d4b70c1e1",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 891,
+      "output": 136,
+      "reason": 134,
+      "seconds": 1.079,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 5,
+      "kind": "lookup",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        23,
+        22,
+        20
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "420",
+      "correct": false
+    },
+    {
+      "uid": "6aedffff4d1149514ee2cc00",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 152,
+      "output": 68,
+      "reason": 66,
+      "seconds": 1.0,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 5,
+      "kind": "revision",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        11
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "185",
+      "correct": false
+    },
+    {
+      "uid": "f24bca555c85908f3f7f1e09",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 213,
+      "output": 55,
+      "reason": 53,
+      "seconds": 0.657,
+      "stop": "stop",
+      "answer": "185",
+      "session": 5,
+      "kind": "revision",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "185",
+      "correct": true
+    },
+    {
+      "uid": "ec53db451437da8a795c8a24",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 258,
+      "output": 36,
+      "reason": 34,
+      "seconds": 0.672,
+      "stop": "stop",
+      "answer": "185",
+      "session": 5,
+      "kind": "revision",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        11,
+        1,
+        10,
+        14,
+        4
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "185",
+      "correct": true
+    },
+    {
+      "uid": "782a77e4f3e8b4d46c507eb1",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 261,
+      "output": 41,
+      "reason": 39,
+      "seconds": 1.438,
+      "stop": "stop",
+      "answer": "185",
+      "session": 5,
+      "kind": "revision",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        11,
+        14,
+        10,
+        2,
+        1
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "185",
+      "correct": true
+    },
+    {
+      "uid": "fd2dc2cb7b040852ddf7823f",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 954,
+      "output": 57,
+      "reason": 55,
+      "seconds": 0.719,
+      "stop": "stop",
+      "answer": "185",
+      "session": 5,
+      "kind": "revision",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        11,
+        14,
+        10,
+        2,
+        1
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "185",
+      "correct": true
+    },
+    {
+      "uid": "73a7260d29bfa48770b21134",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 181,
+      "output": 36,
+      "reason": 34,
+      "seconds": 0.719,
+      "stop": "stop",
+      "answer": "185",
+      "session": 5,
+      "kind": "revision",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        11,
+        1,
+        10,
+        14,
+        4
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "185",
+      "correct": true
+    },
+    {
+      "uid": "1397489153f5e9d5d5638065",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 252,
+      "output": 88,
+      "reason": 86,
+      "seconds": 1.235,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 5,
+      "kind": "revision",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        23,
+        22,
+        20
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "185",
+      "correct": false
+    },
+    {
+      "uid": "e6b3f5de62c4bed64d0765e4",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 151,
+      "output": 78,
+      "reason": 76,
+      "seconds": 0.844,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 6,
+      "kind": "lookup",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "185",
+      "correct": false
+    },
+    {
+      "uid": "60a0b6b40baebd7dab82b754",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 218,
+      "output": 48,
+      "reason": 46,
+      "seconds": 0.922,
+      "stop": "stop",
+      "answer": "185",
+      "session": 6,
+      "kind": "lookup",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "185",
+      "correct": true
+    },
+    {
+      "uid": "3a7618dc4d0dde315dea6582",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 899,
+      "output": 118,
+      "reason": 116,
+      "seconds": 0.953,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 6,
+      "kind": "lookup",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        14,
+        8,
+        3
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "185",
+      "correct": false
+    },
+    {
+      "uid": "835c91c55914c98b2d02c7e5",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 894,
+      "output": 31,
+      "reason": 29,
+      "seconds": 0.5,
+      "stop": "stop",
+      "answer": "185",
+      "session": 6,
+      "kind": "lookup",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        2,
+        14,
+        5,
+        1
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "185",
+      "correct": true
+    },
+    {
+      "uid": "805051a393a4feac47b9c395",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 254,
+      "output": 31,
+      "reason": 29,
+      "seconds": 0.703,
+      "stop": "stop",
+      "answer": "185",
+      "session": 6,
+      "kind": "lookup",
+      "arm": "E",
+      "lookup": false,
+      "hot": [
+        9,
+        2,
+        14,
+        5,
+        1
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "185",
+      "correct": true
+    },
+    {
+      "uid": "0590717ebd9b3b6a962a7a75",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 947,
+      "output": 62,
+      "reason": 60,
+      "seconds": 0.718,
+      "stop": "stop",
+      "answer": "185",
+      "session": 6,
+      "kind": "lookup",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        14,
+        8,
+        3
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "185",
+      "correct": true
+    },
+    {
+      "uid": "bc991eadd68c69864b25cceb",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 889,
+      "output": 254,
+      "reason": 252,
+      "seconds": 1.532,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 6,
+      "kind": "lookup",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        23,
+        22,
+        21,
+        20
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "185",
+      "correct": false
+    },
+    {
+      "uid": "0710efd848e3d33d20bede77",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 153,
+      "output": 135,
+      "reason": 133,
+      "seconds": 1.093,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 6,
+      "kind": "missing",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        14
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "273541e1bcf9d0af9e22196e",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 225,
+      "output": 72,
+      "reason": 70,
+      "seconds": 0.719,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 6,
+      "kind": "missing",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "48145b1de39d02f7a30d5ffa",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 261,
+      "output": 47,
+      "reason": 45,
+      "seconds": 0.843,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 6,
+      "kind": "missing",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        14,
+        8,
+        3
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "67d9a33ff78f20d284ce0051",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 900,
+      "output": 64,
+      "reason": 62,
+      "seconds": 0.657,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 6,
+      "kind": "missing",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        2,
+        14,
+        5,
+        1
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "15b82b8b16c1746767737634",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 953,
+      "output": 58,
+      "reason": 56,
+      "seconds": 0.687,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 6,
+      "kind": "missing",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        9,
+        2,
+        14,
+        5,
+        1
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "ede18c7995fc04f8c0c9d119",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 185,
+      "output": 61,
+      "reason": 59,
+      "seconds": 0.906,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 6,
+      "kind": "missing",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        14,
+        8,
+        3
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "a7dac2d1b347576b98961d2f",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 893,
+      "output": 67,
+      "reason": 65,
+      "seconds": 0.781,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 6,
+      "kind": "missing",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        23,
+        22,
+        21,
+        20
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "7cb484a49576064e52b537ed",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 152,
+      "output": 213,
+      "reason": 211,
+      "seconds": 1.078,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 6,
+      "kind": "restriction",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        12
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "禁止",
+      "correct": false
+    },
+    {
+      "uid": "e59247d2105f7c1dc3eb33a6",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 179,
+      "output": 51,
+      "reason": 49,
+      "seconds": 0.641,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 6,
+      "kind": "restriction",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        12
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "ddbaf584f2f4a71618df1c90",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 260,
+      "output": 102,
+      "reason": 100,
+      "seconds": 0.954,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 6,
+      "kind": "restriction",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        14,
+        8,
+        3
+      ],
+      "required": [
+        12
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "bf5fa4d02c9990b546f99fcc",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 255,
+      "output": 73,
+      "reason": 71,
+      "seconds": 0.953,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 6,
+      "kind": "restriction",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        2,
+        14,
+        5,
+        1
+      ],
+      "required": [
+        12
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "a9cb51be2a4fc2d37af2efaf",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 956,
+      "output": 45,
+      "reason": 43,
+      "seconds": 0.891,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 6,
+      "kind": "restriction",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        9,
+        2,
+        14,
+        5,
+        1
+      ],
+      "required": [
+        12
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "2ae28caf0d43c9eb0909a068",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 184,
+      "output": 46,
+      "reason": 44,
+      "seconds": 0.672,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 6,
+      "kind": "restriction",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        14,
+        8,
+        3
+      ],
+      "required": [
+        12
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "ea1a21847b2f69eb6a02b7b7",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 252,
+      "output": 50,
+      "reason": 48,
+      "seconds": 0.75,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 6,
+      "kind": "restriction",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        23,
+        22,
+        21,
+        20
+      ],
+      "required": [
+        12
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "6f89e3ca604a5c51e8f6f6ad",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 151,
+      "output": 55,
+      "reason": 53,
+      "seconds": 0.797,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 7,
+      "kind": "balance",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        9,
+        13
+      ],
+      "visible": [
+        false,
+        false
+      ],
+      "expected": "112",
+      "correct": false
+    },
+    {
+      "uid": "16c8315cee1ec2fcbc02321c",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 217,
+      "output": 82,
+      "reason": 80,
+      "seconds": 1.235,
+      "stop": "stop",
+      "answer": "112",
+      "session": 7,
+      "kind": "balance",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        9,
+        13
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "112",
+      "correct": true
+    },
+    {
+      "uid": "47d6aeabdbc466c9c568dae4",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 899,
+      "output": 298,
+      "reason": 296,
+      "seconds": 1.797,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 7,
+      "kind": "balance",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        14,
+        1,
+        13,
+        16,
+        5
+      ],
+      "required": [
+        9,
+        13
+      ],
+      "visible": [
+        false,
+        true
+      ],
+      "expected": "112",
+      "correct": false
+    },
+    {
+      "uid": "154ff1ab58242f80614652e3",
+      "model": "deepseek-flash",
+      "hit": 765,
+      "miss": 134,
+      "output": 118,
+      "reason": 116,
+      "seconds": 0.938,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 7,
+      "kind": "balance",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        1,
+        13,
+        14,
+        16,
+        5
+      ],
+      "required": [
+        9,
+        13
+      ],
+      "visible": [
+        false,
+        true
+      ],
+      "expected": "112",
+      "correct": false
+    },
+    {
+      "uid": "cbcbab02230a85870bc5f7f7",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 958,
+      "output": 73,
+      "reason": 71,
+      "seconds": 0.765,
+      "stop": "stop",
+      "answer": "112",
+      "session": 7,
+      "kind": "balance",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        1,
+        13,
+        14,
+        16,
+        5
+      ],
+      "required": [
+        9,
+        13
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "112",
+      "correct": true
+    },
+    {
+      "uid": "b52c6c9f2c18b56e71f54ffd",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 190,
+      "output": 79,
+      "reason": 77,
+      "seconds": 1.859,
+      "stop": "stop",
+      "answer": "112",
+      "session": 7,
+      "kind": "balance",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        14,
+        1,
+        13,
+        16,
+        5
+      ],
+      "required": [
+        9,
+        13
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "112",
+      "correct": true
+    },
+    {
+      "uid": "38bec77c88fc702a129be0f3",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 891,
+      "output": 63,
+      "reason": 61,
+      "seconds": 0.719,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 7,
+      "kind": "balance",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        24,
+        23,
+        22,
+        21,
+        20
+      ],
+      "required": [
+        9,
+        13
+      ],
+      "visible": [
+        false,
+        false
+      ],
+      "expected": "112",
+      "correct": false
+    },
+    {
+      "uid": "6f9c65b2d6e59e2031e50516",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 152,
+      "output": 52,
+      "reason": 50,
+      "seconds": 0.734,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 7,
+      "kind": "revision",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        14
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "404",
+      "correct": false
+    },
+    {
+      "uid": "cc3ad4d12721f2fafae71ac8",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 213,
+      "output": 32,
+      "reason": 30,
+      "seconds": 0.797,
+      "stop": "stop",
+      "answer": "404",
+      "session": 7,
+      "kind": "revision",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "404",
+      "correct": true
+    },
+    {
+      "uid": "f4c2e20e5cb6b61eaba14638",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 255,
+      "output": 78,
+      "reason": 76,
+      "seconds": 0.875,
+      "stop": "stop",
+      "answer": "404",
+      "session": 7,
+      "kind": "revision",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        14,
+        1,
+        13,
+        16,
+        5
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "404",
+      "correct": true
+    },
+    {
+      "uid": "356463d8d998f47c08009f7c",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 255,
+      "output": 59,
+      "reason": 57,
+      "seconds": 0.734,
+      "stop": "stop",
+      "answer": "404",
+      "session": 7,
+      "kind": "revision",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        1,
+        13,
+        14,
+        16,
+        5
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "404",
+      "correct": true
+    },
+    {
+      "uid": "4f49a5b32e84b0ed91513422",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 948,
+      "output": 50,
+      "reason": 48,
+      "seconds": 0.657,
+      "stop": "stop",
+      "answer": "404",
+      "session": 7,
+      "kind": "revision",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        1,
+        13,
+        14,
+        16,
+        5
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "404",
+      "correct": true
+    },
+    {
+      "uid": "124472b30f629fa205c99ee1",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 180,
+      "output": 32,
+      "reason": 30,
+      "seconds": 0.734,
+      "stop": "stop",
+      "answer": "404",
+      "session": 7,
+      "kind": "revision",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        14,
+        1,
+        13,
+        16,
+        5
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "404",
+      "correct": true
+    },
+    {
+      "uid": "d1886e870e5ac53914713e5b",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 252,
+      "output": 163,
+      "reason": 161,
+      "seconds": 1.094,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 7,
+      "kind": "revision",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        24,
+        23,
+        22,
+        21,
+        20
+      ],
+      "required": [
+        14
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "404",
+      "correct": false
+    },
+    {
+      "uid": "860e893ab892d140c90c740c",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 151,
+      "output": 70,
+      "reason": 68,
+      "seconds": 0.641,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 7,
+      "kind": "side",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        10
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "173",
+      "correct": false
+    },
+    {
+      "uid": "bb6e7e2365b892a670e98688",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 213,
+      "output": 22,
+      "reason": 20,
+      "seconds": 1.047,
+      "stop": "stop",
+      "answer": "173",
+      "session": 7,
+      "kind": "side",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "173",
+      "correct": true
+    },
+    {
+      "uid": "71f2efffe7787792d1a90e5c",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 894,
+      "output": 62,
+      "reason": 60,
+      "seconds": 0.703,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 7,
+      "kind": "side",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        14,
+        1,
+        13,
+        16,
+        5
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "173",
+      "correct": false
+    },
+    {
+      "uid": "c10295d8da18863ffcff007a",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 254,
+      "output": 114,
+      "reason": 112,
+      "seconds": 0.843,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 7,
+      "kind": "side",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        1,
+        13,
+        14,
+        16,
+        5
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "173",
+      "correct": false
+    },
+    {
+      "uid": "d57f64ddbd26ae2753a7a56e",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 179,
+      "output": 21,
+      "reason": 19,
+      "seconds": 0.594,
+      "stop": "stop",
+      "answer": "173",
+      "session": 7,
+      "kind": "side",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        1,
+        13,
+        14,
+        16,
+        5
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "173",
+      "correct": true
+    },
+    {
+      "uid": "154a9016030bee50497fd0e4",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 179,
+      "output": 22,
+      "reason": 20,
+      "seconds": 0.5,
+      "stop": "stop",
+      "answer": "173",
+      "session": 7,
+      "kind": "side",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        14,
+        1,
+        13,
+        16,
+        5
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "173",
+      "correct": true
+    },
+    {
+      "uid": "75b0584fc8fc79ccbeb57057",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 251,
+      "output": 94,
+      "reason": 92,
+      "seconds": 0.891,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 7,
+      "kind": "side",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        24,
+        23,
+        22,
+        21,
+        20
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "173",
+      "correct": false
+    },
+    {
+      "uid": "e9c6283c45ba432e85854404",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 153,
+      "output": 97,
+      "reason": 95,
+      "seconds": 1.203,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 8,
+      "kind": "missing",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        11
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "95b94a79ddc5708e6051027b",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 225,
+      "output": 80,
+      "reason": 78,
+      "seconds": 1.953,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 8,
+      "kind": "missing",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "0ffd09720400f0d43e5ed9af",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 261,
+      "output": 69,
+      "reason": 67,
+      "seconds": 0.906,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 8,
+      "kind": "missing",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        11,
+        8,
+        4
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "8990781f025397e2cf320584",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 259,
+      "output": 39,
+      "reason": 37,
+      "seconds": 0.797,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 8,
+      "kind": "missing",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        2,
+        8,
+        1,
+        11
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "28dc5f7471898e3231a96f44",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 184,
+      "output": 61,
+      "reason": 59,
+      "seconds": 0.891,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 8,
+      "kind": "missing",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        9,
+        2,
+        8,
+        1,
+        11
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "97f262ce120967d5478cb2c4",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 184,
+      "output": 37,
+      "reason": 35,
+      "seconds": 0.578,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 8,
+      "kind": "missing",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        11,
+        8,
+        4
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "b70402a9dc7005cd83b50566",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 253,
+      "output": 75,
+      "reason": 73,
+      "seconds": 0.891,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 8,
+      "kind": "missing",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        24,
+        22,
+        21,
+        20,
+        19
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "12f09decb4f34a6fdeee312e",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 154,
+      "output": 110,
+      "reason": 108,
+      "seconds": 1.172,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 8,
+      "kind": "restriction",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        10
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "禁止",
+      "correct": false
+    },
+    {
+      "uid": "bf28df16d3a75eb12101c916",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 213,
+      "output": 80,
+      "reason": 78,
+      "seconds": 1.218,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 8,
+      "kind": "restriction",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "0479eae2c9e72a1acdfdfd2f",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 902,
+      "output": 143,
+      "reason": 141,
+      "seconds": 1.047,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 8,
+      "kind": "restriction",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        11,
+        8,
+        4
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "c295f5d590aa3a3547ed7d7b",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 900,
+      "output": 107,
+      "reason": 105,
+      "seconds": 0.859,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 8,
+      "kind": "restriction",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        2,
+        8,
+        1,
+        11
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "67038a86d7115ebe241f92c2",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 185,
+      "output": 54,
+      "reason": 52,
+      "seconds": 0.844,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 8,
+      "kind": "restriction",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        9,
+        2,
+        8,
+        1,
+        11
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "516d6d8999b7a41ac6cac120",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 185,
+      "output": 64,
+      "reason": 62,
+      "seconds": 0.75,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 8,
+      "kind": "restriction",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        11,
+        8,
+        4
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "d89a5f9de681b461af6055f8",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 894,
+      "output": 126,
+      "reason": 124,
+      "seconds": 1.14,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 8,
+      "kind": "restriction",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        24,
+        22,
+        21,
+        20,
+        19
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "2b0cd9bc8e5c1ad25af44ce6",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 153,
+      "output": 64,
+      "reason": 62,
+      "seconds": 0.859,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 8,
+      "kind": "side",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        6
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "839",
+      "correct": false
+    },
+    {
+      "uid": "822c18ec4bba165d6bdc1444",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 210,
+      "output": 37,
+      "reason": 35,
+      "seconds": 0.828,
+      "stop": "stop",
+      "answer": "839",
+      "session": 8,
+      "kind": "side",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        6
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "839",
+      "correct": true
+    },
+    {
+      "uid": "70c190ca13788d22dc50f95f",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 261,
+      "output": 25,
+      "reason": 23,
+      "seconds": 0.813,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 8,
+      "kind": "side",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        11,
+        8,
+        4
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "839",
+      "correct": false
+    },
+    {
+      "uid": "df128c068bad795d6fcfcf43",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 259,
+      "output": 104,
+      "reason": 102,
+      "seconds": 0.89,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 8,
+      "kind": "side",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        2,
+        8,
+        1,
+        11
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "839",
+      "correct": false
+    },
+    {
+      "uid": "2ad72688fe713b49208a40b9",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 184,
+      "output": 60,
+      "reason": 58,
+      "seconds": 0.641,
+      "stop": "stop",
+      "answer": "839",
+      "session": 8,
+      "kind": "side",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        9,
+        2,
+        8,
+        1,
+        11
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "839",
+      "correct": true
+    },
+    {
+      "uid": "e8180fc4c42f1ca408d0eca9",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 952,
+      "output": 34,
+      "reason": 32,
+      "seconds": 0.625,
+      "stop": "stop",
+      "answer": "839",
+      "session": 8,
+      "kind": "side",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        11,
+        8,
+        4
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "839",
+      "correct": true
+    },
+    {
+      "uid": "db8157f9388ba3f4df93f0d5",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 253,
+      "output": 127,
+      "reason": 125,
+      "seconds": 0.906,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 8,
+      "kind": "side",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        24,
+        22,
+        21,
+        20,
+        19
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "839",
+      "correct": false
+    },
+    {
+      "uid": "cafba2af8276d3c7f9428b8c",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 154,
+      "output": 73,
+      "reason": 71,
+      "seconds": 0.687,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 9,
+      "kind": "balance",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        false,
+        false
+      ],
+      "expected": "828",
+      "correct": false
+    },
+    {
+      "uid": "65caf05b425871ac96e8b35f",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 220,
+      "output": 88,
+      "reason": 86,
+      "seconds": 0.828,
+      "stop": "stop",
+      "answer": "828",
+      "session": 9,
+      "kind": "balance",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "828",
+      "correct": true
+    },
+    {
+      "uid": "1e225087967368a72c99658c",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 905,
+      "output": 106,
+      "reason": 104,
+      "seconds": 0.875,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 9,
+      "kind": "balance",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        11,
+        8,
+        4
+      ],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        false,
+        true
+      ],
+      "expected": "828",
+      "correct": false
+    },
+    {
+      "uid": "739ab3e018aeb0814598821c",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 898,
+      "output": 184,
+      "reason": 182,
+      "seconds": 1.187,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 9,
+      "kind": "balance",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        11,
+        2,
+        7,
+        1
+      ],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        false,
+        false
+      ],
+      "expected": "828",
+      "correct": false
+    },
+    {
+      "uid": "f3346e75336ff9e1f2287902",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 191,
+      "output": 62,
+      "reason": 60,
+      "seconds": 0.735,
+      "stop": "stop",
+      "answer": "828",
+      "session": 9,
+      "kind": "balance",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        9,
+        11,
+        2,
+        7,
+        1
+      ],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "828",
+      "correct": true
+    },
+    {
+      "uid": "9191f6c2172f0efe979ef9cb",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 959,
+      "output": 69,
+      "reason": 67,
+      "seconds": 0.766,
+      "stop": "stop",
+      "answer": "828",
+      "session": 9,
+      "kind": "balance",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        11,
+        8,
+        4
+      ],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "828",
+      "correct": true
+    },
+    {
+      "uid": "4249af7caf2e8b5081e2c58c",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 254,
+      "output": 166,
+      "reason": 164,
+      "seconds": 1.094,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 9,
+      "kind": "balance",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        22,
+        20,
+        19
+      ],
+      "required": [
+        5,
+        8
+      ],
+      "visible": [
+        false,
+        false
+      ],
+      "expected": "828",
+      "correct": false
+    },
+    {
+      "uid": "d3e8da59d895e30665740f61",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 151,
+      "output": 82,
+      "reason": 80,
+      "seconds": 1.063,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 9,
+      "kind": "lookup",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "852",
+      "correct": false
+    },
+    {
+      "uid": "53a81ceadb3a7ecf42524b6c",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 192,
+      "output": 40,
+      "reason": 38,
+      "seconds": 0.656,
+      "stop": "stop",
+      "answer": "852",
+      "session": 9,
+      "kind": "lookup",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "852",
+      "correct": true
+    },
+    {
+      "uid": "d154c27203ceb9eb2d9ba71a",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 257,
+      "output": 111,
+      "reason": 109,
+      "seconds": 1.313,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 9,
+      "kind": "lookup",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        11,
+        8,
+        4
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "852",
+      "correct": false
+    },
+    {
+      "uid": "e8f6e613e2d1b16dfe17f9d3",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 255,
+      "output": 76,
+      "reason": 74,
+      "seconds": 0.781,
+      "stop": "stop",
+      "answer": "852",
+      "session": 9,
+      "kind": "lookup",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        11,
+        2,
+        7,
+        1
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "852",
+      "correct": true
+    },
+    {
+      "uid": "6dfaec4fa8668945991abe25",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 255,
+      "output": 43,
+      "reason": 41,
+      "seconds": 0.984,
+      "stop": "stop",
+      "answer": "852",
+      "session": 9,
+      "kind": "lookup",
+      "arm": "E",
+      "lookup": false,
+      "hot": [
+        9,
+        11,
+        2,
+        7,
+        1
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "852",
+      "correct": true
+    },
+    {
+      "uid": "11007f20e097a5b1a3d9829c",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 948,
+      "output": 39,
+      "reason": 37,
+      "seconds": 1.579,
+      "stop": "stop",
+      "answer": "852",
+      "session": 9,
+      "kind": "lookup",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        11,
+        8,
+        4
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "852",
+      "correct": true
+    },
+    {
+      "uid": "ac44c6e7fc56198a9767157e",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 251,
+      "output": 115,
+      "reason": 113,
+      "seconds": 0.86,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 9,
+      "kind": "lookup",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        22,
+        20,
+        19
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "852",
+      "correct": false
+    },
+    {
+      "uid": "7cb44e0e51f26840f11706c5",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 150,
+      "output": 57,
+      "reason": 55,
+      "seconds": 0.796,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 9,
+      "kind": "revision",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        9
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "372",
+      "correct": false
+    },
+    {
+      "uid": "5deba6e9ce696fbd69c7929b",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 208,
+      "output": 54,
+      "reason": 52,
+      "seconds": 1.266,
+      "stop": "stop",
+      "answer": "372",
+      "session": 9,
+      "kind": "revision",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        9
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "372",
+      "correct": true
+    },
+    {
+      "uid": "09941ef205c1131510b64f23",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 896,
+      "output": 38,
+      "reason": 36,
+      "seconds": 0.531,
+      "stop": "stop",
+      "answer": "372",
+      "session": 9,
+      "kind": "revision",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        9,
+        1,
+        11,
+        8,
+        4
+      ],
+      "required": [
+        9
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "372",
+      "correct": true
+    },
+    {
+      "uid": "4f1b4c61fb94d2100e67a8da",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 894,
+      "output": 100,
+      "reason": 98,
+      "seconds": 1.032,
+      "stop": "stop",
+      "answer": "372",
+      "session": 9,
+      "kind": "revision",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        9,
+        11,
+        2,
+        7,
+        1
+      ],
+      "required": [
+        9
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "372",
+      "correct": true
+    },
+    {
+      "uid": "4e55829e33d4cab9f5c6b395",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 181,
+      "output": 45,
+      "reason": 43,
+      "seconds": 0.859,
+      "stop": "stop",
+      "answer": "372",
+      "session": 9,
+      "kind": "revision",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        9,
+        11,
+        2,
+        7,
+        1
+      ],
+      "required": [
+        9
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "372",
+      "correct": true
+    },
+    {
+      "uid": "dd47b139a0627ec941c1e7ce",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 949,
+      "output": 36,
+      "reason": 34,
+      "seconds": 0.687,
+      "stop": "stop",
+      "answer": "372",
+      "session": 9,
+      "kind": "revision",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        9,
+        1,
+        11,
+        8,
+        4
+      ],
+      "required": [
+        9
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "372",
+      "correct": true
+    },
+    {
+      "uid": "52636378bf4bbc91f3bc4cea",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 890,
+      "output": 175,
+      "reason": 173,
+      "seconds": 1.375,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 9,
+      "kind": "revision",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        22,
+        20,
+        19
+      ],
+      "required": [
+        9
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "372",
+      "correct": false
+    },
+    {
+      "uid": "3aeb1b04de2927ae10bdad2e",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 152,
+      "output": 66,
+      "reason": 64,
+      "seconds": 2.281,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 10,
+      "kind": "balance",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        4,
+        8
+      ],
+      "visible": [
+        false,
+        false
+      ],
+      "expected": "868",
+      "correct": false
+    },
+    {
+      "uid": "e256ebf46c52a6150973f27b",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 221,
+      "output": 77,
+      "reason": 75,
+      "seconds": 1.031,
+      "stop": "stop",
+      "answer": "868",
+      "session": 10,
+      "kind": "balance",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        4,
+        8
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "868",
+      "correct": true
+    },
+    {
+      "uid": "465da3aed215335eaabcc64a",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 142,
+      "output": 379,
+      "reason": 377,
+      "seconds": 3.234,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 10,
+      "kind": "balance",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        10,
+        1,
+        15,
+        8,
+        3
+      ],
+      "required": [
+        4,
+        8
+      ],
+      "visible": [
+        false,
+        true
+      ],
+      "expected": "868",
+      "correct": false
+    },
+    {
+      "uid": "e49cdb8b9773a0023952db9a",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 910,
+      "output": 128,
+      "reason": 126,
+      "seconds": 1.079,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 10,
+      "kind": "balance",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        1,
+        8,
+        10,
+        15,
+        3
+      ],
+      "required": [
+        4,
+        8
+      ],
+      "visible": [
+        false,
+        true
+      ],
+      "expected": "868",
+      "correct": false
+    },
+    {
+      "uid": "2dae808c3fd6134072775b1c",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 966,
+      "output": 129,
+      "reason": 75,
+      "seconds": 0.984,
+      "stop": "stop",
+      "answer": "868",
+      "session": 10,
+      "kind": "balance",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        1,
+        8,
+        10,
+        15,
+        3
+      ],
+      "required": [
+        4,
+        8
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "868",
+      "correct": true
+    },
+    {
+      "uid": "5fed1d692630c6149b8fd689",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 198,
+      "output": 64,
+      "reason": 62,
+      "seconds": 0.781,
+      "stop": "stop",
+      "answer": "868",
+      "session": 10,
+      "kind": "balance",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        10,
+        1,
+        15,
+        8,
+        3
+      ],
+      "required": [
+        4,
+        8
+      ],
+      "visible": [
+        true,
+        true
+      ],
+      "expected": "868",
+      "correct": true
+    },
+    {
+      "uid": "51847ee67593ee76b6ca3215",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 893,
+      "output": 180,
+      "reason": 178,
+      "seconds": 1.078,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 10,
+      "kind": "balance",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        22,
+        21,
+        20
+      ],
+      "required": [
+        4,
+        8
+      ],
+      "visible": [
+        false,
+        false
+      ],
+      "expected": "868",
+      "correct": false
+    },
+    {
+      "uid": "6184bf9d0a1f3a43fbe24b2b",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 153,
+      "output": 156,
+      "reason": 154,
+      "seconds": 1.109,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 10,
+      "kind": "restriction",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        11
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "79a22c9833dad0ca913bc4c1",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 217,
+      "output": 117,
+      "reason": 115,
+      "seconds": 0.906,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 10,
+      "kind": "restriction",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "d7462d1dc4fb3602c35cf448",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 263,
+      "output": 78,
+      "reason": 76,
+      "seconds": 1.032,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 10,
+      "kind": "restriction",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        10,
+        1,
+        15,
+        8,
+        3
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "8cf71f5d96e4740209b4434c",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 908,
+      "output": 108,
+      "reason": 106,
+      "seconds": 0.828,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 10,
+      "kind": "restriction",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        1,
+        8,
+        10,
+        15,
+        3
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "4d9d1bf09ff964f61567f3ca",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 962,
+      "output": 147,
+      "reason": 145,
+      "seconds": 0.969,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 10,
+      "kind": "restriction",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        1,
+        8,
+        10,
+        15,
+        3
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "46f949f5840353157de21a4a",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 189,
+      "output": 61,
+      "reason": 59,
+      "seconds": 0.953,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 10,
+      "kind": "restriction",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        10,
+        1,
+        15,
+        8,
+        3
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "b90707a4bcb9e3b60ef2c89a",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 254,
+      "output": 41,
+      "reason": 39,
+      "seconds": 0.859,
+      "stop": "stop",
+      "answer": "禁止",
+      "session": 10,
+      "kind": "restriction",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        22,
+        21,
+        20
+      ],
+      "required": [
+        11
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "禁止",
+      "correct": true
+    },
+    {
+      "uid": "f13acb5ffaf16529928a7078",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 152,
+      "output": 52,
+      "reason": 50,
+      "seconds": 0.782,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 10,
+      "kind": "side",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        6
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "752",
+      "correct": false
+    },
+    {
+      "uid": "d04048e29adf4a35dcc1afff",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 217,
+      "output": 32,
+      "reason": 30,
+      "seconds": 0.719,
+      "stop": "stop",
+      "answer": "752",
+      "session": 10,
+      "kind": "side",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        6
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "752",
+      "correct": true
+    },
+    {
+      "uid": "4951da5c475c178a5d8505b9",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 902,
+      "output": 96,
+      "reason": 94,
+      "seconds": 1.89,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 10,
+      "kind": "side",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        10,
+        1,
+        15,
+        8,
+        3
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "752",
+      "correct": false
+    },
+    {
+      "uid": "ec4c7d1405f04dfcd57f455f",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 134,
+      "output": 105,
+      "reason": 103,
+      "seconds": 1.172,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 10,
+      "kind": "side",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        1,
+        8,
+        10,
+        15,
+        3
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "752",
+      "correct": false
+    },
+    {
+      "uid": "e50733ed8a151545fec72f94",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 188,
+      "output": 32,
+      "reason": 30,
+      "seconds": 0.656,
+      "stop": "stop",
+      "answer": "752",
+      "session": 10,
+      "kind": "side",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        1,
+        8,
+        10,
+        15,
+        3
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "752",
+      "correct": true
+    },
+    {
+      "uid": "e66fc2b64c422ad1ede7f017",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 956,
+      "output": 39,
+      "reason": 37,
+      "seconds": 0.781,
+      "stop": "stop",
+      "answer": "752",
+      "session": 10,
+      "kind": "side",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        10,
+        1,
+        15,
+        8,
+        3
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "752",
+      "correct": true
+    },
+    {
+      "uid": "65080cda4b9ca5769f72e9ea",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 253,
+      "output": 138,
+      "reason": 136,
+      "seconds": 1.062,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 10,
+      "kind": "side",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        25,
+        24,
+        22,
+        21,
+        20
+      ],
+      "required": [
+        6
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "752",
+      "correct": false
+    },
+    {
+      "uid": "dbbf49cef93634c34979a151",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 150,
+      "output": 108,
+      "reason": 106,
+      "seconds": 0.828,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 11,
+      "kind": "lookup",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "241",
+      "correct": false
+    },
+    {
+      "uid": "61b6cf1d107474425c7e90f2",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 209,
+      "output": 50,
+      "reason": 48,
+      "seconds": 0.765,
+      "stop": "stop",
+      "answer": "241",
+      "session": 11,
+      "kind": "lookup",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "241",
+      "correct": true
+    },
+    {
+      "uid": "97b23491766889f42c5773d5",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 253,
+      "output": 108,
+      "reason": 106,
+      "seconds": 0.907,
+      "stop": "stop",
+      "answer": "241",
+      "session": 11,
+      "kind": "lookup",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        10,
+        1,
+        7,
+        13,
+        2
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "241",
+      "correct": true
+    },
+    {
+      "uid": "a4819c3d6472c2ca4ace0351",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 256,
+      "output": 81,
+      "reason": 79,
+      "seconds": 0.938,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 11,
+      "kind": "lookup",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        1,
+        3,
+        7,
+        13,
+        10
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "241",
+      "correct": false
+    },
+    {
+      "uid": "351d13c36fe4986700177441",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 178,
+      "output": 31,
+      "reason": 29,
+      "seconds": 0.531,
+      "stop": "stop",
+      "answer": "241",
+      "session": 11,
+      "kind": "lookup",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        1,
+        3,
+        7,
+        13,
+        10
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "241",
+      "correct": true
+    },
+    {
+      "uid": "197abcd7a3ac82f2c7efd083",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 893,
+      "output": 67,
+      "reason": 65,
+      "seconds": 1.797,
+      "stop": "stop",
+      "answer": "241",
+      "session": 11,
+      "kind": "lookup",
+      "arm": "F",
+      "lookup": false,
+      "hot": [
+        10,
+        1,
+        7,
+        13,
+        2
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "241",
+      "correct": true
+    },
+    {
+      "uid": "877d034e9c755e84ee93e814",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 250,
+      "output": 111,
+      "reason": 109,
+      "seconds": 0.953,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 11,
+      "kind": "lookup",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        24,
+        23,
+        22,
+        21,
+        20
+      ],
+      "required": [
+        2
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "241",
+      "correct": false
+    },
+    {
+      "uid": "3520acb10b4195f8c515d9c7",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 3353,
+      "output": 64,
+      "reason": 62,
+      "seconds": 0.719,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 11,
+      "kind": "missing",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        13
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "153b9d4e04d1494427cf14e9",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 224,
+      "output": 72,
+      "reason": 70,
+      "seconds": 1.031,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 11,
+      "kind": "missing",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        13
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "7aafe56a7d874a9531131e34",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 256,
+      "output": 73,
+      "reason": 71,
+      "seconds": 0.985,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 11,
+      "kind": "missing",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        10,
+        1,
+        7,
+        13,
+        2
+      ],
+      "required": [
+        13
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "bb8f72b91bb76b3a0fd169d7",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 899,
+      "output": 43,
+      "reason": 41,
+      "seconds": 1.031,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 11,
+      "kind": "missing",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        1,
+        3,
+        7,
+        13,
+        10
+      ],
+      "required": [
+        13
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "261dab13b3b420b9dae4e3eb",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 181,
+      "output": 47,
+      "reason": 45,
+      "seconds": 0.906,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 11,
+      "kind": "missing",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        1,
+        3,
+        7,
+        13,
+        10
+      ],
+      "required": [
+        13
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "6ab8f6911e5fcbe6ace64860",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 181,
+      "output": 37,
+      "reason": 35,
+      "seconds": 0.735,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 11,
+      "kind": "missing",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        10,
+        1,
+        7,
+        13,
+        2
+      ],
+      "required": [
+        13
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "d0f8d865acb634698433942e",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 253,
+      "output": 73,
+      "reason": 71,
+      "seconds": 0.781,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 11,
+      "kind": "missing",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        24,
+        23,
+        22,
+        21,
+        20
+      ],
+      "required": [
+        13
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "10b6e7faafd915e863c5b302",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 152,
+      "output": 77,
+      "reason": 75,
+      "seconds": 1.063,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 11,
+      "kind": "revision",
+      "arm": "A",
+      "lookup": false,
+      "hot": [],
+      "required": [
+        10
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "680",
+      "correct": false
+    },
+    {
+      "uid": "f0abca0620463a18b901e375",
+      "model": "deepseek-flash",
+      "hit": 3200,
+      "miss": 213,
+      "output": 55,
+      "reason": 53,
+      "seconds": 0.656,
+      "stop": "stop",
+      "answer": "680",
+      "session": 11,
+      "kind": "revision",
+      "arm": "B",
+      "lookup": true,
+      "hot": [],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "680",
+      "correct": true
+    },
+    {
+      "uid": "6179c81acaec9754cb24022d",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 255,
+      "output": 162,
+      "reason": 160,
+      "seconds": 1.094,
+      "stop": "stop",
+      "answer": "680",
+      "session": 11,
+      "kind": "revision",
+      "arm": "C",
+      "lookup": false,
+      "hot": [
+        10,
+        1,
+        7,
+        13,
+        2
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "680",
+      "correct": true
+    },
+    {
+      "uid": "280b559e65e8ea88329d4cc2",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 258,
+      "output": 56,
+      "reason": 54,
+      "seconds": 0.688,
+      "stop": "stop",
+      "answer": "680",
+      "session": 11,
+      "kind": "revision",
+      "arm": "D",
+      "lookup": false,
+      "hot": [
+        1,
+        3,
+        7,
+        13,
+        10
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "680",
+      "correct": true
+    },
+    {
+      "uid": "56d417e6dda41f1b9cc22b44",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 180,
+      "output": 50,
+      "reason": 48,
+      "seconds": 0.75,
+      "stop": "stop",
+      "answer": "680",
+      "session": 11,
+      "kind": "revision",
+      "arm": "E",
+      "lookup": true,
+      "hot": [
+        1,
+        3,
+        7,
+        13,
+        10
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "680",
+      "correct": true
+    },
+    {
+      "uid": "df570f7278bf349e2dd3572d",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 948,
+      "output": 76,
+      "reason": 74,
+      "seconds": 0.703,
+      "stop": "stop",
+      "answer": "680",
+      "session": 11,
+      "kind": "revision",
+      "arm": "F",
+      "lookup": true,
+      "hot": [
+        10,
+        1,
+        7,
+        13,
+        2
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        true
+      ],
+      "expected": "680",
+      "correct": true
+    },
+    {
+      "uid": "306494fb8c184d23bb82da17",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 892,
+      "output": 218,
+      "reason": 216,
+      "seconds": 1.094,
+      "stop": "stop",
+      "answer": "未知",
+      "session": 11,
+      "kind": "revision",
+      "arm": "G",
+      "lookup": false,
+      "hot": [
+        24,
+        23,
+        22,
+        21,
+        20
+      ],
+      "required": [
+        10
+      ],
+      "visible": [
+        false
+      ],
+      "expected": "680",
+      "correct": false
+    }
+  ]
+}
