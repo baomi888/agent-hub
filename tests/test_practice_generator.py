@@ -180,8 +180,8 @@ def test_review_rejects_unstructured_or_empty_feedback():
 
 
 def test_original_choice_answer_checks_text_not_original_letter():
+    from core.practice_evidence import check_original_answers
     from core.practice_schema import PracticeDraft
-    from service.practice_deepseek import check_original_answers
 
     source = "【材料1】甲题库\n1. 数据清洗工具是什么？\nA. Kettle\nB. Word\n答案：A"
     draft = PracticeDraft.model_validate({
