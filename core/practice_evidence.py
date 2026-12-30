@@ -212,14 +212,17 @@ class ChoiceEvidence:
         return ""
 
 
+    def validate(self, draft: PracticeDraft) -> None:
+        for question in draft.questions:
+            if question.kind != "single_choice":
+                continue
+            options = {o.id: normalize(o.text) for o in question.options}
+            if len(set(options.values())) != len(options):
+                raise ValueError("选择题包含重复选项")
+            supported, _ = self.match(question)
+            if supported and supported != {options[question.answers[0]]}:
+                raise ValueError("选择题答案与原题选项或标准答案不一致")
+
+
 def check_original_answers(draft: PracticeDraft, source: str) -> None:
-    evidence = ChoiceEvidence(source)
-    for question in draft.questions:
-        if question.kind != "single_choice":
-            continue
-        options = {o.id: normalize(o.text) for o in question.options}
-        if len(set(options.values())) != len(options):
-            raise ValueError("选择题包含重复选项")
-        supported, _ = evidence.match(question)
-        if supported and supported != {options[question.answers[0]]}:
-            raise ValueError("选择题答案与原题选项或标准答案不一致")
+    ChoiceEvidence(source).validate(draft)
