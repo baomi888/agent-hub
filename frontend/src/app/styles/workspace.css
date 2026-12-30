@@ -1295,11 +1295,9 @@ body:has(.zs-tpl-mask){overflow:hidden}
 .zs-conversation[data-compact] .chat-dock .input-row>.composer-input {flex:1 1 0;order:0;width:0;min-width:0;height:100%!important;padding:6px 0}
 .zs-conversation[data-compact] :is(.composer-bar,.zs-mobile-capabilities,.geo-btn),
 .zs-conversation[data-reading] .chat-topbar > :is(.ms-toggle,.kb-chip) {display:none}
-.zs-conversation .chat-dock .input-row .zs-buddy {right:110px;top:-33px}
 @media(max-width:740px){
   .zs-conversation .chat-dock .input-row>.composer-input {height:100%!important;font-size:16px;min-width:0}
   .zs-conversation .chat-dock .input-row {flex-wrap:nowrap;gap:5px}
-  .zs-conversation .chat-dock .input-row .zs-buddy {right:auto;left:10px;top:-33px}
   .zs-latest span {display:none}
 }
 
@@ -1308,14 +1306,18 @@ body:has(.zs-tpl-mask){overflow:hidden}
   .zs-conversation:not([data-compact]) .input-row>.composer-input {order:-1;flex:0 0 100%}
   .zs-conversation .input-row .composer-bar {flex:1;min-width:0;margin:0}
 }
-.zs-conversation .chat-dock .input-row .zs-restore {right:116px}
-@media(max-width:740px){
-  .zs-conversation .chat-dock .input-row .zs-restore {left:8px;right:auto}
-}
 
-.zs-conversation .chat-dock .input-row .zs-buddy .buddy-main {height:33px;width:42px}
-.zs-conversation .chat-dock .input-row .zs-restore {top:-32px}
-@media(pointer:coarse){
-  .zs-dock-controls,.zs-dock-controls [role=separator] {height:40px}
-  .zs-dock-controls button {min-height:40px;min-width:40px}
+.zs-conversation .chat-dock .input-row .zs-restore {right:16px;top:-38px}
+.zs-conversation .chat-dock .input-row .zs-buddy {left:auto;right:16px}
+.zs-conversation .buddy-menu {max-width:calc(100vw - 56px);overflow:auto;max-height:38dvh}
+.zs-dock-controls {justify-content:flex-start;height:44px;padding-right:108px}
+.zs-dock-controls button {min-height:44px;gap:3px;padding-inline:4px}
+.zs-dock-controls [role=separator] {position:static;transform:none;order:1;flex:1;height:44px}
+.zs-reading-footer {display:flex;justify-content:center;flex:none;padding:4px 0 max(4px,env(safe-area-inset-bottom,0px))}
+.zs-reading-footer .zs-ask-again {min-height:44px;padding:0 20px;background:var(--text-1);color:var(--step-1);font-size:15px;font-weight:600;border-radius:24px}
+.zs-reading-footer .zs-ask-again:hover {background:var(--accent-ink)}
+@media(max-width:480px){
+  .zs-conversation .chat-dock .input-row .zs-buddy {right:4px}
+  .zs-dock-controls {padding-right:98px}
+  .zs-dock-controls button {padding-inline:2px}
 }

@@ -7,7 +7,7 @@ export function useReadingDock(owner: string, enabled: boolean) {
   const [limit, setLimit] = useState(360);
   const key = useRef("");
   const previous = useRef(112);
-  const drag = useRef<{ y: number; start: number; saved: number } | null>(null);
+  const drag = useRef<{ y: number; start: number; id: number; dock: HTMLElement; frame: number; next: number } | null>(null);
 
   useEffect(() => {
     function measure() {
@@ -59,27 +59,38 @@ export function useReadingDock(owner: string, enabled: boolean) {
     return () => window.removeEventListener("keydown", toggle);
   }, [enabled]);
   const height = Math.min(size, limit);
+  function finish(e: PointerEvent<HTMLDivElement>, commit = false) {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    cancelAnimationFrame(d.frame);
+    d.dock.style.removeProperty("--ask-height");
+    d.dock.closest(".zs-conversation")?.toggleAttribute("data-compact", height < 100);
+    if (commit) {
+      const target = d.start + d.y - e.clientY;
+      change(Math.abs(target - 112) < 6 ? 112 : target);
+    }
+  }
   const handle = {
     onPointerDown(e: PointerEvent<HTMLDivElement>) {
-      if (!e.isPrimary || e.button !== 0) return;
+      const dock = e.currentTarget.closest<HTMLElement>(".chat-dock");
+      if (!dock || drag.current || !e.isPrimary || e.button !== 0) return;
       e.currentTarget.setPointerCapture(e.pointerId);
-      drag.current = { y: e.clientY, start: height, saved: size };
+      drag.current = { y: e.clientY, start: height, id: e.pointerId, dock, frame: 0, next: height };
     },
     onPointerMove(e: PointerEvent<HTMLDivElement>) {
       const d = drag.current;
-      if (d && e.isPrimary) setSize(Math.min(limit, Math.max(52, d.start + d.y - e.clientY)));
+      if (!d || d.id !== e.pointerId) return;
+      d.next = Math.min(limit, Math.max(52, d.start + d.y - e.clientY));
+      if (!d.frame) d.frame = requestAnimationFrame(() => {
+        d.frame = 0;
+        d.dock.style.setProperty("--ask-height", d.next + "px");
+        d.dock.closest(".zs-conversation")?.toggleAttribute("data-compact", d.next < 100);
+      });
     },
-    onPointerUp(e: PointerEvent<HTMLDivElement>) {
-      const d = drag.current;
-      if (!d || !e.isPrimary) return;
-      drag.current = null;
-      const target = d.start + d.y - e.clientY;
-      change(Math.abs(target - 112) < 6 ? 112 : target);
-    },
-    onLostPointerCapture() {
-      if (drag.current) setSize(drag.current.saved);
-      drag.current = null;
-    },
+    onPointerUp: (e: PointerEvent<HTMLDivElement>) => finish(e, true),
+    onPointerCancel: (e: PointerEvent<HTMLDivElement>) => finish(e),
+    onLostPointerCapture: (e: PointerEvent<HTMLDivElement>) => finish(e),
   };
   return { height, limit, handle, change, restore };
 }

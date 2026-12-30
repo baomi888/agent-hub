@@ -2007,7 +2007,7 @@ export default function ChatArea({
             }}/>
           {compact && <button onClick={() => reading.change(112)} aria-label="展开输入工具">{capValue.kb || capValue.web ? "工具 ·" : "工具"}</button>}
           <button aria-label="隐藏输入框，专注阅读" title="专注阅读" onClick={() => reading.change(0)}>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 9 7 7 7-7"/></svg>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 9 7 7 7-7"/></svg>收起输入框
           </button>
         </div>}
         {/* ★ gap 只留一档（8px）：四颗胶囊是同一权重的开关，原来桌面档是
@@ -2413,10 +2413,7 @@ export default function ChatArea({
             setInput(old => (old ? old + "\n" : "") + "关于「" + quote + "」：");
             document.getSelection()?.removeAllRanges();
             requestAnimationFrame(() => inputRef.current?.focus({preventScroll:true}));
-          }}>问知穗</button> : hiddenDock && <button className="zs-ask-again" onClick={() => {
-          restore();
-          requestAnimationFrame(() => inputRef.current?.focus({preventScroll:true}));
-        }}>提问</button>}
+          }}>问知穗</button> : null}
         {onOpenSidebar ? <InputToolsMenu label="对话选项">        {boundKb ? (
           /* ★ 2026-12-02：手机上这排被 6 个元素挤满，标题只剩 60px，
              渲染成「P...」（用户截图）。改成图标 + 状态点：
@@ -2682,7 +2679,10 @@ export default function ChatArea({
         <TurnOutline turns={turns} scrollRef={scrollRef} onJump={jumpToTurn} layoutKey={outlineKey} />
       </div>
 
-      {!hiddenDock && dock}
+      {hiddenDock ? <div className="zs-reading-footer"><button className="zs-ask-again" onClick={() => {
+          restore();
+          requestAnimationFrame(() => inputRef.current?.focus({preventScroll:true}));
+        }}>展开输入框，继续提问</button></div> : dock}
     </section>
     )}
 
