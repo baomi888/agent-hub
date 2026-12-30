@@ -2717,12 +2717,22 @@ export default function ChatArea({
             {messages.some((m) => m.streaming) && <span className="zs-latest-dot" aria-hidden="true" />}
           </button>
         )}
-        {/* 阅读态「展开输入框，继续提问」：原来坐在对话区外的独立底栏里，背景插画到此断开；
-            现在搬进对话区底部悬浮，背景连续铺到底（2026-12-30） */}
-        {hiddenDock && <div className="zs-reading-footer"><button className="zs-ask-again" onClick={() => {
-          restore();
-          requestAnimationFrame(() => inputRef.current?.focus({preventScroll:true}));
-        }}>展开输入框，继续提问</button></div>}
+        {hiddenDock && (
+          <div className="zs-reading-footer">
+            <button className="zs-ask-again" aria-label="展开输入框，继续提问" onClick={() => {
+              restore();
+              requestAnimationFrame(() => inputRef.current?.focus({preventScroll:true}));
+            }}>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M8 18H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-5 4zM8 9h8M8 13h5"/>
+              </svg>
+              继续提问
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m6 15 6-6 6 6"/>
+              </svg>
+            </button>
+          </div>
+        )}
         {/* 对话目录：桌面走右侧页边刻度，手机走右下胶囊 + 半屏目录。
             放在滚动容器外面 —— 它要贴住视口，不能跟着内容滚走 */}
         <TurnOutline turns={turns} scrollRef={scrollRef} onJump={jumpToTurn} layoutKey={outlineKey} />
