@@ -738,7 +738,8 @@ def public_reader(kb_id, pipe):
         allowed = visible_names(kb_id)
         if allowed == set():
             return []
-        hits = pipe.retrieve_with_score(question, top_k if allowed is None else max(32, top_k), owner)
+        # Rank inside the visibility boundary, then verify it again after I/O.
+        hits = pipe.retrieve_with_score(question, top_k, owner, allowed_sources=allowed)
         allowed = visible_names(kb_id)
         return [(d, score) for d, score in hits
                 if allowed is None or d.metadata.get("source") in allowed][:top_k]

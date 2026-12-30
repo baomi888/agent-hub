@@ -186,7 +186,7 @@ jobs:
         run: |
           set -e
           for t in test_agent_guard test_grounding test_scenarios \
-                   test_retrieve_select test_slash_no_redirect test_usage_stats; do
+                   test_retrieve_select test_slash_no_redirect test_usage_stats test_tier2_singleflight; do
             if [ -f "tests/$t.py" ]; then
               echo "::group::python tests/$t.py"
               python "tests/$t.py"
