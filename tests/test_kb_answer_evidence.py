@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import pytest
 from langchain_core.documents import Document
 
 from agent.tools import kb_search
@@ -47,3 +48,20 @@ def test_year_specific_value_cannot_be_borrowed_from_another_year():
     ]
     result = rag_core.assess_grounding(hits, "甲乙学院2026年和2027年住宿费分别多少？")
     assert result["weak"] and "money" in result["evidence_issues"]
+
+
+@pytest.mark.parametrize(("question", "body"), [
+    ("甲乙学院2026年和2027年住宿费分别多少？", "甲乙学院2026年住宿费500元。2027年住宿费待公布。"),
+    ("甲乙大学和丙丁大学住宿费分别多少？", "甲乙大学住宿费待公布。丙丁大学住宿费500元。"),
+    ("甲乙大学住宿费多少？", "甲乙大学住宿费待公布。丙丁大学住宿费500元。"),
+    ("甲乙大学2027年奖学金具体日期？", "甲乙大学2027年奖学金日期未定。2026年奖学金评选为5月2日。"),
+    ("甲乙大学学费多少？", "甲乙大学住宿费为500元。"),
+])
+def test_nearby_value_does_not_satisfy_a_different_requirement(question, body):
+    result = rag_core.assess_grounding([(Document(page_content=body), 0.05)], question)
+    assert result["weak"] and result["similarity_strength"] == "high"
+
+
+def test_values_can_share_an_unambiguous_section():
+    doc = Document(page_content="2026年住宿费500元。2027年住宿费600元。", metadata={"section_path": "甲乙学院"})
+    assert not rag_core.assess_grounding([(doc, 0.05)], "甲乙学院2026年和2027年住宿费分别多少？")["weak"]

@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import pytest
 from langchain_core.documents import Document
 
 from kb import rag_core as rc
@@ -41,7 +42,8 @@ def test_heading_does_not_displace_other_document_or_merge_versions():
     assert {d.id for d, _ in hits} == {"new", "body"}
 
 
-def test_top_one_mixed_search_does_not_bypass_keywords(monkeypatch):
+@pytest.mark.parametrize("fetch_mult", [1, 3])
+def test_top_one_mixed_search_does_not_bypass_keywords(monkeypatch, fetch_mult):
     pipe = rc.RagPipeline("kb_top_one_cross_regression")
     noise = doc("noise", "设备运行日志和人员登记。")
     target = doc("target", "设备编号 AX-731 的保修期限为三年。")
@@ -49,7 +51,7 @@ def test_top_one_mixed_search_does_not_bypass_keywords(monkeypatch):
     index = rc._BM25([rc._tokenize(d.page_content) for d in docs])
     monkeypatch.setattr(rc.embed_guard, "check", lambda _: None)
     monkeypatch.setattr(rc.config, "HYBRID_ENABLED", True)
-    monkeypatch.setattr(rc.config, "RETRIEVE_FETCH_MULT", 3)
+    monkeypatch.setattr(rc.config, "RETRIEVE_FETCH_MULT", fetch_mult)
     monkeypatch.setattr(rc, "_embed_query", lambda _: [1.0])
     monkeypatch.setattr(rc, "_get_bm25", lambda *_: (docs, index))
     pipe._vs = SimpleNamespace(

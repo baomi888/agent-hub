@@ -251,7 +251,7 @@ def _section_terms(doc) -> set[str]:
 def _matched_terms(doc, query_terms):
     body = query_terms.intersection(_tokenize(doc.page_content))
     # 必须存在独立正文命中，单靠章节名不能成为证据。
-    if sum(len(term) >= 2 for term in body) >= 2:
+    if any(len(term) >= 2 for term in body):
         body.update(query_terms.intersection(_section_terms(doc)))
     return body
 
@@ -263,7 +263,7 @@ class _BM25:
     避免 O(词数 × 库大小) 的全量打分。
     """
 
-    __slots__ = ("k1", "b", "n", "length_norm", "idf", "postings", "context")
+    __slots__ = ("k1", "b", "n", "length_norm", "idf", "postings", "context", "context_idf")
 
     def __init__(self, tokenized: list[list[str]], context=None) -> None:
         self.k1, self.b = 1.5, 0.75
@@ -283,12 +283,16 @@ class _BM25:
         self.postings = postings
         # 单独存正文没有的标题词；旧库没有章节时保持原 BM25 行为。
         self.context = {i: extra - set(tokenized[i]) for i, extra in (context or {}).items() if extra}
+        context_df = Counter(t for extra in self.context.values() for t in extra)
+        self.context_idf = {
+            t: math.log(1 + (self.n - df[t] - count + 0.5) / (df[t] + count + 0.5))
+            for t, count in context_df.items()
+        }
 
     def scores(self, query: str) -> dict[int, float]:
         """命中候选的完整查询分数，不排序。"""
         scores: dict[int, float] = defaultdict(float)
-        body_matches: Counter = Counter()
-        visited = set()
+        body_matches = set()
         query_terms = _tokenize(query)
         for term in query_terms:
             idf = self.idf.get(term)
@@ -297,15 +301,13 @@ class _BM25:
             for i, f in self.postings[term]:
                 denom = f + self.length_norm[i]
                 scores[i] += idf * f * (self.k1 + 1) / denom
-                if self.context and i in self.context and len(term) >= 2 and term not in visited:
-                    body_matches[i] += 1
-            visited.add(term)
+                if i in self.context and len(term) >= 2:
+                    body_matches.add(i)
         if self.context:
             terms = set(query_terms)
-            for i, count in body_matches.items():
-                if count >= 2:
-                    # 有界相对增益，不让标题独占候选，也不改变距离闸门。
-                    scores[i] *= 1 + 0.5 * len(terms & self.context[i]) / max(1, len(terms))
+            for i in body_matches:
+                # 章节字段以半权重贡献 IDF，且至少有一个正文命中。
+                scores[i] += 0.5 * sum(self.context_idf[t] for t in sorted(terms & self.context[i]))
         return scores
 
     def top(self, query: str, k: int) -> list[tuple[int, float]]:
@@ -2612,7 +2614,7 @@ class RagPipeline:
         # 就是为了让我们自己控制这层缓存。
         vec = _embed_query(question)
         mult = config.RETRIEVE_FETCH_MULT
-        if mult <= 1 or (top_k <= 1 and not config.HYBRID_ENABLED and not policy.query_period(question)):
+        if (mult <= 1 or top_k <= 1) and not config.HYBRID_ENABLED and not policy.query_period(question):
             # 纯向量单条检索可以直接取；混合检索仍需比较关键词与向量候选。
             result = self._vs.similarity_search_by_vector_with_relevance_scores(vec, k=top_k)
         else:

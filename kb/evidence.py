@@ -12,7 +12,7 @@ _PUBLICATION = re.compile(r"(?:网页)?(?:发布日期|发布时间|更新日期
 _NUMBER = r"(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万]+)"
 _DETAILS = (
     ("date", re.compile(r"具体日期|截止日期|哪[一]?天|几月几[日号]|几号|何日"), re.compile(_DATE)),
-    ("money", re.compile(r"票价|费用|收费|多少钱|价格|金额|学费|费(?:各|分别)?(?:是)?多少"), re.compile(
+    ("money", re.compile(r"票价|费用|收费|多少钱|价格|金额|费(?:各|分别)?(?:是)?多少"), re.compile(
         rf"(?:[¥￥]\s*{_NUMBER}|{_NUMBER}\s*(?:元|人民币)|免费|免收|不收费)"
     )),
     ("floor", re.compile(r"楼层|几楼|第几层|哪[一]?层"), re.compile(rf"(?:第|地下)?{_NUMBER}[楼层]|[Bb]\d+层")),
@@ -59,7 +59,8 @@ def check(question, hits, tokenize):
     for scope in scopes:
         topic = topic.replace(scope, " ")
     for _, cue, _ in _DETAILS:
-        topic = cue.sub(" ", topic)
+        # Keep fee names such as 学费 and 住宿费 as topic terms.
+        topic = cue.sub(lambda m: "费" if m[0].startswith("费") else " ", topic)
     terms = {t for t in tokenize(_QUESTION.sub(" ", topic)) if len(t) >= 2} - _GENERIC
     candidates = []
     for doc, _ in hits:
@@ -74,10 +75,17 @@ def check(question, hits, tokenize):
         if validity < 0:
             explicit_years = set()
         topical = not terms or bool(terms.intersection(tokenize(facts + "\n" + section)))
-        found = set()
-        for name, pattern in details:
-            # Do not borrow a date or amount from an unrelated paragraph.
-            for clause in re.split(r"[。；;\n]", facts):
+        mentioned_scopes = {scope for scope in scopes if scope in scope_text}
+        found = []
+        for clause in re.split(r"[。；;\n]", facts) if details else ():
+            local_scopes = {scope for scope in mentioned_scopes if scope in clause}
+            if not local_scopes and len(mentioned_scopes) == 1 and not _scopes(clause.strip()):
+                local_scopes = mentioned_scopes
+            local_years = set(_YEAR.findall(clause))
+            if not local_years and len(explicit_years) == 1:
+                local_years = explicit_years
+            values = set()
+            for name, pattern in details:
                 if not pattern.search(clause):
                     continue
                 if (name == "date" and "截止" in question
@@ -85,8 +93,9 @@ def check(question, hits, tokenize):
                     continue
                 if terms and not terms.intersection(tokenize(clause + "\n" + section)):
                     continue
-                found.add(name)
-                break
+                values.add(name)
+            if values:
+                found.append((local_scopes, local_years, values))
         candidates.append((scope_text, explicit_years, covered, topical, found))
 
     issues = []
@@ -109,10 +118,13 @@ def check(question, hits, tokenize):
                 eligible = [c for c in topical if year is None or c[2] or year in c[1]]
                 if not eligible:
                     continue
+                values = [names for c in eligible for objs, dates, names in c[4]
+                          if (not scope or scope in objs)
+                          and (year is None or year in dates or (c[2] and not dates))]
                 for name, _ in details:
-                    if not any(name in c[4] for c in eligible):
+                    if not any(name in names for names in values):
                         issues.append(name)
-                if details and not any(all(name in c[4] for name, _ in details) for c in eligible):
-                    if all(any(name in c[4] for c in eligible) for name, _ in details):
+                if details and not any(all(name in names for name, _ in details) for names in values):
+                    if all(any(name in names for names in values) for name, _ in details):
                         issues.append("combined_requirements")
     return list(dict.fromkeys(issues))
