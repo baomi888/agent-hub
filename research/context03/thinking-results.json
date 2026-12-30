@@ -1,0 +1,5533 @@
+{
+  "frozen": "6bb948bf0726649ea3c5681c2db2f91ade02bf0a512f70cd367e5144ac59ea76",
+  "scores_sha256": "b6c27187a7f0f937220f2c8a5f54da4d4d65d998daf68d1e7feb28a43451ad5a",
+  "budget": {
+    "reserved": 5552556,
+    "limit": 8000000,
+    "cap": 3072,
+    "model": "deepseek-flash",
+    "hit": 0.02,
+    "miss": 1,
+    "output": 4
+  },
+  "overall": {
+    "tasks": 240,
+    "correct": 223,
+    "usage": {
+      "hit": 230894,
+      "miss": 242012,
+      "output": 17056
+    },
+    "tokens": 489962,
+    "reasoning_reported": 240,
+    "reasoning": 16682,
+    "token_per_correct": 2197.1390134529147,
+    "estimated_cny": 0.31485388000000003,
+    "api_p95": 2.328,
+    "non_stop": 1
+  },
+  "summary": {
+    "history": {
+      "metrics": {
+        "B_off": {
+          "tasks": 40,
+          "correct": 38,
+          "usage": {
+            "hit": 92797,
+            "miss": 8747,
+            "output": 40
+          },
+          "tokens": 101584,
+          "reasoning_reported": 40,
+          "reasoning": 0,
+          "token_per_correct": 2673.2631578947367,
+          "estimated_cny": 0.01076294,
+          "api_p95": 2.0,
+          "non_stop": 0
+        },
+        "B_high": {
+          "tasks": 40,
+          "correct": 40,
+          "usage": {
+            "hit": 1152,
+            "miss": 101392,
+            "output": 3066
+          },
+          "tokens": 105610,
+          "reasoning_reported": 40,
+          "reasoning": 2986,
+          "token_per_correct": 2640.25,
+          "estimated_cny": 0.11367904,
+          "api_p95": 1.938,
+          "non_stop": 0
+        },
+        "E_off": {
+          "tasks": 40,
+          "correct": 40,
+          "usage": {
+            "hit": 27132,
+            "miss": 7098,
+            "output": 40
+          },
+          "tokens": 34270,
+          "reasoning_reported": 40,
+          "reasoning": 0,
+          "token_per_correct": 856.75,
+          "estimated_cny": 0.00780064,
+          "api_p95": 1.781,
+          "non_stop": 0
+        },
+        "E_high": {
+          "tasks": 40,
+          "correct": 40,
+          "usage": {
+            "hit": 0,
+            "miss": 35230,
+            "output": 3634
+          },
+          "tokens": 38864,
+          "reasoning_reported": 40,
+          "reasoning": 3554,
+          "token_per_correct": 971.6,
+          "estimated_cny": 0.049766,
+          "api_p95": 2.016,
+          "non_stop": 0
+        }
+      },
+      "thinking": {
+        "B": {
+          "gains": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              8
+            ]
+          ],
+          "losses": [],
+          "token_delta_pct": 3.9632225547330258
+        },
+        "E": {
+          "gains": [],
+          "losses": [],
+          "token_delta_pct": 13.405310767435076
+        }
+      },
+      "trimming": {
+        "off": {
+          "gains": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              8
+            ]
+          ],
+          "losses": [],
+          "token_delta_pct": -66.26437234210113
+        },
+        "high": {
+          "gains": [],
+          "losses": [],
+          "token_delta_pct": -63.20045450241454
+        }
+      }
+    },
+    "lookup": {
+      "metrics": {
+        "A_off": {
+          "tasks": 10,
+          "correct": 10,
+          "usage": {
+            "hit": 30720,
+            "miss": 1745,
+            "output": 10
+          },
+          "tokens": 32475,
+          "reasoning_reported": 10,
+          "reasoning": 0,
+          "token_per_correct": 3247.5,
+          "estimated_cny": 0.0023994,
+          "api_p95": 1.86,
+          "non_stop": 0
+        },
+        "A_high": {
+          "tasks": 10,
+          "correct": 10,
+          "usage": {
+            "hit": 7808,
+            "miss": 24907,
+            "output": 1090
+          },
+          "tokens": 33805,
+          "reasoning_reported": 10,
+          "reasoning": 1070,
+          "token_per_correct": 3380.5,
+          "estimated_cny": 0.02942316,
+          "api_p95": 3.453,
+          "non_stop": 0
+        },
+        "E_off": {
+          "tasks": 10,
+          "correct": 10,
+          "usage": {
+            "hit": 17024,
+            "miss": 1767,
+            "output": 10
+          },
+          "tokens": 18801,
+          "reasoning_reported": 10,
+          "reasoning": 0,
+          "token_per_correct": 1880.1,
+          "estimated_cny": 0.0021474800000000002,
+          "api_p95": 2.032,
+          "non_stop": 0
+        },
+        "E_high": {
+          "tasks": 10,
+          "correct": 10,
+          "usage": {
+            "hit": 9344,
+            "miss": 9697,
+            "output": 794
+          },
+          "tokens": 19835,
+          "reasoning_reported": 10,
+          "reasoning": 774,
+          "token_per_correct": 1983.5,
+          "estimated_cny": 0.01305988,
+          "api_p95": 1.984,
+          "non_stop": 0
+        }
+      },
+      "thinking": {
+        "A": {
+          "gains": [],
+          "losses": [],
+          "token_delta_pct": 4.095458044649725
+        },
+        "E": {
+          "gains": [],
+          "losses": [],
+          "token_delta_pct": 5.49970746236903
+        }
+      },
+      "trimming": {
+        "off": {
+          "gains": [],
+          "losses": [],
+          "token_delta_pct": -42.10623556581986
+        },
+        "high": {
+          "gains": [],
+          "losses": [],
+          "token_delta_pct": -41.3252477444165
+        }
+      }
+    },
+    "calculation": {
+      "metrics": {
+        "A_off": {
+          "tasks": 10,
+          "correct": 6,
+          "usage": {
+            "hit": 30720,
+            "miss": 1959,
+            "output": 14
+          },
+          "tokens": 32693,
+          "reasoning_reported": 10,
+          "reasoning": 0,
+          "token_per_correct": 5448.833333333333,
+          "estimated_cny": 0.0026294,
+          "api_p95": 1.125,
+          "non_stop": 0
+        },
+        "A_high": {
+          "tasks": 10,
+          "correct": 10,
+          "usage": {
+            "hit": 768,
+            "miss": 32161,
+            "output": 2145
+          },
+          "tokens": 35074,
+          "reasoning_reported": 10,
+          "reasoning": 2120,
+          "token_per_correct": 3507.4,
+          "estimated_cny": 0.04075636,
+          "api_p95": 2.875,
+          "non_stop": 0
+        },
+        "E_off": {
+          "tasks": 10,
+          "correct": 2,
+          "usage": {
+            "hit": 13429,
+            "miss": 1815,
+            "output": 12
+          },
+          "tokens": 15256,
+          "reasoning_reported": 10,
+          "reasoning": 0,
+          "token_per_correct": 7628.0,
+          "estimated_cny": 0.00213158,
+          "api_p95": 1.328,
+          "non_stop": 0
+        },
+        "E_high": {
+          "tasks": 10,
+          "correct": 7,
+          "usage": {
+            "hit": 0,
+            "miss": 15494,
+            "output": 6201
+          },
+          "tokens": 21695,
+          "reasoning_reported": 10,
+          "reasoning": 6178,
+          "token_per_correct": 3099.285714285714,
+          "estimated_cny": 0.040298,
+          "api_p95": 14.844,
+          "non_stop": 1
+        }
+      },
+      "thinking": {
+        "A": {
+          "gains": [
+            [
+              5,
+              0
+            ],
+            [
+              5,
+              2
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              5,
+              8
+            ]
+          ],
+          "losses": [],
+          "token_delta_pct": 7.282904597314399
+        },
+        "E": {
+          "gains": [
+            [
+              5,
+              1
+            ],
+            [
+              5,
+              2
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              5,
+              7
+            ]
+          ],
+          "losses": [],
+          "token_delta_pct": 42.206345044572636
+        }
+      },
+      "trimming": {
+        "off": {
+          "gains": [
+            [
+              5,
+              8
+            ]
+          ],
+          "losses": [
+            [
+              5,
+              1
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              5,
+              6
+            ],
+            [
+              5,
+              7
+            ]
+          ],
+          "token_delta_pct": -53.3355764230875
+        },
+        "high": {
+          "gains": [],
+          "losses": [
+            [
+              5,
+              0
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              6
+            ]
+          ],
+          "token_delta_pct": -38.14506472030564
+        }
+      }
+    },
+    "documents": {
+      "metrics": {
+        "A_off": {
+          "tasks": 20,
+          "correct": 16,
+          "usage": {
+            "hit": 61440,
+            "miss": 3704,
+            "output": 24
+          },
+          "tokens": 65168,
+          "reasoning_reported": 20,
+          "reasoning": 0,
+          "token_per_correct": 4073.0,
+          "estimated_cny": 0.0050288,
+          "api_p95": 1.422,
+          "non_stop": 0
+        },
+        "A_high": {
+          "tasks": 20,
+          "correct": 20,
+          "usage": {
+            "hit": 8576,
+            "miss": 57068,
+            "output": 3235
+          },
+          "tokens": 68879,
+          "reasoning_reported": 20,
+          "reasoning": 3190,
+          "token_per_correct": 3443.95,
+          "estimated_cny": 0.07017952,
+          "api_p95": 2.875,
+          "non_stop": 0
+        },
+        "E_off": {
+          "tasks": 20,
+          "correct": 12,
+          "usage": {
+            "hit": 30453,
+            "miss": 3582,
+            "output": 22
+          },
+          "tokens": 34057,
+          "reasoning_reported": 20,
+          "reasoning": 0,
+          "token_per_correct": 2838.0833333333335,
+          "estimated_cny": 0.00427906,
+          "api_p95": 1.328,
+          "non_stop": 0
+        },
+        "E_high": {
+          "tasks": 20,
+          "correct": 17,
+          "usage": {
+            "hit": 9344,
+            "miss": 25191,
+            "output": 6995
+          },
+          "tokens": 41530,
+          "reasoning_reported": 20,
+          "reasoning": 6952,
+          "token_per_correct": 2442.9411764705883,
+          "estimated_cny": 0.05335788,
+          "api_p95": 4.125,
+          "non_stop": 1
+        }
+      },
+      "thinking": {
+        "A": {
+          "gains": [
+            [
+              5,
+              0
+            ],
+            [
+              5,
+              2
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              5,
+              8
+            ]
+          ],
+          "losses": [],
+          "token_delta_pct": 5.694512644242566
+        },
+        "E": {
+          "gains": [
+            [
+              5,
+              1
+            ],
+            [
+              5,
+              2
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              5,
+              7
+            ]
+          ],
+          "losses": [],
+          "token_delta_pct": 21.942625598261746
+        }
+      },
+      "trimming": {
+        "off": {
+          "gains": [
+            [
+              5,
+              8
+            ]
+          ],
+          "losses": [
+            [
+              5,
+              1
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              5,
+              6
+            ],
+            [
+              5,
+              7
+            ]
+          ],
+          "token_delta_pct": -47.739688190522955
+        },
+        "high": {
+          "gains": [],
+          "losses": [
+            [
+              5,
+              0
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              6
+            ]
+          ],
+          "token_delta_pct": -39.7058610026278
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "uid": "40a7190e15ca0c9fe6269eefe84642c4",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2529,
+      "output": 41,
+      "reason": 39,
+      "seconds": 0.953,
+      "created": 1798634437,
+      "stop": "stop",
+      "answer": "121",
+      "case": [
+        0,
+        0,
+        "B",
+        "high"
+      ],
+      "expected": "121",
+      "correct": true
+    },
+    {
+      "uid": "a308638cfd2f8186a45f443ee3a50f1b",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 200,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.515,
+      "created": 1798634444,
+      "stop": "stop",
+      "answer": "121",
+      "case": [
+        0,
+        0,
+        "B",
+        "off"
+      ],
+      "expected": "121",
+      "correct": true
+    },
+    {
+      "uid": "2fa47cf323d7820e5f73c4b7e5ad08b7",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1187,
+      "output": 87,
+      "reason": 85,
+      "seconds": 1.594,
+      "created": 1798634434,
+      "stop": "stop",
+      "answer": "121",
+      "case": [
+        0,
+        0,
+        "E",
+        "high"
+      ],
+      "expected": "121",
+      "correct": true
+    },
+    {
+      "uid": "b03883e48a7fe295f7190f75495c45de",
+      "model": "deepseek-flash",
+      "hit": 1024,
+      "miss": 138,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.484,
+      "created": 1798634426,
+      "stop": "stop",
+      "answer": "121",
+      "case": [
+        0,
+        0,
+        "E",
+        "off"
+      ],
+      "expected": "121",
+      "correct": true
+    },
+    {
+      "uid": "193c67068b192d93cfaf5a8e596d34e8",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2524,
+      "output": 115,
+      "reason": 113,
+      "seconds": 1.421,
+      "created": 1798634418,
+      "stop": "stop",
+      "answer": "134",
+      "case": [
+        0,
+        1,
+        "B",
+        "high"
+      ],
+      "expected": "134",
+      "correct": true
+    },
+    {
+      "uid": "eb364b595dfb90816fce48e71c10a3d6",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 195,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.562,
+      "created": 1798634431,
+      "stop": "stop",
+      "answer": "134",
+      "case": [
+        0,
+        1,
+        "B",
+        "off"
+      ],
+      "expected": "134",
+      "correct": true
+    },
+    {
+      "uid": "9e423ef019bd16358418b05528fb57f1",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 837,
+      "output": 175,
+      "reason": 173,
+      "seconds": 1.469,
+      "created": 1798634428,
+      "stop": "stop",
+      "answer": "134",
+      "case": [
+        0,
+        1,
+        "E",
+        "high"
+      ],
+      "expected": "134",
+      "correct": true
+    },
+    {
+      "uid": "8cbbec889b2a51ba6511f0cc7145f616",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 172,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.718,
+      "created": 1798634426,
+      "stop": "stop",
+      "answer": "134",
+      "case": [
+        0,
+        1,
+        "E",
+        "off"
+      ],
+      "expected": "134",
+      "correct": true
+    },
+    {
+      "uid": "84594ecf25d6f50067a25ea7b3db2d6c",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2549,
+      "output": 300,
+      "reason": 298,
+      "seconds": 1.625,
+      "created": 1798634439,
+      "stop": "stop",
+      "answer": "147",
+      "case": [
+        0,
+        2,
+        "B",
+        "high"
+      ],
+      "expected": "147",
+      "correct": true
+    },
+    {
+      "uid": "ac9a4ee4694ae6f845df1a878352d3ac",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 220,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.812,
+      "created": 1798634432,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        0,
+        2,
+        "B",
+        "off"
+      ],
+      "expected": "147",
+      "correct": false
+    },
+    {
+      "uid": "dbe0fc8c8fef1a12957d26ceca5e2ffe",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1189,
+      "output": 551,
+      "reason": 549,
+      "seconds": 4.641,
+      "created": 1798634441,
+      "stop": "stop",
+      "answer": "147",
+      "case": [
+        0,
+        2,
+        "E",
+        "high"
+      ],
+      "expected": "147",
+      "correct": true
+    },
+    {
+      "uid": "5c62919214e2e2100c381caee3c444a7",
+      "model": "deepseek-flash",
+      "hit": 1024,
+      "miss": 140,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.781,
+      "created": 1798634436,
+      "stop": "stop",
+      "answer": "147",
+      "case": [
+        0,
+        2,
+        "E",
+        "off"
+      ],
+      "expected": "147",
+      "correct": true
+    },
+    {
+      "uid": "20d1d6fc3f9b8333e472897cc26a9ca3",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2527,
+      "output": 53,
+      "reason": 51,
+      "seconds": 1.046,
+      "created": 1798634442,
+      "stop": "stop",
+      "answer": "160",
+      "case": [
+        0,
+        3,
+        "B",
+        "high"
+      ],
+      "expected": "160",
+      "correct": true
+    },
+    {
+      "uid": "f6c6bce717b98b1524a0998ed63867a1",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 198,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.687,
+      "created": 1798634446,
+      "stop": "stop",
+      "answer": "160",
+      "case": [
+        0,
+        3,
+        "B",
+        "off"
+      ],
+      "expected": "160",
+      "correct": true
+    },
+    {
+      "uid": "749b3a9ebb8e46e3d16b14357620e1a8",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1039,
+      "output": 56,
+      "reason": 54,
+      "seconds": 0.766,
+      "created": 1798634445,
+      "stop": "stop",
+      "answer": "160",
+      "case": [
+        0,
+        3,
+        "E",
+        "high"
+      ],
+      "expected": "160",
+      "correct": true
+    },
+    {
+      "uid": "776a009449118aff11348eeb0d622001",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 246,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.953,
+      "created": 1798634424,
+      "stop": "stop",
+      "answer": "160",
+      "case": [
+        0,
+        3,
+        "E",
+        "off"
+      ],
+      "expected": "160",
+      "correct": true
+    },
+    {
+      "uid": "c2827252214254f5c68e0c23f65b0ec6",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2524,
+      "output": 146,
+      "reason": 144,
+      "seconds": 1.672,
+      "created": 1798634443,
+      "stop": "stop",
+      "answer": "173",
+      "case": [
+        0,
+        4,
+        "B",
+        "high"
+      ],
+      "expected": "173",
+      "correct": true
+    },
+    {
+      "uid": "f240e320978a61b8e49f57ceb21a05e0",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 195,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.156,
+      "created": 1798634413,
+      "stop": "stop",
+      "answer": "173",
+      "case": [
+        0,
+        4,
+        "B",
+        "off"
+      ],
+      "expected": "173",
+      "correct": true
+    },
+    {
+      "uid": "e70d91ff30b22e6021a5428f610c0a65",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 845,
+      "output": 88,
+      "reason": 86,
+      "seconds": 1.187,
+      "created": 1798634422,
+      "stop": "stop",
+      "answer": "173",
+      "case": [
+        0,
+        4,
+        "E",
+        "high"
+      ],
+      "expected": "173",
+      "correct": true
+    },
+    {
+      "uid": "f634dcb219b69cb6945ba39741879070",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 180,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.594,
+      "created": 1798634432,
+      "stop": "stop",
+      "answer": "173",
+      "case": [
+        0,
+        4,
+        "E",
+        "off"
+      ],
+      "expected": "173",
+      "correct": true
+    },
+    {
+      "uid": "ec0b86abba6cffcb68d57b48a6264958",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2549,
+      "output": 170,
+      "reason": 168,
+      "seconds": 1.984,
+      "created": 1798634427,
+      "stop": "stop",
+      "answer": "186",
+      "case": [
+        0,
+        5,
+        "B",
+        "high"
+      ],
+      "expected": "186",
+      "correct": true
+    },
+    {
+      "uid": "5bbd877c0e64a6114d6e7f5609f4444b",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 220,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.734,
+      "created": 1798634433,
+      "stop": "stop",
+      "answer": "186",
+      "case": [
+        0,
+        5,
+        "B",
+        "off"
+      ],
+      "expected": "186",
+      "correct": true
+    },
+    {
+      "uid": "fd7b35ca2214f1a06d06ab816066401e",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 936,
+      "output": 185,
+      "reason": 183,
+      "seconds": 1.437,
+      "created": 1798634434,
+      "stop": "stop",
+      "answer": "186",
+      "case": [
+        0,
+        5,
+        "E",
+        "high"
+      ],
+      "expected": "186",
+      "correct": true
+    },
+    {
+      "uid": "ef3b5cd4bccdf2be6de1c284e3141f0d",
+      "model": "deepseek-flash",
+      "hit": 768,
+      "miss": 143,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.844,
+      "created": 1798634440,
+      "stop": "stop",
+      "answer": "186",
+      "case": [
+        0,
+        5,
+        "E",
+        "off"
+      ],
+      "expected": "186",
+      "correct": true
+    },
+    {
+      "uid": "ccdcf72a36b9166a5ff4821a9a41c030",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2529,
+      "output": 95,
+      "reason": 93,
+      "seconds": 1.782,
+      "created": 1798634425,
+      "stop": "stop",
+      "answer": "199",
+      "case": [
+        0,
+        6,
+        "B",
+        "high"
+      ],
+      "expected": "199",
+      "correct": true
+    },
+    {
+      "uid": "cad2516e7e5d85e56d42cd10622ec8dc",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 200,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.75,
+      "created": 1798634444,
+      "stop": "stop",
+      "answer": "199",
+      "case": [
+        0,
+        6,
+        "B",
+        "off"
+      ],
+      "expected": "199",
+      "correct": true
+    },
+    {
+      "uid": "d5cd1011fa678ed13800e624de060a42",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1051,
+      "output": 45,
+      "reason": 43,
+      "seconds": 0.797,
+      "created": 1798634441,
+      "stop": "stop",
+      "answer": "199",
+      "case": [
+        0,
+        6,
+        "E",
+        "high"
+      ],
+      "expected": "199",
+      "correct": true
+    },
+    {
+      "uid": "401689bd65163a7f687a32eb68e5b91c",
+      "model": "deepseek-flash",
+      "hit": 892,
+      "miss": 134,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.156,
+      "created": 1798634431,
+      "stop": "stop",
+      "answer": "199",
+      "case": [
+        0,
+        6,
+        "E",
+        "off"
+      ],
+      "expected": "199",
+      "correct": true
+    },
+    {
+      "uid": "f61951d8ba0ceae078feea7fb0957f03",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2523,
+      "output": 141,
+      "reason": 139,
+      "seconds": 1.343,
+      "created": 1798634446,
+      "stop": "stop",
+      "answer": "212",
+      "case": [
+        0,
+        7,
+        "B",
+        "high"
+      ],
+      "expected": "212",
+      "correct": true
+    },
+    {
+      "uid": "fee36ab202c8e07acf6c70b1af765cd0",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 194,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.687,
+      "created": 1798634416,
+      "stop": "stop",
+      "answer": "212",
+      "case": [
+        0,
+        7,
+        "B",
+        "off"
+      ],
+      "expected": "212",
+      "correct": true
+    },
+    {
+      "uid": "8c3946acce4af424d702770cd249c364",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 826,
+      "output": 95,
+      "reason": 93,
+      "seconds": 0.906,
+      "created": 1798634423,
+      "stop": "stop",
+      "answer": "212",
+      "case": [
+        0,
+        7,
+        "E",
+        "high"
+      ],
+      "expected": "212",
+      "correct": true
+    },
+    {
+      "uid": "db3596a33395d710010e8f7ef3ac91f4",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 161,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.75,
+      "created": 1798634421,
+      "stop": "stop",
+      "answer": "212",
+      "case": [
+        0,
+        7,
+        "E",
+        "off"
+      ],
+      "expected": "212",
+      "correct": true
+    },
+    {
+      "uid": "17c1fee59e97bca2428a8d1bcb4ba42e",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2552,
+      "output": 187,
+      "reason": 185,
+      "seconds": 1.078,
+      "created": 1798634420,
+      "stop": "stop",
+      "answer": "225",
+      "case": [
+        0,
+        8,
+        "B",
+        "high"
+      ],
+      "expected": "225",
+      "correct": true
+    },
+    {
+      "uid": "20a1d221cd80c3eb2ba00a1a3deb554d",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 223,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.781,
+      "created": 1798634444,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        0,
+        8,
+        "B",
+        "off"
+      ],
+      "expected": "225",
+      "correct": false
+    },
+    {
+      "uid": "c4e69765a3e994e92877b0dbe31b9eae",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1064,
+      "output": 152,
+      "reason": 150,
+      "seconds": 1.109,
+      "created": 1798634435,
+      "stop": "stop",
+      "answer": "225",
+      "case": [
+        0,
+        8,
+        "E",
+        "high"
+      ],
+      "expected": "225",
+      "correct": true
+    },
+    {
+      "uid": "2d1eb015c1dbaa182c9ba42a4ec327e5",
+      "model": "deepseek-flash",
+      "hit": 896,
+      "miss": 143,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.578,
+      "created": 1798634427,
+      "stop": "stop",
+      "answer": "225",
+      "case": [
+        0,
+        8,
+        "E",
+        "off"
+      ],
+      "expected": "225",
+      "correct": true
+    },
+    {
+      "uid": "511519b8ee94d950772a469e0882d58a",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2528,
+      "output": 32,
+      "reason": 30,
+      "seconds": 0.578,
+      "created": 1798634447,
+      "stop": "stop",
+      "answer": "238",
+      "case": [
+        0,
+        9,
+        "B",
+        "high"
+      ],
+      "expected": "238",
+      "correct": true
+    },
+    {
+      "uid": "f491095d938c4bd9b59e0a291739eda1",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 199,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.641,
+      "created": 1798634412,
+      "stop": "stop",
+      "answer": "238",
+      "case": [
+        0,
+        9,
+        "B",
+        "off"
+      ],
+      "expected": "238",
+      "correct": true
+    },
+    {
+      "uid": "d9ccb8f3cc1dc663ce5611570edf26e8",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1059,
+      "output": 96,
+      "reason": 94,
+      "seconds": 1.109,
+      "created": 1798634417,
+      "stop": "stop",
+      "answer": "238",
+      "case": [
+        0,
+        9,
+        "E",
+        "high"
+      ],
+      "expected": "238",
+      "correct": true
+    },
+    {
+      "uid": "470f253440df0d8f262dbbe7b78e037d",
+      "model": "deepseek-flash",
+      "hit": 896,
+      "miss": 138,
+      "output": 1,
+      "reason": 0,
+      "seconds": 2.375,
+      "created": 1798634417,
+      "stop": "stop",
+      "answer": "238",
+      "case": [
+        0,
+        9,
+        "E",
+        "off"
+      ],
+      "expected": "238",
+      "correct": true
+    },
+    {
+      "uid": "fd33b0c8de20bc37287cd4dee830d6a4",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2568,
+      "output": 42,
+      "reason": 40,
+      "seconds": 0.781,
+      "created": 1798634445,
+      "stop": "stop",
+      "answer": "639",
+      "case": [
+        1,
+        0,
+        "B",
+        "high"
+      ],
+      "expected": "639",
+      "correct": true
+    },
+    {
+      "uid": "ba49174c01ed8503918aa5f24611d053",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 239,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.594,
+      "created": 1798634413,
+      "stop": "stop",
+      "answer": "639",
+      "case": [
+        1,
+        0,
+        "B",
+        "off"
+      ],
+      "expected": "639",
+      "correct": true
+    },
+    {
+      "uid": "e873e9d2f2634967722fb342f6c7cbde",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 840,
+      "output": 170,
+      "reason": 168,
+      "seconds": 1.5,
+      "created": 1798634425,
+      "stop": "stop",
+      "answer": "639",
+      "case": [
+        1,
+        0,
+        "E",
+        "high"
+      ],
+      "expected": "639",
+      "correct": true
+    },
+    {
+      "uid": "58edf85470de9be35a5f140cc8112f99",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 175,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.672,
+      "created": 1798634421,
+      "stop": "stop",
+      "answer": "639",
+      "case": [
+        1,
+        0,
+        "E",
+        "off"
+      ],
+      "expected": "639",
+      "correct": true
+    },
+    {
+      "uid": "6889f625316712b5977d878736c9071c",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2597,
+      "output": 80,
+      "reason": 78,
+      "seconds": 1.844,
+      "created": 1798634414,
+      "stop": "stop",
+      "answer": "193",
+      "case": [
+        1,
+        1,
+        "B",
+        "high"
+      ],
+      "expected": "193",
+      "correct": true
+    },
+    {
+      "uid": "ab3bfd5fc10a805ff05ce582c4423ea6",
+      "model": "deepseek-flash",
+      "hit": 2432,
+      "miss": 140,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.657,
+      "created": 1798634418,
+      "stop": "stop",
+      "answer": "193",
+      "case": [
+        1,
+        1,
+        "B",
+        "off"
+      ],
+      "expected": "193",
+      "correct": true
+    },
+    {
+      "uid": "01826a4d6faf3709ddd85bcff45daf98",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 863,
+      "output": 75,
+      "reason": 73,
+      "seconds": 0.813,
+      "created": 1798634419,
+      "stop": "stop",
+      "answer": "193",
+      "case": [
+        1,
+        1,
+        "E",
+        "high"
+      ],
+      "expected": "193",
+      "correct": true
+    },
+    {
+      "uid": "3f113badfbedc8d23b61065ab374cf6a",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 198,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.547,
+      "created": 1798634422,
+      "stop": "stop",
+      "answer": "193",
+      "case": [
+        1,
+        1,
+        "E",
+        "off"
+      ],
+      "expected": "193",
+      "correct": true
+    },
+    {
+      "uid": "7cfd0afb0241c23f3bb3dd4ac13fc8fc",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2565,
+      "output": 61,
+      "reason": 59,
+      "seconds": 0.718,
+      "created": 1798634416,
+      "stop": "stop",
+      "answer": "657",
+      "case": [
+        1,
+        2,
+        "B",
+        "high"
+      ],
+      "expected": "657",
+      "correct": true
+    },
+    {
+      "uid": "fa73ca008f523fdd2dfd197c9ada35c0",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 236,
+      "output": 1,
+      "reason": 0,
+      "seconds": 2.125,
+      "created": 1798634414,
+      "stop": "stop",
+      "answer": "657",
+      "case": [
+        1,
+        2,
+        "B",
+        "off"
+      ],
+      "expected": "657",
+      "correct": true
+    },
+    {
+      "uid": "937b6772a3f4f9afe7fca7cf0f7d39ee",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 839,
+      "output": 60,
+      "reason": 58,
+      "seconds": 1.344,
+      "created": 1798634440,
+      "stop": "stop",
+      "answer": "657",
+      "case": [
+        1,
+        2,
+        "E",
+        "high"
+      ],
+      "expected": "657",
+      "correct": true
+    },
+    {
+      "uid": "846cfa6ae99e08eeeaa51d9cb1769fab",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 174,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.734,
+      "created": 1798634428,
+      "stop": "stop",
+      "answer": "657",
+      "case": [
+        1,
+        2,
+        "E",
+        "off"
+      ],
+      "expected": "657",
+      "correct": true
+    },
+    {
+      "uid": "0ecec24e5cb27950e9a8eab0685f0b91",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2591,
+      "output": 53,
+      "reason": 51,
+      "seconds": 0.844,
+      "created": 1798634425,
+      "stop": "stop",
+      "answer": "219",
+      "case": [
+        1,
+        3,
+        "B",
+        "high"
+      ],
+      "expected": "219",
+      "correct": true
+    },
+    {
+      "uid": "fa8d8449294553938c51ef65b213d18e",
+      "model": "deepseek-flash",
+      "hit": 2432,
+      "miss": 134,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.844,
+      "created": 1798634417,
+      "stop": "stop",
+      "answer": "219",
+      "case": [
+        1,
+        3,
+        "B",
+        "off"
+      ],
+      "expected": "219",
+      "correct": true
+    },
+    {
+      "uid": "b5ddea9b5cac36f32ef1ba2e25f8328d",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 848,
+      "output": 77,
+      "reason": 75,
+      "seconds": 1.203,
+      "created": 1798634447,
+      "stop": "stop",
+      "answer": "219",
+      "case": [
+        1,
+        3,
+        "E",
+        "high"
+      ],
+      "expected": "219",
+      "correct": true
+    },
+    {
+      "uid": "c1fcf2cb59aa5f1c36dfebcede36e5f1",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 183,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.688,
+      "created": 1798634440,
+      "stop": "stop",
+      "answer": "219",
+      "case": [
+        1,
+        3,
+        "E",
+        "off"
+      ],
+      "expected": "219",
+      "correct": true
+    },
+    {
+      "uid": "dc8b62054387485585172d0a2e79b2a5",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2568,
+      "output": 118,
+      "reason": 116,
+      "seconds": 0.937,
+      "created": 1798634427,
+      "stop": "stop",
+      "answer": "675",
+      "case": [
+        1,
+        4,
+        "B",
+        "high"
+      ],
+      "expected": "675",
+      "correct": true
+    },
+    {
+      "uid": "b949c2eae2ad20c53c463a3f6b86366c",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 239,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.578,
+      "created": 1798634420,
+      "stop": "stop",
+      "answer": "675",
+      "case": [
+        1,
+        4,
+        "B",
+        "off"
+      ],
+      "expected": "675",
+      "correct": true
+    },
+    {
+      "uid": "70bcd08b2245423b1e28c88026d58aec",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 850,
+      "output": 90,
+      "reason": 88,
+      "seconds": 1.421,
+      "created": 1798634429,
+      "stop": "stop",
+      "answer": "675",
+      "case": [
+        1,
+        4,
+        "E",
+        "high"
+      ],
+      "expected": "675",
+      "correct": true
+    },
+    {
+      "uid": "52b5f57ffad1733a3ece667da55f3b5d",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 185,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.609,
+      "created": 1798634431,
+      "stop": "stop",
+      "answer": "675",
+      "case": [
+        1,
+        4,
+        "E",
+        "off"
+      ],
+      "expected": "675",
+      "correct": true
+    },
+    {
+      "uid": "129ff21a22cb2e26995eb21b3013df58",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2592,
+      "output": 63,
+      "reason": 61,
+      "seconds": 1.469,
+      "created": 1798634439,
+      "stop": "stop",
+      "answer": "245",
+      "case": [
+        1,
+        5,
+        "B",
+        "high"
+      ],
+      "expected": "245",
+      "correct": true
+    },
+    {
+      "uid": "beffd5017c01fcf9a992051e1d6c6130",
+      "model": "deepseek-flash",
+      "hit": 2432,
+      "miss": 135,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.703,
+      "created": 1798634439,
+      "stop": "stop",
+      "answer": "245",
+      "case": [
+        1,
+        5,
+        "B",
+        "off"
+      ],
+      "expected": "245",
+      "correct": true
+    },
+    {
+      "uid": "6fd6e6e19ac8f1000c4905306b1833d1",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 859,
+      "output": 77,
+      "reason": 75,
+      "seconds": 1.437,
+      "created": 1798634435,
+      "stop": "stop",
+      "answer": "245",
+      "case": [
+        1,
+        5,
+        "E",
+        "high"
+      ],
+      "expected": "245",
+      "correct": true
+    },
+    {
+      "uid": "32b96c42c27af38f2c0dbffe216c6cc0",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 194,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.516,
+      "created": 1798634443,
+      "stop": "stop",
+      "answer": "245",
+      "case": [
+        1,
+        5,
+        "E",
+        "off"
+      ],
+      "expected": "245",
+      "correct": true
+    },
+    {
+      "uid": "f04c67cdcb7ddaecd7d2b1f6260246d6",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2568,
+      "output": 49,
+      "reason": 47,
+      "seconds": 0.812,
+      "created": 1798634433,
+      "stop": "stop",
+      "answer": "693",
+      "case": [
+        1,
+        6,
+        "B",
+        "high"
+      ],
+      "expected": "693",
+      "correct": true
+    },
+    {
+      "uid": "0fceee14abb4359c5541d8153af1deff",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 239,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.687,
+      "created": 1798634429,
+      "stop": "stop",
+      "answer": "693",
+      "case": [
+        1,
+        6,
+        "B",
+        "off"
+      ],
+      "expected": "693",
+      "correct": true
+    },
+    {
+      "uid": "d0db5301bc7a21a9348204788edd0ab2",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 850,
+      "output": 95,
+      "reason": 93,
+      "seconds": 0.938,
+      "created": 1798634434,
+      "stop": "stop",
+      "answer": "693",
+      "case": [
+        1,
+        6,
+        "E",
+        "high"
+      ],
+      "expected": "693",
+      "correct": true
+    },
+    {
+      "uid": "ae4a7239ba11051e9f4ec8288701569c",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 185,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.063,
+      "created": 1798634438,
+      "stop": "stop",
+      "answer": "693",
+      "case": [
+        1,
+        6,
+        "E",
+        "off"
+      ],
+      "expected": "693",
+      "correct": true
+    },
+    {
+      "uid": "c25f668d9523e32765c8c08d5316a2ad",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2588,
+      "output": 72,
+      "reason": 70,
+      "seconds": 0.75,
+      "created": 1798634447,
+      "stop": "stop",
+      "answer": "271",
+      "case": [
+        1,
+        7,
+        "B",
+        "high"
+      ],
+      "expected": "271",
+      "correct": true
+    },
+    {
+      "uid": "f2895adc1eb63ccd717448c1e6cbc867",
+      "model": "deepseek-flash",
+      "hit": 2429,
+      "miss": 134,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.093,
+      "created": 1798634422,
+      "stop": "stop",
+      "answer": "271",
+      "case": [
+        1,
+        7,
+        "B",
+        "off"
+      ],
+      "expected": "271",
+      "correct": true
+    },
+    {
+      "uid": "1f78e19f68551257b5365da4dc300101",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 855,
+      "output": 53,
+      "reason": 51,
+      "seconds": 2.453,
+      "created": 1798634447,
+      "stop": "stop",
+      "answer": "271",
+      "case": [
+        1,
+        7,
+        "E",
+        "high"
+      ],
+      "expected": "271",
+      "correct": true
+    },
+    {
+      "uid": "8e01772a2bc159717204e93528b61986",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 190,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.516,
+      "created": 1798634414,
+      "stop": "stop",
+      "answer": "271",
+      "case": [
+        1,
+        7,
+        "E",
+        "off"
+      ],
+      "expected": "271",
+      "correct": true
+    },
+    {
+      "uid": "513ba69ea3150981f1575bb40958dc01",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2571,
+      "output": 46,
+      "reason": 44,
+      "seconds": 0.687,
+      "created": 1798634438,
+      "stop": "stop",
+      "answer": "711",
+      "case": [
+        1,
+        8,
+        "B",
+        "high"
+      ],
+      "expected": "711",
+      "correct": true
+    },
+    {
+      "uid": "159fb3f58badd4311ffcb76f79c54294",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 242,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.61,
+      "created": 1798634422,
+      "stop": "stop",
+      "answer": "711",
+      "case": [
+        1,
+        8,
+        "B",
+        "off"
+      ],
+      "expected": "711",
+      "correct": true
+    },
+    {
+      "uid": "e855a35e1f6d57a1518780a9a030ffd5",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 834,
+      "output": 98,
+      "reason": 96,
+      "seconds": 0.938,
+      "created": 1798634440,
+      "stop": "stop",
+      "answer": "711",
+      "case": [
+        1,
+        8,
+        "E",
+        "high"
+      ],
+      "expected": "711",
+      "correct": true
+    },
+    {
+      "uid": "748aeb1b276c615a1ca8061a1ec07f72",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 169,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.859,
+      "created": 1798634427,
+      "stop": "stop",
+      "answer": "711",
+      "case": [
+        1,
+        8,
+        "E",
+        "off"
+      ],
+      "expected": "711",
+      "correct": true
+    },
+    {
+      "uid": "b1d36787f2263c5f8bce5a17fede1bb2",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2596,
+      "output": 57,
+      "reason": 55,
+      "seconds": 1.141,
+      "created": 1798634431,
+      "stop": "stop",
+      "answer": "297",
+      "case": [
+        1,
+        9,
+        "B",
+        "high"
+      ],
+      "expected": "297",
+      "correct": true
+    },
+    {
+      "uid": "e5bd1232ccdf4a5127eb5d9d476f6d30",
+      "model": "deepseek-flash",
+      "hit": 2432,
+      "miss": 139,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.578,
+      "created": 1798634421,
+      "stop": "stop",
+      "answer": "297",
+      "case": [
+        1,
+        9,
+        "B",
+        "off"
+      ],
+      "expected": "297",
+      "correct": true
+    },
+    {
+      "uid": "516933dd7d9699d270e0e1666fc58cb9",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 851,
+      "output": 58,
+      "reason": 56,
+      "seconds": 0.781,
+      "created": 1798634443,
+      "stop": "stop",
+      "answer": "297",
+      "case": [
+        1,
+        9,
+        "E",
+        "high"
+      ],
+      "expected": "297",
+      "correct": true
+    },
+    {
+      "uid": "cbf89e4aeee9c8c3d661527b9c29f9b7",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 186,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.735,
+      "created": 1798634434,
+      "stop": "stop",
+      "answer": "297",
+      "case": [
+        1,
+        9,
+        "E",
+        "off"
+      ],
+      "expected": "297",
+      "correct": true
+    },
+    {
+      "uid": "611a7f479895e6d8706625f1041e3383",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2562,
+      "output": 54,
+      "reason": 52,
+      "seconds": 0.828,
+      "created": 1798634417,
+      "stop": "stop",
+      "answer": "660",
+      "case": [
+        2,
+        0,
+        "B",
+        "high"
+      ],
+      "expected": "660",
+      "correct": true
+    },
+    {
+      "uid": "3025bd6f2bf7dd9ec34854c1c0edfd75",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 233,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.563,
+      "created": 1798634435,
+      "stop": "stop",
+      "answer": "660",
+      "case": [
+        2,
+        0,
+        "B",
+        "off"
+      ],
+      "expected": "660",
+      "correct": true
+    },
+    {
+      "uid": "948cd4eb0d5e6593944daee900033cc0",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 840,
+      "output": 38,
+      "reason": 36,
+      "seconds": 1.031,
+      "created": 1798634416,
+      "stop": "stop",
+      "answer": "660",
+      "case": [
+        2,
+        0,
+        "E",
+        "high"
+      ],
+      "expected": "660",
+      "correct": true
+    },
+    {
+      "uid": "8a82b5a8bdcf348cd028ea28d2f50d4f",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 175,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.078,
+      "created": 1798634426,
+      "stop": "stop",
+      "answer": "660",
+      "case": [
+        2,
+        0,
+        "E",
+        "off"
+      ],
+      "expected": "660",
+      "correct": true
+    },
+    {
+      "uid": "7e2ad5e4ba78d64abd002436989ef287",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2565,
+      "output": 39,
+      "reason": 37,
+      "seconds": 0.891,
+      "created": 1798634442,
+      "stop": "stop",
+      "answer": "669",
+      "case": [
+        2,
+        1,
+        "B",
+        "high"
+      ],
+      "expected": "669",
+      "correct": true
+    },
+    {
+      "uid": "7222ff5c97e734ee874132f5267ed435",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 236,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.219,
+      "created": 1798634441,
+      "stop": "stop",
+      "answer": "669",
+      "case": [
+        2,
+        1,
+        "B",
+        "off"
+      ],
+      "expected": "669",
+      "correct": true
+    },
+    {
+      "uid": "28a0e624c183d5bdd152131d361ab12f",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 852,
+      "output": 42,
+      "reason": 40,
+      "seconds": 1.016,
+      "created": 1798634439,
+      "stop": "stop",
+      "answer": "669",
+      "case": [
+        2,
+        1,
+        "E",
+        "high"
+      ],
+      "expected": "669",
+      "correct": true
+    },
+    {
+      "uid": "b6c3cbbd952ac2f64b56d18feb936107",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 187,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.828,
+      "created": 1798634417,
+      "stop": "stop",
+      "answer": "669",
+      "case": [
+        2,
+        1,
+        "E",
+        "off"
+      ],
+      "expected": "669",
+      "correct": true
+    },
+    {
+      "uid": "528adefd995e0a2e667dc25f75fa757e",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2558,
+      "output": 49,
+      "reason": 47,
+      "seconds": 0.875,
+      "created": 1798634419,
+      "stop": "stop",
+      "answer": "678",
+      "case": [
+        2,
+        2,
+        "B",
+        "high"
+      ],
+      "expected": "678",
+      "correct": true
+    },
+    {
+      "uid": "7aeae4a2191b24ed36efd25538b2768c",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 229,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.125,
+      "created": 1798634430,
+      "stop": "stop",
+      "answer": "678",
+      "case": [
+        2,
+        2,
+        "B",
+        "off"
+      ],
+      "expected": "678",
+      "correct": true
+    },
+    {
+      "uid": "a3f5e3211f3d4dc6f1a3219e69d2c6ba",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 844,
+      "output": 62,
+      "reason": 60,
+      "seconds": 0.969,
+      "created": 1798634448,
+      "stop": "stop",
+      "answer": "678",
+      "case": [
+        2,
+        2,
+        "E",
+        "high"
+      ],
+      "expected": "678",
+      "correct": true
+    },
+    {
+      "uid": "f7dd90f934d1b08f170e20b7cb4c7e21",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 179,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.781,
+      "created": 1798634438,
+      "stop": "stop",
+      "answer": "678",
+      "case": [
+        2,
+        2,
+        "E",
+        "off"
+      ],
+      "expected": "678",
+      "correct": true
+    },
+    {
+      "uid": "fb26a72f1510efffc140421cd78ea1f8",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2560,
+      "output": 45,
+      "reason": 43,
+      "seconds": 1.14,
+      "created": 1798634428,
+      "stop": "stop",
+      "answer": "687",
+      "case": [
+        2,
+        3,
+        "B",
+        "high"
+      ],
+      "expected": "687",
+      "correct": true
+    },
+    {
+      "uid": "df1410570a6b44d8336a4bc0355f177e",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 231,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.516,
+      "created": 1798634440,
+      "stop": "stop",
+      "answer": "687",
+      "case": [
+        2,
+        3,
+        "B",
+        "off"
+      ],
+      "expected": "687",
+      "correct": true
+    },
+    {
+      "uid": "affa678b94a5dc1aa636a98824c5c3ee",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 845,
+      "output": 48,
+      "reason": 46,
+      "seconds": 1.172,
+      "created": 1798634415,
+      "stop": "stop",
+      "answer": "687",
+      "case": [
+        2,
+        3,
+        "E",
+        "high"
+      ],
+      "expected": "687",
+      "correct": true
+    },
+    {
+      "uid": "8ec108c593ce12a5f8a9cbea097a88f7",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 180,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.968,
+      "created": 1798634436,
+      "stop": "stop",
+      "answer": "687",
+      "case": [
+        2,
+        3,
+        "E",
+        "off"
+      ],
+      "expected": "687",
+      "correct": true
+    },
+    {
+      "uid": "b8c408ac60411868267718ab5bf5b4c4",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2562,
+      "output": 40,
+      "reason": 38,
+      "seconds": 0.703,
+      "created": 1798634432,
+      "stop": "stop",
+      "answer": "696",
+      "case": [
+        2,
+        4,
+        "B",
+        "high"
+      ],
+      "expected": "696",
+      "correct": true
+    },
+    {
+      "uid": "e89bfdeeafdf95205c55ab7f8e1105f3",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 233,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.016,
+      "created": 1798634446,
+      "stop": "stop",
+      "answer": "696",
+      "case": [
+        2,
+        4,
+        "B",
+        "off"
+      ],
+      "expected": "696",
+      "correct": true
+    },
+    {
+      "uid": "2e5f78c4c785b5577ddf898c151da899",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 847,
+      "output": 60,
+      "reason": 58,
+      "seconds": 0.781,
+      "created": 1798634418,
+      "stop": "stop",
+      "answer": "696",
+      "case": [
+        2,
+        4,
+        "E",
+        "high"
+      ],
+      "expected": "696",
+      "correct": true
+    },
+    {
+      "uid": "661c232e1f8886684cf7d3e8937ab853",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 182,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.047,
+      "created": 1798634426,
+      "stop": "stop",
+      "answer": "696",
+      "case": [
+        2,
+        4,
+        "E",
+        "off"
+      ],
+      "expected": "696",
+      "correct": true
+    },
+    {
+      "uid": "5be0125b2406f53b207b32ff1083bbff",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2560,
+      "output": 36,
+      "reason": 34,
+      "seconds": 1.828,
+      "created": 1798634433,
+      "stop": "stop",
+      "answer": "705",
+      "case": [
+        2,
+        5,
+        "B",
+        "high"
+      ],
+      "expected": "705",
+      "correct": true
+    },
+    {
+      "uid": "d1fb29b9385d34a29bd0f5be00c05bf8",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 231,
+      "output": 1,
+      "reason": 0,
+      "seconds": 2.0,
+      "created": 1798634417,
+      "stop": "stop",
+      "answer": "705",
+      "case": [
+        2,
+        5,
+        "B",
+        "off"
+      ],
+      "expected": "705",
+      "correct": true
+    },
+    {
+      "uid": "919d6ea5fd906b32d5ff364b79d7c113",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 846,
+      "output": 48,
+      "reason": 46,
+      "seconds": 1.329,
+      "created": 1798634429,
+      "stop": "stop",
+      "answer": "705",
+      "case": [
+        2,
+        5,
+        "E",
+        "high"
+      ],
+      "expected": "705",
+      "correct": true
+    },
+    {
+      "uid": "37c2bb60f295dd9a71530ed7eb037ff2",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 181,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.532,
+      "created": 1798634445,
+      "stop": "stop",
+      "answer": "705",
+      "case": [
+        2,
+        5,
+        "E",
+        "off"
+      ],
+      "expected": "705",
+      "correct": true
+    },
+    {
+      "uid": "e9add3fd254bc380e87c7026f9c071a7",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2562,
+      "output": 25,
+      "reason": 23,
+      "seconds": 0.891,
+      "created": 1798634416,
+      "stop": "stop",
+      "answer": "714",
+      "case": [
+        2,
+        6,
+        "B",
+        "high"
+      ],
+      "expected": "714",
+      "correct": true
+    },
+    {
+      "uid": "ea9286a06018ea4d7ea8df04719d89e7",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 233,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.5,
+      "created": 1798634431,
+      "stop": "stop",
+      "answer": "714",
+      "case": [
+        2,
+        6,
+        "B",
+        "off"
+      ],
+      "expected": "714",
+      "correct": true
+    },
+    {
+      "uid": "f4e8fa00e8c3ef7a6077a50fa25870a2",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 848,
+      "output": 45,
+      "reason": 43,
+      "seconds": 0.969,
+      "created": 1798634422,
+      "stop": "stop",
+      "answer": "714",
+      "case": [
+        2,
+        6,
+        "E",
+        "high"
+      ],
+      "expected": "714",
+      "correct": true
+    },
+    {
+      "uid": "1fd4fadc584ec37bbe294026f86fe503",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 183,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.016,
+      "created": 1798634430,
+      "stop": "stop",
+      "answer": "714",
+      "case": [
+        2,
+        6,
+        "E",
+        "off"
+      ],
+      "expected": "714",
+      "correct": true
+    },
+    {
+      "uid": "c34ae5b236e2e5e82ab96583b3bf7bd1",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2558,
+      "output": 36,
+      "reason": 34,
+      "seconds": 1.25,
+      "created": 1798634422,
+      "stop": "stop",
+      "answer": "723",
+      "case": [
+        2,
+        7,
+        "B",
+        "high"
+      ],
+      "expected": "723",
+      "correct": true
+    },
+    {
+      "uid": "046c96588a4c02fa9abf5a69339427dc",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 229,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.688,
+      "created": 1798634446,
+      "stop": "stop",
+      "answer": "723",
+      "case": [
+        2,
+        7,
+        "B",
+        "off"
+      ],
+      "expected": "723",
+      "correct": true
+    },
+    {
+      "uid": "09417ce7f99aae0bd0bf82a5d6e77154",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 845,
+      "output": 55,
+      "reason": 53,
+      "seconds": 1.844,
+      "created": 1798634436,
+      "stop": "stop",
+      "answer": "723",
+      "case": [
+        2,
+        7,
+        "E",
+        "high"
+      ],
+      "expected": "723",
+      "correct": true
+    },
+    {
+      "uid": "f604a77e00335865f75b96a681908451",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 180,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.844,
+      "created": 1798634433,
+      "stop": "stop",
+      "answer": "723",
+      "case": [
+        2,
+        7,
+        "E",
+        "off"
+      ],
+      "expected": "723",
+      "correct": true
+    },
+    {
+      "uid": "1b511ea55c73bbf249827f9b1ef1544e",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2563,
+      "output": 24,
+      "reason": 22,
+      "seconds": 0.687,
+      "created": 1798634412,
+      "stop": "stop",
+      "answer": "732",
+      "case": [
+        2,
+        8,
+        "B",
+        "high"
+      ],
+      "expected": "732",
+      "correct": true
+    },
+    {
+      "uid": "b0deb7d68d2f7e250074a5350490a5f1",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 234,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.687,
+      "created": 1798634415,
+      "stop": "stop",
+      "answer": "732",
+      "case": [
+        2,
+        8,
+        "B",
+        "off"
+      ],
+      "expected": "732",
+      "correct": true
+    },
+    {
+      "uid": "d61ada8e714d21d4d80fb2f30817bcb7",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 851,
+      "output": 47,
+      "reason": 45,
+      "seconds": 0.734,
+      "created": 1798634429,
+      "stop": "stop",
+      "answer": "732",
+      "case": [
+        2,
+        8,
+        "E",
+        "high"
+      ],
+      "expected": "732",
+      "correct": true
+    },
+    {
+      "uid": "101b2006a6abd73bbd99d696228d185e",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 186,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.609,
+      "created": 1798634440,
+      "stop": "stop",
+      "answer": "732",
+      "case": [
+        2,
+        8,
+        "E",
+        "off"
+      ],
+      "expected": "732",
+      "correct": true
+    },
+    {
+      "uid": "304692ccda99fbf583054bc25c03d5c9",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2563,
+      "output": 41,
+      "reason": 39,
+      "seconds": 0.625,
+      "created": 1798634442,
+      "stop": "stop",
+      "answer": "741",
+      "case": [
+        2,
+        9,
+        "B",
+        "high"
+      ],
+      "expected": "741",
+      "correct": true
+    },
+    {
+      "uid": "362bf28733ec34aa5c0535f4e4ee70c7",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 234,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.75,
+      "created": 1798634423,
+      "stop": "stop",
+      "answer": "741",
+      "case": [
+        2,
+        9,
+        "B",
+        "off"
+      ],
+      "expected": "741",
+      "correct": true
+    },
+    {
+      "uid": "fe9c8de0328fab9b95ccab84d540bc50",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 851,
+      "output": 49,
+      "reason": 47,
+      "seconds": 0.937,
+      "created": 1798634428,
+      "stop": "stop",
+      "answer": "741",
+      "case": [
+        2,
+        9,
+        "E",
+        "high"
+      ],
+      "expected": "741",
+      "correct": true
+    },
+    {
+      "uid": "9de127462cbe0f5adfb3198d72e12174",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 186,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.797,
+      "created": 1798634418,
+      "stop": "stop",
+      "answer": "741",
+      "case": [
+        2,
+        9,
+        "E",
+        "off"
+      ],
+      "expected": "741",
+      "correct": true
+    },
+    {
+      "uid": "dadd1a168bad82f11923ef1151d1ebdf",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 2452,
+      "output": 72,
+      "reason": 70,
+      "seconds": 1.437,
+      "created": 1798634435,
+      "stop": "stop",
+      "answer": "298",
+      "case": [
+        3,
+        0,
+        "B",
+        "high"
+      ],
+      "expected": "298",
+      "correct": true
+    },
+    {
+      "uid": "d912a24ab86bcb359389f112246319c8",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 251,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.141,
+      "created": 1798634447,
+      "stop": "stop",
+      "answer": "298",
+      "case": [
+        3,
+        0,
+        "B",
+        "off"
+      ],
+      "expected": "298",
+      "correct": true
+    },
+    {
+      "uid": "02f915617b175761dd7920dd24fd5855",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 841,
+      "output": 60,
+      "reason": 58,
+      "seconds": 0.813,
+      "created": 1798634418,
+      "stop": "stop",
+      "answer": "298",
+      "case": [
+        3,
+        0,
+        "E",
+        "high"
+      ],
+      "expected": "298",
+      "correct": true
+    },
+    {
+      "uid": "ca87a2471bbaad852c30f992c702ef4b",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 176,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.703,
+      "created": 1798634422,
+      "stop": "stop",
+      "answer": "298",
+      "case": [
+        3,
+        0,
+        "E",
+        "off"
+      ],
+      "expected": "298",
+      "correct": true
+    },
+    {
+      "uid": "6d52e590e1e17618ef964db00fe91ec1",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 2456,
+      "output": 39,
+      "reason": 37,
+      "seconds": 1.344,
+      "created": 1798634437,
+      "stop": "stop",
+      "answer": "311",
+      "case": [
+        3,
+        1,
+        "B",
+        "high"
+      ],
+      "expected": "311",
+      "correct": true
+    },
+    {
+      "uid": "ed0eb886d4e54e7b31cc65b014b322fd",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 255,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.734,
+      "created": 1798634445,
+      "stop": "stop",
+      "answer": "311",
+      "case": [
+        3,
+        1,
+        "B",
+        "off"
+      ],
+      "expected": "311",
+      "correct": true
+    },
+    {
+      "uid": "956685f738e6322100b5772ec49b5122",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 847,
+      "output": 36,
+      "reason": 34,
+      "seconds": 0.875,
+      "created": 1798634433,
+      "stop": "stop",
+      "answer": "311",
+      "case": [
+        3,
+        1,
+        "E",
+        "high"
+      ],
+      "expected": "311",
+      "correct": true
+    },
+    {
+      "uid": "d4efe8fe4bdaf02984e7c352d82a855a",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 182,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.734,
+      "created": 1798634432,
+      "stop": "stop",
+      "answer": "311",
+      "case": [
+        3,
+        1,
+        "E",
+        "off"
+      ],
+      "expected": "311",
+      "correct": true
+    },
+    {
+      "uid": "b249d9be00806ad65e2280359f2e09b6",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 2449,
+      "output": 80,
+      "reason": 78,
+      "seconds": 2.39,
+      "created": 1798634416,
+      "stop": "stop",
+      "answer": "324",
+      "case": [
+        3,
+        2,
+        "B",
+        "high"
+      ],
+      "expected": "324",
+      "correct": true
+    },
+    {
+      "uid": "80e7f0f46e025aba5a3b4cc8575c2482",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 248,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.25,
+      "created": 1798634419,
+      "stop": "stop",
+      "answer": "324",
+      "case": [
+        3,
+        2,
+        "B",
+        "off"
+      ],
+      "expected": "324",
+      "correct": true
+    },
+    {
+      "uid": "8b6312427e39c6af696cfc7ed9469f3f",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 849,
+      "output": 88,
+      "reason": 86,
+      "seconds": 0.984,
+      "created": 1798634425,
+      "stop": "stop",
+      "answer": "324",
+      "case": [
+        3,
+        2,
+        "E",
+        "high"
+      ],
+      "expected": "324",
+      "correct": true
+    },
+    {
+      "uid": "f04b8ae24023d5174edc80674a2ea071",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 184,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.594,
+      "created": 1798634414,
+      "stop": "stop",
+      "answer": "324",
+      "case": [
+        3,
+        2,
+        "E",
+        "off"
+      ],
+      "expected": "324",
+      "correct": true
+    },
+    {
+      "uid": "9fe0ea35148138008c03940e99c51776",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 2449,
+      "output": 62,
+      "reason": 60,
+      "seconds": 1.344,
+      "created": 1798634424,
+      "stop": "stop",
+      "answer": "337",
+      "case": [
+        3,
+        3,
+        "B",
+        "high"
+      ],
+      "expected": "337",
+      "correct": true
+    },
+    {
+      "uid": "81938ee22c4455796b4386c75c60a97a",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 248,
+      "output": 1,
+      "reason": 0,
+      "seconds": 2.109,
+      "created": 1798634435,
+      "stop": "stop",
+      "answer": "337",
+      "case": [
+        3,
+        3,
+        "B",
+        "off"
+      ],
+      "expected": "337",
+      "correct": true
+    },
+    {
+      "uid": "4141f76b651460633007c81848a55a09",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 733,
+      "output": 67,
+      "reason": 65,
+      "seconds": 1.281,
+      "created": 1798634420,
+      "stop": "stop",
+      "answer": "337",
+      "case": [
+        3,
+        3,
+        "E",
+        "high"
+      ],
+      "expected": "337",
+      "correct": true
+    },
+    {
+      "uid": "fadbb63e7a5b3ab6478991a2cb449b3e",
+      "model": "deepseek-flash",
+      "hit": 512,
+      "miss": 196,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.953,
+      "created": 1798634432,
+      "stop": "stop",
+      "answer": "337",
+      "case": [
+        3,
+        3,
+        "E",
+        "off"
+      ],
+      "expected": "337",
+      "correct": true
+    },
+    {
+      "uid": "b49295cebd9d0bd96750e08f2625dfb0",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 2452,
+      "output": 157,
+      "reason": 155,
+      "seconds": 1.344,
+      "created": 1798634427,
+      "stop": "stop",
+      "answer": "350",
+      "case": [
+        3,
+        4,
+        "B",
+        "high"
+      ],
+      "expected": "350",
+      "correct": true
+    },
+    {
+      "uid": "96b074fbc35b70fa6bd9f4b495136dcb",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 251,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.063,
+      "created": 1798634430,
+      "stop": "stop",
+      "answer": "350",
+      "case": [
+        3,
+        4,
+        "B",
+        "off"
+      ],
+      "expected": "350",
+      "correct": true
+    },
+    {
+      "uid": "4752c939e420113bca29f0dddb706988",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 841,
+      "output": 85,
+      "reason": 83,
+      "seconds": 2.016,
+      "created": 1798634424,
+      "stop": "stop",
+      "answer": "350",
+      "case": [
+        3,
+        4,
+        "E",
+        "high"
+      ],
+      "expected": "350",
+      "correct": true
+    },
+    {
+      "uid": "af2650090b9fa43cd2bc30c500e05da5",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 176,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.64,
+      "created": 1798634419,
+      "stop": "stop",
+      "answer": "350",
+      "case": [
+        3,
+        4,
+        "E",
+        "off"
+      ],
+      "expected": "350",
+      "correct": true
+    },
+    {
+      "uid": "9196f11647409beb1665731850703ce4",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 2449,
+      "output": 119,
+      "reason": 117,
+      "seconds": 1.203,
+      "created": 1798634440,
+      "stop": "stop",
+      "answer": "363",
+      "case": [
+        3,
+        5,
+        "B",
+        "high"
+      ],
+      "expected": "363",
+      "correct": true
+    },
+    {
+      "uid": "fc860818bbce28480ec65cfa1c802c36",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 248,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.781,
+      "created": 1798634426,
+      "stop": "stop",
+      "answer": "363",
+      "case": [
+        3,
+        5,
+        "B",
+        "off"
+      ],
+      "expected": "363",
+      "correct": true
+    },
+    {
+      "uid": "51d35d280916f02fcf7d7c137dd591b2",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 733,
+      "output": 53,
+      "reason": 51,
+      "seconds": 0.796,
+      "created": 1798634441,
+      "stop": "stop",
+      "answer": "363",
+      "case": [
+        3,
+        5,
+        "E",
+        "high"
+      ],
+      "expected": "363",
+      "correct": true
+    },
+    {
+      "uid": "3328b245ef719853c542e83ab197dd3b",
+      "model": "deepseek-flash",
+      "hit": 512,
+      "miss": 196,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.094,
+      "created": 1798634427,
+      "stop": "stop",
+      "answer": "363",
+      "case": [
+        3,
+        5,
+        "E",
+        "off"
+      ],
+      "expected": "363",
+      "correct": true
+    },
+    {
+      "uid": "20753255d59f973455a5cc0aeb37f8ab",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 2452,
+      "output": 79,
+      "reason": 77,
+      "seconds": 1.422,
+      "created": 1798634432,
+      "stop": "stop",
+      "answer": "376",
+      "case": [
+        3,
+        6,
+        "B",
+        "high"
+      ],
+      "expected": "376",
+      "correct": true
+    },
+    {
+      "uid": "39c5d10f173b60f0a21c5b239264cc7e",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 251,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.562,
+      "created": 1798634414,
+      "stop": "stop",
+      "answer": "376",
+      "case": [
+        3,
+        6,
+        "B",
+        "off"
+      ],
+      "expected": "376",
+      "correct": true
+    },
+    {
+      "uid": "a46b5a0566675e54f59c68ffd0d26ea6",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 851,
+      "output": 147,
+      "reason": 145,
+      "seconds": 1.328,
+      "created": 1798634418,
+      "stop": "stop",
+      "answer": "376",
+      "case": [
+        3,
+        6,
+        "E",
+        "high"
+      ],
+      "expected": "376",
+      "correct": true
+    },
+    {
+      "uid": "eab59ec0f68a2da2f26577d517cfaee7",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 186,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.61,
+      "created": 1798634448,
+      "stop": "stop",
+      "answer": "376",
+      "case": [
+        3,
+        6,
+        "E",
+        "off"
+      ],
+      "expected": "376",
+      "correct": true
+    },
+    {
+      "uid": "bdd3439c81096f29116c96d87a7d86f1",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2576,
+      "output": 61,
+      "reason": 59,
+      "seconds": 1.938,
+      "created": 1798634413,
+      "stop": "stop",
+      "answer": "389",
+      "case": [
+        3,
+        7,
+        "B",
+        "high"
+      ],
+      "expected": "389",
+      "correct": true
+    },
+    {
+      "uid": "d24e50bd8943497bea3b4e0c1f0959eb",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 247,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.641,
+      "created": 1798634433,
+      "stop": "stop",
+      "answer": "389",
+      "case": [
+        3,
+        7,
+        "B",
+        "off"
+      ],
+      "expected": "389",
+      "correct": true
+    },
+    {
+      "uid": "d8f5638798e20d07d4179a07bb269f8a",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 847,
+      "output": 67,
+      "reason": 65,
+      "seconds": 0.657,
+      "created": 1798634421,
+      "stop": "stop",
+      "answer": "389",
+      "case": [
+        3,
+        7,
+        "E",
+        "high"
+      ],
+      "expected": "389",
+      "correct": true
+    },
+    {
+      "uid": "874da2b902138956c2180faad6fda87d",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 182,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.641,
+      "created": 1798634415,
+      "stop": "stop",
+      "answer": "389",
+      "case": [
+        3,
+        7,
+        "E",
+        "off"
+      ],
+      "expected": "389",
+      "correct": true
+    },
+    {
+      "uid": "9a210196cf18eff4cc197b9d2f90a69e",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 2453,
+      "output": 44,
+      "reason": 42,
+      "seconds": 0.687,
+      "created": 1798634420,
+      "stop": "stop",
+      "answer": "402",
+      "case": [
+        3,
+        8,
+        "B",
+        "high"
+      ],
+      "expected": "402",
+      "correct": true
+    },
+    {
+      "uid": "a65bcf218f2be8cbde76fb35cd55b4fc",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 252,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.016,
+      "created": 1798634435,
+      "stop": "stop",
+      "answer": "402",
+      "case": [
+        3,
+        8,
+        "B",
+        "off"
+      ],
+      "expected": "402",
+      "correct": true
+    },
+    {
+      "uid": "c5a535bd0683324b66c7a0af00c2f58e",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 854,
+      "output": 60,
+      "reason": 58,
+      "seconds": 0.844,
+      "created": 1798634424,
+      "stop": "stop",
+      "answer": "402",
+      "case": [
+        3,
+        8,
+        "E",
+        "high"
+      ],
+      "expected": "402",
+      "correct": true
+    },
+    {
+      "uid": "3b7984ef00ba6b8fc1a8a284254f2e4e",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 189,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.609,
+      "created": 1798634437,
+      "stop": "stop",
+      "answer": "402",
+      "case": [
+        3,
+        8,
+        "E",
+        "off"
+      ],
+      "expected": "402",
+      "correct": true
+    },
+    {
+      "uid": "9625030ea74e22d7bd529111d0667282",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 2453,
+      "output": 43,
+      "reason": 41,
+      "seconds": 0.984,
+      "created": 1798634445,
+      "stop": "stop",
+      "answer": "415",
+      "case": [
+        3,
+        9,
+        "B",
+        "high"
+      ],
+      "expected": "415",
+      "correct": true
+    },
+    {
+      "uid": "1dd1ea3378526f562a0041c1a7dce440",
+      "model": "deepseek-flash",
+      "hit": 2304,
+      "miss": 252,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.11,
+      "created": 1798634412,
+      "stop": "stop",
+      "answer": "415",
+      "case": [
+        3,
+        9,
+        "B",
+        "off"
+      ],
+      "expected": "415",
+      "correct": true
+    },
+    {
+      "uid": "2de5fc7b275a0a57799f0b104041f4d0",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 843,
+      "output": 94,
+      "reason": 92,
+      "seconds": 1.141,
+      "created": 1798634417,
+      "stop": "stop",
+      "answer": "415",
+      "case": [
+        3,
+        9,
+        "E",
+        "high"
+      ],
+      "expected": "415",
+      "correct": true
+    },
+    {
+      "uid": "70f68cd22b3d37f086fa35061f148761",
+      "model": "deepseek-flash",
+      "hit": 640,
+      "miss": 178,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.719,
+      "created": 1798634439,
+      "stop": "stop",
+      "answer": "415",
+      "case": [
+        3,
+        9,
+        "E",
+        "off"
+      ],
+      "expected": "415",
+      "correct": true
+    },
+    {
+      "uid": "6a86d88ad9e1b3a4b295993201e4e89c",
+      "model": "deepseek-flash",
+      "hit": 256,
+      "miss": 3011,
+      "output": 100,
+      "reason": 98,
+      "seconds": 1.531,
+      "created": 1798634420,
+      "stop": "stop",
+      "answer": "357",
+      "case": [
+        4,
+        0,
+        "A",
+        "high"
+      ],
+      "expected": "357",
+      "correct": true
+    },
+    {
+      "uid": "a66ddb36095ae38bba2afc2f400fdc60",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 170,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.25,
+      "created": 1798634412,
+      "stop": "stop",
+      "answer": "357",
+      "case": [
+        4,
+        0,
+        "A",
+        "off"
+      ],
+      "expected": "357",
+      "correct": true
+    },
+    {
+      "uid": "4cec7651ff412f8633b9dce3e9cd867c",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 723,
+      "output": 42,
+      "reason": 40,
+      "seconds": 0.812,
+      "created": 1798634419,
+      "stop": "stop",
+      "answer": "357",
+      "case": [
+        4,
+        0,
+        "E",
+        "high"
+      ],
+      "expected": "357",
+      "correct": true
+    },
+    {
+      "uid": "1f2363e5ba45fa313a3dac7169060078",
+      "model": "deepseek-flash",
+      "hit": 512,
+      "miss": 186,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.75,
+      "created": 1798634412,
+      "stop": "stop",
+      "answer": "357",
+      "case": [
+        4,
+        0,
+        "E",
+        "off"
+      ],
+      "expected": "357",
+      "correct": true
+    },
+    {
+      "uid": "292e2f5270b37e3e70cb2c15ea26ccad",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 196,
+      "output": 100,
+      "reason": 98,
+      "seconds": 1.297,
+      "created": 1798634446,
+      "stop": "stop",
+      "answer": "370",
+      "case": [
+        4,
+        1,
+        "A",
+        "high"
+      ],
+      "expected": "370",
+      "correct": true
+    },
+    {
+      "uid": "59d927a8be559b39e0e91b0f65b4972c",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 171,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.625,
+      "created": 1798634415,
+      "stop": "stop",
+      "answer": "370",
+      "case": [
+        4,
+        1,
+        "A",
+        "off"
+      ],
+      "expected": "370",
+      "correct": true
+    },
+    {
+      "uid": "353a29570686061fbd1f33f71fcc4035",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 3140,
+      "output": 48,
+      "reason": 46,
+      "seconds": 0.953,
+      "created": 1798634444,
+      "stop": "stop",
+      "answer": "370",
+      "case": [
+        4,
+        1,
+        "E",
+        "high"
+      ],
+      "expected": "370",
+      "correct": true
+    },
+    {
+      "uid": "03594f9a65975bcad318975711884e5a",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 171,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.657,
+      "created": 1798634414,
+      "stop": "stop",
+      "answer": "370",
+      "case": [
+        4,
+        1,
+        "E",
+        "off"
+      ],
+      "expected": "370",
+      "correct": true
+    },
+    {
+      "uid": "232df6646faa5e53d1af8c6a3109ade8",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 3150,
+      "output": 53,
+      "reason": 51,
+      "seconds": 0.89,
+      "created": 1798634439,
+      "stop": "stop",
+      "answer": "720",
+      "case": [
+        4,
+        2,
+        "A",
+        "high"
+      ],
+      "expected": "720",
+      "correct": true
+    },
+    {
+      "uid": "58ac1de4dbe9b45047c63c614b4d4729",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 181,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.86,
+      "created": 1798634423,
+      "stop": "stop",
+      "answer": "720",
+      "case": [
+        4,
+        2,
+        "A",
+        "off"
+      ],
+      "expected": "720",
+      "correct": true
+    },
+    {
+      "uid": "e566f2041b5a8ca0611385b1d38cdfe5",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 206,
+      "output": 61,
+      "reason": 59,
+      "seconds": 0.75,
+      "created": 1798634441,
+      "stop": "stop",
+      "answer": "720",
+      "case": [
+        4,
+        2,
+        "E",
+        "high"
+      ],
+      "expected": "720",
+      "correct": true
+    },
+    {
+      "uid": "047936f3e2674c739aefef04ace791f2",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 181,
+      "output": 1,
+      "reason": 0,
+      "seconds": 2.032,
+      "created": 1798634413,
+      "stop": "stop",
+      "answer": "720",
+      "case": [
+        4,
+        2,
+        "E",
+        "off"
+      ],
+      "expected": "720",
+      "correct": true
+    },
+    {
+      "uid": "d76a352ed523501ef587eaa63de550f6",
+      "model": "deepseek-flash",
+      "hit": 256,
+      "miss": 3013,
+      "output": 181,
+      "reason": 179,
+      "seconds": 1.219,
+      "created": 1798634436,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        4,
+        3,
+        "A",
+        "high"
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "0d0999e6bfb02f813855e32f14cf6230",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 172,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.703,
+      "created": 1798634439,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        4,
+        3,
+        "A",
+        "off"
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "2c90a11c9837e4887dd26d95d7fdf5de",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 301,
+      "output": 162,
+      "reason": 160,
+      "seconds": 1.531,
+      "created": 1798634423,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        4,
+        3,
+        "E",
+        "high"
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "2229d75775610ef0913c0754d8072157",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 148,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.781,
+      "created": 1798634422,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        4,
+        3,
+        "E",
+        "off"
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "06f3cc16e73210a3705da2330519276e",
+      "model": "deepseek-flash",
+      "hit": 384,
+      "miss": 2883,
+      "output": 101,
+      "reason": 99,
+      "seconds": 1.875,
+      "created": 1798634444,
+      "stop": "stop",
+      "answer": "409",
+      "case": [
+        4,
+        4,
+        "A",
+        "high"
+      ],
+      "expected": "409",
+      "correct": true
+    },
+    {
+      "uid": "384a4b2f55cd83cf87fc4ac363e55206",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 170,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.891,
+      "created": 1798634415,
+      "stop": "stop",
+      "answer": "409",
+      "case": [
+        4,
+        4,
+        "A",
+        "off"
+      ],
+      "expected": "409",
+      "correct": true
+    },
+    {
+      "uid": "125113e2dd99875dc1aded2f7685bc95",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 617,
+      "output": 92,
+      "reason": 90,
+      "seconds": 0.828,
+      "created": 1798634442,
+      "stop": "stop",
+      "answer": "409",
+      "case": [
+        4,
+        4,
+        "E",
+        "high"
+      ],
+      "expected": "409",
+      "correct": true
+    },
+    {
+      "uid": "925bbe14b41b62a823daed10d6b5e21c",
+      "model": "deepseek-flash",
+      "hit": 384,
+      "miss": 208,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.453,
+      "created": 1798634431,
+      "stop": "stop",
+      "answer": "409",
+      "case": [
+        4,
+        4,
+        "E",
+        "off"
+      ],
+      "expected": "409",
+      "correct": true
+    },
+    {
+      "uid": "e972e8fdb1f100463829267c6361e780",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 3138,
+      "output": 60,
+      "reason": 58,
+      "seconds": 1.282,
+      "created": 1798634448,
+      "stop": "stop",
+      "answer": "422",
+      "case": [
+        4,
+        5,
+        "A",
+        "high"
+      ],
+      "expected": "422",
+      "correct": true
+    },
+    {
+      "uid": "e3f9f0054cef2947231dab1a7a9d21c6",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 169,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.11,
+      "created": 1798634421,
+      "stop": "stop",
+      "answer": "422",
+      "case": [
+        4,
+        5,
+        "A",
+        "off"
+      ],
+      "expected": "422",
+      "correct": true
+    },
+    {
+      "uid": "42a127750639661f892834b0931a467f",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 722,
+      "output": 60,
+      "reason": 58,
+      "seconds": 1.188,
+      "created": 1798634415,
+      "stop": "stop",
+      "answer": "422",
+      "case": [
+        4,
+        5,
+        "E",
+        "high"
+      ],
+      "expected": "422",
+      "correct": true
+    },
+    {
+      "uid": "95eef19ea79ad086d07a1e05347926b9",
+      "model": "deepseek-flash",
+      "hit": 512,
+      "miss": 185,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.64,
+      "created": 1798634423,
+      "stop": "stop",
+      "answer": "422",
+      "case": [
+        4,
+        5,
+        "E",
+        "off"
+      ],
+      "expected": "422",
+      "correct": true
+    },
+    {
+      "uid": "54bfed28c02576fcd97867aec0c5d0f1",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 211,
+      "output": 36,
+      "reason": 34,
+      "seconds": 0.813,
+      "created": 1798634440,
+      "stop": "stop",
+      "answer": "756",
+      "case": [
+        4,
+        6,
+        "A",
+        "high"
+      ],
+      "expected": "756",
+      "correct": true
+    },
+    {
+      "uid": "849ec28947329cdac2c51f7635e9172a",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 186,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.609,
+      "created": 1798634415,
+      "stop": "stop",
+      "answer": "756",
+      "case": [
+        4,
+        6,
+        "A",
+        "off"
+      ],
+      "expected": "756",
+      "correct": true
+    },
+    {
+      "uid": "2e950dc5f238033245c8823d403c9938",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 3283,
+      "output": 94,
+      "reason": 92,
+      "seconds": 1.14,
+      "created": 1798634418,
+      "stop": "stop",
+      "answer": "756",
+      "case": [
+        4,
+        6,
+        "E",
+        "high"
+      ],
+      "expected": "756",
+      "correct": true
+    },
+    {
+      "uid": "85790728d36493adc65baec569011ed8",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 186,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.766,
+      "created": 1798634414,
+      "stop": "stop",
+      "answer": "756",
+      "case": [
+        4,
+        6,
+        "E",
+        "off"
+      ],
+      "expected": "756",
+      "correct": true
+    },
+    {
+      "uid": "e4d26e088e65f2d27ec109043516973b",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 3267,
+      "output": 336,
+      "reason": 334,
+      "seconds": 3.453,
+      "created": 1798634430,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        4,
+        7,
+        "A",
+        "high"
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "9b1f85088f5b6bd70c61de4ebcffb0cf",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 170,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.187,
+      "created": 1798634433,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        4,
+        7,
+        "A",
+        "off"
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "240ba175b98cd06e5e79e3ad29e1b40f",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 299,
+      "output": 117,
+      "reason": 115,
+      "seconds": 0.954,
+      "created": 1798634447,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        4,
+        7,
+        "E",
+        "high"
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "28defd556cd597c1ed15ee9b98a068b4",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 146,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.047,
+      "created": 1798634423,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        4,
+        7,
+        "E",
+        "off"
+      ],
+      "expected": "未知",
+      "correct": true
+    },
+    {
+      "uid": "6ced6d2d33df19cb6d2a86e772e6dd56",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 3266,
+      "output": 71,
+      "reason": 69,
+      "seconds": 1.516,
+      "created": 1798634418,
+      "stop": "stop",
+      "answer": "461",
+      "case": [
+        4,
+        8,
+        "A",
+        "high"
+      ],
+      "expected": "461",
+      "correct": true
+    },
+    {
+      "uid": "6c8f7c5546a283825868157ce59bfd08",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 169,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.641,
+      "created": 1798634414,
+      "stop": "stop",
+      "answer": "461",
+      "case": [
+        4,
+        8,
+        "A",
+        "off"
+      ],
+      "expected": "461",
+      "correct": true
+    },
+    {
+      "uid": "c49792b0f75e369ee183fd0af94dc2e4",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 194,
+      "output": 97,
+      "reason": 95,
+      "seconds": 1.984,
+      "created": 1798634446,
+      "stop": "stop",
+      "answer": "461",
+      "case": [
+        4,
+        8,
+        "E",
+        "high"
+      ],
+      "expected": "461",
+      "correct": true
+    },
+    {
+      "uid": "8d4cf35f99dcab230c6e87c3352366fd",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 169,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.859,
+      "created": 1798634437,
+      "stop": "stop",
+      "answer": "461",
+      "case": [
+        4,
+        8,
+        "E",
+        "off"
+      ],
+      "expected": "461",
+      "correct": true
+    },
+    {
+      "uid": "fceb6acd77990b23ba1b86b319a37670",
+      "model": "deepseek-flash",
+      "hit": 512,
+      "miss": 2772,
+      "output": 52,
+      "reason": 50,
+      "seconds": 0.922,
+      "created": 1798634441,
+      "stop": "stop",
+      "answer": "783",
+      "case": [
+        4,
+        9,
+        "A",
+        "high"
+      ],
+      "expected": "783",
+      "correct": true
+    },
+    {
+      "uid": "dde2d8f87ee715bd54733fdd79add283",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 187,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.422,
+      "created": 1798634420,
+      "stop": "stop",
+      "answer": "783",
+      "case": [
+        4,
+        9,
+        "A",
+        "off"
+      ],
+      "expected": "783",
+      "correct": true
+    },
+    {
+      "uid": "d95ae8a9af5dfd7008dab497e5a60399",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 212,
+      "output": 21,
+      "reason": 19,
+      "seconds": 1.0,
+      "created": 1798634445,
+      "stop": "stop",
+      "answer": "783",
+      "case": [
+        4,
+        9,
+        "E",
+        "high"
+      ],
+      "expected": "783",
+      "correct": true
+    },
+    {
+      "uid": "9e333e7c6171e32b2458c89c87cc2c25",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 187,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.64,
+      "created": 1798634441,
+      "stop": "stop",
+      "answer": "783",
+      "case": [
+        4,
+        9,
+        "E",
+        "off"
+      ],
+      "expected": "783",
+      "correct": true
+    },
+    {
+      "uid": "8d50d22cbeda52dff5d3da9b6b386ed2",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 3298,
+      "output": 228,
+      "reason": 226,
+      "seconds": 1.359,
+      "created": 1798634437,
+      "stop": "stop",
+      "answer": "406",
+      "case": [
+        5,
+        0,
+        "A",
+        "high"
+      ],
+      "expected": "406",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "c540dc1e69f0896c7e4600270612d276",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 201,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.015,
+      "created": 1798634438,
+      "stop": "stop",
+      "answer": "396",
+      "case": [
+        5,
+        0,
+        "A",
+        "off"
+      ],
+      "expected": "406",
+      "correct": false,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "f702ac29220e0048855afcc9a2e3339e",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1691,
+      "output": 487,
+      "reason": 485,
+      "seconds": 2.61,
+      "created": 1798634423,
+      "stop": "stop",
+      "answer": "416",
+      "case": [
+        5,
+        0,
+        "E",
+        "high"
+      ],
+      "expected": "406",
+      "correct": false,
+      "visible": [
+        true,
+        false
+      ]
+    },
+    {
+      "uid": "58de14c3683d4ddb57f2d22640259029",
+      "model": "deepseek-flash",
+      "hit": 1532,
+      "miss": 134,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.938,
+      "created": 1798634428,
+      "stop": "stop",
+      "answer": "416",
+      "case": [
+        5,
+        0,
+        "E",
+        "off"
+      ],
+      "expected": "406",
+      "correct": false,
+      "visible": [
+        true,
+        false
+      ]
+    },
+    {
+      "uid": "de259d9d998e50f4419e6e507630a349",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 3292,
+      "output": 204,
+      "reason": 201,
+      "seconds": 2.157,
+      "created": 1798634442,
+      "stop": "stop",
+      "answer": "1161",
+      "case": [
+        5,
+        1,
+        "A",
+        "high"
+      ],
+      "expected": "1161",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "c3174fb566f7fbdc600264a1c590234b",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 195,
+      "output": 2,
+      "reason": 0,
+      "seconds": 0.891,
+      "created": 1798634436,
+      "stop": "stop",
+      "answer": "1161",
+      "case": [
+        5,
+        1,
+        "A",
+        "off"
+      ],
+      "expected": "1161",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "04d6f4d3a77a3a0955f02b158d26fe06",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1490,
+      "output": 218,
+      "reason": 215,
+      "seconds": 1.5,
+      "created": 1798634441,
+      "stop": "stop",
+      "answer": "1161",
+      "case": [
+        5,
+        1,
+        "E",
+        "high"
+      ],
+      "expected": "1161",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "e2af411936afa0c024add7d10212337d",
+      "model": "deepseek-flash",
+      "hit": 1280,
+      "miss": 185,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.078,
+      "created": 1798634446,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        5,
+        1,
+        "E",
+        "off"
+      ],
+      "expected": "1161",
+      "correct": false,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "6d9bf7130201d048c0bc4b2392256ec2",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 3295,
+      "output": 120,
+      "reason": 118,
+      "seconds": 1.5,
+      "created": 1798634425,
+      "stop": "stop",
+      "answer": "431",
+      "case": [
+        5,
+        2,
+        "A",
+        "high"
+      ],
+      "expected": "431",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "5951d667a1c2dca25770865e0f00528b",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 198,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.656,
+      "created": 1798634441,
+      "stop": "stop",
+      "answer": "442",
+      "case": [
+        5,
+        2,
+        "A",
+        "off"
+      ],
+      "expected": "431",
+      "correct": false,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "39707d6cbff198f01dd6ed0839dca6af",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 2023,
+      "output": 390,
+      "reason": 388,
+      "seconds": 2.328,
+      "created": 1798634412,
+      "stop": "stop",
+      "answer": "431",
+      "case": [
+        5,
+        2,
+        "E",
+        "high"
+      ],
+      "expected": "431",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "804c0d7eaf5b1678e42755422ce1ae7a",
+      "model": "deepseek-flash",
+      "hit": 1792,
+      "miss": 206,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.156,
+      "created": 1798634440,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        5,
+        2,
+        "E",
+        "off"
+      ],
+      "expected": "431",
+      "correct": false,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "6b951b1db1364022d55c6b4f7686d1ab",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 3288,
+      "output": 180,
+      "reason": 177,
+      "seconds": 1.875,
+      "created": 1798634413,
+      "stop": "stop",
+      "answer": "1205",
+      "case": [
+        5,
+        3,
+        "A",
+        "high"
+      ],
+      "expected": "1205",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "75eefbfc0fc05208b232fe204663c1aa",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 191,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.594,
+      "created": 1798634428,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        5,
+        3,
+        "A",
+        "off"
+      ],
+      "expected": "1205",
+      "correct": false,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "bb719dbaa3d33c9d6bd8325235e4b647",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1804,
+      "output": 186,
+      "reason": 183,
+      "seconds": 1.907,
+      "created": 1798634420,
+      "stop": "stop",
+      "answer": "1205",
+      "case": [
+        5,
+        3,
+        "E",
+        "high"
+      ],
+      "expected": "1205",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "17a7913e3bf139c503ca20d4e981ad23",
+      "model": "deepseek-flash",
+      "hit": 1536,
+      "miss": 243,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.234,
+      "created": 1798634427,
+      "stop": "stop",
+      "answer": "750",
+      "case": [
+        5,
+        3,
+        "E",
+        "off"
+      ],
+      "expected": "1205",
+      "correct": false,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "ae7a62c5f36fb379707ff07c4ae11844",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 3296,
+      "output": 233,
+      "reason": 231,
+      "seconds": 2.875,
+      "created": 1798634416,
+      "stop": "stop",
+      "answer": "456",
+      "case": [
+        5,
+        4,
+        "A",
+        "high"
+      ],
+      "expected": "456",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "e869c4d445f2d5653355836318ff4ba3",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 199,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.672,
+      "created": 1798634436,
+      "stop": "stop",
+      "answer": "456",
+      "case": [
+        5,
+        4,
+        "A",
+        "off"
+      ],
+      "expected": "456",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "921900bb511764c5f45de0594c157b34",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1689,
+      "output": 918,
+      "reason": 916,
+      "seconds": 4.125,
+      "created": 1798634430,
+      "stop": "stop",
+      "answer": "468",
+      "case": [
+        5,
+        4,
+        "E",
+        "high"
+      ],
+      "expected": "456",
+      "correct": false,
+      "visible": [
+        true,
+        false
+      ]
+    },
+    {
+      "uid": "773a078d770d5703d6e193966e846aac",
+      "model": "deepseek-flash",
+      "hit": 1408,
+      "miss": 256,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.64,
+      "created": 1798634421,
+      "stop": "stop",
+      "answer": "468",
+      "case": [
+        5,
+        4,
+        "E",
+        "off"
+      ],
+      "expected": "456",
+      "correct": false,
+      "visible": [
+        true,
+        false
+      ]
+    },
+    {
+      "uid": "370877e27f3346e6719e91b148f2b6a8",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 3289,
+      "output": 250,
+      "reason": 247,
+      "seconds": 2.328,
+      "created": 1798634446,
+      "stop": "stop",
+      "answer": "1249",
+      "case": [
+        5,
+        5,
+        "A",
+        "high"
+      ],
+      "expected": "1249",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "0aabf6a8fe1b0bfafdcbeda4d718b116",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 192,
+      "output": 2,
+      "reason": 0,
+      "seconds": 0.781,
+      "created": 1798634438,
+      "stop": "stop",
+      "answer": "1249",
+      "case": [
+        5,
+        5,
+        "A",
+        "off"
+      ],
+      "expected": "1249",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "d5e188b59bacb70f50d083fb92496680",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1487,
+      "output": 313,
+      "reason": 310,
+      "seconds": 2.453,
+      "created": 1798634443,
+      "stop": "stop",
+      "answer": "1249",
+      "case": [
+        5,
+        5,
+        "E",
+        "high"
+      ],
+      "expected": "1249",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "ddccd0f059065683969b6a4fa8339c90",
+      "model": "deepseek-flash",
+      "hit": 1280,
+      "miss": 182,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.75,
+      "created": 1798634417,
+      "stop": "stop",
+      "answer": "未知",
+      "case": [
+        5,
+        5,
+        "E",
+        "off"
+      ],
+      "expected": "1249",
+      "correct": false,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "34bfdb72495a0b759c9e0dceae28dc80",
+      "model": "deepseek-flash",
+      "hit": 128,
+      "miss": 3168,
+      "output": 272,
+      "reason": 270,
+      "seconds": 1.531,
+      "created": 1798634436,
+      "stop": "stop",
+      "answer": "481",
+      "case": [
+        5,
+        6,
+        "A",
+        "high"
+      ],
+      "expected": "481",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "bb5ee4ba864b3ea28b943323a25bea9f",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 199,
+      "output": 1,
+      "reason": 0,
+      "seconds": 1.125,
+      "created": 1798634418,
+      "stop": "stop",
+      "answer": "481",
+      "case": [
+        5,
+        6,
+        "A",
+        "off"
+      ],
+      "expected": "481",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "575e1574c9833ad1694326bbd858bd29",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1053,
+      "output": 3072,
+      "reason": 3072,
+      "seconds": 14.844,
+      "created": 1798634424,
+      "stop": "length",
+      "answer": "",
+      "case": [
+        5,
+        6,
+        "E",
+        "high"
+      ],
+      "expected": "481",
+      "correct": false,
+      "visible": [
+        true,
+        false
+      ]
+    },
+    {
+      "uid": "9bb564ae335ad823bf3e1b812c6b0157",
+      "model": "deepseek-flash",
+      "hit": 894,
+      "miss": 134,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.641,
+      "created": 1798634443,
+      "stop": "stop",
+      "answer": "494",
+      "case": [
+        5,
+        6,
+        "E",
+        "off"
+      ],
+      "expected": "481",
+      "correct": false,
+      "visible": [
+        true,
+        false
+      ]
+    },
+    {
+      "uid": "91fb60bc506456a5d193401f28cd409e",
+      "model": "deepseek-flash",
+      "hit": 256,
+      "miss": 3032,
+      "output": 160,
+      "reason": 157,
+      "seconds": 1.39,
+      "created": 1798634443,
+      "stop": "stop",
+      "answer": "1293",
+      "case": [
+        5,
+        7,
+        "A",
+        "high"
+      ],
+      "expected": "1293",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "4af696e33c074addc9ad811328a562ef",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 191,
+      "output": 2,
+      "reason": 0,
+      "seconds": 0.641,
+      "created": 1798634439,
+      "stop": "stop",
+      "answer": "1293",
+      "case": [
+        5,
+        7,
+        "A",
+        "off"
+      ],
+      "expected": "1293",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "9552cf616d39946905c4e1c48ddf9bdc",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1486,
+      "output": 169,
+      "reason": 166,
+      "seconds": 1.438,
+      "created": 1798634447,
+      "stop": "stop",
+      "answer": "1293",
+      "case": [
+        5,
+        7,
+        "E",
+        "high"
+      ],
+      "expected": "1293",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "b38ee1e467b1939aacb492cbcc125a16",
+      "model": "deepseek-flash",
+      "hit": 1280,
+      "miss": 181,
+      "output": 2,
+      "reason": 0,
+      "seconds": 0.468,
+      "created": 1798634420,
+      "stop": "stop",
+      "answer": "1572",
+      "case": [
+        5,
+        7,
+        "E",
+        "off"
+      ],
+      "expected": "1293",
+      "correct": false,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "49bb3c3443cffeea443aebbeb08addc0",
+      "model": "deepseek-flash",
+      "hit": 384,
+      "miss": 2914,
+      "output": 249,
+      "reason": 247,
+      "seconds": 1.688,
+      "created": 1798634422,
+      "stop": "stop",
+      "answer": "506",
+      "case": [
+        5,
+        8,
+        "A",
+        "high"
+      ],
+      "expected": "506",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "622fc4b953b850d929fd5c0877c431cb",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 201,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.625,
+      "created": 1798634420,
+      "stop": "stop",
+      "answer": "520",
+      "case": [
+        5,
+        8,
+        "A",
+        "off"
+      ],
+      "expected": "506",
+      "correct": false,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "e49b8b81c9b6d10f761348d51d5ce978",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1178,
+      "output": 190,
+      "reason": 188,
+      "seconds": 2.86,
+      "created": 1798634429,
+      "stop": "stop",
+      "answer": "506",
+      "case": [
+        5,
+        8,
+        "E",
+        "high"
+      ],
+      "expected": "506",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "0585c31014fe740d9fc96ac5a98b176c",
+      "model": "deepseek-flash",
+      "hit": 1019,
+      "miss": 134,
+      "output": 1,
+      "reason": 0,
+      "seconds": 0.656,
+      "created": 1798634437,
+      "stop": "stop",
+      "answer": "506",
+      "case": [
+        5,
+        8,
+        "E",
+        "off"
+      ],
+      "expected": "506",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "3e6a20025ec4d984e48f2fbda422a9f0",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 3289,
+      "output": 249,
+      "reason": 246,
+      "seconds": 1.813,
+      "created": 1798634424,
+      "stop": "stop",
+      "answer": "1337",
+      "case": [
+        5,
+        9,
+        "A",
+        "high"
+      ],
+      "expected": "1337",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "b9c12b90409cb52fbd3d360058a70342",
+      "model": "deepseek-flash",
+      "hit": 3072,
+      "miss": 192,
+      "output": 2,
+      "reason": 0,
+      "seconds": 0.547,
+      "created": 1798634446,
+      "stop": "stop",
+      "answer": "1337",
+      "case": [
+        5,
+        9,
+        "A",
+        "off"
+      ],
+      "expected": "1337",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "9e40b8f6ee7488e7f868ab7922224f80",
+      "model": "deepseek-flash",
+      "hit": 0,
+      "miss": 1593,
+      "output": 258,
+      "reason": 255,
+      "seconds": 1.578,
+      "created": 1798634420,
+      "stop": "stop",
+      "answer": "1337",
+      "case": [
+        5,
+        9,
+        "E",
+        "high"
+      ],
+      "expected": "1337",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    },
+    {
+      "uid": "ae83f6367588a24fd04d874636dda4a3",
+      "model": "deepseek-flash",
+      "hit": 1408,
+      "miss": 160,
+      "output": 2,
+      "reason": 0,
+      "seconds": 1.328,
+      "created": 1798634443,
+      "stop": "stop",
+      "answer": "1337",
+      "case": [
+        5,
+        9,
+        "E",
+        "off"
+      ],
+      "expected": "1337",
+      "correct": true,
+      "visible": [
+        true,
+        true
+      ]
+    }
+  ]
+}

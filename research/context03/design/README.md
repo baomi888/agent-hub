@@ -19,9 +19,11 @@
 
 [11 统一预算分配](11-budget.md) · [12 证据与引用复核](12-integrity.md)
 
+[13 思考模式实验设计](13-thinking.md) · [14 跨段证据与厂商构建指南](14-evidence.md) · [思考模式实测](../THINKING.md)
+
 ## 技术归属
 
-原有的 [历史组装](../../../core/context_compress.py)、[稳定提示前缀与按需加载工具](../../../agent/builder.py) 不计入本轮新增。官方 [缓存规则](https://api-docs.deepseek.com/zh-cn/guides/kv_cache/) 和 [价格](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/) 用于解释计费。归档思路参考 [NOCA 及文献核查记录](../sources.md)。匹配规则、邻行数量、路由词、阈值均为本项目假设。没有证据表明这些参数来自 DeepSeek 推荐。思考模式在各组固定，不将切换模式计为此次收益。
+原有的 [历史组装](../../../core/context_compress.py)、[稳定提示前缀与按需加载工具](../../../agent/builder.py) 不计入本轮新增。官方 [缓存规则](https://api-docs.deepseek.com/zh-cn/guides/kv_cache/) 和 [价格](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/) 用于解释计费。归档思路参考 [NOCA 及文献核查记录](../sources.md)。匹配规则、邻行数量、路由词、阈值均为本项目假设。没有证据表明这些参数来自 DeepSeek 推荐。协议 09 固定关闭思考。协议 13 单独比较开关，分别报告上下文和思考的影响。
 
 ## 后续工作顺序
 

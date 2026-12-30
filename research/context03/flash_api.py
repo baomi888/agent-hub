@@ -7,12 +7,19 @@ import time
 from pathlib import Path
 
 
-def request(key, messages, think, *, byte_limit=30000):
+def request(key, messages, think, *, byte_limit=30000, max_tokens=512, effort=None):
+    if (
+        type(max_tokens) is not int
+        or not 1 <= max_tokens <= 3072
+        or (effort is not None and (not think or effort != "high"))
+    ):
+        raise ValueError("invalid generation options")
     payload = json.dumps(
         dict(
             model="deepseek-flash",
             messages=messages,
-            max_tokens=512,
+            max_tokens=max_tokens,
+            **({"reasoning_effort": effort} if effort else {}),
             thinking={"type": "enabled" if think else "disabled"},
         ),
         ensure_ascii=False,
@@ -37,7 +44,7 @@ def request(key, messages, think, *, byte_limit=30000):
     elapsed = time.monotonic() - start
     u = data["usage"]
     h, m, out = (u[k] for k in ("prompt_cache_hit_tokens", "prompt_cache_miss_tokens", "completion_tokens"))
-    if h + m != u["prompt_tokens"] or h + m > len(payload) + 1024 or out > 512:
+    if h + m != u["prompt_tokens"] or h + m > len(payload) + 1024 or out > max_tokens:
         raise ValueError("unexpected usage")
     c = data["choices"][0]
     return dict(
@@ -46,7 +53,7 @@ def request(key, messages, think, *, byte_limit=30000):
         miss=m,
         output=out,
         created=data["created"],
-        reason=u.get("completion_tokens_details", {}).get("reasoning_tokens", 0),
+        reason=(u.get("completion_tokens_details") or {}).get("reasoning_tokens"),
         seconds=round(elapsed, 3),
         stop=c["finish_reason"],
         answer=c["message"]["content"] or "",
