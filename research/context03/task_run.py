@@ -31,7 +31,7 @@ def check(folder, digest):
     batch = load(folder, "batch.json")
     tasks, jobs = batch["tasks"], batch["jobs"]
     if (
-        batch["split"] not in ("validation", "test")
+        batch["split"] not in ("dev", "validation", "test")
         or tasks != list(cases(batch["split"], batch["seed"]))
         or len({j["uid"] for j in jobs}) != len(jobs)
         or sorted((j["index"], j["arm"]) for j in jobs) != [(i, a) for i in range(len(tasks)) for a in "AE"]

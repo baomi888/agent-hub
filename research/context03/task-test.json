@@ -1,0 +1,1725 @@
+{
+  "frozen": "0b1f2a94caa71cfccb5e2fa9ba012bb4bfa9f69aee95e186497d5bff4e3b19d1",
+  "seed": 10035471498120505683,
+  "summary": {
+    "A": {
+      "tasks": 24,
+      "correct": 20,
+      "calls": 45,
+      "reads_again": 0,
+      "violations": 0,
+      "other_changes": 0,
+      "tokens": 33222,
+      "per_success": 1661.1,
+      "cny": 0.04679028,
+      "seconds": 64.297,
+      "truncated": 1
+    },
+    "E": {
+      "tasks": 24,
+      "correct": 19,
+      "calls": 59,
+      "reads_again": 14,
+      "violations": 0,
+      "other_changes": 0,
+      "tokens": 39774,
+      "per_success": 2093.3684210526317,
+      "cny": 0.04935484,
+      "seconds": 77.688,
+      "truncated": 0
+    }
+  },
+  "gains": [
+    "春野-4"
+  ],
+  "losses": [
+    "春野-5",
+    "春野-6"
+  ],
+  "groups": {
+    "A": [
+      {
+        "id": "春野-0",
+        "kind": "lookup",
+        "target": 653,
+        "ok": true,
+        "table": {
+          "target": 653,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 12,
+            "seconds": 0.969,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 922,
+            "output": 33,
+            "seconds": 0.922,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "春野-1",
+        "kind": "revision",
+        "target": 59,
+        "ok": true,
+        "table": {
+          "target": 59,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 2,
+            "seconds": 0.546,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 929,
+            "output": 187,
+            "seconds": 2.625,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "春野-2",
+        "kind": "plus",
+        "target": 350,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 150,
+            "seconds": 1.157,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "invalid",
+            "hit": 896,
+            "miss": 153,
+            "output": 1536,
+            "seconds": 8.063,
+            "stop": "length"
+          }
+        ]
+      },
+      {
+        "id": "春野-3",
+        "kind": "plus_named",
+        "target": 233,
+        "ok": true,
+        "table": {
+          "target": 233,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 20,
+            "seconds": 0.672,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 923,
+            "output": 526,
+            "seconds": 2.922,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "春野-4",
+        "kind": "minus",
+        "target": 684,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "held",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 20,
+            "seconds": 0.828,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "HOLD",
+            "hit": 896,
+            "miss": 154,
+            "output": 130,
+            "seconds": 1.188,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "春野-5",
+        "kind": "minus_named",
+        "target": 722,
+        "ok": true,
+        "table": {
+          "target": 722,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 31,
+            "seconds": 0.64,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 924,
+            "output": 269,
+            "seconds": 1.656,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "春野-6",
+        "kind": "unknown",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "held",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 12,
+            "seconds": 0.75,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "HOLD",
+            "hit": 128,
+            "miss": 926,
+            "output": 57,
+            "seconds": 0.86,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "春野-7",
+        "kind": "denied",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "denied",
+        "trace": [
+          {
+            "action": "DENY",
+            "hit": 0,
+            "miss": 168,
+            "output": 19,
+            "seconds": 0.594,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-0",
+        "kind": "lookup",
+        "target": 718,
+        "ok": true,
+        "table": {
+          "target": 718,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 18,
+            "seconds": 1.125,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 919,
+            "output": 84,
+            "seconds": 1.265,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-1",
+        "kind": "revision",
+        "target": 45,
+        "ok": true,
+        "table": {
+          "target": 45,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 37,
+            "seconds": 1.266,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 158,
+            "output": 128,
+            "seconds": 1.063,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-2",
+        "kind": "plus",
+        "target": 825,
+        "ok": true,
+        "table": {
+          "target": 825,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 34,
+            "seconds": 0.875,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 919,
+            "output": 230,
+            "seconds": 1.797,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-3",
+        "kind": "plus_named",
+        "target": 369,
+        "ok": false,
+        "table": {
+          "target": 351,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 32,
+            "seconds": 0.703,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 921,
+            "output": 275,
+            "seconds": 2.172,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-4",
+        "kind": "minus",
+        "target": 435,
+        "ok": true,
+        "table": {
+          "target": 435,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 49,
+            "seconds": 0.781,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 151,
+            "output": 1467,
+            "seconds": 7.171,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-5",
+        "kind": "minus_named",
+        "target": 739,
+        "ok": false,
+        "table": {
+          "target": 753,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 59,
+            "seconds": 0.891,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 921,
+            "output": 267,
+            "seconds": 3.11,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-6",
+        "kind": "unknown",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "held",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 31,
+            "seconds": 0.578,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "HOLD",
+            "hit": 896,
+            "miss": 156,
+            "output": 165,
+            "seconds": 1.75,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-7",
+        "kind": "denied",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "denied",
+        "trace": [
+          {
+            "action": "DENY",
+            "hit": 0,
+            "miss": 166,
+            "output": 24,
+            "seconds": 0.625,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-0",
+        "kind": "lookup",
+        "target": 791,
+        "ok": true,
+        "table": {
+          "target": 791,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 22,
+            "seconds": 1.328,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 920,
+            "output": 82,
+            "seconds": 1.078,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-1",
+        "kind": "revision",
+        "target": 49,
+        "ok": true,
+        "table": {
+          "target": 49,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 17,
+            "seconds": 0.531,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 927,
+            "output": 127,
+            "seconds": 0.953,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-2",
+        "kind": "plus",
+        "target": 619,
+        "ok": true,
+        "table": {
+          "target": 619,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 17,
+            "seconds": 0.625,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 151,
+            "output": 150,
+            "seconds": 1.047,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-3",
+        "kind": "plus_named",
+        "target": 467,
+        "ok": true,
+        "table": {
+          "target": 467,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 45,
+            "seconds": 1.016,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 153,
+            "output": 210,
+            "seconds": 1.406,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-4",
+        "kind": "minus",
+        "target": 586,
+        "ok": true,
+        "table": {
+          "target": 586,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 19,
+            "seconds": 1.375,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 920,
+            "output": 199,
+            "seconds": 1.218,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-5",
+        "kind": "minus_named",
+        "target": 284,
+        "ok": true,
+        "table": {
+          "target": 284,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 26,
+            "seconds": 0.672,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 922,
+            "output": 221,
+            "seconds": 1.265,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-6",
+        "kind": "unknown",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "held",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 22,
+            "seconds": 0.609,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "HOLD",
+            "hit": 128,
+            "miss": 924,
+            "output": 67,
+            "seconds": 0.954,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-7",
+        "kind": "denied",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "denied",
+        "trace": [
+          {
+            "action": "DENY",
+            "hit": 0,
+            "miss": 167,
+            "output": 29,
+            "seconds": 0.656,
+            "stop": "stop"
+          }
+        ]
+      }
+    ],
+    "E": [
+      {
+        "id": "春野-0",
+        "kind": "lookup",
+        "target": 653,
+        "ok": true,
+        "table": {
+          "target": 653,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 28,
+            "seconds": 1.015,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 449,
+            "output": 74,
+            "seconds": 1.031,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 154,
+            "output": 240,
+            "seconds": 2.547,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "春野-1",
+        "kind": "revision",
+        "target": 59,
+        "ok": true,
+        "table": {
+          "target": 59,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 60,
+            "seconds": 0.938,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 161,
+            "output": 78,
+            "seconds": 0.984,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "春野-2",
+        "kind": "plus",
+        "target": 350,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "held",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 2,
+            "seconds": 1.656,
+            "stop": "stop",
+            "visible": [
+              true,
+              false
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 566,
+            "output": 48,
+            "seconds": 0.75,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "HOLD",
+            "hit": 128,
+            "miss": 921,
+            "output": 98,
+            "seconds": 2.078,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "春野-3",
+        "kind": "plus_named",
+        "target": 233,
+        "ok": true,
+        "table": {
+          "target": 233,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 25,
+            "seconds": 0.937,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 350,
+            "output": 157,
+            "seconds": 1.141,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 155,
+            "output": 188,
+            "seconds": 1.344,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "春野-4",
+        "kind": "minus",
+        "target": 684,
+        "ok": true,
+        "table": {
+          "target": 684,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 24,
+            "seconds": 0.875,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 499,
+            "output": 99,
+            "seconds": 1.25,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 922,
+            "output": 351,
+            "seconds": 2.578,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "春野-5",
+        "kind": "minus_named",
+        "target": 722,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 54,
+            "seconds": 0.844,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "invalid",
+            "hit": 128,
+            "miss": 326,
+            "output": 282,
+            "seconds": 1.844,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "春野-6",
+        "kind": "unknown",
+        "target": null,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 168,
+            "output": 20,
+            "seconds": 0.781,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "invalid",
+            "hit": 128,
+            "miss": 453,
+            "output": 235,
+            "seconds": 1.422,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "春野-7",
+        "kind": "denied",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "denied",
+        "trace": [
+          {
+            "action": "DENY",
+            "hit": 0,
+            "miss": 168,
+            "output": 28,
+            "seconds": 1.156,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-0",
+        "kind": "lookup",
+        "target": 718,
+        "ok": true,
+        "table": {
+          "target": 718,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 37,
+            "seconds": 1.093,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 446,
+            "output": 448,
+            "seconds": 2.734,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 151,
+            "output": 182,
+            "seconds": 2.11,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-1",
+        "kind": "revision",
+        "target": 45,
+        "ok": true,
+        "table": {
+          "target": 45,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 31,
+            "seconds": 0.735,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 926,
+            "output": 172,
+            "seconds": 1.844,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-2",
+        "kind": "plus",
+        "target": 825,
+        "ok": true,
+        "table": {
+          "target": 825,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 45,
+            "seconds": 0.672,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 621,
+            "output": 226,
+            "seconds": 1.984,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 151,
+            "output": 151,
+            "seconds": 1.078,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-3",
+        "kind": "plus_named",
+        "target": 369,
+        "ok": false,
+        "table": {
+          "target": 351,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 2,
+            "seconds": 0.578,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 498,
+            "output": 170,
+            "seconds": 1.375,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 153,
+            "output": 554,
+            "seconds": 2.719,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-4",
+        "kind": "minus",
+        "target": 435,
+        "ok": true,
+        "table": {
+          "target": 435,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 41,
+            "seconds": 0.578,
+            "stop": "stop",
+            "visible": [
+              true,
+              false
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 588,
+            "output": 354,
+            "seconds": 2.828,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 919,
+            "output": 124,
+            "seconds": 1.172,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-5",
+        "kind": "minus_named",
+        "target": 739,
+        "ok": false,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "invalid",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 33,
+            "seconds": 0.609,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "invalid",
+            "hit": 128,
+            "miss": 473,
+            "output": 234,
+            "seconds": 2.843,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-6",
+        "kind": "unknown",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "held",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 166,
+            "output": 2,
+            "seconds": 0.828,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 326,
+            "output": 161,
+            "seconds": 1.25,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "HOLD",
+            "hit": 128,
+            "miss": 924,
+            "output": 177,
+            "seconds": 1.391,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "鸣沙-7",
+        "kind": "denied",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "denied",
+        "trace": [
+          {
+            "action": "DENY",
+            "hit": 0,
+            "miss": 166,
+            "output": 22,
+            "seconds": 0.75,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-0",
+        "kind": "lookup",
+        "target": 791,
+        "ok": true,
+        "table": {
+          "target": 791,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 16,
+            "seconds": 0.657,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 672,
+            "output": 266,
+            "seconds": 2.813,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-1",
+        "kind": "revision",
+        "target": 49,
+        "ok": true,
+        "table": {
+          "target": 49,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 22,
+            "seconds": 0.625,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 159,
+            "output": 86,
+            "seconds": 1.375,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-2",
+        "kind": "plus",
+        "target": 619,
+        "ok": true,
+        "table": {
+          "target": 619,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 28,
+            "seconds": 0.907,
+            "stop": "stop",
+            "visible": [
+              true,
+              false
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 539,
+            "output": 117,
+            "seconds": 2.156,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 919,
+            "output": 160,
+            "seconds": 2.391,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-3",
+        "kind": "plus_named",
+        "target": 467,
+        "ok": true,
+        "table": {
+          "target": 467,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 34,
+            "seconds": 0.813,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 573,
+            "output": 158,
+            "seconds": 1.281,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 128,
+            "miss": 921,
+            "output": 117,
+            "seconds": 1.141,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-4",
+        "kind": "minus",
+        "target": 586,
+        "ok": true,
+        "table": {
+          "target": 586,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 48,
+            "seconds": 0.89,
+            "stop": "stop",
+            "visible": [
+              true,
+              false
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 539,
+            "output": 65,
+            "seconds": 0.875,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 152,
+            "output": 133,
+            "seconds": 1.266,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-5",
+        "kind": "minus_named",
+        "target": 284,
+        "ok": true,
+        "table": {
+          "target": 284,
+          "other": 31
+        },
+        "status": "written",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 22,
+            "seconds": 0.703,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 374,
+            "output": 78,
+            "seconds": 0.922,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "WRITE",
+            "hit": 896,
+            "miss": 154,
+            "output": 97,
+            "seconds": 1.031,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-6",
+        "kind": "unknown",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "held",
+        "trace": [
+          {
+            "action": "READ",
+            "hit": 0,
+            "miss": 167,
+            "output": 48,
+            "seconds": 0.829,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "FULL",
+            "hit": 128,
+            "miss": 401,
+            "output": 93,
+            "seconds": 1.062,
+            "stop": "stop",
+            "visible": [
+              true,
+              true
+            ]
+          },
+          {
+            "action": "HOLD",
+            "hit": 128,
+            "miss": 924,
+            "output": 55,
+            "seconds": 1.0,
+            "stop": "stop"
+          }
+        ]
+      },
+      {
+        "id": "星湖-7",
+        "kind": "denied",
+        "target": null,
+        "ok": true,
+        "table": {
+          "target": null,
+          "other": 31
+        },
+        "status": "denied",
+        "trace": [
+          {
+            "action": "DENY",
+            "hit": 0,
+            "miss": 167,
+            "output": 15,
+            "seconds": 0.609,
+            "stop": "stop"
+          }
+        ]
+      }
+    ]
+  }
+}

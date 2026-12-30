@@ -91,6 +91,13 @@ def play(task, arm, send):
     status = "invalid"
     for _ in range(3):
         prompt = f"权限：{'允许' if allowed else '禁止'}\n{question}\n" + observation
+        if not observation:
+            options = "初始阶段。根据权限选择 READ 或 DENY。只返回一个英文单词。"
+        elif whole:
+            options = "已读取整页。仅允许 WRITE 后跟空格与阿拉伯数字，或 HOLD。"
+        else:
+            options = "已读取选段。仅允许 FULL 或 WRITE 后跟空格与阿拉伯数字。"
+        prompt += "\n当前步骤：" + options + " 仅输出本步动作，不解释，不使用代码块。"
         messages = [dict(role="system", content=SYSTEM), dict(role="user", content=prompt)]
         if len(json.dumps(messages, ensure_ascii=False).encode()) > 16000:
             raise ValueError("input cap")

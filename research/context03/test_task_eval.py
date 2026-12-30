@@ -43,3 +43,20 @@ def test_followup_charge():
     assert grade(row, t)
     assert metrics([dict(row, ok=True)])["tokens"] == 18
     assert row["trace"][1]["visible"] == [True, True]
+
+
+@pytest.mark.parametrize("batch", ["first-validation", "dev", "recheck", "test"])
+def test_public_results(batch):
+    import json
+    from pathlib import Path
+
+    data = json.loads(Path(__file__).with_name(f"task-{batch}.json").read_text(encoding="utf8"))
+    split = "validation" if batch in ("first-validation", "recheck") else batch
+    tasks = list(cases(split, data["seed"]))
+    for arm, rows in data["groups"].items():
+        for task, row in zip(tasks, rows, strict=True):
+            assert task["id"] == row["id"]
+            assert task["target"] == row["target"]
+            assert grade(row, task) == row["ok"]
+            assert 1 <= len(row["trace"]) <= 3
+        assert metrics(rows) == data["summary"][arm]
