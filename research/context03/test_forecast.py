@@ -55,3 +55,37 @@ def test_spend_guards(tmp_path):
         collect(tmp_path, jobs, True, lambda *_: pytest.fail(), lambda: False)
     with pytest.raises(FileExistsError):
         collect(tmp_path, jobs, True, lambda *_: pytest.fail(), lambda: True)
+
+
+def test_public_forecast_metrics_and_evidence():
+    import json
+    from pathlib import Path
+
+    from .forecast_report import summarize
+    from .forecast_run import POLICIES
+
+    data = json.loads(Path(__file__).with_name("forecast-results.json").read_text(encoding="utf8"))
+    rows = data["rows"]
+    assert len({r["uid"] for r in rows}) == 252
+    assert data["summary"] == summarize(rows, [s["usage"] for s in data["indices"]])
+    questions = {
+        (i, k): (q, ans, needed) for i, k, q, ans, needed in branches(data["history_seed"], data["future_seed"])
+    }
+    for i, item in enumerate(data["indices"]):
+        scope = Scope("synthetic", str(i))
+        facts = extract(history(data["history_seed"], i)[:26])
+        indices = {p: build(scope, facts, p, dict(item["aliases"])) for p in item["hot"]}
+        for r in rows:
+            if r["session"] != i:
+                continue
+            q, answer, needed = questions[i, r["kind"]]
+            assert r["expected"] == answer
+            assert r["correct"] == (r["stop"] == "stop" and r["answer"].strip() == answer)
+            assert r["required"] == [facts[k].turn for k in needed]
+            arm = r["arm"]
+            if arm in POLICIES:
+                idx = indices[POLICIES[arm]]
+                assert r["hot"] == list(idx.hot)
+                selected, looked = idx.select(scope, q, recover=arm in "EF")
+                assert r["lookup"] == looked
+                assert r["visible"] == [facts[k] in selected for k in needed]
