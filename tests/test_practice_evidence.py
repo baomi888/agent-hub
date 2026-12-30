@@ -7,7 +7,7 @@ from langchain_core.embeddings import DeterministicFakeEmbedding
 
 from core.practice_evidence import ChoiceEvidence, check_original_answers
 from core.practice_schema import PracticeDraft
-from kb import rag_core
+from kb import pipelines, rag_core
 from service.practice import _fit_material
 from service.practice_material import kb_material
 
@@ -85,7 +85,8 @@ def test_budget_retains_linked_sheet_before_unrelated_material():
 
 
 @pytest.mark.parametrize("ambiguous", [False, True])
-def test_real_chroma_named_answer_lookup(tmp_path, monkeypatch, ambiguous):
+@pytest.mark.parametrize("public", [False, True])
+def test_real_chroma_named_answer_lookup(tmp_path, monkeypatch, ambiguous, public):
     directory = str(tmp_path / "vectors")
     monkeypatch.setattr(rag_core.config, "PERSIST_DIR", directory)
     monkeypatch.setattr(rag_core, "_CHROMA_CLIENT", chromadb.PersistentClient(path=directory))
@@ -105,7 +106,10 @@ def test_real_chroma_named_answer_lookup(tmp_path, monkeypatch, ambiguous):
         path.write_text(content, encoding="utf-8")
         paths.append(str(path))
     pipe.build_index(450, 0, paths, defer_topics=True)
-    monkeypatch.setattr("kb.pipelines.get_or_create", lambda *a, **k: pipe)
+    if public:
+        monkeypatch.setattr(pipelines, "visible_names", lambda _: None)
+    reader = pipelines.public_reader("kb", pipe) if public else pipe
+    monkeypatch.setattr("kb.pipelines.get_or_create", lambda *a, **k: reader)
     try:
         result = kb_material("audit", "kb", STEM, top_k=1)
         assert STEM in result
@@ -142,3 +146,18 @@ def test_real_chroma_split_source_uses_exact_version(tmp_path, monkeypatch):
             check_original_answers(draft(), result)
     finally:
         pipe.delete()
+
+
+def test_public_reader_rechecks_visibility_after_versioned_read(monkeypatch):
+    from types import SimpleNamespace
+
+    visible = {"A卷.md"}
+    monkeypatch.setattr(pipelines, "visible_names", lambda _: set(visible))
+
+    def chunks(source, *, include_identity=False):
+        assert include_identity and source == "A卷.md"
+        visible.clear()
+        return [{"text": STEM, "original_digest": "v1"}]
+
+    reader = pipelines.public_reader("kb", SimpleNamespace(get_source_chunks=chunks))
+    assert reader.get_source_chunks("A卷.md", include_identity=True) == []
