@@ -326,51 +326,60 @@ class _BM25:
 # 三类库内容缓存共享短时锁与变更代次；耗时的查询/构建始终在锁外。
 _CACHE_LOCK = threading.Lock()
 _CACHE_REVISION = 0
-_BM25_CACHE: OrderedDict[str, tuple[list, _BM25]] = OrderedDict()
+_IndexKey = str | tuple[str, frozenset[str]]
+_BM25_CACHE: OrderedDict[_IndexKey, tuple[list, _BM25]] = OrderedDict()
 _BM25_CACHE_MAX = 8
 # single-flight：缓存 miss 后构建在锁外进行，入库使缓存失效后的第一波并发查询
 # 会同时做 N 次全库读取 + 建索引（每次都把全文载入内存）。用条件变量 + in-flight
 # 登记保证同一 collection 同一时刻只有一个线程在构建，其余线程等待并复用结果。
 _BM25_COND = threading.Condition(_CACHE_LOCK)
-_BM25_INFLIGHT: set[str] = set()
+_BM25_INFLIGHT: set[_IndexKey] = set()
 # 超大库（超 HYBRID_MAX_DOCS）负缓存：返回 None 的库每次检索都会重新全库拉一遍
 # 才发现"还是太大"。记下短 TTL 的否定结果，期间直接放弃关键词通道。
-_BM25_NEG: OrderedDict[str, float] = OrderedDict()
+_BM25_NEG: OrderedDict[_IndexKey, float] = OrderedDict()
 _BM25_NEG_TTL = 300.0
 
 
-def _get_bm25(vs, collection_name: str):
+def _source_filter(allowed_sources: frozenset[str] | None) -> dict:
+    return {"source": {"$in": sorted(allowed_sources)}} if allowed_sources is not None else {}
+
+
+def _get_bm25(vs, collection_name: str, allowed_sources: frozenset[str] | None = None):
     """取该库的 (docs, BM25) 索引（带缓存 + single-flight）。库太大或读取失败返回 None。"""
+    if allowed_sources == frozenset():
+        return None
+    key = collection_name if allowed_sources is None else (collection_name, allowed_sources)
     with _BM25_COND:
         while True:
-            hit = _BM25_CACHE.get(collection_name)
+            hit = _BM25_CACHE.get(key)
             if hit is not None:
-                _BM25_CACHE.move_to_end(collection_name)
+                _BM25_CACHE.move_to_end(key)
                 return hit
-            neg = _BM25_NEG.get(collection_name)
+            neg = _BM25_NEG.get(key)
             if neg is not None:
                 if time.monotonic() < neg:
                     # A5：负缓存命中也算一次"关键词通道没参与"。
                     # 不记的话，我们会误以为混合检索一直在生效，而实际上大库早就退化了。
                     metrics.inc("retrieval_cache", {"kind": "neg"})
-                    _BM25_NEG.move_to_end(collection_name)
+                    _BM25_NEG.move_to_end(key)
                     return None  # 已确认超大，TTL 内不再重复全库拉取
-                del _BM25_NEG[collection_name]
-            if collection_name not in _BM25_INFLIGHT:
-                _BM25_INFLIGHT.add(collection_name)
+                del _BM25_NEG[key]
+            if key not in _BM25_INFLIGHT:
+                _BM25_INFLIGHT.add(key)
                 revision = _CACHE_REVISION
                 break  # 由本线程构建
             _BM25_COND.wait()  # 别的线程正在构建，等它完成后从缓存拿
     try:
         max_docs = max(0, config.HYBRID_MAX_DOCS)
-        got = vs._collection.get(include=["documents", "metadatas"], limit=max_docs + 1)
+        filters = {"where": _source_filter(allowed_sources)} if allowed_sources is not None else {}
+        got = vs._collection.get(include=["documents", "metadatas"], limit=max_docs + 1, **filters)
         texts = got.get("documents") or []
         if len(texts) > max_docs:
             # 只读取上限加一条即可判断超限；负缓存本身也有容量上限。
             with _BM25_COND:
                 if revision == _CACHE_REVISION:
-                    _BM25_NEG[collection_name] = time.monotonic() + _BM25_NEG_TTL
-                    _BM25_NEG.move_to_end(collection_name)
+                    _BM25_NEG[key] = time.monotonic() + _BM25_NEG_TTL
+                    _BM25_NEG.move_to_end(key)
                     while len(_BM25_NEG) > _BM25_CACHE_MAX:
                         _BM25_NEG.popitem(last=False)
             return None
@@ -386,14 +395,14 @@ def _get_bm25(vs, collection_name: str):
         with _BM25_COND:
             if revision != _CACHE_REVISION:
                 return None  # 构建期间发生变更，不把旧快照交给关键词通道
-            _BM25_CACHE[collection_name] = entry
-            _BM25_CACHE.move_to_end(collection_name)
+            _BM25_CACHE[key] = entry
+            _BM25_CACHE.move_to_end(key)
             while len(_BM25_CACHE) > _BM25_CACHE_MAX:
                 _BM25_CACHE.popitem(last=False)
         return entry
     finally:
         with _BM25_COND:
-            _BM25_INFLIGHT.discard(collection_name)
+            _BM25_INFLIGHT.discard(key)
             _BM25_COND.notify_all()
 
 
@@ -1107,8 +1116,10 @@ def _cache_invalidate(collection_name: str) -> None:
         for key in [k for k in _RETRIEVE_CACHE if k[0] == collection_name]:
             _RETRIEVE_CACHE.pop(key, None)
         _SOURCES_CACHE.pop(collection_name, None)
-        _BM25_CACHE.pop(collection_name, None)
-        _BM25_NEG.pop(collection_name, None)
+        for cache in (_BM25_CACHE, _BM25_NEG):
+            for key in list(cache):
+                if key == collection_name or (isinstance(key, tuple) and key[0] == collection_name):
+                    cache.pop(key, None)
 
 
 def _cache_revision():
@@ -1116,9 +1127,10 @@ def _cache_revision():
         return _CACHE_REVISION
 
 
-def _cache_get(collection_name: str, question: str, top_k: int, owner: str | None = None):
+def _cache_get(collection_name: str, question: str, top_k: int, owner: str | None = None,
+               allowed_sources: frozenset[str] | None = None):
     """命中返回结果的浅拷贝，防止调用方误改污染缓存。owner 纳入 key：避免不同用户串结果。"""
-    key = (collection_name, question, top_k, owner)
+    key = (collection_name, question, top_k, owner, allowed_sources)
     with _CACHE_LOCK:
         hit = _RETRIEVE_CACHE.get(key)
         if hit is not None:
@@ -1128,9 +1140,10 @@ def _cache_get(collection_name: str, question: str, top_k: int, owner: str | Non
 
 
 def _cache_set(
-    collection_name: str, question: str, top_k: int, result, owner: str | None = None, *, revision: int
+    collection_name: str, question: str, top_k: int, result, owner: str | None = None, *, revision: int,
+    allowed_sources: frozenset[str] | None = None,
 ) -> None:
-    key = (collection_name, question, top_k, owner)
+    key = (collection_name, question, top_k, owner, allowed_sources)
     with _CACHE_LOCK:
         if revision != _CACHE_REVISION:
             return
@@ -2590,13 +2603,13 @@ class RagPipeline:
         return _read_index_rev(self.collection_name) != self._vs_rev
 
     # ---------- 检索 + 问答 ----------
-    def _hybrid_candidates(self, question: str, vec_cands, keyword_top: int):
+    def _hybrid_candidates(self, question: str, vec_cands, keyword_top: int, allowed_sources=None):
         """向量候选 + BM25 关键词候选，RRF 融合。
 
         返回 [(Document, distance_or_None, rank)]；无关键词命中或索引不可用
         （库太大 / 读取失败）时返回 None，让调用方退回纯向量。
         """
-        built = _get_bm25(self._vs, self.collection_name)
+        built = _get_bm25(self._vs, self.collection_name, allowed_sources)
         if built is None:
             return None
         kw_docs, index = built
@@ -2619,14 +2632,16 @@ class RagPipeline:
             for d, distance, rank in merged
         ]
 
-    def retrieve_with_score(self, question: str, top_k: int, owner: str | None = None):
+    def retrieve_with_score(self, question: str, top_k: int, owner: str | None = None,
+                            *, allowed_sources: frozenset[str] | None = None):
         """检索 top_k 条相关片段，返回 [(Document, distance), ...]。distance 越小越相关。
 
         不是直接取 top-k：先多捞几倍候选（默认 3 倍），丢掉明显不相关的，
         再用 MMR 去掉互相重复的，最后截到 top_k。详见 select_diverse。
         开启混合检索时，向量候选再并上 BM25 关键词候选并用 RRF 融合
         （专有名词 / 缩写 / 编号靠这条补召回）。详见 _rrf_merge。
-        相同 (问题, top_k, owner) 的检索结果按库缓存，命中时省掉一次 embedding + 向量查询。
+        相同 (问题, top_k, owner, 可见文件集合) 的结果按库缓存，命中时省掉 embedding + 向量查询。
+        allowed_sources 不为空时，向量和 BM25 都只从这些文件召回。
         owner 不为空时按用户画像做检索偏置（D 块），且缓存 key 含 owner 避免串结果。
         """
         # A4：向量空间指纹校验必须放在**最前面**，包括缓存之前。
@@ -2635,8 +2650,12 @@ class RagPipeline:
         self.get_or_open()
         embed_guard.check(self.collection_name)
 
+        if allowed_sources is not None:
+            allowed_sources = frozenset(allowed_sources)
+            if not allowed_sources:
+                return []
         revision = _cache_revision()
-        cached = _cache_get(self.collection_name, question, top_k, owner)
+        cached = _cache_get(self.collection_name, question, top_k, owner, allowed_sources)
         if cached is not None:
             metrics.inc("retrieval_cache", {"kind": "hit"})
             return cached
@@ -2653,16 +2672,17 @@ class RagPipeline:
         # 就是为了让我们自己控制这层缓存。
         vec = _embed_query(question)
         mult = config.RETRIEVE_FETCH_MULT
+        filters = {"filter": _source_filter(allowed_sources)} if allowed_sources is not None else {}
         if (mult <= 1 or top_k <= 1) and not config.HYBRID_ENABLED and not policy.query_period(question):
             # 纯向量单条检索可以直接取；混合检索仍需比较关键词与向量候选。
-            result = self._vs.similarity_search_by_vector_with_relevance_scores(vec, k=top_k)
+            result = self._vs.similarity_search_by_vector_with_relevance_scores(vec, k=top_k, **filters)
         else:
             fetch_k = min(max(top_k * mult, top_k + 6, config.RETRIEVE_MIN_FETCH), total)
-            vec_cands = self._vs.similarity_search_by_vector_with_relevance_scores(vec, k=fetch_k)
+            vec_cands = self._vs.similarity_search_by_vector_with_relevance_scores(vec, k=fetch_k, **filters)
             result = None
             if config.HYBRID_ENABLED:
                 try:
-                    merged = self._hybrid_candidates(question, vec_cands, config.HYBRID_KEYWORD_TOP)
+                    merged = self._hybrid_candidates(question, vec_cands, config.HYBRID_KEYWORD_TOP, allowed_sources)
                 except Exception:
                     merged = None  # 关键词通道是增益不是必需：出错就退回纯向量
                 if merged:
@@ -2670,7 +2690,7 @@ class RagPipeline:
                     try:
                         result = _supplement_missing(
                             question, result, top_k,
-                            lambda: _get_bm25(self._vs, self.collection_name), vec_cands,
+                            lambda: _get_bm25(self._vs, self.collection_name, allowed_sources), vec_cands,
                         )
                     except Exception:
                         pass  # 补查失败不影响原始检索结果
@@ -2685,7 +2705,8 @@ class RagPipeline:
             metrics.inc("retrieval_empty")
 
         result = anchors.expand_hits(result)
-        _cache_set(self.collection_name, question, top_k, result, owner, revision=revision)
+        _cache_set(self.collection_name, question, top_k, result, owner,
+                   revision=revision, allowed_sources=allowed_sources)
         return result
 
     @staticmethod

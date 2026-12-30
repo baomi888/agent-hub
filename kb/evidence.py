@@ -52,6 +52,25 @@ def comparison_topic(question):
     return (scopes, match[1]) if len(scopes) >= 2 else ([], "")
 
 
+def _clauses(text):
+    """Keep comma-separated modifiers together, split explicit changes of subject or year."""
+    for paragraph in re.split(r"[。；;\n]", text):
+        parts = []
+        years, scopes = set(), set()
+        for part in re.split(r"[,，]", paragraph):
+            local_years = set(_YEAR.findall(part))
+            local_scopes = set(_scopes(part.strip()))
+            if parts and ((local_years and years and local_years != years)
+                          or (local_scopes and scopes and local_scopes != scopes)):
+                yield "，".join(parts)
+                parts, years, scopes = [], set(), set()
+            parts.append(part)
+            years.update(local_years)
+            scopes.update(local_scopes)
+        if parts:
+            yield "，".join(parts)
+
+
 def check(question, hits, tokenize):
     """Return missing explicit requirements, not a binary factual verdict.
 
@@ -104,7 +123,7 @@ def check(question, hits, tokenize):
         topical = related(facts + "\n" + section)
         mentioned_scopes = {scope for scope in scopes if scope in scope_text}
         found = []
-        for clause in re.split(r"[。；;\n]", facts) if details else ():
+        for clause in _clauses(facts) if details else ():
             local_scopes = {scope for scope in mentioned_scopes if scope in clause}
             if not local_scopes and len(mentioned_scopes) == 1 and not _scopes(clause.strip()):
                 local_scopes = mentioned_scopes

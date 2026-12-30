@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import pytest
 from langchain_core.documents import Document
 
 from agent.tools import kb_search
@@ -60,6 +61,8 @@ def test_kb_citation_cleanup_preserves_code_indexes():
     ("甲乙大学住宿费多少？", "甲乙大学住宿费待公布。丙丁大学住宿费500元。"),
     ("甲乙大学2027年奖学金具体日期？", "甲乙大学2027年奖学金日期未定。2026年奖学金评选为5月2日。"),
     ("甲乙大学学费多少？", "甲乙大学住宿费为500元。"),
+    ("甲乙学院2027年住宿费多少？", "甲乙学院2026年住宿费500元，2027年住宿费待公布。"),
+    ("甲乙大学住宿费多少？", "甲乙大学住宿费待公布，丙丁大学住宿费500元。"),
 ])
 def test_nearby_value_does_not_satisfy_a_different_requirement(question, body):
     result = rag_core.assess_grounding([(Document(page_content=body), 0.05)], question)
@@ -69,3 +72,8 @@ def test_nearby_value_does_not_satisfy_a_different_requirement(question, body):
 def test_values_can_share_an_unambiguous_section():
     doc = Document(page_content="2026年住宿费500元。2027年住宿费600元。", metadata={"section_path": "甲乙学院"})
     assert not rag_core.assess_grounding([(doc, 0.05)], "甲乙学院2026年和2027年住宿费分别多少？")["weak"]
+
+
+def test_comma_does_not_split_one_fact_into_unrelated_fragments():
+    hit = Document(page_content="甲乙学院2027年住宿费，标准为500元。")
+    assert not rag_core.assess_grounding([(hit, 0.05)], "甲乙学院2027年住宿费多少？")["weak"]
