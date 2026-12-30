@@ -169,7 +169,8 @@ def test_append_retry_skips_only_complete_matching_sources(monkeypatch):
     collection = pipe._vs._collection
 
     def ids():
-        return set(collection.get(where={"source": "a.txt"}, include=[])["ids"])
+        # 缺片会触发重开 Chroma，验收必须读取重开后的集合。
+        return set(pipe._vs._collection.get(where={"source": "a.txt"}, include=[])["ids"])
 
     before = ids()
     calls = []
@@ -186,6 +187,7 @@ def test_append_retry_skips_only_complete_matching_sources(monkeypatch):
     assert calls == ["新增文件"] and ids() == before
 
     collection.delete(ids=[next(iter(before))])
+    assert len(ids()) == count - 1
     assert append([first]) == count
     assert len(ids()) == count and ids().isdisjoint(before)
     repaired = ids()

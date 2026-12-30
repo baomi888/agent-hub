@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 # 同一轮可能有并行工具调用；编号的“读当前最大值 → 追加”必须是一个原子段，
 # 否则两个 web_search 都会拿到同一个起始 id，正文里的 [Wn] 就会指向错网址。
 _WEB_SOURCE_LOCK = threading.Lock()
+_KB_SOURCE_LOCK = threading.Lock()
 
 
 def _configurable(config) -> dict:
@@ -158,7 +159,14 @@ def kb_search(query: str, top_k: int = 3, config: RunnableConfig = None) -> str:
         if not docs_scores:
             return f"知识库中未找到与 '{query}' 相关的内容。"
 
-        assessment = assess_grounding(docs_scores, query)
+        # The server-injected bag gives parallel and repeated calls one namespace.
+        bag = _configurable(config).get("kb_hits")
+        offset = 0
+        if isinstance(bag, list):
+            with _KB_SOURCE_LOCK:
+                offset = len(bag)
+                bag.extend(docs_scores)
+        assessment = assess_grounding(docs_scores, query, ref_offset=offset)
         # L0：按入库来源给片段分类（用户上传 / 联网导入 / 知识库自带），
         # 下面逐条包进对应标签——边界声明在 system 里，这里负责"哪段是资料"。
         origin_map = data_boundary.kb_origin_map(owner, kb_id)
@@ -174,7 +182,7 @@ def kb_search(query: str, top_k: int = 3, config: RunnableConfig = None) -> str:
             sim = _to_similarity(score)
             # 换不了就整段省掉，绝不把原始距离当相似度透出去
             score_txt = f" | score={sim:.3f}" if sim is not None else ""
-            line = f"**[{i + 1}]** {src}{loc}{score_txt} | {preview}"
+            line = f"**[{i + 1 + offset}]** {src}{loc}{score_txt} | {preview}"
             # 下面那句 grounding 约束留在标签外——它是**指令**，不是资料。
             kind = data_boundary.source_for_file(src, origin_map)
             lines.append(data_boundary.wrap(kind, line))

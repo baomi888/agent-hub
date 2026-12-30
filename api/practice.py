@@ -14,6 +14,7 @@ from core.auth import get_current_user
 from core.practice_schema import validate_batch_review
 from core.practice_store import PracticeConflict, PracticeNotFound
 from service.practice_dependencies import _adapter, get_practice_store
+from service.practice_review import enforce_objective_review, question_anchors, refers_to_other_question
 
 Identifier = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=200)]
 
@@ -134,23 +135,39 @@ class BatchReviewRequest(PracticeRequest):
 
 
 def _enforce_batch_verdicts(context: dict, review) -> int:
-    """数据闸（2026-12-27 批阅分流）：客观题 verdict 强制跟随本地判分。
+    """统一客观题判定、参考答案与解析；总评按实际题目计数。
 
-    提示词已硬约束模型照 local_correct 判，但模型输出不可信 —— 用户实测
-    标准答案非 B、整组批阅仍判"选 B 正确"。落库/下发前按代码判分覆盖
-    （与 api/practice_review._enforce_local_verdict 同一套口径，简答题 None 不动）。
-    返回被改判的题数（0 = 模型判分与代码一致，无改写）。
+    返回被改判的题数；无法核对的解析不会随更正后的结论一起下发。
     """
-    local_by_qid = {q["question_id"]: q.get("local_correct") for q in context["questions"]}
+    questions = {q["question_id"]: q for q in context["questions"]}
+    anchors = {qid: question_anchors(q) for qid, q in questions.items()}
+    all_anchors = set().union(*anchors.values())
     overridden = 0
+    inconsistent = False
     for item in review.items:
-        local = local_by_qid.get(item.question_id)
-        expected = "correct" if local else "incorrect"
-        if local is not None and item.verdict != expected:
-            item.verdict = expected
+        q = questions[item.question_id]
+        local = q.get("local_correct")
+        if local is not None and item.verdict != ("correct" if local else "incorrect"):
             overridden += 1
-    if overridden:
-        logger.warning("batch review: %d verdict(s) overridden by local grading", overridden)
+        foreign = refers_to_other_question(item.feedback, anchors[item.question_id], all_anchors)
+        if local is None and foreign:
+            item.verdict = "uncertain"
+            item.feedback = "解析疑似对应其他题目，暂不展示，请重新核对。"
+            item.reference_answer = q.get("example_answer", "")
+            inconsistent = True
+        else:
+            inconsistent |= enforce_objective_review(item, q, local, foreign_feedback=foreign)
+    order = {qid: i for i, qid in enumerate(questions)}
+    review.items.sort(key=lambda item: order[item.question_id])
+    # Total verdicts are data, not a second independent model prediction.
+    counts = {v: sum(item.verdict == v for item in review.items)
+              for v in ("correct", "partial", "incorrect", "uncertain")}
+    review.overview = (
+        f"共批阅 {len(review.items)} 题：正确 {counts['correct']}，部分正确 {counts['partial']}，"
+        f"错误 {counts['incorrect']}，待确认 {counts['uncertain']}。"
+    )
+    if inconsistent:
+        logger.warning("batch review: inconsistent model answer or verdict suppressed")
     return overridden
 
 
@@ -164,11 +181,12 @@ async def batch_review(
         claim = await asyncio.to_thread(repository.claim_batch_review, uid, sid, artifact_id)
         # 已经批过：直接回放，不重复烧模型
         if claim["status"] == "done":
-            return {
-                "status": "done",
-                "overview": claim["overview"],
-                "items": claim["items"],
-            }
+            context = await asyncio.to_thread(repository.batch_review_context, uid, sid, artifact_id)
+            review = validate_batch_review(
+                {"overview": claim["overview"], "items": claim["items"]}, claim["answered"]
+            )
+            _enforce_batch_verdicts(context, review)
+            return {"status": "done", **review.model_dump(mode="json")}
         context = await asyncio.to_thread(repository.batch_review_context, uid, sid, artifact_id)
         adapter = _adapter()
         raw = await adapter.assess_batch(context)

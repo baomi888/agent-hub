@@ -9,6 +9,7 @@
    ============================================================ */
 
 .dg-stage {
+  min-height: 100vh;
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text-1);
@@ -144,3 +145,8 @@
   font-size: var(--fs-xs);
   color: var(--text-3);
 }
+
+.dg-test { display: grid; gap: 10px; padding: 14px; }
+.dg-test input { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--bg); color: var(--text-1); font-size: 16px; }
+.dg-test .dg-btn { min-height: 44px; }
+.dg-test .dg-pre { padding-inline: 0; }

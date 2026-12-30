@@ -78,7 +78,7 @@ from core import router as route_engine
 from core import scenarios as scenarios_mod
 from core import session as store
 from core.auth import get_current_user
-from core.citations import strip_phantom_citations
+from core.citations import citation_warning, strip_phantom_citations
 from core.llm import get_llm, get_vision_llm
 from core.urltools import extract_urls
 from kb import pipelines
@@ -86,6 +86,7 @@ from kb.page_index import fill_doc_pages
 from kb.rag_core import (
     CAPABILITY_NOTE,
     SYSTEM_PROMPT,
+    RagPipeline,
     assess_grounding,
     describe_api_error,
     grounding_note,
@@ -1829,6 +1830,7 @@ async def _chat_stream_impl(
         #   外层函数，Python 会把它当成生成器的局部变量，agent / 纯对话路径从未
         #   赋值就读取 → UnboundLocalError（ruff F841 当时就是这么报出来的）。
         web_sources: list[dict] = []
+        kb_hits: list = []
         metrics.inc("chat_total", {"path": mode})
         # A1：本轮回答是否被长度上限截断。默认 False，只有真的读到上游给的
         # finish_reason ∈ {length, max_tokens, ...} 才会变 True——
@@ -1927,6 +1929,7 @@ async def _chat_stream_impl(
                         pipe.retrieve_with_score, query, req.top_k, uid
                     )
                     if docs_scores:
+                        kb_hits.extend(docs_scores)
                         refs_md = pipe._format_refs(docs_scores)
                         sources = pipe.build_sources(docs_scores)
                         # ★ ima 式引用（2026-12-26）：docx/pptx 片段没有页码，
@@ -2002,6 +2005,9 @@ async def _chat_stream_impl(
                 await draft.seal(store.MSG_STATUS_INTERRUPTED)
                 return
             acc_text = acc.text
+            if kb_hits and not want_map and not acc.truncated:
+                acc_text += citation_warning(acc_text, [d.page_content for d, _ in kb_hits], check_values=False)
+                acc_text = strip_phantom_citations(acc_text, has_kb=True, kb_ids=set(range(1, len(kb_hits) + 1)))
 
             # 收尾：标题并行任务多半已完成，这里 await 基本零等待
             draft.text = acc_text
@@ -2136,6 +2142,7 @@ async def _chat_stream_impl(
                 # 继续往它里面追加 —— 收尾 `ctx.shared.get("web_sources")` 才能一次
                 # 拿到"预检索 + 本轮补搜"的全部来源（换新列表就只能读到一半）。
                 ctx.shared["web_sources"] = web_sources
+                ctx.shared["kb_hits"] = kb_hits
                 # kb_id 走私有段注入（与 agent 分支同一安全边界：模型没机会改写它）
                 # 与 Agent 路径同一条边界：没开检索就不把库交给工具层
                 ctx.agent_state["kb_id"] = (
@@ -2294,6 +2301,7 @@ async def _chat_stream_impl(
             # 回流（hybrid/agent_engine.py 与 workflow.py 把同一个 list 注入
             # configurable）。拷一份，避免后面继续 append 影响引擎侧的记录。
             web_sources = list(ctx.shared.get("web_sources") or [])
+            kb_hits = list(ctx.shared.get("kb_hits") or [])
 
         # ---- 2. Agent 模式（统一智能体：工具由开关决定、调用由模型自主）----
         elif mode == "agent":
@@ -2341,6 +2349,7 @@ async def _chat_stream_impl(
                         docs_scores = []
                         yield _sse("status", {"text": f"知识库检索不可用：{describe_api_error(e)}"})
                     if docs_scores:
+                        kb_hits.extend(docs_scores)
                         refs_md = pipe._format_refs(docs_scores)
                         sources = pipe.build_sources(docs_scores)
                         # 页码反查：同 1914 行的说明（cache-only + 后台补转）
@@ -2419,6 +2428,7 @@ async def _chat_stream_impl(
                         # 必须传**这个 list 对象本身**：工具里是 append，换成新列表
                         # 收尾就读不到东西了。
                         "web_sources": web_sources,
+                        "kb_hits": kb_hits,
                         # L4：一次性确认 token 与轮次。两者都只从服务端注入，
                         # 模型既看不到也改不了（工具 schema 里没有这两个参数）。
                         "turn_id": turn_id,
@@ -2601,6 +2611,7 @@ async def _chat_stream_impl(
 
             grounding: dict | None = None
             if docs_scores:
+                kb_hits.extend(docs_scores)
                 refs_md = pipe._format_refs(docs_scores)
                 sources = pipe.build_sources(docs_scores)
                 # 页码反查：同 1914 行的说明（cache-only + 后台补转）
@@ -2694,9 +2705,20 @@ async def _chat_stream_impl(
         # 模型会跟着历史回答继续写 [1][2] 和末尾的「依据：[1][2]」，哪怕这一轮根本
         # 没检索 —— 前端点了没反应，用户只会觉得角标是坏的。
         # （前端 lib/citations.ts 有一份等价实现，负责显示层与历史消息。）
+        if kb_hits and mode in {"agent", "hybrid"}:
+            refs_md = RagPipeline._format_refs(kb_hits)
+            sources = RagPipeline.build_sources(kb_hits)
+            await asyncio.to_thread(fill_doc_pages, sources, uid, kb_id)
+            yield _sse("sources", {"items": sources})
+        if kb_hits and not want_map and not truncated:
+            warning = citation_warning(acc_text, [d.page_content for d, _ in kb_hits])
+            if warning:
+                acc_text += warning
+                yield _sse("token", {"text": warning})
         acc_text = strip_phantom_citations(
             acc_text,
             has_kb=bool(refs_md),
+            kb_ids=set(range(1, len(kb_hits) + 1)) if kb_hits else None,
             web_ids={s["id"] for s in web_sources if isinstance(s, dict) and "id" in s},
         )
         draft.text = acc_text

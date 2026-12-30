@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 # 里被引用的文件数；换文件就自然淘汰。
 _TEXT_CACHE: OrderedDict[tuple, list[str]] = OrderedDict()
 _TEXT_CACHE_MAX = 16
+_TEXT_CACHE_LOCK = threading.Lock()
 
 # 后台转换去重：同一条 (owner, kb_id, path) 只丢一个线程
 _INFLIGHT: set[tuple] = set()
@@ -45,10 +46,11 @@ def _page_texts(pdf_path: Path) -> list[str]:
     """转换 PDF 逐页抽文本（1 页一项）。带 LRU 缓存。"""
     stat = pdf_path.stat()
     key = (str(pdf_path), stat.st_mtime_ns, stat.st_size)
-    hit = _TEXT_CACHE.get(key)
-    if hit is not None:
-        _TEXT_CACHE.move_to_end(key)
-        return hit
+    with _TEXT_CACHE_LOCK:
+        hit = _TEXT_CACHE.get(key)
+        if hit is not None:
+            _TEXT_CACHE.move_to_end(key)
+            return hit
     from pypdf import PdfReader
 
     reader = PdfReader(str(pdf_path))
@@ -56,9 +58,11 @@ def _page_texts(pdf_path: Path) -> list[str]:
         (page.extract_text() or "").encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
         for page in reader.pages
     ]
-    _TEXT_CACHE[key] = texts
-    while len(_TEXT_CACHE) > _TEXT_CACHE_MAX:
-        _TEXT_CACHE.popitem(last=False)
+    with _TEXT_CACHE_LOCK:
+        _TEXT_CACHE[key] = texts
+        _TEXT_CACHE.move_to_end(key)
+        while len(_TEXT_CACHE) > _TEXT_CACHE_MAX:
+            _TEXT_CACHE.popitem(last=False)
     return texts
 
 
@@ -80,22 +84,25 @@ def locate_page(texts: list[str], chunk: str) -> int | None:
     if len(n_chunk) < 8 or not texts:
         return None
     # ① 精确：片段归一化后整段出现在某一页里（docx 小片段的常态）
-    for i, t in enumerate(texts, 1):
-        if n_chunk in _norm(t):
-            return i
+    exact = [i for i, t in enumerate(texts, 1) if n_chunk in _norm(t)]
+    if exact:
+        return exact[0] if len(exact) == 1 else None
     # ② 模糊：取片段首、尾各 60 个归一化字符当锚点（片段可能跨页，
     #    两端锚点只要有一端稳稳落在一页里就够定位）
     head = n_chunk[:60]
     tail = n_chunk[-60:] if len(n_chunk) > 80 else ""
-    best_page, best_score = None, 0.0
+    scores = []
     for i, t in enumerate(texts, 1):
         pn = _norm(t)
         score = _window_dice(head, pn)
         if tail:
             score = max(score, _window_dice(tail, pn))
-        if score > best_score:
-            best_page, best_score = i, score
-    return best_page if best_score >= 0.6 else None
+        scores.append((score, i))
+    scores.sort(reverse=True)
+    best, page = scores[0]
+    # Repeated headers or a spanning chunk may point equally strongly at two
+    # pages. An unknown page is safer than a precise-looking wrong one.
+    return page if best >= 0.6 and (len(scores) == 1 or best - scores[1][0] >= 0.1) else None
 
 
 def _office_ext(name: str) -> bool:
@@ -135,24 +142,36 @@ def fill_doc_pages(sources: list[dict], owner: str, kb_id: str) -> None:
 
     if not sources:
         return
+    from kb import anchors
     from kb import pipelines as _pipelines
 
+    pages_by_version = {}
     for item in sources:
         try:
-            if not isinstance(item, dict) or item.get("page") is not None:
+            if (not isinstance(item, dict) or item.get("page") is not None
+                    or item.get("image_only") or item.get("image_description")):
                 continue
             name = item.get("source") or ""
             if not name or not _office_ext(name):
                 continue
-            path = Path(_pipelines.source_path(kb_id, name))
-            if not path.is_file():
+            version = item.get("original_digest")
+            key = (name, version)
+            if key not in pages_by_version:
+                pages_by_version[key] = None
+                path = Path(_pipelines.source_path(kb_id, name))
+                if not path.is_file() or path.stat().st_size > kb_preview.MAX_SOURCE:
+                    continue
+                # A same-name replacement must not receive the old version's citation.
+                if version and anchors.original_digest(str(path)) != version:
+                    continue
+                pdf = kb_preview.cached_pdf(owner, kb_id, path)
+                if pdf is None:
+                    ensure_pdf_async(owner, kb_id, path)
+                    continue
+                pages_by_version[key] = _page_texts(pdf)
+            if pages_by_version[key] is None:
                 continue
-            pdf = kb_preview.cached_pdf(owner, kb_id, path)
-            if pdf is None:
-                # 还没转过：后台补一份，本次先不挡流式
-                ensure_pdf_async(owner, kb_id, path)
-                continue
-            page = locate_page(_page_texts(pdf), item.get("text") or "")
+            page = locate_page(pages_by_version[key], item.get("text") or "")
             if page:
                 item["page"] = page
         except Exception:  # noqa: BLE001 —— 单条失败不影响其余条目

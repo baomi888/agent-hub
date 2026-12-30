@@ -45,6 +45,7 @@ import type {
   TaskSummary,
 } from "./types";
 import { detailToMessage } from "./errors";
+import type { FollowUp, Prompt as TeachPrompt } from "./teach/session";
 import type { MeOut, UserOut, Template, ApplyTemplateResult, UsageSummary } from "./types";
 import type { ProfileSnapshot, TagTaxonomy, TemplateRecommend } from "./types";
 import type { TodaySnapshot } from "./types";
@@ -323,6 +324,16 @@ export async function previewEnhance(
     return null;
   }
 }
+
+export const teachApi = {
+  capabilities: () =>
+    request<{ available: boolean }>("/api/teach/capabilities", {}, { timeoutMs: 5000 }),
+  question: ((topic, explanation) =>
+    request<TeachPrompt>("/api/teach/question", {
+      method: "POST",
+      body: JSON.stringify({ topic, explanation }),
+    }, { timeoutMs: 22000 })) satisfies FollowUp,
+};
 
 /**
  * 配图直链。

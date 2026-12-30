@@ -72,3 +72,31 @@ def test_explicit_validity_interval_is_not_publication_date():
     })
     assert not evidence.check("甲乙大学2027年图书馆借阅规则？", [(doc, 0.1)], _tokenize)
     assert "year:2029" in evidence.check("甲乙大学2029年图书馆借阅规则？", [(doc, 0.1)], _tokenize)
+
+
+@pytest.mark.parametrize("join", ["同时", "另外", "此外", "并且"])
+def test_connective_not_part_of_institution(join):
+    q = f"安宁大学图书馆何时开放，{join}海阳学院自习室怎么预约？"
+    a, b = "安宁大学图书馆八点开放。", "海阳学院自习室电话预约。"
+    assert not check(q, a, b)
+    assert "scope:海阳学院" in check(q, a)
+
+
+def test_quantity_requires_specific_subject_but_accepts_two_part_questions():
+    assert check("青山公司出差保险价格多少？", "青山公司出差住宿上限500元。")
+    assert not check("青山公司出差保险价格多少？", "青山公司出差保险每人20元。")
+    assert check("星光大学宿舍楼层？", "星光大学宿舍须刷卡。")
+    assert not check("星光大学宿舍楼层？", "星光大学宿舍在三楼。")
+    assert check("星光大学维修工单多少？", "星光大学学生食堂有两家。")
+    assert not check("星光大学借书上限和借期是多少？", "星光大学原借期30天，每次20册。")
+
+
+@pytest.mark.parametrize("question", [
+    "比较东海大学和西川大学的实验室开放时间分别是什么？",
+    "东海大学与西川大学在实验室开放时间方面有什么区别？",
+])
+def test_comparison_needs_shared_topic_on_both_sides(question):
+    a = "东海大学实验室开放时间为上午八点。"
+    b = "西川大学实验室开放时间为上午九点。"
+    assert not check(question, a, b)
+    assert check(question, a, "西川大学学生证办理指南。")

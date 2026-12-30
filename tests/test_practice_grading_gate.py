@@ -14,9 +14,9 @@ import pytest
 from pydantic import ValidationError
 
 from api.practice import _enforce_batch_verdicts
-from api.practice_review import _enforce_local_verdict
 from core.practice_schema import PracticeAssessment
 from core.practice_store import PracticeStore
+from service.practice_review import enforce_objective_review
 
 
 @pytest.fixture
@@ -93,6 +93,9 @@ def test_gate_overrides_wrong_model_verdict(store):
     )
     assert _enforce_batch_verdicts(ctx, review) == 1
     assert review.items[0].verdict == "incorrect"
+    assert review.items[0].reference_answer == "A. 异号"
+    assert "你答对了" not in review.items[0].feedback
+    assert "错误 1" in review.overview
 
 
 def test_gate_keeps_consistent_verdicts(store):
@@ -107,7 +110,7 @@ def test_gate_keeps_consistent_verdicts(store):
         {
             "overview": "简答讲到位，选择也对。",
             "items": [
-                {"question_id": "q1", "verdict": "correct", "feedback": "记对了。"},
+                {"question_id": "q1", "verdict": "correct", "feedback": "记对了。", "reference_answer": "A. 异号"},
                 {"question_id": "q2", "verdict": "partial", "feedback": "漏了连续性。"},
             ],
         }
@@ -116,23 +119,40 @@ def test_gate_keeps_consistent_verdicts(store):
     assert [i.verdict for i in review.items] == ["correct", "partial"]
 
 
-def test_single_gate_overrides_and_keeps_short_answer():
-    """单题数据闸：客观题错判被纠正，简答题（local_correct=None）原样放行。"""
-    wrong = PracticeAssessment(verdict="correct", feedback="x", reference_answer="y")
-    fixed = _enforce_local_verdict(wrong, False)
-    assert fixed.verdict == "incorrect"
-    assert fixed.feedback == "x", "闸只改 verdict，讲解文字出自模型"
+def test_single_gate_replaces_wrong_reference_and_prose():
+    question = draft()["questions"][0]
+    wrong = PracticeAssessment(verdict="correct", feedback="选 B 正确", reference_answer="B. 同号")
+    assert enforce_objective_review(wrong, question, False)
+    assert wrong.verdict == "incorrect"
+    assert wrong.reference_answer == "A. 异号"
+    assert "选 B 正确" not in wrong.feedback
 
-    flipped = _enforce_local_verdict(
-        PracticeAssessment(verdict="incorrect", feedback="x", reference_answer="y"), True
-    )
-    assert flipped.verdict == "correct"
+    consistent = PracticeAssessment(verdict="correct", feedback="端点异号。", reference_answer="A. 异号")
+    assert not enforce_objective_review(consistent, question, True)
+    assert consistent.feedback == "端点异号。"
 
     short = PracticeAssessment(verdict="uncertain", feedback="x", reference_answer="y")
-    assert _enforce_local_verdict(short, None) is short, "简答题闸不干预"
+    assert not enforce_objective_review(short, draft()["questions"][1], None)
+    assert short.reference_answer == "y"
 
-    consistent = _enforce_local_verdict(wrong, True)
-    assert consistent is wrong, "模型判分与代码一致时返回原对象"
+
+def test_explicit_wrong_answer_in_explanation_is_suppressed():
+    review = PracticeAssessment(verdict="correct", feedback="正确答案：B。", reference_answer="A. 异号")
+    assert enforce_objective_review(review, draft()["questions"][0], True)
+    assert "正确答案：B" not in review.feedback
+
+
+def test_batch_review_is_invalidated_after_new_attempt(store):
+    part = store.freeze("alice", "s", 1, draft(), "SRC", "m")
+    artifact = part["artifact_id"]
+    store.submit("alice", "s", artifact, "a1", "q1", part["revision"], "B")
+    claim = store.claim_batch_review("alice", "s", artifact)
+    store.complete_batch_review("alice", "s", artifact, claim["token"], "旧总评", [
+        {"question_id": "q1", "verdict": "incorrect", "feedback": "旧解析", "reference_answer": "A"}
+    ])
+    store.submit("alice", "s", artifact, "a2", "q1", part["revision"], "A")
+    assert store.claim_batch_review("alice", "s", artifact)["status"] == "claimed"
+    assert store.batch_review_context("alice", "s", artifact)["questions"][0]["local_correct"] is True
 
 
 def test_generate_prompt_pins_answer_and_count_rules():

@@ -6,6 +6,7 @@ import asyncio
 import re
 from typing import Protocol
 
+from core.practice_evidence import check_original_answers
 from core.practice_schema import PracticeDraft, validate_draft
 
 
@@ -172,21 +173,42 @@ def _attachment_source_text(attachments: list[dict] | None) -> str:
 
 
 def _fit_material(text: str, budget: int) -> str:
-    """材料超预算时按块边界裁剪；【答案解析】块无条件保留（照抄标准答案靠它）。"""
+    """按完整检索块裁剪，答案补充不得脱离原文档。"""
     if len(text) <= budget:
         return text
-    blocks = text.split("\n\n")
-    keep = [i for i, b in enumerate(blocks) if b.startswith("【答案解析")]
-    total = sum(len(blocks[i]) + 2 for i in keep)
-    for i, b in enumerate(blocks):
-        if i in keep or b.startswith("【答案解析"):
-            continue
-        if total + len(b) + 2 > budget:
-            break
-        keep.append(i)
-        total += len(b) + 2
+    # 文档正文可能含空行；只按检索块头切分，禁止截掉题干后独留答案。
+    blocks = re.split(r"\n\n(?=【(?:材料|答案解析|网页)\d+】)", text)
+    keep: list[int] = []
+    total = 0
+    groups: set[str] = set()
+    for answers in (False, True):
+        for i, block in enumerate(blocks):
+            if i in keep or block.startswith("【答案解析") != answers:
+                continue
+            group = re.search(r"\[文档D(\d+)\]", block.split("\n", 1)[0])
+            target = re.search(r"\[对应文档D(\d+)\]", block.split("\n", 1)[0])
+            linked = target or group
+            if answers and linked and linked[1] not in groups:
+                continue
+            if total + len(block) + 2 > budget:
+                continue
+            keep.append(i)
+            total += len(block) + 2
+            if not answers and group:
+                groups.add(group[1])
+                # Reserve the explicitly linked answer sheet before less
+                # relevant primary blocks consume the remaining budget.
+                for j, candidate in enumerate(blocks):
+                    if j in keep or not candidate.startswith("【答案解析"):
+                        continue
+                    if f"[对应文档D{group[1]}]" not in candidate.split("\n", 1)[0]:
+                        continue
+                    if total + len(candidate) + 2 <= budget:
+                        keep.append(j)
+                        total += len(candidate) + 2
     if not keep:
-        return text[:budget] + "\n（材料过长已截断）"
+        # 未结构化附件仍可按长度裁剪；结构化题库不可留下半道原题。
+        return "" if text.startswith("【材料") else text[:budget]
     return "\n\n".join(blocks[i] for i in sorted(keep))
 
 
@@ -225,6 +247,8 @@ def freeze_source_snapshot(
     trimmed_material = ""
     if material.strip():
         trimmed_material = _fit_material(material.strip(), 28000 if limit >= 32000 else _MATERIAL_BUDGET)
+        if not trimmed_material:
+            raise ValueError("检索材料过长，无法保留完整题目，请缩小出题范围")
         hist_limit = max(limit - len(trimmed_material) - 400, 1200)
     recent: list[str] = []
     remaining = hist_limit
@@ -288,6 +312,7 @@ class PracticeService:
             material_label=material_label,
         )
         draft = validate_draft(await self.generator.generate(question, source))
+        check_original_answers(draft, source)
         # Once started, SQLite commit must finish before cancellation cleanup reads
         # the message. Keep the event loop free while the synchronous repository writes.
         write = asyncio.create_task(
