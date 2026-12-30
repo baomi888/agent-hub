@@ -73,3 +73,26 @@ def test_high_scoring_title_cannot_block_body_keyword_fallback(monkeypatch):
     assert result is not None
     assert [(d.id, score) for d, score, _ in result] == [("body", 1.9)]
     assert result[0][0].metadata["lexical_fallback"]
+
+
+def test_heading_rank_supports_body_without_borrowing_distance():
+    title = doc("title", "# 北山大学缓考", "rules.md")
+    title.metadata["section_path"] = "北山大学缓考"
+    body = doc("body", "考试成绩暂缓登记。", "rules.md")
+    body.metadata["section_path"] = "北山大学缓考 / 成绩"
+    other = doc("other", "南山大学缓考流程。", "misc.md")
+    q = "北山大学缓考成绩如何登记？"
+    hits = rc.select_diverse([(title, 0.1, 1.0), (other, 0.3, 0.9), (body, 0.8, 0.7)], 1, question=q)
+    assert hits == [(body, 0.8)]
+    body.metadata["section_path"] = "其他规定 / 成绩"
+    assert rc.select_diverse([(title, 0.1, 1.0), (other, 0.3, 0.9), (body, 0.8, 0.7)], 1,
+                             question=q) == [(other, 0.3)]
+
+
+def test_side_topic_cannot_replace_exact_comparison():
+    q = "东海学院与西部学院在毕业论文答辩时间方面有什么区别？"
+    first = doc("a", "东海学院毕业论文答辩时间为5月。")
+    other = doc("b", "西部学院毕业论文答辩时间为6月。")
+    noise = doc("noise", "西部学院毕业论文格式要求与提交时间。")
+    hits = rc.select_diverse([(first, 0.1, 1.0), (noise, 0.2, 0.99), (other, 0.8, 0.6)], 2, question=q)
+    assert {d.id for d, _ in hits} == {"a", "b"}

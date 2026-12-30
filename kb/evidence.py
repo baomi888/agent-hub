@@ -5,7 +5,9 @@ import unicodedata
 
 from kb import policy
 
-_ORG = re.compile(r"(?:^|[、,，]|以及|和|与|及)([\u4e00-\u9fff]{2,16}?(?:大学|学院|医院|公司|研究院))")
+_ORG = re.compile(
+    r"(?:^|[、,，;；]|以及|和|与|及)\s*(?:(?:同时|另外|此外|并且)\s*)?"
+    r"([\u4e00-\u9fff]{2,16}?(?:大学|学院|医院|公司|研究院))")
 _YEAR = re.compile(r"(?<!\d)(20\d{2})(?:年(?!级|届)|[-/]\d{1,2})")
 _DATE = r"(?:20\d{2}年)?\d{1,2}月\d{1,2}[日号]|20\d{2}[-/]\d{1,2}[-/]\d{1,2}"
 _PUBLICATION = re.compile(r"(?:网页)?(?:发布日期|发布时间|更新日期|更新时间|发文日期)\s*[:：]?\s*(?:" + _DATE + r")")
@@ -38,6 +40,18 @@ def _scopes(question):
     ))
 
 
+def comparison_topic(question):
+    """仅识别明确共享同一比较维度的机构，独立子问题仍分别处理。"""
+    q = _normalize(question)
+    match = re.search(r"在([^,;。？！?!]{2,32}?)方面(?:有何|有什么|的|存在哪些)?(?:区别|差异|不同)", q)
+    if not match:
+        match = re.search(r"(?:大学|学院|医院|公司|研究院)的([^,;。？！?!]{2,32}?)(?:分别|各)(?:是|有|为|多少)", q)
+    if not match:
+        return [], ""
+    scopes = _scopes(q[:match.start(1)])
+    return (scopes, match[1]) if len(scopes) >= 2 else ([], "")
+
+
 def check(question, hits, tokenize):
     """Return missing explicit requirements, not a binary factual verdict.
 
@@ -53,14 +67,27 @@ def check(question, hits, tokenize):
     # Listing fee types or explaining payment is not asking for a monetary value.
     if not re.search(r"多少|几元|多少钱|具体金额", question):
         details = [(name, pattern) for name, pattern in details if name != "money"]
-    if not re.search(r"多少|多少钱|几|什么|具体|哪|何|截止日期", question):
+    if not re.search(r"多少|多少钱|几|什么|具体|哪|何|截止日期|楼层[?？]?$", question):
         details = []
     topic = _YEAR.sub(" ", question)
     for scope in scopes:
         topic = topic.replace(scope, " ")
     for _, cue, _ in _DETAILS:
         topic = cue.sub(" ", topic)
+    if "多少" in question:
+        # “借阅额度多少”中的额度是询问量词，原文常用“可借30册”作答。
+        topic = re.sub(r"额度|数量|数额", " ", topic)
     terms = {t for t in tokenize(_QUESTION.sub(" ", topic)) if len(t) >= 2} - _GENERIC
+    _, shared = comparison_topic(question)
+    shared_terms = set(tokenize(shared)) - _GENERIC
+    # 简短的单机构金额、数量问题不能仅靠机构名或一个共同词通过。
+    quantity = len(scopes) == 1 and "多少" in question and not re.search(r"[,;、]|以及|和|与|分别|各多少", question)
+    required_terms = shared_terms or terms
+    minimum = 2 if (shared_terms or quantity) and len(required_terms) >= 3 else 1
+
+    def related(text):
+        return not required_terms or len(required_terms.intersection(tokenize(text))) >= minimum
+
     candidates = []
     for doc, _ in hits:
         body = _normalize(doc.page_content)
@@ -73,7 +100,7 @@ def check(question, hits, tokenize):
         covered = validity > 0
         if validity < 0:
             explicit_years = set()
-        topical = not terms or bool(terms.intersection(tokenize(facts + "\n" + section)))
+        topical = related(facts + "\n" + section)
         found = set()
         for name, pattern in details:
             # Do not borrow a date or amount from an unrelated paragraph.
@@ -83,7 +110,7 @@ def check(question, hits, tokenize):
                 if (name == "date" and "截止" in question
                         and not re.search(r"截止|截至|最迟|之前|以前|报名时间|申请时间", clause)):
                     continue
-                if terms and not terms.intersection(tokenize(clause + "\n" + section)):
+                if not related(clause + "\n" + section):
                     continue
                 found.add(name)
                 break
@@ -95,7 +122,7 @@ def check(question, hits, tokenize):
         if not matches:
             issues.append("scope:" + scope if scope else "no_evidence")
             continue
-        if years or details:
+        if years or details or shared_terms or quantity:
             topical = [c for c in matches if c[3]]
             if not topical:
                 issues.append("topic")

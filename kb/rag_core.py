@@ -904,6 +904,29 @@ def select_diverse(
             meta = c[0].metadata
             return meta.get("source"), meta.get("original_digest")
 
+        # 删除独立标题前，将融合排名交给同版本、同章节且正文命中问题的最佳子段。
+        # 不继承标题的向量距离，正文仍须独立通过相似度过滤。
+        if question:
+            tokens = set(_tokenize(question))
+            for heading in cands:
+                if len(heading) < 3 or heading[2] is None or not _heading_only(heading[0]):
+                    continue
+                path = heading[0].metadata.get("section_path")
+                if not isinstance(path, str) or not path or not heading[0].metadata.get("source"):
+                    continue
+                children = []
+                for i, child in enumerate(cands):
+                    doc = child[0]
+                    if len(child) < 3 or child[2] is None or source_key(child) != source_key(heading):
+                        continue
+                    if not str(doc.metadata.get("section_path") or "").startswith(path + " / "):
+                        continue
+                    if not _heading_only(doc) and tokens.intersection(_tokenize(doc.page_content)):
+                        children.append(i)
+                if children:
+                    best = max(children, key=lambda i: cands[i][2])
+                    doc, distance, rank = cands[best]
+                    cands[best] = (doc, distance, max(rank, heading[2]))
         body_sources = {source_key(c) for c in cands if c[0].metadata.get("source") and not _heading_only(c[0])}
         cands = [c for c in cands if not _heading_only(c[0]) or source_key(c) not in body_sources]
 
@@ -993,6 +1016,17 @@ def select_diverse(
     facets = _query_facets(question, weights) if weights else []
     comparison = _comparison_anchors(question) if lam < 1 and top_k >= 2 else []
     masks = [_comparison_hits(d, query_terms, comparison) for d, *_ in cands] if comparison else []
+    # 对共同维度优先保留同时命中机构与比较主题的正文，避免同机构旁支挤走另一方。
+    if lam < 1 and top_k >= 2:
+        scopes, shared = evidence.comparison_topic(question)
+        if shared:
+            exact = []
+            for doc, *_ in cands:
+                body = doc.page_content.lower()
+                context = body + "\n" + str(doc.metadata.get("section_path") or "").lower()
+                exact.append({i for i, scope in enumerate(scopes) if scope in context and shared in body})
+            if len(set().union(*exact)) == len(scopes):
+                masks = exact
     coverable = set().union(*masks) if masks else set()
     if len(coverable) < 2:
         masks = []
