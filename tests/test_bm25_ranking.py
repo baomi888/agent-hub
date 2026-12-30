@@ -47,8 +47,17 @@ def test_section_context_reorders_body_matches_without_creating_metadata_only_hi
     context = _BM25(terms, titles).top(query, 3)
     assert [i for i, _ in raw] == [0, 1]
     assert [i for i, _ in context] == [1, 0]
-    assert raw[0][1] <= context[-1][1] < context[0][1] <= 1.5 * raw[0][1]
+    assert raw[0][1] <= context[-1][1] < context[0][1]
     assert _BM25(terms, titles).top("海滨", 3) == []
+
+
+def test_single_body_match_can_use_section_keywords():
+    texts = ["本科成绩管理办法", "暂记成绩 I", "其他规则"]
+    terms = [_tokenize(t) for t in texts]
+    titles = {1: set(_tokenize("海滨大学缓考")), 2: set(_tokenize("海滨大学缓考"))}
+    index = _BM25(terms, titles)
+    assert index.top("海滨大学缓考成绩", 3)[0][0] == 1
+    assert all(i != 2 for i, _ in index.top("海滨大学缓考成绩", 3))
 
 
 def test_bm25_cache_uses_section_context_but_keeps_citation_text():

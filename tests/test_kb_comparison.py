@@ -27,7 +27,9 @@ def _corpus():
 
 def test_missing_comparison_candidate_is_rescued_with_original_score():
     docs, index = _corpus()
-    original = index.top(QUESTION, 3)
+    # Simulate a truncated first pass containing only the dominant source.
+    original = [(i, score) for i, score in index.top(QUESTION, len(docs))
+                if docs[i].id not in {"south", "noise"}][:3]
     assert all(docs[i].id != "south" for i, _ in original)
     expanded = rc._expand_comparison_keywords(QUESTION, original, docs, index)
     assert expanded[:3] == original
@@ -65,6 +67,11 @@ def test_comparison_retrieval_uses_one_embedding_and_keeps_unknown_distance(monk
     queries = []
     monkeypatch.setattr(rc, "_embed_query", lambda q: queries.append(q) or [1.0])
     monkeypatch.setattr(rc, "_get_bm25", lambda *_: (docs, index))
+    top = rc._BM25.top
+    monkeypatch.setattr(rc._BM25, "top", lambda self, q, k: [
+        (i, score) for i, score in top(self, q, len(docs))
+        if docs[i].id not in {"south", "noise"}
+    ][:k])
     pipe._vs = SimpleNamespace(
         _collection=SimpleNamespace(count=lambda: len(docs)),
         similarity_search_by_vector_with_relevance_scores=lambda *_, **__: [(d, 0.2) for d in docs[:6]],
