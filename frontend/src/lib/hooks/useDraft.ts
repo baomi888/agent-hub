@@ -50,10 +50,12 @@ export function writeDraft(sid: string | null, text: string): void {
   try {
     if (!text) {
       window.localStorage.removeItem(key);
+      window.dispatchEvent(new Event("zs-draft"));
       return;
     }
     const payload: Stored = { t: Date.now(), v: text.slice(0, MAX_LEN) };
     window.localStorage.setItem(key, JSON.stringify(payload));
+    window.dispatchEvent(new Event("zs-draft"));
   } catch {
     // 配额满 / 隐私模式禁用存储：草稿是锦上添花，不能因此把发送流程拖崩
     return;
@@ -66,6 +68,7 @@ export function clearDraft(sid: string | null): void {
   if (!key) return;
   try {
     window.localStorage.removeItem(key);
+    window.dispatchEvent(new Event("zs-draft"));
   } catch {
     /* 同上，忽略 */
   }

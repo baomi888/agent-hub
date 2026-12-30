@@ -30,6 +30,7 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 class SessionCreate(BaseModel):
+    request_id: str | None = Field(default=None, min_length=1, max_length=80)
     title: str = Field(default="新对话", description="会话标题")
     kb_id: str | None = Field(default=None, description="绑定的知识库 id（可选）")
 
@@ -72,7 +73,7 @@ def create(body: SessionCreate, uid: str = Depends(get_current_user)):
             mine = set()
         if len(mine) == 1:
             kb_id = next(iter(mine))
-    conv = store.create_conversation(uid, title=body.title, kb_id=kb_id)
+    conv = store.create_conversation(uid, title=body.title, kb_id=kb_id, request_id=body.request_id)
     return conv
 
 

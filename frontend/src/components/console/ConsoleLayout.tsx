@@ -16,7 +16,7 @@
 //     · 会话列表与消息状态在 ChatProvider（layout 层），比页面活得久；
 //     · 生成中的回答不会因为"点去论坛"而断——接收方在外壳，不在页面；
 //     · 历史列表的滚动位置、搜索词、选中态天然保留（组件没卸载）。
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import {
   createContext,
@@ -177,11 +177,13 @@ const Rail = memo(function Rail({
   onCloseRail: () => void;
 }) {
   const rail = useRailStore();
+  const router = useRouter();
 
   const onCreate = useCallback(() => {
-    void rail.createSession();
+    rail.createSession();
+    if (window.location.pathname !== "/") router.push("/");
     onCloseRail();
-  }, [rail, onCloseRail]);
+  }, [rail, onCloseRail, router]);
   const onSelect = useCallback(
     (sid: string) => {
       rail.selectSession(sid);

@@ -174,26 +174,28 @@ export function useSessions(showToast: ShowToast) {
     return () => { alive = false; };
   }, [authedId]);
 
-  // 新建会话
-  const createSession = async () => {
-    try {
-      const conv = await api.createSession();
-      setSessions((prev) => [conv, ...prev]);
-      setActiveSid(conv.id);
-      setMessages([]);
-    } catch {
-      showToast("error", "新建会话失败，请稍后重试");
-    }
-  };
+  const [draftKb, setDraftKb] = useState<string | null>(null);
+  const [pageTicket, setPageTicket] = useState("");
+  const navigation = useRef(0);
+  const creatingRef = useRef(false);
+  const createSession = useCallback(() => {
+    if (creatingRef.current) return;
+    navigation.current++;
+    setActiveSid(null);
+    setMessages([]);
+    setHasMore(false);
+  }, []);
 
-  // 选择会话并加载历史
   const selectSession = async (sid: string) => {
+    if (creatingRef.current) return;
+    const token = ++navigation.current;
     setActiveSid(sid);
     setMessages([]);
     // 换会话先关掉「加载更早」：留着上一段会话的按钮，点了会翻到别的对话里去
     setHasMore(false);
     try {
       const detail = await api.getSession(sid);
+      if (navigation.current !== token) return;
       const base = toUiList(detail.messages);
       setMessages(base);
       setHasMore(Boolean(detail.has_more));
@@ -377,7 +379,7 @@ export function useSessions(showToast: ShowToast) {
     loading,
     loadError,
     refreshSessions,
-    createSession,
+    createSession, draftKb, setDraftKb, pageTicket, setPageTicket, creatingRef,
     selectSession,
     renameSession,
     togglePin,

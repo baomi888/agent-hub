@@ -23,6 +23,7 @@ import { api } from "@/lib/api";
 import type { IssuedApproval, KbInfo, PracticeAttempt, ToolApprovalRequest } from "@/lib/types";
 import { TOOLS_URL, CHAT_ACCEPT, IMAGE_ACCEPT } from "./chat/constants";
 import { isPlanRequest } from "./chat/plan";
+import { useReadingDock } from "./chat/useReadingDock";
 import { clearDraft, useDraft } from "@/lib/hooks/useDraft";
 import CapToggles, { type CapValue } from "./chat/CapToggles";
 import Bubble from "./chat/Bubble";
@@ -163,7 +164,7 @@ interface Props {
   capValue: CapValue;
   /** 开关变化。页面层写进 usePrefs，下一轮请求体生效 */
   onCapChange?: (next: CapValue) => void;
-  onSend: (question: string, attachments?: ChatAttachment[], display?: string, plan?: boolean) => void;
+  onSend: (question: string, attachments?: ChatAttachment[], display?: string, plan?: boolean, accepted?: () => void, failed?: (sid: string) => void) => void;
   onGeneratePractice?: () => void;
   practiceKbs?: KbInfo[];
   onPracticeAttempt?: (artifactId: string, attempt: PracticeAttempt) => void;
@@ -246,6 +247,7 @@ interface Props {
   /** 保存手填的城市；传空串表示撤销手填，回到自动定位 */
   onSaveCity?: (name: string) => void;
   /** 当前会话 id：赞踩要按「会话 + 消息 id」落库，否则后端无从归档 */
+  pageTicket?: string;
   sessionId?: string | null;
   /** ★ 2026-11-18：额度不再进对话区 —— 顶栏胶囊已拆，见设置页的「今日额度」。
   /** 当前用户 id：新手引导条的「已关闭」状态按人存，换人登录要重新看到 */
@@ -301,6 +303,7 @@ export default function ChatArea({
   cityEditOpen = false,
   onCityEditOpenChange,
   onSaveCity,
+  pageTicket,
   sessionId = null,
   userId = null,
   maxAttachments,
@@ -309,7 +312,8 @@ export default function ChatArea({
   const [input, setInput] = useState("");
   // 草稿：切到论坛 / 资料库逛一圈再回来，写了一半的问题还在（内测反馈②）。
   // 必须在 input 之后立刻调用 —— 它要在别的 effect 之前拿到最新的 input 值。
-  useDraft(sessionId, input, setInput);
+  const slot = sessionId ?? (userId ? "new:" + userId : null);
+  useDraft(slot, input, setInput);
   /* ★ 2026-12-02：本地就能拦下的问题（目前是"问题太长"）。
      不弹 alert：那会打断输入、还会丢焦点。放在输入框上方一条即可。
      （合并说明：// 2026-12-01 那版"编辑时才浮出"的 composerFocused
@@ -328,6 +332,17 @@ export default function ChatArea({
     pendingRef.current = next;
     setPending(next);
   };
+  const filesBySlot = useRef(new Map<string, ChatAttachment[]>());
+  useEffect(() => {
+    if (!slot) return;
+    applyPending(filesBySlot.current.get(slot) ?? []);
+    filesBySlot.current.delete(slot);
+    return () => {
+      if (pendingRef.current.length) filesBySlot.current.set(slot, pendingRef.current);
+    };
+  }, [slot]);
+  const currentSlot = useRef(slot);
+  useEffect(() => { currentSlot.current = slot; }, [slot]);
   const scrollRef = useRef<HTMLDivElement>(null);
   /** 「加载更早」的哨兵：滚到它进视口就自动续一页 */
   const earlierSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -1119,13 +1134,14 @@ export default function ChatArea({
   };
 
   useEffect(() => {
-    if (!sessionId || !userId) return;
-    const item = takePage(userId, sessionId);
+    const ticket = sessionId || pageTicket;
+    if (!ticket || !userId) return;
+    const item = takePage(userId, ticket);
     if (item) {
       addFiles([item.file]);
-      setInput(item.prompt);
+      queueMicrotask(() => setInput(old => old.trim() ? old + "\n" + item.prompt : item.prompt));
     }
-  }, [sessionId, userId, addFiles]);
+  }, [sessionId, pageTicket, userId, addFiles]);
 
   const chooseAttachments = (ref: RefObject<HTMLInputElement | null>) => {
     setAttachMenuOpen(false);
@@ -1355,29 +1371,48 @@ export default function ChatArea({
       return;
     }
     const atts = pending;
-    setInput("");
-    // 发出去了就把草稿清掉，否则下次进这个会话会把已发送的内容填回来
-    clearDraft(sessionId);
-    // ★ 2026-12-16：必须走 applyPending 同步 pendingRef，只 setPending([]) 会让
-    //   ref 里残留上一轮附件；下一轮 addFiles 从 pendingRef 拷贝，就把旧附件
-    //   一起带出去（线上"发送后不消失、下次和新增文件一起发"）。这里不 revoke
-    //   objectURL：刚发出去的气泡还在用同一份 url。
-    applyPending([]);
-    pushHistory(q);
-    histIdxRef.current = -1;
-    draftRef.current = "";
-    // 自己发的内容一定要看到，重置为贴底跟随
-    stickRef.current = true;
-    setAtBottom(true);
-    // 计划类请求：只传标志位，格式要求由后端在拼好对话历史之后注入。
-    // （前端改写 question 文本会让当前轮丢上下文，并把格式块写进历史污染后续轮次。）
-    onSend(q, atts, undefined, isPlanRequest(q));
+    onSend(q, atts, undefined, isPlanRequest(q), () => {
+      setInput("");
+      // 发出去了就把草稿清掉，否则下次进这个会话会把已发送的内容填回来
+      clearDraft(slot);
+      // ★ 2026-12-16：必须走 applyPending 同步 pendingRef，只 setPending([]) 会让
+      //   ref 里残留上一轮附件；下一轮 addFiles 从 pendingRef 拷贝，就把旧附件
+      //   一起带出去（线上"发送后不消失、下次和新增文件一起发"）。这里不 revoke
+      //   objectURL：刚发出去的气泡还在用同一份 url。
+      applyPending([]);
+      pushHistory(q);
+      histIdxRef.current = -1;
+      draftRef.current = "";
+      // 自己发的内容一定要看到，重置为贴底跟随
+      stickRef.current = true;
+      setAtBottom(true);
+    }, sid => {
+      if (currentSlot.current !== sid && currentSlot.current !== slot) return;
+      setInput(old => old || q);
+      if (!pendingRef.current.length && atts.length) applyPending(atts);
+    });
   };
 
-  const handleForward = useCallback((text: string) => {
-    setInput(text);
-    inputRef.current?.focus();
+  const reading = useReadingDock(userId ?? "guest", !!lastMsg && !selectMode);
+  const { restore } = reading;
+  const hiddenDock = !reading.height && !selectMode && voice.phase !== "recording";
+  const compact = reading.height < 100;
+  const [quote, setQuote] = useState("");
+  useEffect(() => {
+    function changed() {
+      const selection = document.getSelection();
+      const root = scrollRef.current;
+      setQuote(root && selection && root.contains(selection.anchorNode) && root.contains(selection.focusNode)
+        ? selection.toString().trim().slice(0, 4000) : "");
+    }
+    document.addEventListener("selectionchange", changed);
+    return () => document.removeEventListener("selectionchange", changed);
   }, []);
+  const handleForward = useCallback((text: string) => {
+    restore();
+    setInput(text);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }, [restore]);
 
   // 用 useCallback 固定引用，否则每次渲染都会让 Bubble 的 memo 失效
   const handleCopyFail = useCallback(
@@ -1669,7 +1704,7 @@ export default function ChatArea({
                   histIdxRef.current = -1;
                   setInput("");
                   // Esc 是"我不要这段字了"，草稿也跟着清 —— 留着它下次又冒出来
-                  clearDraft(sessionId);
+                  clearDraft(slot);
                 } else if (pending.length > 0) {
                   e.preventDefault();
                   pendingRef.current.forEach((a) => URL.revokeObjectURL(a.url));
@@ -1960,6 +1995,21 @@ export default function ChatArea({
           ★ 内边距走 --chat-px / --chat-dock-pb：手机档的底部留白要叠 iOS
             安全区（home 指示条），写死 pb-5 的话输入框会被压在横条上。 */}
       <div className={"chat-measure chat-px chat-dock mx-auto" + (selectMode ? " hidden" : "")}>
+        {!home && !selectMode && <div className="zs-dock-controls">
+          <div role="separator" aria-label="调整输入框高度" aria-orientation="horizontal"
+            aria-valuemin={52} aria-valuemax={reading.limit} aria-valuenow={reading.height}
+            tabIndex={0} title="上下拖动调整高度，双击恢复标准高度"
+            {...reading.handle} onDoubleClick={() => reading.change(112)}
+            onKeyDown={e => {
+              if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+              e.preventDefault();
+              reading.change(reading.height + (e.key === "ArrowUp" ? 16 : -16));
+            }}/>
+          {compact && <button onClick={() => reading.change(112)} aria-label="展开输入工具">{capValue.kb || capValue.web ? "工具 ·" : "工具"}</button>}
+          <button aria-label="隐藏输入框，专注阅读" title="专注阅读" onClick={() => reading.change(0)}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 9 7 7 7-7"/></svg>
+          </button>
+        </div>}
         {/* ★ gap 只留一档（8px）：四颗胶囊是同一权重的开关，原来桌面档是
             gap-2 组内 8 + sm:gap-3 组间 12，「检索·智能联网」与「反馈·工具集」
             两对之间的节奏不一致，同一行出现两种间距。2026-11-15 第 18 批去掉 sm:gap-3。 */}
@@ -2300,7 +2350,9 @@ export default function ChatArea({
       {expanded ? dock : fields}
     </StudyHome>
     ) : (
-    <section className="zs-conversation book-spine flex h-full min-w-0 flex-1 flex-col">
+    <section className="zs-conversation book-spine flex h-full min-w-0 flex-1 flex-col"
+      data-reading={hiddenDock || undefined} data-compact={compact || undefined}
+      style={{ "--ask-height": reading.height + "px" } as React.CSSProperties}>
       {/* 顶栏。
           ★ 2026-11-14 第七批：左右内边距改走 --chat-px，和下面消息区、输入区
             同一条竖线。三处原来各自写 px-5 / px-6 / px-6，手机上标题比正文
@@ -2339,6 +2391,32 @@ export default function ChatArea({
             {onOpenSidebar && boundKb && <button type="button" className="zs-chat-subtitle zs-bound-context" onClick={() => router.push(knowledgeLink(boundKb))} title="打开当前资料库">{kbNameMap?.[boundKb] ?? "已关联资料库"}<span aria-hidden="true">›</span></button>}
           </span>
         </span>
+        {!atBottom && (
+          <button
+            type="button"
+            onClick={scrollToBottom}
+            className="zs-latest"
+            aria-label="回到最新消息"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 5v14" />
+              <path d="M19 12l-7 7-7-7" />
+            </svg>
+            {/* 还在生成时先说"正在生成"：用户上滚之后就冻结了，不告诉他有新内容
+                长在下面，他会以为卡住了 */}
+            <span>{messages.some((m) => m.streaming) ? "生成中" : "最新"}</span>
+          </button>
+        )}
+        {quote && !selectMode ? <button className="zs-ask-again"
+          onMouseDown={e => e.preventDefault()} onClick={() => {
+            restore();
+            setInput(old => (old ? old + "\n" : "") + "关于「" + quote + "」：");
+            document.getSelection()?.removeAllRanges();
+            requestAnimationFrame(() => inputRef.current?.focus({preventScroll:true}));
+          }}>问知穗</button> : hiddenDock && <button className="zs-ask-again" onClick={() => {
+          restore();
+          requestAnimationFrame(() => inputRef.current?.focus({preventScroll:true}));
+        }}>提问</button>}
         {onOpenSidebar ? <InputToolsMenu label="对话选项">        {boundKb ? (
           /* ★ 2026-12-02：手机上这排被 6 个元素挤满，标题只剩 60px，
              渲染成「P...」（用户截图）。改成图标 + 状态点：
@@ -2602,25 +2680,9 @@ export default function ChatArea({
         {/* 对话目录：桌面走右侧页边刻度，手机走右下胶囊 + 半屏目录。
             放在滚动容器外面 —— 它要贴住视口，不能跟着内容滚走 */}
         <TurnOutline turns={turns} scrollRef={scrollRef} onJump={jumpToTurn} layoutKey={outlineKey} />
-        {!atBottom && (
-          <button
-            type="button"
-            onClick={scrollToBottom}
-            className={messages.some((m) => m.streaming) ? "scroll-down is-live" : "scroll-down"}
-            aria-label="回到最新消息"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 5v14" />
-              <path d="M19 12l-7 7-7-7" />
-            </svg>
-            {/* 还在生成时先说"正在生成"：用户上滚之后就冻结了，不告诉他有新内容
-                长在下面，他会以为卡住了 */}
-            <span>{messages.some((m) => m.streaming) ? "正在生成" : "回到最新"}</span>
-          </button>
-        )}
       </div>
 
-      {dock}
+      {!hiddenDock && dock}
     </section>
     )}
 

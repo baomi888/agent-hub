@@ -133,11 +133,7 @@ export default function CourseLibraryPage() {
     if (!data || opening) return;
     setOpening(true);
     try {
-      const conv = await api.createSession(`关于「${data.name}」的提问`, data.kb_id);
-      // 带上库名，让新对话顶部给一条「已挂上 XX」的确认。
-      // 对话页原本只有一个金色小图标标识绑库、库名藏在 title 里，用户从广场
-      // 跳过来只看到图标、不知道挂的是哪个库 —— 这条一次性确认补上「办成了」的可见反馈。
-      router.push(`/?sid=${encodeURIComponent(conv.id)}&kbname=${encodeURIComponent(data.name)}`);
+      router.push(`/?draftKb=${encodeURIComponent(data.kb_id)}&kbname=${encodeURIComponent(data.name)}`);
     } catch (e) {
       showToast("error", e instanceof Error ? e.message : "打开对话失败，请稍后重试");
       setOpening(false);
