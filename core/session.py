@@ -489,6 +489,7 @@ def _init_db() -> None:
             ("compressed_summary_prev", "TEXT"),
             ("compressed_upto", "INTEGER"),
             ("compressed_meta", "TEXT"),
+            ("first_request", "TEXT"),
         ):
             try:
                 conn.execute(f"ALTER TABLE conversations ADD COLUMN {col} {decl}")
@@ -496,6 +497,8 @@ def _init_db() -> None:
                 pass  # 已存在
 
 
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_first_request "
+                     "ON conversations(owner_id, first_request)")
         from core.practice_migration import migrate_practice
 
         migrate_practice(conn)
@@ -517,16 +520,19 @@ def _owned(owner: str, sid: str) -> bool:
 # ==================== 会话 CRUD ====================
 
 
-def create_conversation(owner: str, title: str = "新对话", kb_id: str | None = None) -> dict:
+def create_conversation(owner: str, title: str = "新对话", kb_id: str | None = None, *, request_id: str | None = None) -> dict:
     """新建会话，返回会话 dict。"""
     sid = uuid.uuid4().hex[:12]  # 短 ID，前端好展示
     now = int(time.time())
     with _get_conn() as conn:
         conn.execute(
-            "INSERT INTO conversations (id, owner_id, title, kb_id, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (sid, owner, title, kb_id, now, now),
+            "INSERT INTO conversations (id, owner_id, title, kb_id, created_at, updated_at, first_request) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_id, first_request) DO NOTHING",
+            (sid, owner, title, kb_id, now, now, request_id),
         )
+        if request_id:
+            sid = conn.execute("SELECT id FROM conversations WHERE owner_id=? AND first_request=?",
+                               (owner, request_id)).fetchone()[0]
     return get_conversation(owner, sid)
 
 
@@ -558,7 +564,9 @@ def list_conversations(owner: str) -> list[dict]:
             "SELECT id, title, kb_id, created_at, updated_at, pinned FROM conversations "
             # 同一秒内连建两条会话时 updated_at 相同，SQLite 不保证并列顺序，
             # 实测会按插入顺序返回 —— 新会话反而排在旧会话下面。rowid 兜底。
-            "WHERE owner_id = ? ORDER BY pinned DESC, updated_at DESC, rowid DESC",
+            "WHERE owner_id = ? AND (first_request IS NULL OR EXISTS "
+            "(SELECT 1 FROM messages WHERE conversation_id=conversations.id)) "
+            "ORDER BY pinned DESC, updated_at DESC, rowid DESC",
             (owner,),
         ).fetchall()
         return [{**dict(r), "pinned": bool(r["pinned"])} for r in rows]

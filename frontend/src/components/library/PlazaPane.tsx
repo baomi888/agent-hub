@@ -224,9 +224,7 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
     if (opening) return;
     setOpening(k.kb_id);
     try {
-      const conv = await api.createSession(`关于「${k.name}」的提问`, k.kb_id);
-      // 带库名让新对话顶部显示一次性「已挂上 XX」确认（详见详情页 openInChat 注释）。
-      router.push(`/?sid=${encodeURIComponent(conv.id)}&kbname=${encodeURIComponent(k.name)}`);
+      router.push(`/?draftKb=${encodeURIComponent(k.kb_id)}&kbname=${encodeURIComponent(k.name)}`);
     } catch (e) {
       showToast("error", e instanceof Error ? e.message : "打开对话失败，请稍后重试");
       setOpening(null);

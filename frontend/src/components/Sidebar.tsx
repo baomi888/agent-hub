@@ -7,7 +7,9 @@
 //   底部只留「我的反馈」与账号块，把高度让给会话列表）。
 //   两项偏好本身没有下线 —— 设置页「本地偏好」里仍有同一个字号选择器与
 //   「深色纸面」开关，prefs / applyFontScale / data-fs / html.dark 全部照旧。
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject, type TouchEvent as ReactTouchEvent } from "react";
+import { useAuth } from "@/lib/hooks/useAuth";
+import { readDraft } from "@/lib/hooks/useDraft";
+import { useSyncExternalStore, useCallback, useEffect, useMemo, useRef, useState, type RefObject, type TouchEvent as ReactTouchEvent } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { knowledgeLink } from "@/lib/libraryPins";
@@ -22,6 +24,15 @@ import UserBadge from "./UserBadge";
 import { api } from "@/lib/api";
 import type { Conversation } from "@/lib/types";
 import type { FontScale } from "@/lib/hooks/usePrefs";
+
+function watchDraft(refresh: () => void) {
+  window.addEventListener("zs-draft", refresh);
+  window.addEventListener("storage", refresh);
+  return () => {
+    window.removeEventListener("zs-draft", refresh);
+    window.removeEventListener("storage", refresh);
+  };
+}
 
 interface Props {
   sessions: Conversation[];
@@ -137,6 +148,9 @@ export default function Sidebar({
   collapsed = false,
   onToggleCollapsed,
 }: Props) {
+  const owner = useAuth().me?.user.id;
+  const hasDraft = useSyncExternalStore(watchDraft,
+    () => !!owner && !!readDraft("new:" + owner).trim(), () => false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
@@ -448,7 +462,7 @@ export default function Sidebar({
       <button onClick={onCreate} className="btn-new mt-5 w-full" title="新建对话">
         <span className="inline-flex items-center justify-center gap-1.5">
           <CornIcon name="plus" className="h-4 w-4" />
-          <span className="rail-label">新建对话</span>
+          <span className="rail-label">{hasDraft ? "继续草稿" : "新建对话"}</span>
         </span>
       </button>
 

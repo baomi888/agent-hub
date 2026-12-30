@@ -430,10 +430,10 @@ export const api = {
     request<{ sessions: Conversation[] }>("/api/sessions/"),
   /** kbId 只在「从广场挂一个公开库」这种场景传：建会话时就把库绑好，
       免得用户进去后还要自己去右栏挑一次 */
-  createSession: (title: string = "新对话", kbId?: string) =>
+  createSession: (title: string = "新对话", kbId?: string, requestId?: string) =>
     request<Conversation>("/api/sessions/", {
       method: "POST",
-      body: JSON.stringify(kbId ? { title, kb_id: kbId } : { title }),
+      body: JSON.stringify({ title, kb_id: kbId, request_id: requestId }),
     }),
   getSession: (sid: string) =>
     request<Conversation & { messages: Message[]; has_more?: boolean }>(`/api/sessions/${sid}/`),

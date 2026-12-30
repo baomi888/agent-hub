@@ -113,7 +113,7 @@ export default function Home() {
     sessions, setSessions, activeSid, setActiveSid, messages, setMessages,
     sending, setSending, abortRef, playerRef,
     loading: sessionsLoading,
-    refreshSessions, selectSession,
+    refreshSessions, selectSession, createSession, draftKb, setDraftKb, pageTicket, setPageTicket, creatingRef,
     deleteTurn, deleteTurns, reloadSessions,
     hasMore, loadingEarlier, loadEarlier,
   } = sessions_;
@@ -222,12 +222,20 @@ export default function Home() {
   },[justAttached]);
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
+    const kb = sp.get("draftKb");
+    if (kb) {
+      createSession();
+      setDraftKb(kb);
+      setPageTicket(sp.get("ticket") || "");
+      setUseKb(true);
+      window.history.replaceState(window.history.state, "", "/");
+    }
     const sid = sp.get("sid");
     if (sid) applyRef.current = { sid, q: sp.get("q") };
     const kbname = sp.get("kbname");
-    if (kbname) setJustAttached(kbname);
+    if (kbname) queueMicrotask(() => setJustAttached(kbname));
     // 只跑一次：读 query 是幂等的，无需进 deps
-  }, []);
+  }, [createSession, setDraftKb, setPageTicket, setUseKb]);
   useEffect(() => {
     const a = applyRef.current;
     if (!a) return;
@@ -312,7 +320,8 @@ export default function Home() {
   }, [savedRef, setTopK, setChunkSize, setChunkOverlap]);
 
   const { ordered: orderedKbs } = useLibraryPins(authedId, kbs);
-  const boundKb = sessions.find((s) => s.id === activeSid)?.kb_id ?? null;
+  const boundKb = activeSid ? sessions.find((s) => s.id === activeSid)?.kb_id ?? null : draftKb;
+  const firstRequest = useRef("");
 
   // 发送消息（SSE 流式）；attachments 先走 /api/chat/upload 上传，图片由视觉模型消费，
   // 非图片格式后端暂不解析。
@@ -328,7 +337,10 @@ export default function Home() {
     plan?: boolean,
     approval?: { token: string; turnId: string },
     practiceOptions?: { practice?: boolean; practice_review?: { artifact_id: string; attempt_id: string } },
+    accepted?: () => void,
+    failed?: (sid: string) => void,
   ) => {
+    if (creatingRef.current) return;
     if (abortRef.current) {
       showToast("info", "当前回答还在生成，请完成或停止后再发送");
       return;
@@ -337,15 +349,22 @@ export default function Home() {
     // 无会话时自动新建
     if (!sid) {
       try {
-        const conv = await api.createSession();
+        creatingRef.current = true;
+        firstRequest.current ||= uid();
+        const conv = await api.createSession("新对话", draftKb ?? undefined, firstRequest.current);
+        firstRequest.current = "";
+        setDraftKb(null);
         sid = conv.id;
         setSessions((prev) => [conv, ...prev]);
         setActiveSid(conv.id);
       } catch {
         showToast("error", "新建会话失败，请稍后重试");
         return;
+      } finally {
+        creatingRef.current = false;
       }
     }
+    accepted?.();
 
     // 先给用户消息一个临时 id 并记下来：done 帧回来时按它回填 dbId
     if (approval) {
@@ -742,6 +761,7 @@ export default function Home() {
             break;
           }
           case "error": {
+            failed?.(sid);
             const detail = detailToMessage(ev.data.detail, "未知错误");
             // 出错就别再慢放：把手里已有的字一次性落地，让错误信息马上可见
             player.flush();
@@ -780,6 +800,7 @@ export default function Home() {
       if ((e as Error)?.name !== "AbortError") {
         // sse.ts 已在 fetch/read 层翻过一次；这里再兜底一次，覆盖 player 等
         // 其它来源的异常。describeFetchError 对非网络错误原样返回，不会误伤。
+        failed?.(sid);
         const detail = describeFetchError(e);
         player.flush();
         setMessages((prev) =>
@@ -807,7 +828,7 @@ export default function Home() {
       // 注意：这里不再无条件 setSending(false)。上游结束后打字机还要慢慢放十几秒，
       // 这期间按钮必须仍是「停止」，用户才能随时截断回放；收尾交给 onDone / 上面的 abort 分支。
     }
-  }, [activeSid, mode, useKb, useWeb, topK, hybridReset, hybridOnStart, hybridOnNode, hybridOnSwitch, hybridOnDone, setSessions, setActiveSid, setMessages, setSending, abortRef, playerRef, showToast, refreshSessions]);
+  }, [activeSid, creatingRef, draftKb, setDraftKb, mode, useKb, useWeb, topK, hybridReset, hybridOnStart, hybridOnNode, hybridOnSwitch, hybridOnDone, setSessions, setActiveSid, setMessages, setSending, abortRef, playerRef, showToast, refreshSessions]);
 
   // 消息镜像：重试需要读当前列表，但不能让回调依赖 messages，否则每个 token
   // 都会生成新的 onRetry，把 Bubble 的 memo 全部打穿
@@ -967,19 +988,12 @@ export default function Home() {
 
   // 绑定/解绑知识库（跨域：改会话，所以留在编排层）
   const bindKb = async (kbId: string | null) => {
-    let sid = activeSid;
-    // 绑定是「按会话生效」的，一个会话都没有时先自动建一个（与 sendMessage 的做法一致）。
-    // 不能像之前那样直接 return：静默失败等于让用户对着一个看起来坏掉的勾选框反复点。
+    const sid = activeSid;
     if (!sid) {
-      try {
-        const conv = await api.createSession();
-        sid = conv.id;
-        setSessions((prev) => [conv, ...prev]);
-        setActiveSid(conv.id);
-      } catch {
-        showToast("error", "绑定失败：无法新建会话，请稍后重试");
-        return;
-      }
+      setDraftKb(kbId);
+      if (kbId) setUseKb(true);
+      showToast("info", kbId ? "已选择资料库" : "已取消选择");
+      return;
     }
     try {
       const conv = await api.bindKb(sid, kbId);
@@ -1039,7 +1053,7 @@ export default function Home() {
       // 至少抓到一篇才算用上了这套参数，记下来供列表标签和「重新整理」复用
       if (ok > 0) rememberChunk(kb_id, { size: cs, overlap: co });
       await refreshKbs();
-      // 不再用 if (activeSid) 挡一道：bindKb 自己会在没有会话时建一个，
+      // 尚未发送时由 bindKb 暂存选择，
       // 否则「联网建库成功但没绑上」会让人以为是导入失败了。
       await bindKb(kb_id);
       const suggested = `根据「${kbName}」里刚导入的 ${ok} 篇资料，帮我做个要点总结`;
@@ -1124,10 +1138,12 @@ export default function Home() {
       onToggleFavorite={(kbId, on) => void toggleFavorite(kbId, on)}
       boundKb={boundKb}
       onAskPage={sending || !authedId ? undefined : async(id,file,prompt)=>{
-        const conv=await api.createSession("新对话",id);
-        preparePage(authedId,conv.id,file,prompt);
-        setSessions(prev=>[conv,...prev]);
-        setActiveSid(conv.id);
+        const ticket = uid();
+        preparePage(authedId,ticket,file,prompt);
+        createSession();
+        setDraftKb(id);
+        setUseKb(true);
+        setPageTicket(ticket);
       }}
       refreshUploads={async()=>{await refreshKbs()}} onUpload={async (kbName, files, size, overlap, keepBinding) => {
         const kbId = await uploadFiles(kbName, files, size, overlap, kbName);
@@ -1238,7 +1254,8 @@ export default function Home() {
           playing={messages.some((m) => m.streaming)}
           capValue={capValue}
           onCapChange={onCapChange}
-          onSend={sendMessage}
+          onSend={(q, files, display, plan, accepted, failed) =>
+            sendMessage(q, files, display, plan, undefined, undefined, accepted, failed)}
           practiceKbs={kbs}
           onPracticeAttempt={(artifactId, attempt) => setMessages((prev) => prev.map((m) => m.parts ? {
             ...m, parts: applyPracticeAttempt(m.parts, artifactId, attempt),
@@ -1306,6 +1323,7 @@ export default function Home() {
           cityEditOpen={cityEdit}
           onCityEditOpenChange={setCityEdit}
           onSaveCity={saveCity}
+          pageTicket={pageTicket}
           sessionId={activeSid}
           userId={authedId}
           // 管理员不限份数；普通用户 9 个，超出的在选择时就提示

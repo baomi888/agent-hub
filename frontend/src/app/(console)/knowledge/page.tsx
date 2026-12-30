@@ -18,6 +18,7 @@ import Link from "next/link";
 import BuildProgress from "@/components/console/BuildProgress";
 import PageShell from "@/components/console/PageShell";
 import CornIcon from "@/components/CornIcon";
+import { uid } from "@/lib/id";
 import { preparePage } from "@/lib/pageQuestion";
 import FilePreviewModal from "@/components/FilePreviewModal";
 import { useLibraryPins } from "@/lib/libraryPins";
@@ -67,7 +68,7 @@ const errMsg = (e: unknown, fallback: string) => (e instanceof Error ? e.message
 export default function KnowledgePage() {
   const auth = useAuth();
   const router = useRouter();
-  const { setSessions, sending, kbNames, setKbNames } = useChatStore();
+  const { sending, kbNames, setKbNames } = useChatStore();
   const authedId = auth.me?.user.id ?? null;
   const { toasts, showToast } = useToast();
   /**
@@ -373,10 +374,9 @@ export default function KnowledgePage() {
     if (!active) return;
     setBusy("ask");
     try {
-      const conv = await api.createSession("新对话", active.kb_id);
-      if (file && prompt && authedId) preparePage(authedId,conv.id,file,prompt);
-      setSessions(prev => [conv, ...prev.filter(item => item.id !== conv.id)]);
-      router.push("/?sid=" + encodeURIComponent(conv.id) + "&fromKb=1&kbname=" + encodeURIComponent(active.name));
+      const ticket = uid();
+      if (file && prompt && authedId) preparePage(authedId,ticket,file,prompt);
+      router.push(`/?draftKb=${encodeURIComponent(active.kb_id)}&kbname=${encodeURIComponent(active.name)}&ticket=${ticket}`);
     } catch (e) {
       setBusy(null);
       showToast("error", errMsg(e, "暂时无法打开对话，请重试"));
