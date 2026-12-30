@@ -7,7 +7,10 @@ export function useReadingDock(owner: string, enabled: boolean) {
   const [limit, setLimit] = useState(360);
   const key = useRef("");
   const previous = useRef(112);
-  const drag = useRef<{ y: number; start: number; id: number; dock: HTMLElement; frame: number; next: number } | null>(null);
+  // collapse：这次拖动是否已经越过"拖到底收起"的阈值（松手时生效）。
+  // 阈值取 24px（比最小高度 52 再往下 28px），拖动中视觉先停在 52，
+  // 多拉这一截才算数 —— 避免只是想把输入框拖小一点就误收起。
+  const drag = useRef<{ y: number; start: number; id: number; dock: HTMLElement; frame: number; next: number; collapse: boolean } | null>(null);
 
   useEffect(() => {
     function measure() {
@@ -65,8 +68,11 @@ export function useReadingDock(owner: string, enabled: boolean) {
     drag.current = null;
     cancelAnimationFrame(d.frame);
     d.dock.style.removeProperty("--ask-height");
+    d.dock.classList.remove("is-collapsing");
     d.dock.closest(".zs-conversation")?.toggleAttribute("data-compact", height < 100);
     if (commit) {
+      // 拖到底：松手收起输入框（进入专注阅读）；顶部「展开输入框」或底部按钮都能回来
+      if (d.collapse) { change(0); return; }
       const target = d.start + d.y - e.clientY;
       change(Math.abs(target - 112) < 6 ? 112 : target);
     }
@@ -76,16 +82,19 @@ export function useReadingDock(owner: string, enabled: boolean) {
       const dock = e.currentTarget.closest<HTMLElement>(".chat-dock");
       if (!dock || drag.current || !e.isPrimary || e.button !== 0) return;
       e.currentTarget.setPointerCapture(e.pointerId);
-      drag.current = { y: e.clientY, start: height, id: e.pointerId, dock, frame: 0, next: height };
+      drag.current = { y: e.clientY, start: height, id: e.pointerId, dock, frame: 0, next: height, collapse: false };
     },
     onPointerMove(e: PointerEvent<HTMLDivElement>) {
       const d = drag.current;
       if (!d || d.id !== e.pointerId) return;
-      d.next = Math.min(limit, Math.max(52, d.start + d.y - e.clientY));
+      const raw = d.start + d.y - e.clientY;
+      d.next = Math.min(limit, Math.max(52, raw));
+      d.collapse = raw <= 24;
       if (!d.frame) d.frame = requestAnimationFrame(() => {
         d.frame = 0;
         d.dock.style.setProperty("--ask-height", d.next + "px");
         d.dock.closest(".zs-conversation")?.toggleAttribute("data-compact", d.next < 100);
+        d.dock.classList.toggle("is-collapsing", d.collapse);
       });
     },
     onPointerUp: (e: PointerEvent<HTMLDivElement>) => finish(e, true),

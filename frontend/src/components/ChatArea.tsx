@@ -145,6 +145,9 @@ const TOP_K_MODES = [
   { value: 8, hint: "更全" },
 ] as const;
 
+/** 输入区拖动把手的首次提示：每台设备只弹一次（2026-12-30 输入区体验优化）。 */
+const DOCK_HINT_KEY = "zs.dock.hint.v2";
+
 interface Props {
   messages: UiMessage[];
   sending: boolean;
@@ -1610,6 +1613,20 @@ export default function ChatArea({
   }, [hasMore, loadingEarlier]);
 
   const home = messages.length === 0 && !sending;
+  // 首次进入对话给拖动把手一个提示气泡（拖一下或 6 秒后自动收掉，只弹一次）。
+  // localStorage 不能放进 useState 初始值：SSR 没有 window，水合会对不上。
+  const [dockHint, setDockHint] = useState(false);
+  const dismissDockHint = useCallback(() => {
+    setDockHint(false);
+    try { localStorage.setItem(DOCK_HINT_KEY, "1"); } catch { /* 隐私模式只影响本次 */ }
+  }, []);
+  useEffect(() => {
+    if (home || selectMode) return;
+    try { if (localStorage.getItem(DOCK_HINT_KEY) === "1") return; } catch { /* 隐私模式仍展示 */ }
+    setDockHint(true);
+    const timer = window.setTimeout(dismissDockHint, 6000);
+    return () => window.clearTimeout(timer);
+  }, [home, selectMode, dismissDockHint]);
   const expanded = pending.length > 0 || showParams;
   const voiceBar = <VoiceInputBar phase={voice.phase} seconds={voice.seconds} level={voice.level}
     text={voiceLive} stop={() => void voice.stop()} cancel={() => { voice.cancel(); setVoiceLive(""); }}/>;
@@ -1728,19 +1745,16 @@ export default function ChatArea({
               }
             }}
             rows={1}
+            onFocus={() => {
+              // 紧凑条（52px）只是临时收起：一点输入框就回到标准高度（112），
+              // 不然一行高的输入框连第二行字都看不到。拖动把手仍可随时调回去。
+              if (!home && reading.height > 0 && reading.height < 100) reading.change(112);
+            }}
             placeholder={home ? "问问知穗…" : "随便问点什么…"}
             aria-label="输入问题"
             className="composer-input max-h-40 flex-1 resize-none bg-transparent text-msg leading-relaxed text-text outline-none placeholder:text-faint"
           />
   </>;
-  const inputTools = <>
-        <button onClick={() => setShowParams(true)}>检索参数设置</button>
-        {voiceOn && <button onClick={() => { inputRef.current?.blur(); setVoiceLive(""); void voice.start(); }}>语音输入</button>}
-        {onToggleGeo && <button disabled={geoPending} onClick={onToggleGeo}>{geoPending ? "正在获取定位…" : geoEnabled ? "关闭定位" : "开启定位"}</button>}
-        <a href={TOOLS_URL} target="_blank" rel="noopener noreferrer"><NavIcon name="tools" size={18} className="nav-inline" />工具集 ↗</a>
-        <button onClick={() => setFbOpen(true)}><NavIcon name="feedback" size={18} className="nav-inline" />提交反馈</button>
-        {boundKb && onUnbindKb && <button onClick={onUnbindKb}>解绑资料库</button>}
-      </>;
   // 首页输入框只保留「检索 / 智能联网 / 工具集」三颗胶囊，工具集直接作胶囊放在能力开关旁边。
   const toolsChip = (
     <a
@@ -1996,19 +2010,24 @@ export default function ChatArea({
             安全区（home 指示条），写死 pb-5 的话输入框会被压在横条上。 */}
       <div className={"chat-measure chat-px chat-dock mx-auto" + (selectMode ? " hidden" : "")}>
         {!home && !selectMode && <div className="zs-dock-controls">
+          {/* 2026-12-30 第四版（用户选定方案①+②）：控制条只留拖动把手 ——
+              原「收起」按钮挪到顶栏右侧「专注阅读」图标（.zs-focus-toggle）；
+              收起的快捷手势并进把手：往下拖到底，或双击把手。
+              把手居中，只画一条 64×5（手机 72×5）的横框，不带常驻文字。 */}
           <div role="separator" aria-label="调整输入框高度" aria-orientation="horizontal"
             aria-valuemin={52} aria-valuemax={reading.limit} aria-valuenow={reading.height}
-            tabIndex={0} title="上下拖动调整高度，双击恢复标准高度"
-            {...reading.handle} onDoubleClick={() => reading.change(112)}
+            tabIndex={0} title="上下拖动调整高度；拖到底或双击收起输入框"
+            {...reading.handle}
+            onPointerDown={(e) => { dismissDockHint(); reading.handle.onPointerDown(e); }}
+            onDoubleClick={() => reading.change(0)}
             onKeyDown={e => {
               if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
               e.preventDefault();
               reading.change(reading.height + (e.key === "ArrowUp" ? 16 : -16));
-            }}/>
-          {compact && <button onClick={() => reading.change(112)} aria-label="展开输入工具">{capValue.kb || capValue.web ? "工具 ·" : "工具"}</button>}
-          <button aria-label="隐藏输入框，专注阅读" title="专注阅读" onClick={() => reading.change(0)}>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 9 7 7 7-7"/></svg>收起输入框
-          </button>
+            }}>
+            <span className="zs-grip" aria-hidden="true" />
+          </div>
+          {dockHint && <div className="zs-dock-hint" role="status">按住上下拖动调高度，拖到底或双击收起</div>}
         </div>}
         {/* ★ gap 只留一档（8px）：四颗胶囊是同一权重的开关，原来桌面档是
             gap-2 组内 8 + sm:gap-3 组间 12，「检索·智能联网」与「反馈·工具集」
@@ -2022,7 +2041,8 @@ export default function ChatArea({
         )}
         {onOpenSidebar && <div className="zs-mobile-capabilities">
           <CapToggles value={capValue} onChange={onCapChange ?? (() => {})}/>
-          <InputToolsMenu>{inputTools}</InputToolsMenu>
+          {/* 2026-12-30：输入区能力行右侧的「⋯」更多菜单已整体下架（用户要求）。
+              检索参数 / 语音 / 定位 / 工具集 / 反馈 / 解绑资料库 不在这里重复出现。 */}
         </div>}
 
         {pending.length > 0 && (
@@ -2391,22 +2411,6 @@ export default function ChatArea({
             {onOpenSidebar && boundKb && <button type="button" className="zs-chat-subtitle zs-bound-context" onClick={() => router.push(knowledgeLink(boundKb))} title="打开当前资料库">{kbNameMap?.[boundKb] ?? "已关联资料库"}<span aria-hidden="true">›</span></button>}
           </span>
         </span>
-        {!atBottom && (
-          <button
-            type="button"
-            onClick={scrollToBottom}
-            className="zs-latest"
-            aria-label="回到最新消息"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 5v14" />
-              <path d="M19 12l-7 7-7-7" />
-            </svg>
-            {/* 还在生成时先说"正在生成"：用户上滚之后就冻结了，不告诉他有新内容
-                长在下面，他会以为卡住了 */}
-            <span>{messages.some((m) => m.streaming) ? "生成中" : "最新"}</span>
-          </button>
-        )}
         {quote && !selectMode ? <button className="zs-ask-again"
           onMouseDown={e => e.preventDefault()} onClick={() => {
             restore();
@@ -2533,6 +2537,28 @@ export default function ChatArea({
             className="icon-btn"
           >
             <NavIcon name="book" size={20} />
+          </button>
+        )}
+        {/* 2026-12-30 第四版（用户选定方案①+②）：收起 / 展开输入框挪到顶栏右端。
+            输入区那一行（胶囊 + 居中把手 + 吉祥物）之前塞着「收起」太挤，且取消文字后
+            仍会把把手压窄；这里做成图标按钮，收起态变向上的箭头 + 金色高亮，可再点回来。
+            把手上的快捷手势（往下拖到底 / 双击）与它等价。 */}
+        {!home && !selectMode && voice.phase !== "recording" && (
+          <button
+            type="button"
+            className={`icon-btn zs-focus-toggle${reading.height ? "" : " is-on"}`}
+            title={reading.height ? "专注阅读：收起输入框" : "展开输入框"}
+            aria-label={reading.height ? "收起输入框，专注阅读" : "展开输入框"}
+            aria-pressed={!reading.height}
+            onClick={() => {
+              if (reading.height) { reading.change(0); return; }
+              restore();
+              requestAnimationFrame(() => inputRef.current?.focus({preventScroll:true}));
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={reading.height ? "m5 9 7 7 7-7" : "m5 15 7-7 7 7"} />
+            </svg>
           </button>
         )}
       </div>
@@ -2674,15 +2700,35 @@ export default function ChatArea({
             </div>
           </div>
         </div>
+        {/* 回到最新：放回消息区底部居中（原来缩在顶栏右角只剩一个小箭头，手机上看不见）。
+            生成中不换文案 —— 按钮永远叫「回到最新」，新内容在下面长用呼吸金点提示。 */}
+        {!atBottom && (
+          <button
+            type="button"
+            onClick={scrollToBottom}
+            className="zs-latest"
+            aria-label={messages.some((m) => m.streaming) ? "回到最新消息，正在生成" : "回到最新消息"}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 5v14" />
+              <path d="M19 12l-7 7-7-7" />
+            </svg>
+            <span className="zs-latest-txt">回到最新</span>
+            {messages.some((m) => m.streaming) && <span className="zs-latest-dot" aria-hidden="true" />}
+          </button>
+        )}
+        {/* 阅读态「展开输入框，继续提问」：原来坐在对话区外的独立底栏里，背景插画到此断开；
+            现在搬进对话区底部悬浮，背景连续铺到底（2026-12-30） */}
+        {hiddenDock && <div className="zs-reading-footer"><button className="zs-ask-again" onClick={() => {
+          restore();
+          requestAnimationFrame(() => inputRef.current?.focus({preventScroll:true}));
+        }}>展开输入框，继续提问</button></div>}
         {/* 对话目录：桌面走右侧页边刻度，手机走右下胶囊 + 半屏目录。
             放在滚动容器外面 —— 它要贴住视口，不能跟着内容滚走 */}
         <TurnOutline turns={turns} scrollRef={scrollRef} onJump={jumpToTurn} layoutKey={outlineKey} />
       </div>
 
-      {hiddenDock ? <div className="zs-reading-footer"><button className="zs-ask-again" onClick={() => {
-          restore();
-          requestAnimationFrame(() => inputRef.current?.focus({preventScroll:true}));
-        }}>展开输入框，继续提问</button></div> : dock}
+      {!hiddenDock && dock}
     </section>
     )}
 

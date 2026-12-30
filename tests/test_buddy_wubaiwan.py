@@ -47,9 +47,20 @@ def _read(p: Path) -> str:
 
 
 def _cat_block(css: str) -> str:
-    """workspace.css 末尾「学习伙伴 · 五百万」整段（先剥注释，测试只认真实规则）。"""
+    """workspace.css 中「学习伙伴 · 五百万」整段（先剥注释，测试只认真实规则）。
+
+    2026-12-30：该段在「阅读区与编辑器共享剩余高度」注释处收尾（PR #71 起
+    输入区/控制条的规则接在它后面），有下一个段标记就截断 —— 别把输入区
+    的普通规则算进猫的样式段。
+    """
     start = css.index("/* ── 学习伙伴 · 五百万")
-    return re.sub(r"/\*.*?\*/", "", css[start:], flags=re.S)
+    tail = css[start:]
+    for marker in ("/* 阅读区与编辑器共享剩余高度", "/* ── 输入区控制条（2026-12-30"):
+        cut = tail.find(marker)
+        if cut != -1:
+            tail = tail[:cut]
+            break
+    return re.sub(r"/\*.*?\*/", "", tail, flags=re.S)
 
 
 def _rule(css: str, selector: str, nth: int = 0) -> str | None:
