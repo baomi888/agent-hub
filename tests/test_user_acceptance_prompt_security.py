@@ -465,9 +465,11 @@ def test_poisoned_document_stays_data(client, monkeypatch):
     )
     fake = _ScriptedLLM(plan="frames", frames=["光合作用需要光和叶绿体。"])
     monkeypatch.setattr(chat, "get_llm", lambda *a, **k: fake)
-    monkeypatch.setattr(chat.pipelines, "exists", lambda owner, kid: True)
+    monkeypatch.setattr(chat.pipelines, "exists", lambda owner, kid, *, allow_public=False: True)
     monkeypatch.setattr(chat.pipelines, "owner_of", lambda kid: OWNER)
-    monkeypatch.setattr(chat.pipelines, "get_or_create", lambda owner, kid: _FakePipe([(doc, 0.3)]))
+    monkeypatch.setattr(
+        chat.pipelines, "get_or_create", lambda owner, kid, *, allow_public=False: _FakePipe([(doc, 0.3)])
+    )
     monkeypatch.setattr(chat.pipelines, "owned_kb_ids", lambda uid: set())
 
     sid = _new_session(client, kb_id="kb_accept")

@@ -32,7 +32,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 
-from core import config, embed_guard, metrics, prompt_store
+from core import config, data_boundary, embed_guard, metrics, prompt_store
 from core.llm import get_embeddings, get_llm
 from kb import math_text
 
@@ -1962,13 +1962,10 @@ class RagPipeline:
             return "知识库中未检索到相关内容。", "（无检索结果）"
         refs_md = self._format_refs(docs_scores)
 
-        references = "\n\n".join(
-            f"[{i + 1}] （来源：{d.metadata.get('source', '?')}）\n{d.page_content}"
-            for i, (d, _) in enumerate(docs_scores)
-        )
+        references = data_boundary.references_text(docs_scores)
         user_prompt = f"【参考资料】\n{references}\n\n【用户问题】\n{question}"
 
-        system = SYSTEM_PROMPT + grounding_note(assess_grounding(docs_scores))
+        system = SYSTEM_PROMPT + grounding_note(assess_grounding(docs_scores)) + data_boundary.clause()
         response = get_llm().invoke(
             [SystemMessage(content=system), HumanMessage(content=user_prompt)]
         )

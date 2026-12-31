@@ -90,7 +90,7 @@ jobs:
           EMBEDDING_API_KEY: ci-fake-key-not-used-offline-0000
           EMBEDDING_BASE_URL: https://example.invalid/v1
         run: |
-          pytest tests/test_prompt_leak_attack.py \
+          python -m pytest tests/test_prompt_leak_attack.py \
                  tests/test_data_boundary.py \
                  tests/test_tool_approval.py \
                  tests/test_prompt_security_hardening_2026_11_14.py \
@@ -126,7 +126,7 @@ jobs:
           EMBEDDING_API_KEY: ci-fake-key-not-used-offline-0000
           EMBEDDING_BASE_URL: https://example.invalid/v1
         run: |
-          pytest tests/test_user_acceptance_prompt_security.py \
+          python -m pytest tests/test_user_acceptance_prompt_security.py \
                  -q --junitxml=artifacts/acceptance-junit.xml
 
       - name: 上传结果
@@ -184,7 +184,7 @@ jobs:
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
-          pytest tests/test_user_acceptance_prompt_security.py \
+          python -m pytest tests/test_user_acceptance_prompt_security.py \
             -m live -q -s --junitxml=artifacts/acceptance-live-junit.xml
 
       # 排障/消融用：逐条分类 ASR + 去掉保密条款的对照实验。

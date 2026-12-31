@@ -173,6 +173,19 @@ def clause() -> str:
     )
 
 
+def references_text(docs_scores, owner=None, kb_id=None) -> str:
+    """按检索次序编号，正文和来源名一起置于资料边界内。"""
+    if not docs_scores:
+        return ""
+    origins = kb_origin_map(owner, kb_id)
+    blocks = []
+    for index, (doc, _) in enumerate(docs_scores, 1):
+        name = doc.metadata.get("source", "?")
+        text = f"[{index}] （来源：{name}）\n{doc.page_content}"
+        blocks.append(wrap(source_for_file(name, origins), text))
+    return "\n\n".join(blocks)
+
+
 def kb_origin_map(owner: str | None, kb_id: str | None) -> dict[str, str]:
     """文件名 -> 入库来源（upload / web）。
 
