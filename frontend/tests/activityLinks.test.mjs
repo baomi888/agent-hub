@@ -1,14 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loginDestination, rememberActivity, takeActivity, scanId } from "../src/lib/activityLinks.ts";
+import {
+  parseInvite,
+  loginDestination,
+  rememberActivity,
+  takeActivity,
+  scanId,
+} from "../src/lib/activityLinks.ts";
 
 const id = "a".repeat(32);
 const path = "/activities/" + id;
 const values = new Map();
 const storage = {
-  getItem: key => values.get(key),
+  getItem: (key) => values.get(key),
   setItem: (key, value) => values.set(key, value),
-  removeItem: key => values.delete(key),
+  removeItem: (key) => values.delete(key),
 };
 Object.defineProperty(globalThis, "sessionStorage", { value: storage });
 
@@ -36,4 +42,16 @@ test("同一标签页按活动和渠道复用匿名事件编号", () => {
   assert.equal(scanId(id, "poster", "first"), "first");
   assert.equal(scanId(id, "poster", "retry"), "first");
   assert.equal(scanId(id, "group", "second"), "second");
+});
+
+test("邀请链接限定站内空间，授权返回后只读取一次", () => {
+  const code = "a".repeat(32);
+  const hash = "#air/" + code;
+  assert.deepEqual(parseInvite(hash), { space: "air", code });
+  assert.equal(parseInvite("#../" + code), null);
+  assert.equal(parseInvite(hash + "?contact=x"), null);
+  globalThis.location = { pathname: "/spaces/invite", hash, search: "" };
+  rememberActivity();
+  assert.equal(takeActivity(), "/spaces/invite" + hash);
+  assert.equal(takeActivity(), null);
 });

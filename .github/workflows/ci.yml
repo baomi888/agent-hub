@@ -205,3 +205,11 @@ jobs:
           # 2G 机器上构建要限内存；CI 机器更宽裕，但保持一致以免掩盖问题
           NODE_OPTIONS: --max-old-space-size=1536
         run: npm run build
+
+      - name: Set up Node.js for TypeScript link tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: 验证登录回跳与邀请链接
+        run: node --test tests/activityLinks.test.mjs
