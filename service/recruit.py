@@ -2,84 +2,10 @@
 
 import json
 import time
-from contextlib import contextmanager
 from uuid import uuid4
 
-from fastapi import HTTPException
-
-from core import session
 from core.recruit_schema import Activity, Form
-
-
-@contextmanager
-def transaction(write=False):
-    with session._get_conn() as db:
-        db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-        yield db
-
-
-def require(condition, code="unavailable", status=404):
-    if not condition:
-        raise HTTPException(status, detail=code)
-
-
-def audit(db, owner, target, action, version=1):
-    db.execute(
-        "INSERT INTO recruit_audit(actor,object_id,action,version,at) VALUES(?,?,?,?,?)",
-        (owner, target, action, version, int(time.time())),
-    )
-
-
-def member(db, owner, space, roles=None):
-    row = db.execute(
-        """SELECT role FROM recruit_members WHERE space_id=? AND user_id=?
-        AND status='active' AND (expires_at IS NULL OR expires_at>?)""",
-        (space, owner, time.time()),
-    ).fetchone()
-    require(row and (roles is None or row["role"] in roles))
-
-
-def spaces(owner):
-    with transaction() as db:
-        return [
-            dict(row)
-            for row in db.execute(
-                """SELECT s.id,s.name,s.joinable,m.status,m.role
-            FROM recruit_spaces s LEFT JOIN recruit_members m ON m.space_id=s.id AND m.user_id=?
-            AND m.status!='revoked' AND (m.expires_at IS NULL OR m.expires_at>?)
-            WHERE s.joinable=1 OR m.status='active' ORDER BY s.id""",
-                (owner, time.time()),
-            )
-        ]
-
-
-def join(owner, space):
-    with transaction(True) as db:
-        require(db.execute("SELECT 1 FROM recruit_spaces WHERE id=? AND joinable=1", (space,)).fetchone())
-        row = db.execute(
-            "SELECT status,expires_at FROM recruit_members WHERE space_id=? AND user_id=?", (space, owner)
-        ).fetchone()
-        if row:
-            require(row["status"] != "revoked" and (row["expires_at"] is None or row["expires_at"] > time.time()))
-            return {"status": row["status"]}
-        db.execute("INSERT INTO recruit_members VALUES(?,?,'member','pending',NULL)", (space, owner))
-        audit(db, owner, space, "join_requested")
-        return {"status": "pending"}
-
-
-def approve(owner, space, user):
-    with transaction(True) as db:
-        member(db, owner, space, {"admin"})
-        require(
-            db.execute(
-                """UPDATE recruit_members SET status='active'
-            WHERE space_id=? AND user_id=? AND status='pending' AND role='member'
-            AND (expires_at IS NULL OR expires_at>?)""",
-                (space, user, time.time()),
-            ).rowcount
-        )
-        audit(db, owner, space, "approve_member:" + user)
-        return {"status": "active"}
+from service.recruit_spaces import audit, member, require, transaction
 
 
 def create(owner, body):
@@ -319,6 +245,7 @@ def purge_expired():
     """供维护任务调用，删除过期表单和评语，保留最小回执。"""
     with transaction(True) as db:
         now = time.time()
+        db.execute("DELETE FROM recruit_invites WHERE expires_at<=?", (now,))
         for table in ("recruit_forms", "recruit_reviews"):
             db.execute(
                 f"DELETE FROM {table} WHERE application_id IN (SELECT id FROM recruit_applications WHERE purge_at<=?)",
@@ -342,17 +269,6 @@ def inspect_activity(owner, aid):
             "activity": body,
             "queue": [dict(r) for r in queue],
         }
-
-
-def pending_joins(owner, space):
-    with transaction() as db:
-        member(db, owner, space, {"admin"})
-        return [
-            row[0]
-            for row in db.execute(
-                "SELECT user_id FROM recruit_members WHERE space_id=? AND status='pending' ORDER BY user_id", (space,)
-            )
-        ]
 
 
 def assignments(owner, space):

@@ -13,6 +13,18 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
+class Invite(Input):
+    ttl_hours: int = Field(default=24, ge=1, le=168)
+
+
+class Join(Input):
+    code: Code | None = None
+
+
+class RoleChange(Input):
+    role: Literal["member", "editor", "reviewer", "admin"]
+
+
 class Activity(Input):
     space_id: Label
     title: Label

@@ -88,7 +88,8 @@ def test_scope(call):
     assert call("outsider", publish, {"version": 1}).status_code == 404
     assert call("admin", publish, {"version": 1}).status_code == 200
     assert call("admin", publish, {"version": 1}).status_code == 409
-    assert call("student", "/spaces/air/joins", {"role": "admin"}).json() == {"status": "pending"}
+    assert call("student", "/spaces/air/joins", {"role": "admin"}).status_code == 422
+    assert call("student", "/spaces/air/joins", {}).json() == {"status": "pending"}
     assert call("student", path).status_code == 404
     assert call("admin", "/ops/spaces/air/joins/student/approve", {}).status_code == 200
     assert call("student", path + "?channel=poster").json()["channel"] == "poster"
@@ -204,3 +205,108 @@ def test_setup_and_queues(call):
     call("admin", "/ops/applications/" + app_id + "/assign", dict(version=1, reviewer="r"))
     assert call("r", "/ops/spaces/air/assignments").json()[0]["id"] == app_id
     assert call("r2", "/ops/spaces/air/assignments").json() == []
+
+
+INVITES = "/ops/spaces/air/invites"
+MEMBERS = "/ops/spaces/air/members"
+JOIN = "/spaces/air/joins"
+
+
+def test_private_invite(call):
+    private = "/ops/spaces/other/invites"
+    code = call("outsider", private, {}).json()["code"]
+    assert call("a", JOIN, {"code": code}).status_code == 404
+    assert call("a", "/spaces/other/joins", {}).status_code == 404
+    assert call("a", "/spaces/other/joins", {"code": code}).json() == {"status": "active"}
+    assert call("a", "/spaces").json()[-1]["role"] == "member"
+    assert call("a", private, {}).status_code == 404
+    assert call("b", "/spaces/other/joins", {"code": code}).status_code == 404
+
+
+def test_invite_lifecycle(call):
+    assert call("admin", INVITES, {"ttl_hours": 0}).status_code == 422
+    assert call("r", INVITES, {}).status_code == 404
+    invite = call("admin", INVITES, {"ttl_hours": 1}).json()
+    code = invite["code"]
+    assert code not in call("admin", INVITES).text
+    with session._get_conn() as db:
+        assert code not in db.execute("SELECT digest FROM recruit_invites").fetchone()[0]
+        assert code not in str([tuple(r) for r in db.execute("SELECT * FROM recruit_audit")])
+    path = INVITES + "/" + invite["id"]
+    assert call("outsider", path, method="DELETE").status_code == 404
+    assert call("admin", path, method="DELETE").status_code == 200
+    assert call("a", JOIN, {"code": code}).status_code == 404
+    code = call("admin", INVITES, {}).json()["code"]
+    with session._get_conn() as db:
+        db.execute("UPDATE recruit_invites SET expires_at=1")
+    assert call("a", JOIN, {"code": code}).status_code == 404
+    recruit.purge_expired()
+    assert call("admin", INVITES).json() == []
+
+
+def test_invite_race(call):
+    code = call("admin", INVITES, {}).json()["code"]
+    barrier = Barrier(8)
+
+    def redeem(i):
+        barrier.wait(timeout=10)
+        return call(str(i), JOIN, {"code": code}).status_code
+
+    with ThreadPoolExecutor(8) as pool:
+        assert sorted(pool.map(redeem, range(8))) == [200] + [404] * 7
+    assert len(call("admin", MEMBERS).json()) == 5
+
+
+def test_revoke_restore(call):
+    path = live(call, audience="members")
+    assert call("a", JOIN, {}).json()["status"] == "pending"
+    code = call("admin", INVITES, {}).json()["code"]
+    assert call("a", JOIN, {"code": code}).json()["status"] == "active"
+    assert call("a", path).status_code == 200
+    assert call("a", MEMBERS).status_code == 404
+    assert call("outsider", MEMBERS + "/a/revoke", {}).status_code == 404
+    assert call("admin", MEMBERS + "/admin/revoke", {}).status_code == 409
+    assert call("admin", MEMBERS + "/a", {"role": "editor"}, "PATCH").status_code == 200
+    assert call("admin", MEMBERS + "/a/revoke", {}).status_code == 200
+    assert call("a", path).status_code == 404
+    assert call("a", path + "/applications", FORM).status_code == 404
+    code = call("admin", INVITES, {}).json()["code"]
+    assert call("a", JOIN, {"code": code}).status_code == 404
+    assert call("a", JOIN, {}).status_code == 404
+    assert call("admin", MEMBERS + "/a/restore", {}).json()["role"] == "member"
+    assert call("a", path).status_code == 200
+    assert call("b", JOIN, {"code": code}).status_code == 200
+
+
+def test_admin_demotion_invalidates_codes(call):
+    code = call("author", INVITES, {}).json()["code"]
+    assert call("admin", MEMBERS + "/author", {"role": "member"}, "PATCH").status_code == 200
+    assert call("author", INVITES, {}).status_code == 404
+    assert call("admin", MEMBERS + "/author", {"role": "admin"}, "PATCH").status_code == 200
+    assert call("a", JOIN, {"code": code}).status_code == 404
+
+
+def test_review_access_does_not_revive(call):
+    path = live(call)
+    app_id = call("a", path + "/applications", FORM).json()["id"]
+    p = "/ops/applications/" + app_id
+    assert call("admin", p + "/assign", dict(version=1, reviewer="r")).status_code == 200
+    assert call("r", p).status_code == 200
+    assert call("admin", MEMBERS + "/r/revoke", {}).status_code == 200
+    assert call("r", p).status_code == 404
+    assert call("r", p + "/review", dict(version=2, target="interview", reason="demo")).status_code == 404
+    assert call("admin", MEMBERS + "/r/restore", {}).status_code == 200
+    assert call("admin", MEMBERS + "/r", {"role": "reviewer"}, "PATCH").status_code == 200
+    assert call("r", p).status_code == 404
+    entry = call("admin", "/ops" + path).json()["queue"][0]
+    assert entry["reviewer"] is None and entry["version"] == 3
+    assert call("admin", p + "/assign", dict(version=3, reviewer="r")).status_code == 200
+    assert call("r", p).status_code == 200
+
+
+def test_expiry_is_not_reset_by_restore(call):
+    with session._get_conn() as db:
+        db.execute("UPDATE recruit_members SET expires_at=1 WHERE user_id='r'")
+    assert call("admin", MEMBERS + "/r/revoke", {}).status_code == 200
+    assert call("admin", MEMBERS + "/r/restore", {}).json()["detail"] == "membership_expired"
+    assert call("r", "/ops/spaces/air/assignments").status_code == 404

@@ -3,7 +3,7 @@
 import argparse
 
 from core.recruit_schema import Code, Input, Label
-from service.recruit import audit, transaction
+from service.recruit_spaces import audit, transaction
 
 
 class Setup(Input):

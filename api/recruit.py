@@ -5,8 +5,8 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends
 
 from core.auth import get_current_user
-from core.recruit_schema import Activity, Assignment, Edit, Review, Submission, Version
-from service import recruit
+from core.recruit_schema import Activity, Assignment, Edit, Invite, Join, Review, RoleChange, Submission, Version
+from service import recruit, recruit_spaces
 
 router = APIRouter()
 Owner = Annotated[str, Depends(get_current_user)]
@@ -14,17 +14,47 @@ Owner = Annotated[str, Depends(get_current_user)]
 
 @router.get("/spaces")
 def spaces(owner: Owner):
-    return recruit.spaces(owner)
+    return recruit_spaces.spaces(owner)
 
 
 @router.post("/spaces/{space_id}/joins")
-def join(owner: Owner, space_id: str):
-    return recruit.join(owner, space_id)
+def join(owner: Owner, space_id: str, body: Join | None = None):
+    return recruit_spaces.join(owner, space_id, body.code if body else None)
+
+
+@router.post("/ops/spaces/{space_id}/invites")
+def invite(owner: Owner, space_id: str, body: Invite):
+    return recruit_spaces.invite(owner, space_id, body.ttl_hours)
+
+
+@router.get("/ops/spaces/{space_id}/invites")
+def invites(owner: Owner, space_id: str):
+    return recruit_spaces.invites(owner, space_id)
+
+
+@router.delete("/ops/spaces/{space_id}/invites/{invite_id}")
+def cancel_invite(owner: Owner, space_id: str, invite_id: str):
+    return recruit_spaces.cancel_invite(owner, space_id, invite_id)
+
+
+@router.get("/ops/spaces/{space_id}/members")
+def members(owner: Owner, space_id: str):
+    return recruit_spaces.members(owner, space_id)
+
+
+@router.patch("/ops/spaces/{space_id}/members/{user_id}")
+def change_role(owner: Owner, space_id: str, user_id: str, body: RoleChange):
+    return recruit_spaces.manage(owner, space_id, user_id, body.role)
+
+
+@router.post("/ops/spaces/{space_id}/members/{user_id}/{action}")
+def membership(owner: Owner, space_id: str, user_id: str, action: Literal["revoke", "restore"]):
+    return recruit_spaces.manage(owner, space_id, user_id, action)
 
 
 @router.post("/ops/spaces/{space_id}/joins/{user_id}/approve")
 def approve(owner: Owner, space_id: str, user_id: str):
-    return recruit.approve(owner, space_id, user_id)
+    return recruit_spaces.approve(owner, space_id, user_id)
 
 
 @router.post("/ops/activities")
@@ -89,7 +119,7 @@ def review(owner: Owner, app_id: str, body: Review):
 
 @router.get("/ops/spaces/{space_id}/joins")
 def pending_joins(owner: Owner, space_id: str):
-    return recruit.pending_joins(owner, space_id)
+    return recruit_spaces.pending_joins(owner, space_id)
 
 
 @router.get("/ops/spaces/{space_id}/assignments")

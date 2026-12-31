@@ -1,0 +1,205 @@
+"""招新空间成员、邀请和授权。所有写操作在同一事务内校验当前权限。"""
+
+import hashlib
+import secrets
+import time
+from contextlib import contextmanager
+from uuid import uuid4
+
+from fastapi import HTTPException
+
+from core import session
+
+
+@contextmanager
+def transaction(write=False):
+    with session._get_conn() as db:
+        db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+        yield db
+
+
+def require(condition, code="unavailable", status=404):
+    if not condition:
+        raise HTTPException(status, detail=code)
+
+
+def audit(db, owner, target, action, version=1):
+    db.execute(
+        "INSERT INTO recruit_audit(actor,object_id,action,version,at) VALUES(?,?,?,?,?)",
+        (owner, target, action, version, int(time.time())),
+    )
+
+
+def member(db, owner, space, roles=None):
+    row = db.execute(
+        """SELECT role,expires_at FROM recruit_members WHERE space_id=? AND user_id=?
+        AND status='active' AND (expires_at IS NULL OR expires_at>?)""",
+        (space, owner, time.time()),
+    ).fetchone()
+    require(row and (roles is None or row["role"] in roles))
+    return row
+
+
+def spaces(owner):
+    with transaction() as db:
+        return [
+            dict(row)
+            for row in db.execute(
+                """SELECT s.id,s.name,s.joinable,m.status,m.role
+            FROM recruit_spaces s LEFT JOIN recruit_members m ON m.space_id=s.id AND m.user_id=?
+            AND m.status!='revoked' AND (m.expires_at IS NULL OR m.expires_at>?)
+            WHERE s.joinable=1 OR m.status='active' ORDER BY s.id""",
+                (owner, time.time()),
+            )
+        ]
+
+
+def invite(owner, space, ttl_hours):
+    with transaction(True) as db:
+        admin = member(db, owner, space, {"admin"})
+        expires = int(time.time()) + ttl_hours * 3600
+        if admin["expires_at"] is not None:
+            expires = min(expires, admin["expires_at"])
+        invite_id = uuid4().hex
+        code = secrets.token_urlsafe(24)
+        digest = hashlib.sha256(code.encode()).hexdigest()
+        db.execute("INSERT INTO recruit_invites VALUES(?,?,?,?,?)", (invite_id, space, owner, digest, expires))
+        audit(db, owner, space, "invite_created:" + invite_id)
+        return {"id": invite_id, "code": code, "expires_at": expires}
+
+
+def invites(owner, space):
+    with transaction() as db:
+        member(db, owner, space, {"admin"})
+        rows = db.execute(
+            """SELECT id,issuer,expires_at FROM recruit_invites
+            WHERE space_id=? AND expires_at>? ORDER BY expires_at""",
+            (space, time.time()),
+        )
+        return [dict(row) for row in rows]
+
+
+def cancel_invite(owner, space, invite_id):
+    with transaction(True) as db:
+        member(db, owner, space, {"admin"})
+        require(db.execute("DELETE FROM recruit_invites WHERE space_id=? AND id=?", (space, invite_id)).rowcount)
+        audit(db, owner, space, "invite_cancelled:" + invite_id)
+        return {"id": invite_id}
+
+
+def redeem(db, owner, space, code):
+    digest = hashlib.sha256(code.encode()).hexdigest()
+    invitation = db.execute(
+        """SELECT id,issuer FROM recruit_invites
+        WHERE space_id=? AND digest=? AND expires_at>?""",
+        (space, digest, time.time()),
+    ).fetchone()
+    require(invitation)
+    member(db, invitation["issuer"], space, {"admin"})
+    db.execute("DELETE FROM recruit_invites WHERE id=?", (invitation["id"],))
+    db.execute(
+        """INSERT INTO recruit_members VALUES(?,?,'member','active',NULL)
+        ON CONFLICT(space_id,user_id) DO UPDATE SET status='active',role='member'""",
+        (space, owner),
+    )
+    audit(db, owner, space, "invite_used:" + invitation["id"])
+
+
+def join(owner, space, code=None):
+    with transaction(True) as db:
+        row = db.execute(
+            "SELECT status,expires_at FROM recruit_members WHERE space_id=? AND user_id=?", (space, owner)
+        ).fetchone()
+        if row:
+            require(row["status"] != "revoked" and (row["expires_at"] is None or row["expires_at"] > time.time()))
+            if row["status"] == "active" and code:
+                raise HTTPException(409, detail="already_member")
+            if not code:
+                return {"status": row["status"]}
+        if code:
+            redeem(db, owner, space, code)
+            return {"status": "active"}
+        require(db.execute("SELECT 1 FROM recruit_spaces WHERE id=? AND joinable=1", (space,)).fetchone())
+        db.execute("INSERT INTO recruit_members VALUES(?,?,'member','pending',NULL)", (space, owner))
+        audit(db, owner, space, "join_requested")
+        return {"status": "pending"}
+
+
+def approve(owner, space, user):
+    with transaction(True) as db:
+        member(db, owner, space, {"admin"})
+        require(
+            db.execute(
+                """UPDATE recruit_members SET status='active'
+            WHERE space_id=? AND user_id=? AND status='pending' AND role='member'
+            AND (expires_at IS NULL OR expires_at>?)""",
+                (space, user, time.time()),
+            ).rowcount
+        )
+        audit(db, owner, space, "approve_member:" + user)
+        return {"status": "active"}
+
+
+def pending_joins(owner, space):
+    with transaction() as db:
+        member(db, owner, space, {"admin"})
+        return [
+            row[0]
+            for row in db.execute(
+                "SELECT user_id FROM recruit_members WHERE space_id=? AND status='pending' ORDER BY user_id", (space,)
+            )
+        ]
+
+
+def members(owner, space):
+    with transaction() as db:
+        member(db, owner, space, {"admin"})
+        rows = db.execute(
+            """SELECT user_id,role,status,expires_at FROM recruit_members
+            WHERE space_id=? ORDER BY user_id""",
+            (space,),
+        )
+        return [dict(row) for row in rows]
+
+
+def manage(owner, space, user, action):
+    """只管理他人。恢复时从普通成员开始，旧邀请和评审指派均不复活。"""
+    with transaction(True) as db:
+        admin = member(db, owner, space, {"admin"})
+        require(owner != user, "self_change", 409)
+        row = db.execute(
+            "SELECT role,status,expires_at FROM recruit_members WHERE space_id=? AND user_id=?", (space, user)
+        ).fetchone()
+        require(row)
+        old = row["role"]
+        if old == "admin":
+            require(admin["expires_at"] is None, "permanent_admin_required", 403)
+
+        expires = row["expires_at"]
+        if action == "restore":
+            require(row["status"] == "revoked", "not_revoked", 409)
+            require(expires is None or expires > time.time(), "membership_expired", 409)
+            role, status = "member", "active"
+        elif action == "revoke":
+            require(row["status"] != "revoked", "already_revoked", 409)
+            role, status = "member", "revoked"
+        else:
+            require(row["status"] == "active" and (expires is None or expires > time.time()))
+            require(old != action, "unchanged_role", 409)
+            role, status = action, "active"
+
+        if old == "admin":
+            db.execute("DELETE FROM recruit_invites WHERE space_id=? AND issuer=?", (space, user))
+        if old == "reviewer":
+            db.execute(
+                """UPDATE recruit_applications SET reviewer=NULL,version=version+1
+                WHERE reviewer=? AND activity_id IN (SELECT id FROM recruit_activities WHERE space_id=?)""",
+                (user, space),
+            )
+        db.execute(
+            """UPDATE recruit_members SET role=?,status=?,expires_at=?
+            WHERE space_id=? AND user_id=?""",
+            (role, status, expires, space, user),
+        )
+        audit(db, owner, space, f"membership:{user}:{old}:{action}")
+        return {"user_id": user, "role": role, "status": status, "expires_at": expires}
