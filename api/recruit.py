@@ -2,10 +2,12 @@
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
+from api.auth import _client_ip
+from core import quota
 from core.auth import get_current_user
-from core.recruit_schema import Activity, Assignment, Edit, Invite, Join, Review, RoleChange, Submission, Version
+from core.recruit_schema import Activity, Assignment, Edit, Invite, Join, Review, RoleChange, Scan, Submission, Version
 from service import recruit, recruit_spaces
 
 router = APIRouter()
@@ -75,6 +77,19 @@ def change_state(owner: Owner, aid: str, action: Literal["publish", "pause", "re
 @router.get("/activities/{aid}")
 def detail(owner: Owner, aid: str, channel: str | None = None):
     return recruit.detail(owner, aid, channel)
+
+
+@router.post("/activities/{aid}/scans")
+def scan(aid: str, body: Scan, request: Request):
+    """匿名入口不返回活动信息，未知渠道与不可用活动同样应答。"""
+    quota.hit(f"recruit:scan:{_client_ip(request)}", limit=120)
+    recruit.scan(aid, body)
+    return {"ok": True}
+
+
+@router.get("/ops/activities/{aid}/channels")
+def channels(owner: Owner, aid: str):
+    return recruit.channels(owner, aid)
 
 
 @router.post("/activities/{aid}/applications")

@@ -20,6 +20,12 @@ def migrate_recruit(db: sqlite3.Connection) -> None:
             id TEXT PRIMARY KEY, space_id TEXT NOT NULL, author TEXT NOT NULL,
             state TEXT NOT NULL CHECK(state IN ('draft','published','paused','cancelled')),
             version INTEGER NOT NULL, body TEXT NOT NULL)""",
+        """CREATE TABLE IF NOT EXISTS recruit_visits (
+            activity_id TEXT NOT NULL, user_id TEXT NOT NULL, channel TEXT,
+            PRIMARY KEY(activity_id,user_id))""",
+        """CREATE TABLE IF NOT EXISTS recruit_scans (
+            activity_id TEXT NOT NULL, channel TEXT NOT NULL, event_id TEXT NOT NULL,
+            PRIMARY KEY(activity_id,channel,event_id))""",
         """CREATE TABLE IF NOT EXISTS recruit_applications (
             id TEXT PRIMARY KEY, activity_id TEXT NOT NULL, user_id TEXT NOT NULL,
             job TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN

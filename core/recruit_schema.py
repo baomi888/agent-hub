@@ -25,6 +25,11 @@ class RoleChange(Input):
     role: Literal["member", "editor", "reviewer", "admin"]
 
 
+class Scan(Input):
+    channel: Code
+    event_id: Code
+
+
 class Activity(Input):
     space_id: Label
     title: Label
@@ -39,6 +44,8 @@ class Activity(Input):
 
     @model_validator(mode="after")
     def valid_window(self):
+        if len(set(self.channels)) != len(self.channels):
+            raise ValueError("渠道码不能重复")
         if self.opens_at >= self.closes_at:
             raise ValueError("截止时间须晚于开放时间")
         return self

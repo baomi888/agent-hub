@@ -4,7 +4,7 @@
  *
  * 为什么从 app/page.tsx 里拆出来：`/` 现在是落地页（未登录访客看到的那一屏），
  * 登录卡片挪到单独的路由，两件事各有各的地址、也各有各的 metadata 余地。
- * 拆开之后页面里只剩"我是谁 → 已登录就去工作台"这一层判断。
+ * 已登录用户默认进入工作台，招新入口只允许回到已校验的活动路径。
  */
 
 import { useEffect } from "react";
@@ -13,15 +13,19 @@ import AuthGate from "@/components/AuthGate";
 import { AuthLoading } from "@/components/boot/BootSplash";
 import InstallBanner from "@/components/InstallBanner";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { loginDestination, takeActivity } from "@/lib/activityLinks";
 
 export default function LoginPage() {
   const auth = useAuth();
   const router = useRouter();
 
-  // 已经登录的人不该停在登录页：直接送回工作台。
-  // 用 replace 不用 push，否则后退键会把他推回一张已经登录过的登录卡片。
   useEffect(() => {
-    if (!auth.loading && auth.me) router.replace("/");
+    if (!auth.loading && auth.me) {
+      const target = loginDestination(window.location.search);
+      const pending = takeActivity();
+      const failed = /[?&](wechat|alipay)_result=failed/.test(window.location.search);
+      router.replace(failed && pending ? pending : target);
+    }
   }, [auth.loading, auth.me, router]);
 
   if (auth.loading) {

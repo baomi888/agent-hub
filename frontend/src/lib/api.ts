@@ -175,7 +175,7 @@ async function httpError(res: Response): Promise<ApiStatusError> {
 // 页面转入错误提示而不是永远转圈。长操作（生成/执行）可传 opts.timeoutMs 单独放宽。
 const DEFAULT_TIMEOUT_MS = 60000;
 
-async function request<T>(
+export async function request<T>(
   path: string,
   init?: RequestInit,
   opts?: { timeoutMs?: number }

@@ -1,5 +1,5 @@
 // `qrcode` 不自带类型声明，`@types/qrcode` 又要多装一个包。
-// 我们只在打卡分享卡里用 `create()` 取矩阵，就只声明这一小块 ——
+// 打卡分享卡用 create() 取矩阵，招新渠道页用 toDataURL() 下载 PNG ——
 // 全量补一个手写声明反而容易和后端实现不符（比如 toDataURL 那一堆重载）。
 //
 // 用法：QRCode.create(url, { errorCorrectionLevel: "H" }) → { modules: { size, get(row,col) } }
@@ -21,6 +21,7 @@ declare module "qrcode" {
     toSJISFunc?: (code: string) => number;
   }
   const QRCode: {
+    toDataURL(text: string, opts?: CreateOptions & { width?: number; margin?: number }): Promise<string>;
     create(text: string, opts?: CreateOptions): QRCodeSymbol;
   };
   export default QRCode;

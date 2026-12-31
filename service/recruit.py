@@ -55,9 +55,43 @@ def visible(db, owner, aid):
     return row, body
 
 
+def scan(aid, event):
+    with transaction(True) as db:
+        row = db.execute(
+            "SELECT body FROM recruit_activities WHERE id=? AND state IN ('published','paused')", (aid,)
+        ).fetchone()
+        if row and event.channel in Activity.model_validate_json(row["body"]).channels:
+            db.execute("INSERT OR IGNORE INTO recruit_scans VALUES(?,?,?)", (aid, event.channel, event.event_id))
+
+
+def first_channel(db, aid, owner, channel):
+    # 升级前的报名也有来源，不能被新访问覆盖。
+    prior = db.execute(
+        """SELECT channel FROM recruit_applications WHERE activity_id=? AND user_id=?
+        AND channel IS NOT NULL ORDER BY created_at,rowid LIMIT 1""",
+        (aid, owner),
+    ).fetchone()
+    if prior:
+        return prior[0]
+    visit = db.execute("SELECT channel FROM recruit_visits WHERE activity_id=? AND user_id=?", (aid, owner)).fetchone()
+    return (visit and visit[0]) or channel
+
+
 def detail(owner, aid, channel):
-    with transaction() as db:
+    with transaction(True) as db:
         row, body = visible(db, owner, aid)
+        source = first_channel(db, aid, owner, channel if channel in body.channels else None)
+        db.execute(
+            """INSERT INTO recruit_visits VALUES(?,?,?)
+            ON CONFLICT(activity_id,user_id) DO UPDATE SET channel=excluded.channel
+            WHERE recruit_visits.channel IS NULL AND excluded.channel IS NOT NULL""",
+            (aid, owner, source),
+        )
+        receipt_row = db.execute(
+            """SELECT * FROM recruit_applications WHERE activity_id=? AND user_id=?
+            AND status!='withdrawn'""",
+            (aid, owner),
+        ).fetchone()
         now = time.time()
         return {
             **body.model_dump(exclude={"channels"}),
@@ -66,7 +100,9 @@ def detail(owner, aid, channel):
             "version": row["version"],
             "form_version": 1,
             "can_submit": row["state"] == "published" and body.opens_at <= now < body.closes_at,
-            "channel": channel if channel in body.channels else None,
+            "has_opened": now >= body.opens_at,
+            "channel": source,
+            "receipt": receipt(receipt_row) if receipt_row else None,
         }
 
 
@@ -141,12 +177,7 @@ def submit(owner, aid, form):
         check_window(row, body)
         check_job(db, aid, body, form)
         app_id = uuid4().hex
-        first = db.execute(
-            """SELECT channel FROM recruit_applications WHERE activity_id=? AND user_id=?
-            AND channel IS NOT NULL ORDER BY created_at,rowid LIMIT 1""",
-            (aid, owner),
-        ).fetchone()
-        channel = first[0] if first else (form.channel if form.channel in body.channels else None)
+        channel = first_channel(db, aid, owner, form.channel if form.channel in body.channels else None)
         db.execute(
             """INSERT INTO recruit_applications
             (id,activity_id,user_id,job,status,version,created_at,channel,purge_at)
@@ -285,3 +316,37 @@ def assignments(owner, space):
                 (space, owner, time.time()),
             )
         ]
+
+
+def channels(owner, aid):
+    """每个渠道仅展示汇总，撤回重报仍按同一个申请人统计。"""
+    with transaction() as db:
+        row, body = activity(db, aid)
+        member(db, owner, row["space_id"], {"admin"})
+        scans = dict(
+            db.execute("SELECT channel,count(*) FROM recruit_scans WHERE activity_id=? GROUP BY channel", (aid,))
+        )
+        visits = dict(
+            db.execute("SELECT channel,count(*) FROM recruit_visits WHERE activity_id=? GROUP BY channel", (aid,))
+        )
+        submissions = dict(
+            db.execute(
+                """SELECT channel,count(*) FROM (
+            SELECT max(channel) AS channel FROM recruit_applications WHERE activity_id=? GROUP BY user_id
+        ) GROUP BY channel""",
+                (aid,),
+            )
+        )
+        return {
+            "title": body.title,
+            "state": row["state"],
+            "channels": [
+                {
+                    "channel": code,
+                    "scans": scans.get(code, 0),
+                    "visitors": visits.get(code, 0),
+                    "applicants": submissions.get(code, 0),
+                }
+                for code in [*body.channels, None]
+            ],
+        }

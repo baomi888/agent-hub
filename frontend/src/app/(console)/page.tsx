@@ -18,6 +18,7 @@ import { getSendGeo, getCachedGeo, isGeoEnabled, acquireGeo, reverseGeocodePlace
 import { usePrefs } from "@/lib/hooks/usePrefs";
 import { useKnowledge } from "@/lib/hooks/useKnowledge";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { takeActivity } from "@/lib/activityLinks";
 import { describeFetchError, detailToMessage } from "@/lib/errors";
 import InstallBanner from "@/components/InstallBanner";
 // 「你的反馈有回音了」提示条（2026-11-20）。挂在这里而不是根布局：
@@ -64,6 +65,11 @@ export default function Home() {
   // ---- 各域 hooks ----
   const { toasts, showToast } = useToast();
   const auth = useAuth();
+  useEffect(() => {
+    if (!auth.me) return;
+    const target = takeActivity();
+    if (target) window.location.replace(target);
+  }, [auth.me]);
   const prefs = usePrefs();
   const {
     // mode 只剩「兼容字段」一个用途：照旧发给后端（后端在两个开关都在时忽略它），

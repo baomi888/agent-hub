@@ -310,3 +310,41 @@ def test_expiry_is_not_reset_by_restore(call):
     assert call("admin", MEMBERS + "/r/revoke", {}).status_code == 200
     assert call("admin", MEMBERS + "/r/restore", {}).json()["detail"] == "membership_expired"
     assert call("r", "/ops/spaces/air/assignments").status_code == 404
+
+
+def test_channel_attribution_and_report(call):
+    assert draft(call, channels=["poster", "poster"]).status_code == 422
+    path = live(call, channels=["poster", "group"])
+    report = "/ops" + path + "/channels"
+    event = {"channel": "poster", "event_id": "one"}
+    for _ in range(2):
+        assert call("", path + "/scans", event).json() == {"ok": True}
+    assert call("", path + "/scans", event | {"channel": "unknown"}).status_code == 200
+    assert call("", "/activities/missing/scans", event).json() == {"ok": True}
+    assert call("a", path + "?channel=bad").json()["channel"] is None
+    assert call("a", path + "?channel=poster").json()["channel"] == "poster"
+    assert call("a", path + "?channel=group").json()["channel"] == "poster"
+    form = FORM | {"channel": "group"}
+    a = call("a", path + "/applications", form).json()
+    assert call("a", path).json()["receipt"] == a
+    assert call("b", path).json()["receipt"] is None
+    assert call("a", a["query_path"][4:] + "/withdraw", {"version": 1}).status_code == 200
+    assert call("a", path + "/applications", form | {"idempotency_key": "retry"}).status_code == 200
+    assert call("outsider", report).status_code == 404
+    assert call("r", report).status_code == 404
+    assert call("admin", report).json()["channels"] == [
+        dict(channel="poster", scans=1, visitors=1, applicants=1),
+        dict(channel="group", scans=0, visitors=0, applicants=0),
+        dict(channel=None, scans=0, visitors=1, applicants=0),
+    ]
+
+
+def test_inaccessible_activity_does_not_count_visits(call):
+    path = live(call, audience="members")
+    assert call("student", path + "?channel=poster").status_code == 404
+    assert call("admin", "/ops" + path + "/cancel", dict(version=2)).status_code == 200
+    assert call("admin", path + "?channel=poster").status_code == 404
+    assert call("", path + "/scans", dict(channel="poster", event_id="one")).status_code == 200
+    assert call("admin", "/ops" + path + "/channels").json()["channels"][0] == dict(
+        channel="poster", scans=0, visitors=0, applicants=0
+    )

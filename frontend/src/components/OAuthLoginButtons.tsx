@@ -1,5 +1,7 @@
 "use client";
 
+import { rememberActivity } from "@/lib/activityLinks";
+
 // 第三方登录区：支付宝 / 微信扫码。
 //
 // 为什么要一个统一组件而不是各写一个按钮：分隔线只能有一条，且只在实际有
@@ -74,6 +76,7 @@ export default function OAuthLoginButtons() {
       const result = provider === "alipay" ? await api.alipay.start("login", mobile, target) : await api.wechat.start("login", mobile, target);
       // 移动端支付宝：授权链接必须在支付宝 App 内打开，点一下就直接唤起，
       // 只有唤起失败才由引导层给二维码兜底。
+      rememberActivity();
       if (provider === "alipay" && mobile) {
         setLaunchUrl(result.authorize_url);
         launchAlipay(result.authorize_url);
