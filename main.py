@@ -50,6 +50,7 @@ from api.profile import router as profile_router
 from api.prompt_evo import router as prompt_evo_router
 from api.push import router as push_router
 from api.query import router as query_router
+from api.recruit import router as recruit_router
 from api.registration import router as registration_router
 from api.remind import router as remind_router
 from api.reminders import router as reminders_router
@@ -71,7 +72,17 @@ from core import router as route_engine
 from kb import pipelines
 from kb.rag_core import SUPPORTED_EXT as KB_SUPPORTED_EXT
 from service import avatar as avatar_store
-from service import daily, forum_image
+from service import daily, forum_image, recruit
+
+
+async def _recruit_sweep_loop() -> None:
+    """到期立即禁止评审读取，后台每小时清理表单和评语。"""
+    while True:
+        try:
+            await asyncio.to_thread(recruit.purge_expired)
+        except Exception as exc:
+            print(f"[招新] 到期清理失败，将在一小时后重试 {type(exc).__name__}")
+        await asyncio.sleep(3600)
 
 
 async def _forum_img_sweep_loop() -> None:
@@ -173,12 +184,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # API 调用采集的定时落库：低流量下没有它，最后几条会一直卡在内存缓冲里
     flush_task = asyncio.create_task(_apilog_flush_loop())
     sweep_task = asyncio.create_task(_forum_img_sweep_loop())
+    recruit_task = asyncio.create_task(_recruit_sweep_loop())
     try:
         yield
     finally:
         flush_task.cancel()
         sweep_task.cancel()
-        for t in (flush_task, sweep_task):
+        recruit_task.cancel()
+        for t in (flush_task, sweep_task, recruit_task):
             try:
                 await t
             except asyncio.CancelledError:
@@ -303,6 +316,7 @@ app.include_router(focus_router, prefix="/api/campus/focus", tags=["校园工具
 # 论坛中心（2026-11-14）：跟公开知识库的留言板共用 kb_posts 一张表，靠 cat 分线
 # —— cat 非空才算论坛话题，库里的留言不搬上广场（理由见 core/forum.py 顶部）。
 app.include_router(forum_router, prefix="/api/forum", tags=["论坛中心"])
+app.include_router(recruit_router, prefix="/api", tags=["空间与招新"])
 # 一句话整理（v13 · Phase B）：一句话 → 待办/提醒 proposal。
 # **只读 + 调模型，不写库**；写库在 Phase C 由前端逐条调 /api/tasks 与 /api/reminders
 app.include_router(capture_router, prefix="/api/capture", tags=["AI 整理"])
