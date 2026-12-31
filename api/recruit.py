@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 
 from api.auth import _client_ip
 from core import quota
@@ -24,13 +24,21 @@ def join(owner: Owner, space_id: str, body: Join | None = None):
     return recruit_spaces.join(owner, space_id, body.code if body else None)
 
 
+@router.post("/spaces/{space_id}/invites/preview")
+def preview_invite(owner: Owner, space_id: str, body: Join, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    recruit_spaces.require(body.code)
+    return recruit_spaces.preview_invite(space_id, body.code)
+
+
 @router.post("/spaces/{space_id}/leave")
 def leave(owner: Owner, space_id: str):
     return recruit_spaces.leave(owner, space_id)
 
 
 @router.post("/ops/spaces/{space_id}/invites")
-def invite(owner: Owner, space_id: str, body: Invite):
+def invite(owner: Owner, space_id: str, body: Invite, response: Response):
+    response.headers["Cache-Control"] = "no-store"
     return recruit_spaces.invite(owner, space_id, body.ttl_hours)
 
 

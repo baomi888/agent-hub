@@ -5,7 +5,7 @@ import time
 from uuid import uuid4
 
 from core.recruit_schema import Activity, Form
-from service.recruit_spaces import audit, member, require, transaction
+from service.recruit_spaces import audit, member, require, transaction, withdraw_ineligible
 
 
 def create(owner, body):
@@ -65,10 +65,10 @@ def scan(aid, event):
 
 
 def first_channel(db, aid, owner, channel):
-    # 升级前的报名也有来源，不能被新访问覆盖。
+    # 首次提交后固定来源，包括没有渠道的直接报名。
     prior = db.execute(
         """SELECT channel FROM recruit_applications WHERE activity_id=? AND user_id=?
-        AND channel IS NOT NULL ORDER BY created_at,rowid LIMIT 1""",
+        ORDER BY created_at,rowid LIMIT 1""",
         (aid, owner),
     ).fetchone()
     if prior:
@@ -84,7 +84,7 @@ def detail(owner, aid, channel):
         db.execute(
             """INSERT INTO recruit_visits VALUES(?,?,?)
             ON CONFLICT(activity_id,user_id) DO UPDATE SET channel=excluded.channel
-            WHERE recruit_visits.channel IS NULL AND excluded.channel IS NOT NULL""",
+            WHERE recruit_visits.channel IS NOT excluded.channel""",
             (aid, owner, source),
         )
         receipt_row = db.execute(
@@ -118,6 +118,8 @@ def check_job(db, aid, body, form, exclude=""):
 
 
 def check_capacity(db, aid, body, job, exclude):
+    if body.audience == "members":
+        withdraw_ineligible(db, activity=aid)
     used = db.execute(
         """SELECT COUNT(*) FROM recruit_applications WHERE activity_id=? AND job=?
         AND id!=? AND status NOT IN ('withdrawn','rejected','waitlisted')""",
@@ -139,7 +141,8 @@ def owned(db, owner, app_id):
 
 
 def mine(owner, app_id=None):
-    with transaction() as db:
+    with transaction(True) as db:
+        withdraw_ineligible(db, user=owner)
         if app_id is not None:
             return receipt(owned(db, owner, app_id))
         return [
@@ -220,6 +223,8 @@ def review_context(db, owner, app_id, assign=False):
     row, body = activity(db, app["activity_id"])
     require(row["state"] in ("published", "paused"))
     member(db, owner, row["space_id"], {"admin"} if assign else {"reviewer"})
+    if body.audience == "members":
+        member(db, app["user_id"], row["space_id"])
     require(assign or app["reviewer"] == owner)
     return app, body
 
@@ -276,6 +281,7 @@ def purge_expired():
     """供维护任务调用，删除过期表单和评语，保留最小回执。"""
     with transaction(True) as db:
         now = time.time()
+        withdraw_ineligible(db)
         db.execute("DELETE FROM recruit_invites WHERE expires_at<=?", (now,))
         for table in ("recruit_forms", "recruit_reviews"):
             db.execute(
@@ -285,9 +291,10 @@ def purge_expired():
 
 
 def inspect_activity(owner, aid):
-    with transaction() as db:
+    with transaction(True) as db:
         row, body = activity(db, aid)
         member(db, owner, row["space_id"], {"admin"})
+        withdraw_ineligible(db, activity=aid)
         queue = db.execute(
             """SELECT id,job,status,version,reviewer FROM recruit_applications
             WHERE activity_id=? AND status NOT IN ('withdrawn','accepted','rejected') AND purge_at>?""",
@@ -303,8 +310,9 @@ def inspect_activity(owner, aid):
 
 
 def assignments(owner, space):
-    with transaction() as db:
+    with transaction(True) as db:
         member(db, owner, space, {"reviewer"})
+        withdraw_ineligible(db, space=space)
         return [
             dict(row)
             for row in db.execute(
@@ -326,17 +334,25 @@ def channels(owner, aid):
         scans = dict(
             db.execute("SELECT channel,count(*) FROM recruit_scans WHERE activity_id=? GROUP BY channel", (aid,))
         )
-        visits = dict(
-            db.execute("SELECT channel,count(*) FROM recruit_visits WHERE activity_id=? GROUP BY channel", (aid,))
+        # 旧数据的访问渠道可能在报名后被改写。以首次申请为准，同时校正两项计数。
+        visits = {}
+        submissions = {}
+        rows = db.execute(
+            """
+            WITH first AS (
+                SELECT user_id,channel,row_number() OVER (PARTITION BY user_id ORDER BY created_at,rowid) AS n
+                FROM recruit_applications WHERE activity_id=?
+            ), views AS (SELECT user_id,channel FROM recruit_visits WHERE activity_id=?)
+            SELECT f.channel,count(v.user_id),count(*) FROM first f LEFT JOIN views v USING(user_id)
+            WHERE f.n=1 GROUP BY f.channel
+            UNION ALL
+            SELECT channel,count(*),0 FROM views WHERE user_id NOT IN (SELECT user_id FROM first) GROUP BY channel
+        """,
+            (aid, aid),
         )
-        submissions = dict(
-            db.execute(
-                """SELECT channel,count(*) FROM (
-            SELECT max(channel) AS channel FROM recruit_applications WHERE activity_id=? GROUP BY user_id
-        ) GROUP BY channel""",
-                (aid,),
-            )
-        )
+        for code, seen, submitted in rows:
+            visits[code] = visits.get(code, 0) + seen
+            submissions[code] = submissions.get(code, 0) + submitted
         return {
             "title": body.title,
             "state": row["state"],

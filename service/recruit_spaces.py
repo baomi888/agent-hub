@@ -87,15 +87,26 @@ def cancel_invite(owner, space, invite_id):
         return {"id": invite_id}
 
 
-def redeem(db, owner, space, code):
+def _invitation(db, space, code):
     digest = hashlib.sha256(code.encode()).hexdigest()
     invitation = db.execute(
-        """SELECT id,issuer FROM recruit_invites
-        WHERE space_id=? AND digest=? AND expires_at>?""",
+        """SELECT i.id,i.issuer,i.expires_at,s.name FROM recruit_invites i JOIN recruit_spaces s ON s.id=i.space_id
+        WHERE i.space_id=? AND i.digest=? AND i.expires_at>?""",
         (space, digest, time.time()),
     ).fetchone()
     require(invitation)
     member(db, invitation["issuer"], space, {"admin"})
+    return invitation
+
+
+def preview_invite(space, code):
+    with transaction() as db:
+        invitation = _invitation(db, space, code)
+        return {"name": invitation["name"], "expires_at": invitation["expires_at"]}
+
+
+def redeem(db, owner, space, code):
+    invitation = _invitation(db, space, code)
     db.execute("DELETE FROM recruit_invites WHERE id=?", (invitation["id"],))
     db.execute(
         """INSERT INTO recruit_members VALUES(?,?,'member','active',NULL)
@@ -162,6 +173,29 @@ def members(owner, space):
         return [dict(row) for row in rows]
 
 
+def withdraw_ineligible(db, *, space=None, user=None, activity=None):
+    """成员限定活动的未定案申请失去资格时，释放名额并解除评审。"""
+    rows = db.execute(
+        """
+        SELECT a.id,a.version FROM recruit_applications a
+        JOIN recruit_activities e ON e.id=a.activity_id
+        LEFT JOIN recruit_members m ON m.space_id=e.space_id AND m.user_id=a.user_id
+            AND m.status='active' AND (m.expires_at IS NULL OR m.expires_at>:now)
+        WHERE m.user_id IS NULL AND json_extract(e.body,'$.audience')='members'
+          AND a.status IN ('submitted','interview','waitlisted')
+          AND (:space IS NULL OR e.space_id=:space) AND (:user IS NULL OR a.user_id=:user)
+          AND (:activity IS NULL OR e.id=:activity)
+    """,
+        dict(space=space, user=user, activity=activity, now=time.time()),
+    ).fetchall()
+    for row in rows:
+        db.execute(
+            "UPDATE recruit_applications SET status='withdrawn',reviewer=NULL,version=version+1 WHERE id=?",
+            (row["id"],),
+        )
+        audit(db, "system", row["id"], "membership_lost", row["version"] + 1)
+
+
 def leave(owner, space):
     return manage(owner, space, owner, "leave")
 
@@ -225,5 +259,7 @@ def manage(owner, space, user, action):
                 WHERE space_id=? AND user_id=?""",
                 (role, status, expires, space, user),
             )
+        if status == "revoked":
+            withdraw_ineligible(db, space=space, user=user)
         audit(db, owner, space, f"membership:{user}:{old}:{action}")
         return {"user_id": user, "role": role, "status": status, "expires_at": expires}

@@ -348,3 +348,85 @@ def test_inaccessible_activity_does_not_count_visits(call):
     assert call("admin", "/ops" + path + "/channels").json()["channels"][0] == dict(
         channel="poster", scans=0, visitors=0, applicants=0
     )
+
+
+@pytest.mark.parametrize("loss", ["leave", "remove", "expire"])
+def test_member_application_loss(call, loss):
+    restricted = live(call, audience="members") + "/applications"
+    public = live(call) + "/applications"
+    a = call("r", restricted, FORM).json()
+    other = call("r", public, FORM).json()
+    ops = "/ops/applications/" + a["id"]
+    assert call("admin", ops + "/assign", dict(reviewer="r2", version=1)).status_code == 200
+    assert call("r2", ops + "/review", dict(target="interview", version=2, reason="ok")).status_code == 200
+    if loss == "expire":
+        with session._get_conn() as db:
+            db.execute("UPDATE recruit_members SET expires_at=1 WHERE user_id='r'")
+    elif loss == "remove":
+        assert call("admin", MEMBERS + "/r/revoke", {}).status_code == 200
+    else:
+        assert call("r", "/spaces/air/leave", {}).status_code == 200
+    assert call("r2", ops + "/review", dict(target="accepted", version=3, reason="ok")).status_code == 404
+    assert call("r2", ops).status_code == 404
+    assert call("admin", ops + "/assign", dict(reviewer="r2", version=3)).status_code == 404
+    assert call("author", restricted, FORM).status_code == 200
+    assert call("r", a["query_path"][4:]).json()["status"] == "withdrawn"
+    assert call("r", other["query_path"][4:]).json()["status"] == "submitted"
+
+
+def test_direct_signup_freezes_attribution(call):
+    path = live(call)
+    call("a", path)
+    first = call("a", path + "/applications", FORM | {"channel": None}).json()
+    assert call("a", path + "?channel=poster").json()["channel"] is None
+    assert call("a", first["query_path"][4:] + "/withdraw", {"version": 1}).status_code == 200
+    call("a", path + "/applications", FORM | {"idempotency_key": "new"})
+    rows = call("admin", "/ops" + path + "/channels").json()["channels"]
+    assert [(r["visitors"], r["applicants"]) for r in rows] == [(0, 0), (1, 1)]
+
+
+@pytest.mark.parametrize("hours", [1, 24, 168, 37])
+def test_invite_ttl(call, hours, monkeypatch):
+    now = int(time.time())
+    monkeypatch.setattr(time, "time", lambda: now)
+    invite = call("admin", INVITES, {"ttl_hours": hours}).json()
+    assert invite["expires_at"] == now + hours * 3600
+    now = invite["expires_at"]
+    assert call("a", JOIN, {"code": invite["code"]}).status_code == 404
+
+
+def test_invite_preview_is_private_and_does_not_use_code(call):
+    result = call("admin", INVITES, {})
+    assert result.headers["cache-control"] == "no-store"
+    code = result.json()["code"]
+    body = {"code": code}
+    path = "/spaces/air/invites/preview"
+    assert call("", path, body).status_code == 401
+    assert call("a", "/spaces/other/invites/preview", body).status_code == 404
+    assert call("a", path, body).json() == {"name": "Air", "expires_at": result.json()["expires_at"]}
+    assert call("a", JOIN, body).json()["status"] == "active"
+    assert call("b", path, body).status_code == 404
+    assert call("b", JOIN, body).status_code == 404
+    for hours in (0, -1, 169, 1.5, True):
+        assert call("admin", INVITES, {"ttl_hours": hours}).status_code == 422
+
+
+def test_channel_report_reconciles_legacy_visits(call):
+    path = live(call)
+    call("a", path)
+    call("a", path + "/applications", FORM | {"channel": None})
+    with session._get_conn() as db:
+        db.execute("UPDATE recruit_visits SET channel='poster' WHERE user_id='a'")
+    call("b", path + "?channel=poster")
+    rows = call("admin", "/ops" + path + "/channels").json()["channels"]
+    assert [(r["visitors"], r["applicants"]) for r in rows] == [(1, 0), (1, 1)]
+
+
+def test_preview_obeys_shorter_issuer_expiry(call):
+    end = int(time.time()) + 300
+    with session._get_conn() as db:
+        db.execute("UPDATE recruit_members SET expires_at=? WHERE user_id='admin'", (end,))
+    code = call("admin", INVITES, {"ttl_hours": 168}).json()
+    assert code["expires_at"] == end
+    call("admin", INVITES + "/" + code["id"], method="DELETE")
+    assert call("student", "/spaces/air/invites/preview", {"code": code["code"]}).status_code == 404

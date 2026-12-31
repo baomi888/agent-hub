@@ -49,6 +49,11 @@ def documents(owner: Owner, space_id: str, pending: bool = False):
     return space_kb.list_grants(owner, space_id, pending)
 
 
+@router.get("/history")
+def history(owner: Owner, space_id: str):
+    return space_kb.history(owner, space_id)
+
+
 @router.post("/{grant_id}/approve")
 def approve(owner: Owner, space_id: str, grant_id: str):
     return space_kb.approve(owner, space_id, grant_id)

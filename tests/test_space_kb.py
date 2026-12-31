@@ -11,7 +11,7 @@ from langchain_core.documents import Document
 from langchain_core.embeddings import DeterministicFakeEmbedding
 
 from api import kb, recruit, space_kb
-from core import config, quota, session
+from core import account, config, quota, session
 from core.auth import get_current_user
 from core.recruit_migration import migrate_recruit
 from kb import pipelines, rag_core
@@ -40,7 +40,9 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(rag_core, "get_embeddings", lambda: DeterministicFakeEmbedding(size=32))
     monkeypatch.setattr(rag_core, "_inject_topics", lambda docs: None)
     monkeypatch.setattr(quota, "consume", lambda *args: None)
+    account._ensure_tables()
     with session._get_conn() as db:
+        db.execute("INSERT INTO users(id,username,password_hash,created_at) VALUES('author','author','demo',1)")
         migrate_recruit(db)
         db.execute("INSERT INTO recruit_spaces VALUES ('air','Air',1), ('other','Other',1)")
         db.executemany(
@@ -226,3 +228,42 @@ def test_no_foreign_text_in_model_or_shared_cache(env, monkeypatch):
     assert env.call("student", path + "/query", QUERY | {"answer": True}).status_code == 404
     assert env.call("student", "/spaces/air/joins", {}).json()["status"] == "pending"
     assert env.call("student", path + "/query", QUERY).status_code == 404
+
+
+@pytest.mark.parametrize("action", ["disable", "delete"])
+def test_contributor_account_loss(env, action):
+    path = activate(env)
+    cid = next(iter(env.pipe.source_ids(SOURCE)))
+    if action == "disable":
+        assert account.set_status("author", 0)
+    else:
+        assert account.delete_user("author")
+    assert env.call("student", BASE).json() == []
+    assert env.call("student", path + "/query", QUERY).status_code == 404
+    assert env.call("student", path + "/citations/" + cid).status_code == 404
+    if action == "disable":
+        assert account.set_status("author", 1)
+        assert env.call("student", path + "/query", QUERY).status_code == 404
+
+
+def test_replaced_grant_history_and_visibility(env):
+    path = activate(env)
+    env.pipe.delete_by_source(SOURCE)
+    env.pipe.add_chunks([chunk("替换后的版本")])
+    assert env.call("student", BASE).json() == []
+    assert env.call("student", BASE + "/history").status_code == 404
+    history = env.call("admin", BASE + "/history").json()
+    assert history[0]["id"] == path.split("/")[-1] and history[0]["status"] == "stale"
+    assert env.call("author", f"/kb/{env.kid}/visibility", {"public": True}).status_code == 200
+    assert env.call("student", path + "/query", QUERY).status_code == 404
+
+
+def test_replaced_grant_does_not_clear_current_grant(env):
+    old = activate(env)
+    env.pipe.delete_by_source(SOURCE)
+    env.pipe.add_chunks([chunk("新版")])
+    current = activate(env)
+    assert env.call("author", f"/kb/{env.kid}/visibility", {"public": True}).status_code == 409
+    assert env.call("student", old + "/query", QUERY).status_code == 404
+    assert env.call("student", current + "/query", QUERY).status_code == 200
+    assert not pipelines.is_public(env.kid)

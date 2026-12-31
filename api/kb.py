@@ -411,7 +411,11 @@ async def set_kb_visibility(
     _must_own(uid, kb_id)
     # 简介归一化：纯空白等于没写。None 表示"这次别动简介"（收回时不传）
     desc = req.desc.strip() if req.desc is not None else None
+
     def update_visibility():
+        if req.public:
+            from service.space_kb import retire_replaced
+            retire_replaced(uid,kb_id)
         # 和空间提交使用同一写锁，防止同时发布为全站公开库。
         with store._get_conn() as db:
             db.execute("BEGIN IMMEDIATE")

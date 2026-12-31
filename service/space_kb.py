@@ -6,9 +6,18 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from core import quota
+from core import account, quota
 from kb import pipelines
 from service.recruit_spaces import audit, member, require, transaction
+
+
+def _contributor(db, uid, space):
+    member(db, uid, space)
+    require(db.execute("SELECT 1 FROM users WHERE id=? AND status=?", (uid, account.STATUS_ENABLE)).fetchone())
+
+
+def _version(ids):
+    return hashlib.sha256("\n".join(sorted(ids)).encode()).hexdigest()
 
 
 def _source(grant):
@@ -22,7 +31,7 @@ def _source(grant):
         raise HTTPException(404, detail="unavailable") from None
     ids = pipe.source_ids(name)
     require(ids)
-    version = hashlib.sha256("\n".join(sorted(ids)).encode()).hexdigest()
+    version = _version(ids)
     require(grant.get("version", version) == version)
     return pipe, ids, version
 
@@ -37,7 +46,7 @@ def submit(owner, space, body):
     grant = dict(body.model_dump(), id=uuid4().hex, space_id=space, contributor=owner, status="pending")
     _, _, grant["version"] = _source(grant)
     with transaction(True) as db:
-        member(db, owner, space)
+        _contributor(db, owner, space)
         require(not pipelines.is_public(body.kb_id))
         now = int(time.time())
         require(body.expires_at > now, "expired", 422)
@@ -70,6 +79,7 @@ def _visible_rows(owner, space, pending):
         return db.execute(
             """SELECT g.* FROM space_kb_grants g JOIN recruit_members m
             ON m.space_id=g.space_id AND m.user_id=g.contributor
+            JOIN users u ON u.id=g.contributor AND u.status=1
             WHERE g.space_id=? AND g.status=? AND g.expires_at>? AND m.status='active'
             AND (m.expires_at IS NULL OR m.expires_at>?) ORDER BY g.created_at DESC""",
             (space, "pending" if pending else "active", now, now),
@@ -90,13 +100,67 @@ def list_grants(owner, space, pending):
     return [_summary(row) for row in _visible_rows(owner, space, pending) if row["id"] in valid]
 
 
+def history(owner, space):
+    """管理员可找回已过期、被替换或已撤回的授权编号，不返回正文。"""
+    with transaction() as db:
+        member(db, owner, space, {"admin"})
+        rows = db.execute(
+            "SELECT * FROM space_kb_grants WHERE space_id=? ORDER BY created_at DESC", (space,)
+        ).fetchall()
+    result = []
+    for row in rows:
+        item = _summary(row)
+        if row["status"] != "revoked":
+            if row["expires_at"] <= time.time():
+                item["status"] = "expired"
+            else:
+                try:
+                    _source(dict(row))
+                except HTTPException as exc:
+                    if exc.status_code != 404:
+                        raise
+                    item["status"] = "stale"
+        result.append(item)
+    with transaction() as db:
+        member(db, owner, space, {"admin"})
+    return result
+
+
+def retire_replaced(owner, kid):
+    """仅在索引确认同名文件已有不同版本时自动撤回。读索引时不占用写锁。"""
+    with transaction() as db:
+        rows = db.execute(
+            """SELECT id,source,version FROM space_kb_grants
+            WHERE kb_id=? AND contributor=? AND status!='revoked' AND expires_at>?""",
+            (kid, owner, time.time()),
+        ).fetchall()
+    if not rows:
+        return
+    pipe = pipelines.get_or_create(owner, kid)
+    versions = {}
+    for name in {row["source"] for row in rows}:
+        ids = pipe.source_ids(name)
+        if ids:
+            versions[name] = _version(ids)
+    with transaction(True) as db:
+        for row in rows:
+            current = versions.get(row["source"])
+            if not current or current == row["version"]:
+                continue
+            changed = db.execute(
+                "UPDATE space_kb_grants SET status='revoked' WHERE id=? AND status!='revoked'", (row["id"],)
+            )
+            if changed.rowcount:
+                audit(db, owner, row["id"], "kb_replaced")
+
+
 def approve(owner, space, gid):
     g = _allowed(owner, space, gid, pending=True)
     _source(g)
     require(owner != g["contributor"], "self_approval", 403)
     with transaction(True) as db:
         member(db, owner, space, {"admin"})
-        member(db, g["contributor"], space)
+        _contributor(db, g["contributor"], space)
         require(
             db.execute(
                 """UPDATE space_kb_grants SET status='active',reviewer=?
@@ -124,7 +188,7 @@ def _allowed(owner, space, gid, *, pending=False, purpose=None):
         member(db, owner, space, {"admin"} if pending else None)
         g = _grant(db, space, gid)
         require(g["status"] == ("pending" if pending else "active") and g["expires_at"] > time.time())
-        member(db, g["contributor"], space)
+        _contributor(db, g["contributor"], space)
         if purpose:
             require(g[purpose])
     return g
