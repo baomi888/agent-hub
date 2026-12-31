@@ -162,25 +162,40 @@ def members(owner, space):
         return [dict(row) for row in rows]
 
 
+def leave(owner, space):
+    return manage(owner, space, owner, "leave")
+
+
 def manage(owner, space, user, action):
-    """只管理他人。恢复时从普通成员开始，旧邀请和评审指派均不复活。"""
+    """本人可退出，其他操作限管理员。恢复只授予普通成员身份。"""
     with transaction(True) as db:
-        admin = member(db, owner, space, {"admin"})
-        require(owner != user, "self_change", 409)
+        leaving = action == "leave"
+        if leaving:
+            require(owner == user)
+        else:
+            require(owner != user, "self_change", 409)
+        actor = member(db, owner, space, None if leaving else {"admin"})
         row = db.execute(
             "SELECT role,status,expires_at FROM recruit_members WHERE space_id=? AND user_id=?", (space, user)
         ).fetchone()
         require(row)
         old = row["role"]
-        if old == "admin":
-            require(admin["expires_at"] is None, "permanent_admin_required", 403)
+        if leaving and old == "admin":
+            other = db.execute(
+                """SELECT 1 FROM recruit_members WHERE space_id=? AND user_id!=?
+                AND role='admin' AND status='active' AND expires_at IS NULL""",
+                (space, user),
+            ).fetchone()
+            require(other, "transfer_admin_first", 409)
+        elif old == "admin":
+            require(actor["expires_at"] is None, "permanent_admin_required", 403)
 
         expires = row["expires_at"]
         if action == "restore":
             require(row["status"] == "revoked", "not_revoked", 409)
             require(expires is None or expires > time.time(), "membership_expired", 409)
             role, status = "member", "active"
-        elif action == "revoke":
+        elif action in ("revoke", "leave"):
             require(row["status"] != "revoked", "already_revoked", 409)
             role, status = "member", "revoked"
         else:
@@ -188,6 +203,12 @@ def manage(owner, space, user, action):
             require(old != action, "unchanged_role", 409)
             role, status = action, "active"
 
+        if status == "revoked":
+            db.execute(
+                """UPDATE space_kb_grants SET status='revoked'
+                WHERE space_id=? AND contributor=? AND status!='revoked'""",
+                (space, user),
+            )
         if old == "admin":
             db.execute("DELETE FROM recruit_invites WHERE space_id=? AND issuer=?", (space, user))
         if old == "reviewer":
@@ -196,10 +217,13 @@ def manage(owner, space, user, action):
                 WHERE reviewer=? AND activity_id IN (SELECT id FROM recruit_activities WHERE space_id=?)""",
                 (user, space),
             )
-        db.execute(
-            """UPDATE recruit_members SET role=?,status=?,expires_at=?
-            WHERE space_id=? AND user_id=?""",
-            (role, status, expires, space, user),
-        )
+        if leaving:
+            db.execute("DELETE FROM recruit_members WHERE space_id=? AND user_id=?", (space, user))
+        else:
+            db.execute(
+                """UPDATE recruit_members SET role=?,status=?,expires_at=?
+                WHERE space_id=? AND user_id=?""",
+                (role, status, expires, space, user),
+            )
         audit(db, owner, space, f"membership:{user}:{old}:{action}")
         return {"user_id": user, "role": role, "status": status, "expires_at": expires}

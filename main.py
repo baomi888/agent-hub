@@ -58,6 +58,7 @@ from api.report import router as report_router
 from api.schedule import router as schedule_router
 from api.security_email import router as security_email_router
 from api.sessions import router as sessions_router
+from api.space_kb import router as space_kb_router
 
 # 待办（2026-11-10）：tasks 表 + CRUD + linked reminder。
 # 与 reminders 分两张表：提醒是「投递规则」，待办是「用户意图」，生命周期不同。
@@ -317,6 +318,7 @@ app.include_router(focus_router, prefix="/api/campus/focus", tags=["校园工具
 # —— cat 非空才算论坛话题，库里的留言不搬上广场（理由见 core/forum.py 顶部）。
 app.include_router(forum_router, prefix="/api/forum", tags=["论坛中心"])
 app.include_router(recruit_router, prefix="/api", tags=["空间与招新"])
+app.include_router(space_kb_router, prefix="/api/spaces", tags=["空间资料"])
 # 一句话整理（v13 · Phase B）：一句话 → 待办/提醒 proposal。
 # **只读 + 调模型，不写库**；写库在 Phase C 由前端逐条调 /api/tasks 与 /api/reminders
 app.include_router(capture_router, prefix="/api/capture", tags=["AI 整理"])

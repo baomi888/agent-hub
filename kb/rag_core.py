@@ -1782,6 +1782,37 @@ class RagPipeline:
             return None
         return _rrf_merge(vec_cands, kw_pairs, kw_docs, config.HYBRID_RRF_K)
 
+    def source_ids(self, source: str) -> set[str]:
+        """每次入库都会生成新片段 ID，同名重传也应重新审核。"""
+        if self._vs is None:
+            self.get_or_open()
+        if self._vs is None:
+            return set()
+        return set(self._vs._collection.get(where={"source": source}, include=[])["ids"])
+
+    def retrieve_source(self, source: str, ids: set[str], question: str, top_k: int):
+        """受限检索只走指定来源，绕过整库结果缓存、关键词索引和画像重排。"""
+        embed_guard.check(self.collection_name)
+        result = self._vs._collection.query(
+            query_embeddings=[_embed_query(question)],
+            where={"source": source},
+            n_results=min(top_k, len(ids)),
+            include=["documents", "metadatas", "distances"],
+        )
+        rows = zip(
+            result["ids"][0], result["documents"][0], result["metadatas"][0], result["distances"][0], strict=True
+        )
+        matches = []
+        for key, text, md, score in rows:
+            if key in ids and md.get("source") == source:
+                metadata = {"source": source, "page": md.get("page"), "id": key}
+                matches.append((Document(page_content=text, metadata=metadata), score))
+        return matches
+
+    def source_excerpt(self, source: str, chunk_id: str) -> str | None:
+        result = self._vs._collection.get(ids=[chunk_id], where={"source": source}, include=["documents"])
+        return result["documents"][0] if result["ids"] == [chunk_id] else None
+
     def retrieve_with_score(self, question: str, top_k: int, owner: str | None = None):
         """检索 top_k 条相关片段，返回 [(Document, distance), ...]。distance 越小越相关。
 
@@ -1923,6 +1954,10 @@ class RagPipeline:
         删除前的实现原样恢复——行为与保留期间的"预期行为"一致。
         """
         docs_scores = self.retrieve_with_score(question, top_k)
+        return self.answer_from_docs(question, docs_scores)
+
+    def answer_from_docs(self, question: str, docs_scores) -> tuple[str, str]:
+        """只使用调用方已筛选的片段，不再次做整库检索。"""
         if not docs_scores:
             return "知识库中未检索到相关内容。", "（无检索结果）"
         refs_md = self._format_refs(docs_scores)

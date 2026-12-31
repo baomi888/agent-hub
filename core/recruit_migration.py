@@ -12,6 +12,14 @@ def migrate_recruit(db: sqlite3.Connection) -> None:
             role TEXT NOT NULL CHECK(role IN ('member','editor','admin','reviewer')),
             status TEXT NOT NULL CHECK(status IN ('pending','active','revoked')),
             expires_at INTEGER, PRIMARY KEY(space_id,user_id))""",
+        """CREATE TABLE IF NOT EXISTS space_kb_grants (
+            id TEXT PRIMARY KEY, space_id TEXT NOT NULL, contributor TEXT NOT NULL,
+            kb_id TEXT NOT NULL, source TEXT NOT NULL, version TEXT NOT NULL,
+            preview INTEGER NOT NULL, model INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('pending','active','revoked')),
+            reviewer TEXT, created_at INTEGER NOT NULL)""",
+        """CREATE INDEX IF NOT EXISTS space_kb_scope ON space_kb_grants(space_id,status,expires_at)""",
+        """CREATE INDEX IF NOT EXISTS space_kb_source ON space_kb_grants(kb_id,source,status)""",
         """CREATE TABLE IF NOT EXISTS recruit_invites (
             id TEXT PRIMARY KEY, space_id TEXT NOT NULL, issuer TEXT NOT NULL,
             digest TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL)""",

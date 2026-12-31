@@ -411,8 +411,19 @@ async def set_kb_visibility(
     _must_own(uid, kb_id)
     # 简介归一化：纯空白等于没写。None 表示"这次别动简介"（收回时不传）
     desc = req.desc.strip() if req.desc is not None else None
+    def update_visibility():
+        # 和空间提交使用同一写锁，防止同时发布为全站公开库。
+        with store._get_conn() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if req.public and db.execute(
+                """SELECT 1 FROM space_kb_grants WHERE kb_id=? AND status!='revoked'
+                   AND expires_at>? LIMIT 1""", (kb_id, time.time())
+            ).fetchone():
+                raise HTTPException(409, detail="请先撤回该库的空间资料授权")
+            return pipelines.set_public(uid, kb_id, req.public, desc, access=req.access)
+
     try:
-        meta = pipelines.set_public(uid, kb_id, req.public, desc, access=req.access)
+        meta = await asyncio.to_thread(update_visibility)
     except pipelines.NotOwned:  # _must_own 之后库被并发删掉的窄窗口
         raise HTTPException(status_code=404, detail=f"知识库不存在：{kb_id}") from None
     return {
