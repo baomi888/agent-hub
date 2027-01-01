@@ -703,8 +703,8 @@ export default function DelegatePage() {
             <span className="del-tip-chev" aria-hidden="true" />
           </button>
           <div className="del-tip-body">
-            <b>直接说你要做什么就行。</b>
-            比如「每天早上 7 点提醒我背 20 个单词」。点「新建委托」直接出表单，不用先建别的。
+            <b>照课表把动作写具体就行。</b>
+            比如「周一三五 21:00 按 6.100B 的进度复盘：今天我读完哪一节、做完哪一题、明天补哪一处」。点「新建委托」直接出表单，不用先建别的。
           </div>
           <button
             type="button"
@@ -832,7 +832,7 @@ export default function DelegatePage() {
                       <div>
                         <div className="card-title">还没有委托</div>
                         <div className="meta" style={{ marginTop: 3 }}>
-                          选择对话和时间，让知穗定期整理学习内容。保存并启用后才会安排执行。
+                          写清按哪门课的进度、什么时候触发、产出里要有哪几件事。保存并启用后才会安排执行。
                         </div>
                       </div>
                     </div>
@@ -843,10 +843,10 @@ export default function DelegatePage() {
                       onClick={() =>
                         openForm({
                           ...BLANK_FORM,
-                          name: "每日学习复盘",
+                          name: "6-3 每日复盘",
                           kind: "review",
                           instruction:
-                            "根据我今天的学习产出给一段复盘：先说清我今天掌握了什么，再指出一个最该补的漏洞，最后给明天一条具体到动作的建议。",
+                            "按 6-3 的进度复盘今天：先写清我在哪门课读完了哪一节、动手做完哪一道题（写出题号），再指出一个明天能立刻补上的漏洞，最后给明天一条具体动作（课程 + 小节 + 题号），并标出两天后要复测的那一处。",
                         })
                       }
                     >
@@ -1005,7 +1005,7 @@ export default function DelegatePage() {
                   open={formOpen}
                   wide
                   title={editing ? "编辑委托" : "新建委托"}
-                  desc="写清楚知穗每次要做什么、什么时候做。名字建好后不能改。"
+                  desc="写清楚每次读哪一节、做哪一题、产出里要有哪几件事。名字建好后不能改。"
                   busy={busy === "submit"}
                   onClose={() => setFormOpen(false)}
                   footer={
@@ -1037,7 +1037,7 @@ export default function DelegatePage() {
                       value={form.name}
                       maxLength={32}
                       disabled={editing}
-                      placeholder="例如：每日学习复盘"
+                      placeholder="例如：6-3 每日复盘"
                       onChange={(e) => patch({ name: e.target.value })}
                     />
                   </Field>
@@ -1142,7 +1142,7 @@ export default function DelegatePage() {
                       className="input"
                       value={form.instruction}
                       maxLength={1000}
-                      placeholder="例如：根据我今天的学习产出给一段复盘，先说掌握了什么，再指出一个最该补的漏洞。"
+                      placeholder="例如：按 6-3 的进度复盘今天——读完哪一节、做完哪道题、明天补哪一处，并标出两天后要复测的地方。"
                       onChange={(e) => patch({ instruction: e.target.value })}
                     />
                   </Field>

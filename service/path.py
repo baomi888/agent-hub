@@ -17,6 +17,11 @@
   - 复用 sessions.db，新表懒建、幂等、不在导入期写库；
   - owner 强制隔离，所有查询带 WHERE owner_id = ?；
   - 不做排行榜：路径是给自己看的，不是用来比大小的。
+
+2027-01-01 内容调整：关卡文案与课程层级改按 MIT Course 6-3 的培养方案组织
+（GIR 先修 → 6-3 专业核心 → 系统与工程主干 → 高级选修与收口），
+关卡编号、checks 绑定的数据表与三态判定逻辑一律未动 —— 换的只是「这一关叫什么、
+按什么顺序走」，不是「怎么算过」。
 """
 
 from __future__ import annotations
@@ -34,20 +39,31 @@ from service import daily as daily_svc
 #
 # 顺序即通关顺序：前一关没过，后面的关卡一律 locked。
 # target 允许写成字符串 —— 表示「目标值本身来自数据」（如模考目标分取用户自己填的 target）。
+#
+# ★ 节点内容按 MIT Course 6-3（Computer Science and Engineering）的培养方案布置，
+#   课程清单以 MIT 课程目录的 6-3 Degree Chart 为准：
+#     GIR 先修：6.100A + 6.100B（编程与计算思维）、18.01 微积分；
+#     计算机科学核心：6.1010 编程基础、6.1020 软件构建、6.1200 计算机数学、6.1210 算法导论；
+#     系统主干（6-3 要求的三门系统课）：6.1903 低级编程、6.1910 计算结构、6.1800 系统工程（CI-M）；
+#     理论与收口：6.UAT 技术沟通（CI-M），6.1400 可计算性、6.3700 概率与 18.06 线代二选一
+#   12 个节点只放主干课，6.1400 与概率/线代的二选一归入最后一关「高级选修」，
+#   免得把选课自由度写成固定关卡。关卡顺序 = 先修顺序（后一关的课以前一关为前提）。
+#   注意：**变的只是文案与课程层级**，每关的 checks 仍绑在原数据表上（见 _metrics），
+#   所以「这一关凭什么算过」仍然是现算出来的真数据，不是手填的勾。
 
 _CHAPTERS: list[dict[str, str]] = [
-    {"id": "ch1", "name": "起步", "desc": "把资料放进来，问出第一个问题"},
-    {"id": "ch2", "name": "备考", "desc": "把计划落到每一天"},
-    {"id": "ch3", "name": "实战", "desc": "真题与词汇的硬仗"},
-    {"id": "ch4", "name": "收口", "desc": "让系统替你跑起来"},
+    {"id": "ch1", "name": "GIR 先修", "desc": "6.100A、6.100B 与 18.01：资料先归位"},
+    {"id": "ch2", "name": "CS 核心", "desc": "6.1010 编程、6.1020 软件构建、6.1200 数学、6.1210 算法"},
+    {"id": "ch3", "name": "系统主干", "desc": "6.1903 低级编程、6.1910 计算结构、6.1800 系统工程"},
+    {"id": "ch4", "name": "理论与收口", "desc": "6.UAT 技术沟通、高级选修与 6.UAR 论文"},
 ]
 
 _LEVELS: list[dict[str, Any]] = [
     {
         "id": "L01",
         "chapter": "ch1",
-        "name": "建库",
-        "desc": "创建 1 个属于自己的知识库：资料归自己，回答才有依据。",
+        "name": "6.100A 编程导论",
+        "desc": "Python 编程入门：先把这门课的讲义和作业题放进来，建 1 个知识库——资料归自己，回答才有依据。",
         "action": "/",
         "action_label": "去工作台",
         "checks": [{"key": "kb_count", "target": 1, "label": "知识库", "unit": "个"}],
@@ -55,8 +71,8 @@ _LEVELS: list[dict[str, Any]] = [
     {
         "id": "L02",
         "chapter": "ch1",
-        "name": "入库",
-        "desc": "往库里放 3 份资料（课件、真题、笔记都算）。",
+        "name": "6.100B 计算思维",
+        "desc": "到库里补齐 3 份资料（讲义、习题、笔记都算），缺哪一类就先补哪一类，别攒到最后一周。",
         "action": "/",
         "action_label": "去上传",
         "checks": [{"key": "kb_files", "target": 3, "label": "已入库资料", "unit": "份"}],
@@ -64,8 +80,8 @@ _LEVELS: list[dict[str, Any]] = [
     {
         "id": "L03",
         "chapter": "ch1",
-        "name": "首问",
-        "desc": "带着知识库问第一个问题，回答会带原文出处。",
+        "name": "18.01 微积分",
+        "desc": "带知识库问第一个问题，例如「这套作业第 3 题用哪条定理」：回答要能点回原文出处。",
         "action": "/",
         "action_label": "去提问",
         "checks": [{"key": "ask_count", "target": 1, "label": "已提问", "unit": "次"}],
@@ -73,8 +89,8 @@ _LEVELS: list[dict[str, Any]] = [
     {
         "id": "L04",
         "chapter": "ch2",
-        "name": "立计划",
-        "desc": "生成一份备考计划，把听力、词汇、阅读、写作翻译、真题排进每天。",
+        "name": "6.1010 编程基础",
+        "desc": "生成一份课程计划：把每周要读的小节、要写的代码题号和复测日排进每天，别只写「复习编程」。",
         "action": "/cet",
         "action_label": "去生成计划",
         "checks": [{"key": "plan_count", "target": 1, "label": "备考计划", "unit": "份"}],
@@ -82,8 +98,8 @@ _LEVELS: list[dict[str, Any]] = [
     {
         "id": "L05",
         "chapter": "ch2",
-        "name": "稳节奏",
-        "desc": "连续打卡 3 天。备考拼的不是某天很猛，而是每天都来。",
+        "name": "6.1020 软件构建",
+        "desc": "连续打卡 3 天，每天交一次小改动并写清改了什么、为什么：软件构建靠的是每天都动手。",
         "action": "/checkin",
         "action_label": "去打卡",
         "checks": [{"key": "streak", "target": 3, "label": "连续打卡", "unit": "天"}],
@@ -91,8 +107,8 @@ _LEVELS: list[dict[str, Any]] = [
     {
         "id": "L06",
         "chapter": "ch2",
-        "name": "词汇地基",
-        "desc": "词汇本里掌握 100 个词（复习过至少一档才算掌握）。",
+        "name": "6.1200 计算机数学",
+        "desc": "术语本里掌握 100 个词（命题、归纳、图、同余……），复习过至少一档才算掌握。",
         "action": "/cet",
         "action_label": "去背词",
         "checks": [{"key": "vocab_mastered", "target": 100, "label": "已掌握", "unit": "词"}],
@@ -100,8 +116,8 @@ _LEVELS: list[dict[str, Any]] = [
     {
         "id": "L07",
         "chapter": "ch2",
-        "name": "首测",
-        "desc": "录入第一次模考分数，先知道自己站在哪。",
+        "name": "6.1210 算法导论",
+        "desc": "录一次阶段测评分数，先知道自己站在哪：哪一类（排序、图、动态规划）错得最多，比总分有用。",
         "action": "/cet",
         "action_label": "去记分数",
         "checks": [{"key": "score_count", "target": 1, "label": "分数记录", "unit": "条"}],
@@ -109,8 +125,8 @@ _LEVELS: list[dict[str, Any]] = [
     {
         "id": "L08",
         "chapter": "ch3",
-        "name": "真题推进",
-        "desc": "完成 10 套真题。真题是最好的复习资料，没有之一。",
+        "name": "6.1903 低级编程",
+        "desc": "限时做完 10 套往年卷或习题，做完立刻对答案、记下漏掉的那一步：C 与汇编的本事是改错题改出来的。",
         "action": "/cet",
         "action_label": "去刷真题",
         "checks": [{"key": "real_done", "target": 10, "label": "已完成真题", "unit": "套"}],
@@ -118,8 +134,8 @@ _LEVELS: list[dict[str, Any]] = [
     {
         "id": "L09",
         "chapter": "ch3",
-        "name": "词汇攻坚",
-        "desc": "累计掌握 300 个词（复习到第二档以上）。",
+        "name": "6.1910 计算结构",
+        "desc": "累计稳固掌握 300 个词（复习到第二档以上）：这门课的术语是流水线、页表、TLB、缓存一致性这类。",
         "action": "/cet",
         "action_label": "去背词",
         "checks": [{"key": "vocab_solid", "target": 300, "label": "稳固掌握", "unit": "词"}],
@@ -127,8 +143,8 @@ _LEVELS: list[dict[str, Any]] = [
     {
         "id": "L10",
         "chapter": "ch3",
-        "name": "达标",
-        "desc": "模考最高分达到你设定的目标线。",
+        "name": "6.1800 系统工程",
+        "desc": "阶段测评的最高分达到你设定的目标线：先把线定下来，再让每次分数去够它。",
         "action": "/cet",
         "action_label": "去记分数",
         "checks": [
@@ -138,8 +154,8 @@ _LEVELS: list[dict[str, Any]] = [
     {
         "id": "L11",
         "chapter": "ch4",
-        "name": "复盘沉淀",
-        "desc": "积累 7 份每日总结。总结过的东西才会变成自己的。",
+        "name": "6.UAT 技术沟通",
+        "desc": "攒 7 份每日总结：每份说清今天读完哪一节、做完哪一题、明天补哪一处——讲不清楚就是没学会。",
         "action": "/report",
         "action_label": "去看总结",
         "checks": [{"key": "report_count", "target": 7, "label": "每日总结", "unit": "份"}],
@@ -147,8 +163,8 @@ _LEVELS: list[dict[str, Any]] = [
     {
         "id": "L12",
         "chapter": "ch4",
-        "name": "自动托管",
-        "desc": "启用 1 个每日委托，并连续打卡 7 天——之后它每天替你把活干了。",
+        "name": "高级选修与论文",
+        "desc": "启用 1 个每日委托并连续打卡 7 天，让它按 6-3 的进度替你排明天的读与做——之后它每天先来找你。",
         "action": "/delegate",
         "action_label": "去建委托",
         "checks": [
