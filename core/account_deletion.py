@@ -196,6 +196,7 @@ def _delete_rows(db, uid: str, plan: dict) -> dict[str, int]:
     delete("messages", f"conversation_id IN ({sid})")
     delete("reminder_fires", "reminder_id IN (SELECT value FROM purge_keys WHERE kind='reminder')")
     delete("user_feedback_replies", "fid IN (SELECT value FROM purge_keys WHERE kind='feedback')")
+    delete("user_feedback_photos", "fid IN (SELECT value FROM purge_keys WHERE kind='feedback')")
     if "kb_posts" in tables:
         # 沿用论坛现有规则：本人开的整个话题随注销删除；本人在别处的回复也删除。
         db.execute(

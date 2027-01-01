@@ -19,9 +19,12 @@
 from __future__ import annotations
 
 import time
+from io import BytesIO
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from core import account, config, quota, session, user_feedback
 from core.auth import create_token
@@ -85,6 +88,48 @@ def _add(name: str, content: str, category: str = "bug", at: int | None = None) 
                 (at, at, fid),
             )
     return fid
+
+
+def test_feedback_photo_is_private_and_visible_in_thread(env):
+    from api.user_feedback import router
+
+    app = FastAPI()
+    app.include_router(router, prefix="/api/user-feedback")
+    client = TestClient(app)
+    image = BytesIO()
+    Image.new("RGB", (12, 8), color="red").save(image, format="JPEG")
+    _login(client, USER_A)
+    response = client.post(
+        "/api/user-feedback/with-photos",
+        data={"category": "bug", "content": "这里附上问题截图"},
+        files={"photos": ("screenshot.jpg", image.getvalue(), "image/jpeg")},
+    )
+    assert response.status_code == 200
+    fid = response.json()["id"]
+    photo_url = f"/api/user-feedback/{fid}/photos/1"
+    assert client.get("/api/user-feedback/thread").json()["items"][0]["photo_count"] == 1
+    photo = client.get(photo_url)
+    assert photo.content == image.getvalue()
+    assert photo.headers["content-type"] == "image/jpeg"
+    assert "no-store" in photo.headers["cache-control"]
+
+    invalid = client.post(
+        "/api/user-feedback/with-photos",
+        data={"category": "bug", "content": "不应写入这条反馈"},
+        files=[
+            ("photos", ("valid.jpg", image.getvalue(), "image/jpeg")),
+            ("photos", ("invalid.jpg", b"not an image", "image/jpeg")),
+        ],
+    )
+    assert invalid.status_code == 400
+    assert client.get("/api/user-feedback/mine").json()["total"] == 1
+
+    _login(client, USER_B)
+    assert client.get(photo_url).status_code == 404
+    client.cookies.clear()
+    assert client.get(photo_url).status_code == 401
+    _login(client, ADMIN_NAME)
+    assert client.get(photo_url).content == image.getvalue()
 
 
 # ==================== 会话聚合 ====================

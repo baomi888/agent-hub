@@ -1197,11 +1197,25 @@ export const api = {
   // 与下面的 admin.* 分开：这个走 /api/user-feedback（登录即可、只看自己的），
   // admin.* 走 /api/admin（非管理员后端返回 404，伪装成接口不存在）
   feedbackDict: () => request<FeedbackDict>("/api/user-feedback/dict"),
-  submitFeedback: (body: { category: string; content: string; contact?: string; page?: string }) =>
-    request<{ ok: boolean; id: number }>("/api/user-feedback/", {
+  submitFeedback: (
+    body: { category: string; content: string; contact?: string; page?: string },
+    photos: File[] = [],
+  ) => {
+    if (!photos.length) {
+      return request<{ ok: boolean; id: number }>("/api/user-feedback/", {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+    }
+    const form = new FormData();
+    for (const [key, value] of Object.entries(body)) form.append(key, value);
+    for (const photo of photos) form.append("photos", photo);
+    return request<{ ok: boolean; id: number }>("/api/user-feedback/with-photos", {
       method: "POST",
-      body: JSON.stringify(body),
-    }),
+      headers: {},
+      body: form,
+    });
+  },
   myFeedback: (limit = 20, offset = 0) =>
     request<MyFeedbackResp>(`/api/user-feedback/mine?limit=${limit}&offset=${offset}`),
   /** 在**我这一条**反馈下面补一句话（后端校验归属，越权返回 404） */
