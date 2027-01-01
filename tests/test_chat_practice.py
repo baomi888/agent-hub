@@ -600,7 +600,7 @@ def test_practice_with_bound_public_kb_retrieves_material(setup, monkeypatch):
         return _Pipe()
 
     monkeypatch.setattr(pipelines, "get_or_create", fake_get_or_create)
-    monkeypatch.setattr(kb.rag_core, "assess_grounding", lambda docs: {"weak": False, "strength": "strong"})
+    monkeypatch.setattr(kb.rag_core, "assess_grounding", lambda docs, q="": {"weak": False, "strength": "strong"})
 
     class SnapGen:
         model = "fake-model"
@@ -677,7 +677,7 @@ def test_practice_with_own_bound_kb_uses_topic_query(setup, monkeypatch):
         return _Pipe()
 
     monkeypatch.setattr(pipelines, "get_or_create", fake_get_or_create)
-    monkeypatch.setattr(kb.rag_core, "assess_grounding", lambda docs: {"weak": False, "strength": "strong"})
+    monkeypatch.setattr(kb.rag_core, "assess_grounding", lambda docs, q="": {"weak": False, "strength": "strong"})
 
     class SnapGen:
         model = "fake-model"
@@ -707,3 +707,15 @@ def test_practice_with_own_bound_kb_uses_topic_query(setup, monkeypatch):
     assert "practice_ready" in names, names
     assert seen["query"] == "Kettle"
     assert "出题依据" in seen["snapshot"]
+
+
+def test_explicit_question_bank_failure_does_not_generate_from_history(setup, monkeypatch):
+    from service import practice_material
+
+    client, repository, sid, calls, review = setup
+    monkeypatch.setattr(practice_material, "build_practice_material", lambda *a: ("", "资料库材料"))
+    events = frames(client.post("/api/chat/stream", json={
+        "sid": sid, "question": "根据题库出5道题", "practice": True,
+    }))
+    assert "practice_ready" not in [name for name, _ in events]
+    assert any(name == "error" and "题库材料" in data["detail"] for name, data in events)

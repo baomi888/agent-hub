@@ -744,11 +744,14 @@ def public_reader(kb_id, pipe):
         return [(d, score) for d, score in hits
                 if allowed is None or d.metadata.get("source") in allowed][:top_k]
 
-    def chunks(source):
+    def chunks(source, *, include_identity=False):
         allowed = visible_names(kb_id)
         if allowed is not None and source not in allowed:
             return []
-        return pipe.get_source_chunks(source)
+        options = {"include_identity": True} if include_identity else {}
+        items = pipe.get_source_chunks(source, **options)
+        allowed = visible_names(kb_id)
+        return items if allowed is None or source in allowed else []
 
     reader.retrieve_with_score = retrieve
     reader.list_sources = lambda: shared_files(kb_id, pipe.list_sources())

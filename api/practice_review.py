@@ -356,13 +356,16 @@ async def stream_practice(req, request, uid: str, *, review: bool = False, inten
                 # 进快照，纠正"上一章历史占满快照 → 只出旧章变式"的权重问题。
                 # 检索失败/弱相关返回空串，出题退回历史快照（旧口径）。
                 material, material_label = "", ""
+                from service.practice_material import build_practice_material, requires_kb_material
+
                 if kb_id or (intent is not None and intent.source == "web"):
                     yield sse("status", {"text": "正在检索出题资料…"})
-                    from service.practice_material import build_practice_material
-
                     material, material_label = await asyncio.to_thread(
                         build_practice_material, uid, kb_id, req.question, history, intent
                     )
+                if requires_kb_material(req.question, intent) and not material and not store_attachments:
+                    yield sse("error", {"detail": "未找到可靠的题库材料，请检查绑定的资料库或缩小出题范围"})
+                    return
                 # 只在真带附件/真有材料时传新参数：注入的 service 替身可能仍是
                 # 旧签名，没附件没材料时不应被迫跟着改（也确实没有要喂）。
                 gen_kwargs = {"extra_attachments": store_attachments} if store_attachments else {}

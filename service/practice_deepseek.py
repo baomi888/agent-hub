@@ -9,7 +9,7 @@ from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel
 
-from core.practice_evidence import check_original_answers
+from core.practice_evidence import ChoiceEvidence
 from core.practice_schema import (
     PracticeAssessment,
     PracticeBatchReview,
@@ -232,6 +232,7 @@ class DeepSeekPracticeAdapter:
 
     async def generate(self, question: str, source_snapshot: str) -> PracticeDraft:
         plan = practice_plan(question) or [("", None)]
+        evidence = ChoiceEvidence(source_snapshot)
         result = []
         seen: set[str] = set()
         batch = None
@@ -275,7 +276,7 @@ class DeepSeekPracticeAdapter:
                 )
                 try:
                     check_figures(batch, source_snapshot)
-                    check_original_answers(batch, source_snapshot)
+                    evidence.validate(batch)
                     if expected and any(q.kind != expected for q in batch.questions):
                         raise ValueError("出题类型不符")
                     if kind == "判断题" and any(len(q.options) != 2 for q in batch.questions):
