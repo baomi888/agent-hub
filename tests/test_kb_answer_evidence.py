@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import pytest
 from langchain_core.documents import Document
 
 from agent.tools import kb_search
@@ -52,3 +53,27 @@ def test_year_specific_value_cannot_be_borrowed_from_another_year():
 def test_kb_citation_cleanup_preserves_code_indexes():
     text = "示例 `items[9]`，来源[1][9]。\n```py\nprint(values[8])\n```"
     assert strip_phantom_citations(text, has_kb=True, kb_ids={1}) == text.replace("[1][9]", "[1]")
+
+
+@pytest.mark.parametrize(("question", "body"), [
+    ("甲乙学院2026年和2027年住宿费分别多少？", "甲乙学院2026年住宿费500元。2027年住宿费待公布。"),
+    ("甲乙大学和丙丁大学住宿费分别多少？", "甲乙大学住宿费待公布。丙丁大学住宿费500元。"),
+    ("甲乙大学住宿费多少？", "甲乙大学住宿费待公布。丙丁大学住宿费500元。"),
+    ("甲乙大学2027年奖学金具体日期？", "甲乙大学2027年奖学金日期未定。2026年奖学金评选为5月2日。"),
+    ("甲乙大学学费多少？", "甲乙大学住宿费为500元。"),
+    ("甲乙学院2027年住宿费多少？", "甲乙学院2026年住宿费500元，2027年住宿费待公布。"),
+    ("甲乙大学住宿费多少？", "甲乙大学住宿费待公布，丙丁大学住宿费500元。"),
+])
+def test_nearby_value_does_not_satisfy_a_different_requirement(question, body):
+    result = rag_core.assess_grounding([(Document(page_content=body), 0.05)], question)
+    assert result["weak"] and result["similarity_strength"] == "high"
+
+
+def test_values_can_share_an_unambiguous_section():
+    doc = Document(page_content="2026年住宿费500元。2027年住宿费600元。", metadata={"section_path": "甲乙学院"})
+    assert not rag_core.assess_grounding([(doc, 0.05)], "甲乙学院2026年和2027年住宿费分别多少？")["weak"]
+
+
+def test_comma_does_not_split_one_fact_into_unrelated_fragments():
+    hit = Document(page_content="甲乙学院2027年住宿费，标准为500元。")
+    assert not rag_core.assess_grounding([(hit, 0.05)], "甲乙学院2027年住宿费多少？")["weak"]

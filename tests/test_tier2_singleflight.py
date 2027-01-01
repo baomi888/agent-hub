@@ -182,6 +182,7 @@ def test_3_serper_cache_and_singleflight() -> None:
         check(d1 is not None and d2 is d1, "同词第二次命中缓存（同一对象）")
         check(fake.calls == 1, f"两次调用只发一次真实请求（实际 {fake.calls} 次）")
 
+        fake = _FakeClient()
         _reset_serper(fake)
         results = _run_concurrent(lambda: serper.search_serper("什么是向量检索", 3))
         check(fake.calls == 1, f"4 线程并发同词只发一次请求（实际 {fake.calls} 次）")
@@ -204,9 +205,10 @@ def test_3_serper_cache_and_singleflight() -> None:
 
         # 无 key：不发请求直接 None
         serper.config.SERPER_API_KEY = ""
-        _reset_serper(fake2)
+        no_key = _FakeClient()
+        _reset_serper(no_key)
         check(serper.search_serper("什么是向量检索", 3) is None, "无 key 返回 None")
-        check(fake2.calls == 0, "无 key 不发请求")
+        check(no_key.calls == 0, "无 key 不发请求")
     finally:
         serper.config.SERPER_API_KEY = orig_key
         _reset_serper(None)

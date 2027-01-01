@@ -2,8 +2,12 @@
 
 from types import SimpleNamespace
 
+import chromadb
+import pytest
 from langchain_core.documents import Document
+from langchain_core.embeddings import Embeddings
 
+from kb import pipelines
 from kb import rag_core as rc
 
 
@@ -41,7 +45,8 @@ def test_heading_does_not_displace_other_document_or_merge_versions():
     assert {d.id for d, _ in hits} == {"new", "body"}
 
 
-def test_top_one_mixed_search_does_not_bypass_keywords(monkeypatch):
+@pytest.mark.parametrize("fetch_mult", [1, 3])
+def test_top_one_mixed_search_does_not_bypass_keywords(monkeypatch, fetch_mult):
     pipe = rc.RagPipeline("kb_top_one_cross_regression")
     noise = doc("noise", "设备运行日志和人员登记。")
     target = doc("target", "设备编号 AX-731 的保修期限为三年。")
@@ -49,7 +54,7 @@ def test_top_one_mixed_search_does_not_bypass_keywords(monkeypatch):
     index = rc._BM25([rc._tokenize(d.page_content) for d in docs])
     monkeypatch.setattr(rc.embed_guard, "check", lambda _: None)
     monkeypatch.setattr(rc.config, "HYBRID_ENABLED", True)
-    monkeypatch.setattr(rc.config, "RETRIEVE_FETCH_MULT", 3)
+    monkeypatch.setattr(rc.config, "RETRIEVE_FETCH_MULT", fetch_mult)
     monkeypatch.setattr(rc, "_embed_query", lambda _: [1.0])
     monkeypatch.setattr(rc, "_get_bm25", lambda *_: (docs, index))
     pipe._vs = SimpleNamespace(
@@ -96,3 +101,45 @@ def test_side_topic_cannot_replace_exact_comparison():
     noise = doc("noise", "西部学院毕业论文格式要求与提交时间。")
     hits = rc.select_diverse([(first, 0.1, 1.0), (noise, 0.2, 0.99), (other, 0.8, 0.6)], 2, question=q)
     assert {d.id for d, _ in hits} == {"a", "b"}
+
+
+@pytest.mark.parametrize("hybrid", [False, True])
+def test_public_search_ranks_only_visible_sources(tmp_path, monkeypatch, hybrid):
+    class FixedEmbeddings(Embeddings):
+        def embed_documents(self, texts):
+            return [[1.0, 0.0] if t.startswith("private") else [0.8, 0.6] for t in texts]
+
+        def embed_query(self, text):
+            return [1.0, 0.0]
+
+    path = str(tmp_path / "chroma")
+    monkeypatch.setattr(rc.config, "PERSIST_DIR", path)
+    monkeypatch.setattr(rc, "_CHROMA_CLIENT", chromadb.PersistentClient(path=path))
+    monkeypatch.setattr(rc, "get_embeddings", FixedEmbeddings)
+    monkeypatch.setattr(rc, "_embed_query", lambda _: [1.0, 0.0])
+    monkeypatch.setattr(rc.config, "HYBRID_ENABLED", hybrid)
+    monkeypatch.setattr(rc.config, "HYBRID_MAX_DOCS", 4)
+    monkeypatch.setattr(rc.config, "RETRIEVAL_BIAS_ENABLED", False)
+    pipe = rc.RagPipeline("kb_public_scope_regression")
+    private = [doc(f"hidden-{i}", f"private 设备 AX-731 保修期限 {i}", "private.md") for i in range(110)]
+    public = [doc("public-a", "设备 AX-731 保修三年", "a.md"), doc("public-b", "设备 AX-731 保修五年", "b.md")]
+    pipe.store_chunks(private + public, "rebuild", 500, 0, defer_topics=True)
+    visible = {"a.md"}
+    monkeypatch.setattr(pipelines, "visible_names", lambda _: set(visible))
+    reader = pipelines.public_reader("kb", pipe)
+    try:
+        query = "设备 AX-731 保修期限"
+        assert pipe.retrieve_with_score(query, 1, "u")[0][0].metadata["source"] == "private.md"
+        assert [d.metadata["source"] for d, _ in reader.retrieve_with_score(query, 1, "u")] == ["a.md"]
+        visible.clear()
+        visible.add("b.md")
+        assert [d.metadata["source"] for d, _ in reader.retrieve_with_score(query, 1, "u")] == ["b.md"]
+        if hybrid:
+            assert (pipe.collection_name, frozenset({"a.md"})) in rc._BM25_CACHE
+        pipe.delete_by_source("b.md")
+        assert reader.retrieve_with_score(query, 1, "u") == []
+        assert (pipe.collection_name, frozenset({"a.md"})) not in rc._BM25_CACHE
+        visible.clear()
+        assert reader.retrieve_with_score(query, 1, "u") == []
+    finally:
+        pipe.delete()
