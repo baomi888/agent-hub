@@ -81,7 +81,7 @@ from core.auth import get_current_user
 from core.citations import citation_warning, strip_phantom_citations
 from core.llm import get_llm, get_vision_llm
 from core.urltools import extract_urls
-from kb import pipelines
+from kb import pipelines, question_lookup
 from kb.page_index import fill_doc_pages
 from kb.rag_core import (
     CAPABILITY_NOTE,
@@ -1870,7 +1870,24 @@ async def _chat_stream_impl(
                     return
 
         # ---- 0. 多模态理解模式：有任意附件（图片/文档）时用视觉模型直接回答 ----
-        if _has_attachments(req.attachments):
+        has_attachments = _has_attachments(req.attachments)
+        history = await _history_before(uid, req.sid, user_msg_id) if kb_id or has_attachments else []
+        exercise = question_lookup.target(req.question, history)
+        located = None
+        if exercise:
+            located = await asyncio.to_thread(question_lookup.load, uid, kb_id, exercise)
+            if not located and not has_attachments:
+                answer = (
+                    f"未能核对第 {exercise.page} 页第 {exercise.number} 题的正文和图。"
+                    "请确认知识库中的 PDF 文件名，或发来原页截图。"
+                )
+                draft.text = answer
+                msg_id = await draft.seal(store.MSG_STATUS_DONE)
+                yield _sse("token", {"text": answer})
+                yield _sse("done", {"answer": answer, "message_id": msg_id, "user_message_id": user_msg_id})
+                return
+
+        if has_attachments or located:
             # 文档内容抽成文字 + 内嵌图片；路径穿越防护由 _resolve_upload_path 负责。
             # 抽失败/文件不存在会被静默跳过，不阻断纯图片链路。
             extracted = doc_extract.extract_attachments(
@@ -1892,9 +1909,8 @@ async def _chat_stream_impl(
                 )
                 yield _sse("done", {"finish_reason": "image_unreadable"})
                 return
-            label = "图片" if has_img else "附件"
+            label = "原题" if located else "图片" if has_img else "附件"
             yield _sse("status", {"text": f"{label}理解模式，正在分析{label}..."})
-            history = await _history_before(uid, req.sid, user_msg_id)
             # RAG 模式下顺带检索知识库，拼入文本
             vision_question = req.question
             vision_system = "你是一个能理解图片的 AI 助手。请结合图片内容用中文简洁作答。"
@@ -1917,7 +1933,20 @@ async def _chat_stream_impl(
             # 一起送给视觉模型。没有这一步，模型只能看到 _image_text() 写的
             # 元数据卡片（文件名/尺寸），答不出"图上写的是什么"。
             kb_images: list[str] = []
-            if kb_id and kb_exists:
+            if located:
+                doc, image = located
+                kb_images.append(image)
+                kb_hits.append((doc, None))
+                refs_md = RagPipeline._format_refs(kb_hits)
+                yield _sse("sources", {"items": RagPipeline.build_sources(kb_hits)})
+                vision_question = question_lookup.prompt(req.question, exercise, doc)
+                vision_system += "指定题目的原页是讲解依据。若原图无法核对，明确说明。"
+            elif exercise:
+                vision_system += (
+                    f"用户要核对第{exercise.page}页第{exercise.number}题。"
+                    "从本轮附件寻找该题，无法确认时说明缺少哪些证据。"
+                )
+            elif kb_id and kb_exists:
                 try:
                     # 同步检索会堵事件循环（embed_query 实测约 250ms），必须丢线程。
                     # allow_public：kb_id 已在上面认主（本人或公开库），这里只是放行取实例
@@ -1971,7 +2000,9 @@ async def _chat_stream_impl(
                 yield _sse("status", {"text": "正在生成导图..."})
                 vision_system += mindmap_mod.MINDMAP_SYSTEM_PROMPT
             messages = [SystemMessage(content=vision_system)]
-            for m in ctxcompress.assemble_history(uid, req.sid, history):
+            # 已定位原题时，不把历史答案里的错误尺寸当成证据。
+            prior = [] if exercise else ctxcompress.assemble_history(uid, req.sid, history)
+            for m in prior:
                 if m["role"] == "user":
                     messages.append(HumanMessage(content=m["content"]))
                 elif m["role"] == "assistant":
