@@ -853,6 +853,47 @@ export default function Home() {
     [sendMessage, sending, setMessages]
   );
 
+  // 编辑用户消息：先把这条及之后的旧对话从服务端删掉，再用改好的文本重新提问。
+  // 不能只改本地气泡 —— 模型上下文与刷新后的历史都来自服务端消息表；
+  // 后面的轮次也是在旧问题上生成的，留着会让对话顺序和上下文都对不上。
+  const editMessageTurn = useCallback(
+    async (msgDbId: number, text: string): Promise<boolean> => {
+      if (sending) return false;
+      const list = messagesRef.current;
+      const idx = list.findIndex((m) => m.role === "user" && m.dbId === msgDbId);
+      if (idx < 0) return false;
+      const ids = list
+        .slice(idx)
+        .map((m) => m.dbId)
+        .filter((x): x is number => typeof x === "number" && x > 0);
+      if (!ids.length) return false;
+      // 含图片/附件的问题：删旧轮次前先把附件从历史 URL 还原成 File，
+      // 否则「编辑后重发」会悄悄把图丢掉（模型拿不到图，答案就变味了）
+      const kept: ChatAttachment[] = [];
+      for (const a of list[idx].attachments ?? []) {
+        if (!a.url) continue;
+        try {
+          const res = await fetch(a.url, { credentials: "include" });
+          if (!res.ok) continue;
+          const blob = await res.blob();
+          const file = new File([blob], a.name || "附件", { type: a.type || blob.type });
+          kept.push({ ...a, file, size: file.size });
+        } catch {
+          /* 单个附件取不回来就跳过，至少文本改动能继续 */
+        }
+      }
+      const deleted = await deleteTurns(ids);
+      // null = 删除失败（deleteTurns 已提示并刷新列表），留在编辑态让用户重试
+      if (deleted === null) return false;
+      // reloadMessages 已经拿回截断后的历史；这里再兜一刀，防止刷新慢半拍时
+      // 旧消息和新一轮叠在一起
+      setMessages((prev) => prev.slice(0, Math.min(idx, prev.length)));
+      void sendMessage(text, kept.length ? kept : undefined, undefined, isPlanRequest(text));
+      return true;
+    },
+    [sending, deleteTurns, sendMessage, setMessages]
+  );
+
   // L4：确认卡点了「允许执行」→ 带 token 重发本轮提问。
   //
   // 为什么是"重发"而不是"直接调用工具"：token 只能证明用户点过，
@@ -1293,6 +1334,7 @@ export default function Home() {
           onOpenSidebar={shell.narrow ? shell.openSidebar : undefined}
           prefill={prefill ?? undefined}
           onDeleteTurn={deleteTurn}
+          onEditTurn={editMessageTurn}
           onDeleteTurns={deleteTurns}
           hasMore={hasMore}
           loadingEarlier={loadingEarlier}

@@ -195,6 +195,8 @@ interface Props {
   prefill?: { text: string; ts: number };
   /** 删除某条消息及其所在的一轮对话（user + 后续 assistant） */
   onDeleteTurn?: (msgDbId: number) => void;
+  /** 编辑用户消息后重新发送：删除这条及之后的旧对话，再用新文本提问 */
+  onEditTurn?: (msgDbId: number, text: string) => Promise<boolean> | boolean;
   /**
    * 批量删除多轮对话（多选模式用）。
    *
@@ -291,6 +293,7 @@ export default function ChatArea({
   onOpenSidebar,
   prefill,
   onDeleteTurn,
+  onEditTurn,
   onDeleteTurns,
   hasMore = false,
   loadingEarlier = false,
@@ -2665,6 +2668,8 @@ export default function ChatArea({
                         onPreviewFile={boundKb ? openPreviewFile : undefined}
                         onPreviewAttachment={setPreviewAttachment}
                         onDeleteTurn={onDeleteTurn}
+                        onEditTurn={onEditTurn}
+                        editDisabled={sending || selectMode}
                         onSediment={onSediment}
                         onKbSaved={onKbSaved}
                         onProposalSettle={onProposalSettle}

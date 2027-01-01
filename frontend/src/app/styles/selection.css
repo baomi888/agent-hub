@@ -67,7 +67,9 @@
 /* 管理态下把每条气泡自己的「删除这轮」藏掉：
    两个删除入口摆在一起，用户会以为要逐条点，正好和这个功能的目的相反 */
 .ms-row .msg-action-del,
-.ms-row .msg-action-save {
+.ms-row .msg-action-save,
+.ms-row .msg-action-copy,
+.ms-row .msg-action-edit {
   display: none;
 }
 

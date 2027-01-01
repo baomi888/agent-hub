@@ -43,6 +43,8 @@ const Bubble = memo(function Bubble({
   onPreviewFile,
   onPreviewAttachment,
   onDeleteTurn,
+  onEditTurn,
+  editDisabled = false,
   onSediment,
   onKbSaved,
   onProposalSettle,
@@ -71,6 +73,10 @@ const Bubble = memo(function Bubble({
   onPreviewAttachment?: (a: ChatAttachment) => void;
   /** 删除该消息及其所在的一轮对话 */
   onDeleteTurn?: (msgDbId: number) => void;
+  /** 编辑用户消息后重新发送：上层负责删掉这条及之后的旧对话，再用新文本提问 */
+  onEditTurn?: (msgDbId: number, text: string) => Promise<boolean> | boolean;
+  /** 正在生成回答 / 多选管理时禁止编辑（复制、删除不受影响） */
+  editDisabled?: boolean;
   /**
    * 「存进资料库」：把这条消息里讲到的事收进知识库。
    *
@@ -139,6 +145,11 @@ const Bubble = memo(function Bubble({
   // 「踩」后展开的改进原因输入框：点踩即记一票，这里只收集可选的文字补充
   const [comment, setComment] = useState("");
   const [showComment, setShowComment] = useState(false);
+  // 用户消息行内编辑：点「编辑」后气泡原地变输入区，改完按新文本重新发送
+  const [editing, setEditing] = useState(false);
+  const [editText, setEditText] = useState("");
+  const [editBusy, setEditBusy] = useState(false);
+  const editRef = useRef<HTMLTextAreaElement | null>(null);
   const { copied, copy } = useCopy();
   // 溯源展开状态：同一时刻只展开一条，避免长回答把页面撑得太长
   const [openSrc, setOpenSrc] = useState<number | null>(null);
@@ -172,12 +183,64 @@ const Bubble = memo(function Bubble({
     setShowComment(false);
   };
 
+  // 行内编辑框高度跟着内容长，超过上限后内部滚动
+  const resizeEditInput = () => {
+    const el = editRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
+  };
+  // 进入编辑态：焦点落到文字末尾，省得用户再点一次输入框
+  useEffect(() => {
+    if (!editing) return;
+    const el = editRef.current;
+    if (!el) return;
+    el.focus();
+    const end = el.value.length;
+    el.setSelectionRange(end, end);
+    resizeEditInput();
+  }, [editing]);
+
+  const beginEdit = () => {
+    if (!m.dbId || !onEditTurn || editDisabled) return;
+    setEditText(m.content);
+    setEditing(true);
+  };
+  const cancelEdit = () => {
+    if (editBusy) return;
+    setEditing(false);
+    setEditText("");
+  };
+  const submitEdit = async () => {
+    const text = editText.trim();
+    if (!m.dbId || !onEditTurn || !text || editBusy) return;
+    setEditBusy(true);
+    try {
+      const ok = await onEditTurn(m.dbId, text);
+      // 上层返回 false = 没删成或没发出：留在编辑态，别把用户刚改的字丢掉
+      if (ok !== false) {
+        setEditing(false);
+        setEditText("");
+      }
+    } catch {
+      /* 失败提示由上层 toast 负责 */
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
   if (m.role === "user") {
+    // 动作排的能力判断：复制只要正文；编辑要有 dbId 且上层接了重发链路；
+    // 「存进资料库」仍是不少于 6 个字才出现（「好的」「继续」挂上去只是噪音）。
+    const canCopy = m.content.trim().length > 0;
+    const canEdit = !!m.dbId && !!onEditTurn;
+    const canSave = !!m.dbId && !!onSediment && m.content.trim().length >= 6;
+    const canDelete = !!m.dbId && !!onDeleteTurn;
     return (
       <div className="zs-user-message flex justify-end">
         {/* 手机上放到 85%：390 宽下 75% 只有 243px，一句 20 字的话要折两行，
             而同一屏的 AI 正文每行能放 19 字 —— 提问反而比回答更挤，看着错位。 */}
-        <div className="max-w-[85%] sm:max-w-[75%]">
+        <div className={"max-w-[85%] sm:max-w-[75%]" + (editing ? " msg-edit-host" : "")}>
           {m.attachments && m.attachments.length > 0 && (
             <div className="msg-attachments">
               {m.attachments.map((a) => {
@@ -214,46 +277,118 @@ const Bubble = memo(function Bubble({
               })}
             </div>
           )}
-          {m.content && (
-            <div className="bubble-user mt-1.5 px-4 py-3 leading-relaxed text-solid-text">
-              <div className="message-body">{renderContent(m.content)}</div>
-            </div>
-          )}
-          {/* 用户消息下的轻量动作。原来只有「删除」，整条消息下面空得很，
-              而「把自己刚说清楚的事记下来」这件事没有任何入口 —— 它长在这里
-              才符合时机：用户刚打完「工号 KX-3301 归老陈」，眼前就该有得点。
-              少于 6 个字的多半是「继续」「好的」，挂上去只是噪音。 */}
-          {!m.streaming && ((m.dbId && onDeleteTurn) || (m.dbId && onSediment)) && (
-            <div className="mt-1 flex items-center justify-end gap-0.5">
-              {m.dbId && onSediment && m.content.trim().length >= 6 && (
+          {editing ? (
+            /* 行内编辑：气泡原地变输入区，改完「发送」按新文本重问这一轮 */
+            <div className="msg-edit">
+              <textarea
+                ref={editRef}
+                className="msg-edit-input"
+                rows={1}
+                value={editText}
+                aria-label="编辑这条消息"
+                placeholder="修改后发送"
+                disabled={editBusy}
+                onChange={(e) => {
+                  setEditText(e.target.value);
+                  requestAnimationFrame(resizeEditInput);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    cancelEdit();
+                  } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    void submitEdit();
+                  }
+                }}
+              />
+              <div className="msg-edit-actions">
+                <button type="button" className="msg-edit-btn" onClick={cancelEdit} disabled={editBusy}>
+                  取消
+                </button>
                 <button
                   type="button"
-                  onClick={() => onSediment(m.dbId!, m.content, "user")}
-                  title="把这句话收进资料库，以后提问能查到"
-                  className="msg-action-save"
+                  className="msg-edit-btn msg-edit-send"
+                  onClick={() => void submitEdit()}
+                  disabled={editBusy || !editText.trim()}
                 >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
-                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-                  </svg>
-                  <span>存进资料库</span>
+                  {editBusy ? "发送中…" : "发送"}
                 </button>
-              )}
-              {m.dbId && onDeleteTurn && (
-                <button
-                  type="button"
-                  onClick={() => onDeleteTurn(m.dbId!)}
-                  title="删除这轮对话"
-                  aria-label="删除这轮对话"
-                  className="msg-action-del"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
-                    <polyline points="3 6 5 6 21 6" />
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                  </svg>
-                  <span>删除</span>
-                </button>
-              )}
+              </div>
             </div>
+          ) : (
+            <>
+              {m.content && (
+                <div className="bubble-user mt-1.5 px-4 py-3 leading-relaxed text-solid-text">
+                  <div className="message-body">{renderContent(m.content)}</div>
+                </div>
+              )}
+              {/* 用户消息下的轻量动作：复制 / 编辑 / 存进资料库 / 删除。
+                  「存进资料库」只在不少于 6 个字时出现 —— 「好的」「继续」挂上去只是噪音。 */}
+              {!m.streaming && (canCopy || canEdit || canSave || canDelete) && (
+                <div className="mt-1 flex items-center justify-end gap-0.5">
+                  {canCopy && (
+                    <button
+                      type="button"
+                      onClick={handleCopy}
+                      title={copied ? "已复制" : "复制"}
+                      aria-label="复制这条消息"
+                      className="msg-action-copy"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
+                        <rect x="9" y="9" width="13" height="13" rx="2" />
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                      </svg>
+                      <span>{copied ? "已复制" : "复制"}</span>
+                    </button>
+                  )}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={beginEdit}
+                      disabled={editDisabled}
+                      title={editDisabled ? "当前暂不可编辑" : "编辑后重新发送"}
+                      aria-label="编辑这条消息"
+                      className="msg-action-edit"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                      </svg>
+                      <span>编辑</span>
+                    </button>
+                  )}
+                  {canSave && (
+                    <button
+                      type="button"
+                      onClick={() => onSediment!(m.dbId!, m.content, "user")}
+                      title="把这句话收进资料库，以后提问能查到"
+                      className="msg-action-save"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
+                        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                      </svg>
+                      <span>存进资料库</span>
+                    </button>
+                  )}
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteTurn!(m.dbId!)}
+                      title="删除这轮对话"
+                      aria-label="删除这轮对话"
+                      className="msg-action-del"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                      </svg>
+                      <span>删除</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
