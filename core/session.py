@@ -520,7 +520,9 @@ def _owned(owner: str, sid: str) -> bool:
 # ==================== 会话 CRUD ====================
 
 
-def create_conversation(owner: str, title: str = "新对话", kb_id: str | None = None, *, request_id: str | None = None) -> dict:
+def create_conversation(
+    owner: str, title: str = "新对话", kb_id: str | None = None, *, request_id: str | None = None
+) -> dict:
     """新建会话，返回会话 dict。"""
     sid = uuid.uuid4().hex[:12]  # 短 ID，前端好展示
     now = int(time.time())
