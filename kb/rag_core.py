@@ -527,7 +527,9 @@ STRENGTH_LOW = "low"  # 全都不够格：必须示弱，不许硬答
 STRENGTH_NONE = "none"  # 什么都没检索到
 
 
-def assess_grounding(docs_scores, question: str = "", *, ref_offset: int = 0) -> dict:
+def assess_grounding(
+    docs_scores, question: str = "", *, ref_offset: int = 0, ref_ids: list[int] | None = None
+) -> dict:
     """Keep retrieval similarity separate from explicit evidence sufficiency."""
     items = list(docs_scores or [])
     result = _assess_similarity(items)
@@ -540,19 +542,20 @@ def assess_grounding(docs_scores, question: str = "", *, ref_offset: int = 0) ->
             if result["strength"] == STRENGTH_HIGH:
                 result["strength"] = STRENGTH_MEDIUM
             result["weak"] = True
+    ids = ref_ids if ref_ids is not None else list(range(1 + ref_offset, 1 + ref_offset + len(items)))
     dates = policy.citation_dates(items)
     if dates:
-        result["policy_dates"] = [{**d, "ref": d["ref"] + ref_offset} for d in dates]
+        result["policy_dates"] = [{**d, "ref": ids[d["ref"] - 1]} for d in dates]
     conflicts = policy.possible_conflicts(items)
     if conflicts:
-        result["policy_conflicts"] = [[a + ref_offset, b + ref_offset] for a, b in conflicts]
-    supplements = [i for i, (d, _) in enumerate(items, 1 + ref_offset) if d.metadata.get("supplemental")]
+        result["policy_conflicts"] = [[ids[a - 1], ids[b - 1]] for a, b in conflicts]
+    supplements = [i for i, (d, _) in zip(ids, items, strict=True) if d.metadata.get("supplemental")]
     if supplements:
         result["supplemental_refs"] = supplements
-    lexical = [i for i, (d, _) in enumerate(items, 1 + ref_offset) if d.metadata.get("lexical_fallback")]
+    lexical = [i for i, (d, _) in zip(ids, items, strict=True) if d.metadata.get("lexical_fallback")]
     if lexical:
         result["lexical_fallback_refs"] = lexical
-    image_refs = [i for i, (d, _) in enumerate(items, 1 + ref_offset)
+    image_refs = [i for i, (d, _) in zip(ids, items, strict=True)
                   if d.metadata.get("image_only") or d.metadata.get("image_description")]
     if image_refs:
         result["image_description_refs"] = image_refs

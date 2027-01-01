@@ -120,7 +120,8 @@ jobs:
                  tests/test_kb_policy.py tests/test_kb_anchors.py tests/test_eval_campus.py \
                  tests/test_bm25_ranking.py tests/test_kb_cache_revision.py tests/test_kb_index_rebuild.py \
                  tests/test_kb_comparison.py tests/test_kb_evidence.py tests/test_kb_cross_retrieval.py \
-                 tests/test_kb_answer_evidence.py tests/test_citations.py tests/test_kb_document_chain.py -q
+                 tests/test_kb_answer_evidence.py tests/test_citations.py tests/test_kb_document_chain.py \
+                 tests/test_kb_question_lookup.py -q
 
       - name: Campus retrieval acceptance (isolated Chroma, fake embedding)
         env:

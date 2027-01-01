@@ -103,6 +103,28 @@ def _number_web_sources(
         return numbered
 
 
+def _citation_key(doc):
+    meta = doc.metadata
+    return (
+        meta.get("source"), meta.get("page"), meta.get("original_digest") or meta.get("text_digest"),
+        " ".join(doc.page_content.split()),
+    )
+
+
+def _register_hits(bag, hits):
+    """Map repeated fragments to their existing citation IDs within this turn."""
+    with _KB_SOURCE_LOCK:
+        known = {_citation_key(doc): i for i, (doc, _) in enumerate(bag, 1)}
+        ids = []
+        for doc, score in hits:
+            key = _citation_key(doc)
+            if key not in known:
+                bag.append((doc, score))
+                known[key] = len(bag)
+            ids.append(known[key])
+        return ids
+
+
 def _runtime(config) -> tuple[str | None, str | None]:
     """取出服务端注入的 (owner_id, kb_id)。
 
@@ -161,17 +183,16 @@ def kb_search(query: str, top_k: int = 3, config: RunnableConfig = None) -> str:
 
         # The server-injected bag gives parallel and repeated calls one namespace.
         bag = _configurable(config).get("kb_hits")
-        offset = 0
-        if isinstance(bag, list):
-            with _KB_SOURCE_LOCK:
-                offset = len(bag)
-                bag.extend(docs_scores)
-        assessment = assess_grounding(docs_scores, query, ref_offset=offset)
+        ids = _register_hits(bag if isinstance(bag, list) else [], docs_scores)
+        unique = {}
+        for ref, item in zip(ids, docs_scores, strict=True):
+            unique.setdefault(ref, item)
+        assessment = assess_grounding(list(unique.values()), query, ref_ids=list(unique))
         # L0：按入库来源给片段分类（用户上传 / 联网导入 / 知识库自带），
         # 下面逐条包进对应标签——边界声明在 system 里，这里负责"哪段是资料"。
         origin_map = data_boundary.kb_origin_map(owner, kb_id)
         lines = []
-        for i, (d, score) in enumerate(docs_scores):
+        for ref, (d, score) in unique.items():
             src = d.metadata.get("source", "?")
             page = d.metadata.get("page")
             loc = f" 第{page + 1}页" if page is not None else ""
@@ -182,7 +203,7 @@ def kb_search(query: str, top_k: int = 3, config: RunnableConfig = None) -> str:
             sim = _to_similarity(score)
             # 换不了就整段省掉，绝不把原始距离当相似度透出去
             score_txt = f" | score={sim:.3f}" if sim is not None else ""
-            line = f"**[{i + 1 + offset}]** {src}{loc}{score_txt} | {preview}"
+            line = f"**[{ref}]** {src}{loc}{score_txt} | {preview}"
             # 下面那句 grounding 约束留在标签外——它是**指令**，不是资料。
             kind = data_boundary.source_for_file(src, origin_map)
             lines.append(data_boundary.wrap(kind, line))
