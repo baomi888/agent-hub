@@ -53,6 +53,21 @@ def migrate_recruit(db: sqlite3.Connection) -> None:
         """CREATE TABLE IF NOT EXISTS recruit_requests (
             activity_id TEXT NOT NULL, user_id TEXT NOT NULL, request_key TEXT NOT NULL,
             application_id TEXT NOT NULL, PRIMARY KEY(activity_id,user_id,request_key))""",
+        """CREATE TABLE IF NOT EXISTS reward_events (
+            id TEXT PRIMARY KEY, space_id TEXT NOT NULL, user_id TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK(kind IN ('activity','material','correction')),
+            business_key TEXT NOT NULL, evidence TEXT NOT NULL, actor TEXT NOT NULL,
+            amount INTEGER NOT NULL CHECK(amount>=0), rule_version INTEGER NOT NULL,
+            created_at INTEGER NOT NULL, UNIQUE(kind,business_key),
+            UNIQUE(space_id,kind,evidence), CHECK(actor!=user_id))""",
+        """CREATE INDEX IF NOT EXISTS reward_owner ON reward_events(user_id)""",
+        """CREATE TABLE IF NOT EXISTS point_entries (
+            seq INTEGER PRIMARY KEY, event_id TEXT NOT NULL REFERENCES reward_events(id),
+            delta INTEGER NOT NULL CHECK(delta!=0), actor TEXT NOT NULL,
+            reason TEXT, created_at INTEGER NOT NULL,
+            CHECK((delta>0 AND reason IS NULL) OR (delta<0 AND reason IS NOT NULL)))""",
+        """CREATE UNIQUE INDEX IF NOT EXISTS point_credit ON point_entries(event_id) WHERE delta>0""",
+        """CREATE UNIQUE INDEX IF NOT EXISTS point_reversal ON point_entries(event_id) WHERE delta<0""",
         """CREATE TABLE IF NOT EXISTS recruit_audit (
             seq INTEGER PRIMARY KEY, actor TEXT NOT NULL, object_id TEXT NOT NULL,
             action TEXT NOT NULL, version INTEGER NOT NULL, at INTEGER NOT NULL)""",

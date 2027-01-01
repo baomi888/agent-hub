@@ -2,13 +2,28 @@
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from api.auth import _client_ip
 from core import quota
 from core.auth import get_current_user
-from core.recruit_schema import Activity, Assignment, Edit, Invite, Join, Review, RoleChange, Scan, Submission, Version
-from service import recruit, recruit_spaces
+from core.recruit_schema import (
+    Activity,
+    Assignment,
+    Code,
+    Correction,
+    Edit,
+    Invite,
+    Join,
+    Reversal,
+    Review,
+    RoleChange,
+    Scan,
+    Submission,
+    Verification,
+    Version,
+)
+from service import points, recruit, recruit_spaces
 
 router = APIRouter()
 Owner = Annotated[str, Depends(get_current_user)]
@@ -82,6 +97,11 @@ def inspect_activity(owner: Owner, aid: str):
     return recruit.inspect_activity(owner, aid)
 
 
+@router.post("/ops/activities/{activity_id}/verify")
+def verify(owner: Owner, activity_id: str, body: Verification):
+    return points.verify(owner, activity_id, body)
+
+
 @router.post("/ops/activities/{aid}/{action}")
 def change_state(owner: Owner, aid: str, action: Literal["publish", "pause", "resume", "cancel"], body: Version):
     return recruit.change_state(owner, aid, body.version, action)
@@ -153,3 +173,35 @@ def pending_joins(owner: Owner, space_id: str):
 @router.get("/ops/spaces/{space_id}/assignments")
 def assignments(owner: Owner, space_id: str):
     return recruit.assignments(owner, space_id)
+
+
+@router.post("/ops/spaces/{space_id}/corrections/confirm")
+def confirm_correction(owner: Owner, space_id: str, body: Correction):
+    return points.confirm_correction(owner, space_id, body)
+
+
+@router.post("/ops/rewards/{event_id}/settle")
+def settle_reward(owner: Owner, event_id: Code):
+    return points.process(owner, event_id)
+
+
+@router.post("/ops/rewards/{event_id}/reverse")
+def reverse_reward(owner: Owner, event_id: Code, body: Reversal):
+    return points.process(owner, event_id, body.reason)
+
+
+@router.get("/me/points")
+def my_points(
+    owner: Owner,
+    response: Response,
+    before: int | None = Query(None, gt=0, le=2**63 - 1),
+    limit: int = Query(20, ge=1, le=100),
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    return points.mine(owner, before, limit)
+
+
+@router.get("/ops/spaces/{space_id}/rewards/pending")
+def pending_rewards(owner: Owner, space_id: str, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return points.pending(owner, space_id)

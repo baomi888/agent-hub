@@ -21,6 +21,7 @@ FORM = dict(
 
 @pytest.fixture
 def call(tmp_path, monkeypatch):
+    monkeypatch.delenv("POINTS_PAUSED", raising=False)
     monkeypatch.setenv("AGENT_HUB_DB", str(tmp_path / "test.db"))
     with session._get_conn() as db:
         migrate_recruit(db)
@@ -430,3 +431,111 @@ def test_preview_obeys_shorter_issuer_expiry(call):
     assert code["expires_at"] == end
     call("admin", INVITES + "/" + code["id"], method="DELETE")
     assert call("student", "/spaces/air/invites/preview", {"code": code["code"]}).status_code == 404
+
+
+CONFIRM = "/ops/spaces/air/corrections/confirm"
+FIX = dict(user_id="r", issue_id="issue1", evidence_id="proof1")
+
+
+def simultaneous(send, count=8):
+    barrier = Barrier(count)
+
+    def run(i):
+        barrier.wait(timeout=10)
+        return send(i)
+
+    with ThreadPoolExecutor(max_workers=count) as pool:
+        return list(pool.map(run, range(count)))
+
+
+def test_completion_requires_evidence_and_only_pays_once(call, monkeypatch):
+    monkeypatch.setenv("POINTS_SPACES", "air")
+    path = live(call)
+    verify = "/ops" + path + "/verify"
+    aid = call("a", path + "/applications", FORM).json()["id"]
+    proof = dict(application_id=aid, evidence_id="attendance")
+    assert call("admin", verify, proof).status_code == 409
+    ops = "/ops/applications/" + aid
+    assert call("admin", ops + "/assign", dict(version=1, reviewer="r")).is_success
+    for version, target in enumerate(["interview", "accepted"], 2):
+        assert call("r", ops + "/review", dict(version=version, target=target, reason="ok")).is_success
+    assert call("a", "/me/points").json()["available"] == 0
+    assert call("admin", verify, proof | {"amount": 500}).status_code == 422
+    for actor in ("r", "outsider", "a"):
+        assert call(actor, verify, proof).status_code == 404
+    assert call("admin", "/ops" + live(call) + "/verify", proof).status_code == 404
+
+    results = simultaneous(lambda _: call("admin", verify, proof))
+    assert all(r.is_success for r in results)
+    assert len({r.json()["event_id"] for r in results}) == 1
+    assert call("admin", verify, proof | {"evidence_id": "other"}).status_code == 409
+    ledger = call("a", "/me/points").json()
+    assert ledger["available"] == ledger["contribution"] == 10
+    assert [item["delta"] for item in ledger["items"]] == [10]
+
+
+def test_correction_first_wins_and_reversal_is_append_only(call, monkeypatch):
+    monkeypatch.setenv("POINTS_SPACES", "air")
+    assert call("", "/me/points").status_code == 401
+    assert call("admin", CONFIRM, FIX | {"user_id": "admin"}).status_code == 403
+    assert call("admin", CONFIRM, FIX | {"user_id": "outsider"}).status_code == 404
+    assert call("r2", CONFIRM, FIX).status_code == 404
+    results = simultaneous(lambda i: call("admin", CONFIRM, FIX | {"user_id": ["r", "r2"][i % 2]}))
+    assert sorted(r.status_code for r in results) == [200] * 4 + [409] * 4
+    winner = "r" if results[0].is_success else "r2"
+    body = FIX | {"user_id": winner}
+    eid = call("admin", CONFIRM, body).json()["event_id"]
+    assert call("admin", CONFIRM, body | {"issue_id": "other"}).status_code == 409
+    assert call("author", "/me/points?user_id=" + winner).json()["items"] == []
+    assert call(winner, "/me/points").json()["available"] == 5
+    path = f"/ops/rewards/{eid}/reverse"
+    assert call("outsider", path, {"reason": "error"}).status_code == 404
+    assert call("admin", path, {"reason": " "}).status_code == 422
+    assert all(r.is_success for r in simultaneous(lambda _: call("admin", path, {"reason": "error"})))
+    assert call("admin", CONFIRM, body).json()["status"] == "reversed"
+    first = call(winner, "/me/points?limit=1").json()
+    assert first["available"] == first["contribution"] == 0
+    assert first["items"][0]["delta"] == -5
+    second = call(winner, "/me/points?before=" + str(first["next_before"])).json()
+    assert [item["delta"] for item in second["items"]] == [5]
+    assert second["next_before"] is None
+
+
+def test_disabled_and_paused_rewards(call, monkeypatch):
+    monkeypatch.delenv("POINTS_SPACES", raising=False)
+    assert call("admin", CONFIRM, FIX).json()["status"] == "disabled"
+    monkeypatch.setenv("POINTS_SPACES", "air")
+    assert call("admin", CONFIRM, FIX).json()["status"] == "disabled"
+    monkeypatch.setenv("POINTS_PAUSED", "1")
+    pending = call("admin", CONFIRM, FIX | dict(issue_id="two", evidence_id="two")).json()
+    assert pending["status"] == "pending"
+    assert call("r", "/me/points").json()["pending"] == 5
+    queue = "/ops/spaces/air/rewards/pending"
+    assert call("outsider", queue).status_code == 404
+    assert call("admin", queue).json()[0]["event_id"] == pending["event_id"]
+    path = "/ops/rewards/" + pending["event_id"]
+    assert call("admin", path + "/reverse", {"reason": "error"}).status_code == 409
+    assert call("outsider", path + "/settle", {}).status_code == 404
+    monkeypatch.delenv("POINTS_PAUSED")
+    assert all(r.is_success for r in simultaneous(lambda _: call("admin", path + "/settle", {})))
+    ledger = call("r", "/me/points").json()
+    assert ledger["pending"] == 0 and ledger["available"] == 5
+    assert call("admin", queue).json() == []
+
+
+def test_credit_failure_rolls_back_and_distinct_rewards_add_up(call, monkeypatch):
+    monkeypatch.setenv("POINTS_SPACES", "air")
+    with session._get_conn() as db:
+        db.execute("""CREATE TRIGGER stop_credit BEFORE INSERT ON point_entries
+                      BEGIN SELECT RAISE(ABORT,'stop credit'); END""")
+    with pytest.raises(sqlite3.IntegrityError, match="stop credit"):
+        call("admin", CONFIRM, FIX)
+    with session._get_conn() as db:
+        assert not db.execute("SELECT 1 FROM reward_events").fetchone()
+        db.execute("DROP TRIGGER stop_credit")
+
+    def confirm(i):
+        return call("admin", CONFIRM, FIX | dict(issue_id=f"issue{i}", evidence_id=f"proof{i}"))
+
+    assert all(r.is_success for r in simultaneous(confirm))
+    assert call("r", "/me/points").json()["available"] == 40

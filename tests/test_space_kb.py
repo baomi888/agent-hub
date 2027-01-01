@@ -1,5 +1,6 @@
 """隔离 SQLite 和 Chroma，使用确定性向量，不向外发送资料。"""
 
+import sqlite3
 import time
 from collections import OrderedDict
 from types import SimpleNamespace
@@ -267,3 +268,44 @@ def test_replaced_grant_does_not_clear_current_grant(env):
     assert env.call("student", old + "/query", QUERY).status_code == 404
     assert env.call("student", current + "/query", QUERY).status_code == 200
     assert not pipelines.is_public(env.kid)
+
+
+def test_material_reward_uses_content_across_renames_and_resubmission(env, monkeypatch):
+    monkeypatch.delenv("POINTS_PAUSED", raising=False)
+    monkeypatch.setenv("POINTS_SPACES", "air")
+    path = activate(env)
+    assert env.call("admin", path + "/approve", {}).status_code == 404
+    assert env.call("author", path, method="DELETE").is_success
+    activate(env)
+    renamed = "renamed.txt"
+    env.pipe.add_chunks([chunk("允许公开给本空间的项目介绍", renamed)])
+    pipelines.add_file_records("author", env.kid, [{"name": renamed, "chunks": 1}])
+    activate(env, source=renamed)
+    ledger = env.call("author", "/me/points").json()
+    assert ledger["available"] == 20
+    assert [item["kind"] for item in ledger["items"]] == ["material"]
+    assert "source" not in ledger["items"][0]
+
+
+def test_material_approval_and_credit_commit_together(env, monkeypatch):
+    monkeypatch.setenv("POINTS_SPACES", "air")
+    monkeypatch.delenv("POINTS_PAUSED", raising=False)
+    path = BASE + "/" + env.call("author", BASE, env.share).json()["id"]
+    with session._get_conn() as db:
+        db.execute("""CREATE TRIGGER fail_credit BEFORE INSERT ON point_entries
+                      BEGIN SELECT RAISE(ABORT,'failed'); END""")
+    with pytest.raises(sqlite3.IntegrityError, match="failed"):
+        env.call("admin", path + "/approve", {})
+    assert env.call("student", BASE).json() == []
+    assert env.call("author", "/me/points").json()["available"] == 0
+    with session._get_conn() as db:
+        db.execute("DROP TRIGGER fail_credit")
+    assert env.call("admin", path + "/approve", {}).is_success
+    assert env.call("author", "/me/points").json()["available"] == 20
+
+
+def test_disabled_points_do_not_require_material_text(env, monkeypatch):
+    monkeypatch.delenv("POINTS_SPACES", raising=False)
+    monkeypatch.setattr(env.pipe, "get_source_chunks", lambda _: pytest.fail("unexpected read"))
+    activate(env)
+    assert env.call("author", "/me/points").json()["items"] == []

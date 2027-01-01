@@ -80,3 +80,18 @@ class Assignment(Version):
 class Review(Version):
     target: Literal["interview", "accepted", "waitlisted", "rejected"]
     reason: Label
+
+
+class Verification(Input):
+    application_id: Code
+    evidence_id: Code
+
+
+class Correction(Input):
+    user_id: Code
+    issue_id: Code
+    evidence_id: Code
+
+
+class Reversal(Input):
+    reason: Label

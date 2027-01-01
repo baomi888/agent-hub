@@ -8,6 +8,7 @@ from fastapi import HTTPException
 
 from core import account, quota
 from kb import pipelines
+from service import points
 from service.recruit_spaces import audit, member, require, transaction
 
 
@@ -156,8 +157,15 @@ def retire_replaced(owner, kid):
 
 def approve(owner, space, gid):
     g = _allowed(owner, space, gid, pending=True)
-    _source(g)
     require(owner != g["contributor"], "self_approval", 403)
+    pipe, ids, _ = _source(g)
+    digest = None
+    if points.enabled(space):
+        # 片段 ID、文件名随重传变化。仅用有序正文去重，不把资料写进积分库。
+        chunks = pipe.get_source_chunks(g["source"])
+        content = " ".join(" ".join(c["text"].split()) for c in chunks).strip()
+        require(content and pipe.source_ids(g["source"]) == ids)
+        digest = hashlib.sha256(content.encode()).hexdigest()
     with transaction(True) as db:
         member(db, owner, space, {"admin"})
         _contributor(db, g["contributor"], space)
@@ -168,6 +176,8 @@ def approve(owner, space, gid):
                 (owner, gid, time.time()),
             ).rowcount
         )
+        if digest:
+            points.record(db, owner, space, g["contributor"], "material", digest, gid)
         audit(db, owner, gid, "kb_approved")
     return {"id": gid, "status": "active"}
 
