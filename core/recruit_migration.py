@@ -61,15 +61,65 @@ def migrate_recruit(db: sqlite3.Connection) -> None:
             created_at INTEGER NOT NULL, UNIQUE(kind,business_key),
             UNIQUE(space_id,kind,evidence), CHECK(actor!=user_id))""",
         """CREATE INDEX IF NOT EXISTS reward_owner ON reward_events(user_id)""",
-        """CREATE TABLE IF NOT EXISTS point_entries (
-            seq INTEGER PRIMARY KEY, event_id TEXT NOT NULL REFERENCES reward_events(id),
-            delta INTEGER NOT NULL CHECK(delta!=0), actor TEXT NOT NULL,
-            reason TEXT, created_at INTEGER NOT NULL,
-            CHECK((delta>0 AND reason IS NULL) OR (delta<0 AND reason IS NOT NULL)))""",
-        """CREATE UNIQUE INDEX IF NOT EXISTS point_credit ON point_entries(event_id) WHERE delta>0""",
-        """CREATE UNIQUE INDEX IF NOT EXISTS point_reversal ON point_entries(event_id) WHERE delta<0""",
+        """CREATE TABLE IF NOT EXISTS badge_products (
+            sku TEXT PRIMARY KEY, title TEXT NOT NULL UNIQUE, price INTEGER NOT NULL CHECK(price>0),
+            stock INTEGER NOT NULL CHECK(stock>=0), enabled INTEGER NOT NULL DEFAULT 1)""",
+        """CREATE TABLE IF NOT EXISTS redemptions (
+            id TEXT PRIMARY KEY, user_id TEXT NOT NULL, request_key TEXT NOT NULL,
+            sku TEXT NOT NULL REFERENCES badge_products(sku), cost INTEGER NOT NULL CHECK(cost>0),
+            created_at INTEGER NOT NULL, refunded_at INTEGER, UNIQUE(user_id,request_key))""",
+        """CREATE UNIQUE INDEX IF NOT EXISTS badge_once
+            ON redemptions(user_id,sku) WHERE refunded_at IS NULL""",
+        """CREATE TABLE IF NOT EXISTS badge_grants (
+            order_id TEXT PRIMARY KEY REFERENCES redemptions(id), title TEXT NOT NULL,
+            issued_at INTEGER NOT NULL, activated_at INTEGER)""",
+        """CREATE TABLE IF NOT EXISTS point_disputes (
+            event_id TEXT PRIMARY KEY REFERENCES reward_events(id), actor TEXT NOT NULL,
+            reason TEXT NOT NULL, created_at INTEGER NOT NULL)""",
         """CREATE TABLE IF NOT EXISTS recruit_audit (
             seq INTEGER PRIMARY KEY, actor TEXT NOT NULL, object_id TEXT NOT NULL,
             action TEXT NOT NULL, version INTEGER NOT NULL, at INTEGER NOT NULL)""",
     ):
         db.execute(sql)
+    _migrate_entries(db)
+
+
+def _migrate_entries(db):
+    """第五轮流水只有奖励来源。保留原序号，兑换流水改为关联订单。"""
+    db.execute("SAVEPOINT migrate_entries")
+    try:
+        columns = {r[1] for r in db.execute("PRAGMA table_info(point_entries)")}
+        legacy = columns and "order_id" not in columns
+        if legacy:
+            db.execute("ALTER TABLE point_entries RENAME TO old_point_entries")
+        db.execute("""CREATE TABLE IF NOT EXISTS point_entries (
+            seq INTEGER PRIMARY KEY, event_id TEXT REFERENCES reward_events(id),
+            order_id TEXT REFERENCES redemptions(id), delta INTEGER NOT NULL CHECK(delta!=0),
+            actor TEXT NOT NULL, reason TEXT, created_at INTEGER NOT NULL,
+            CHECK((event_id IS NULL) != (order_id IS NULL)),
+            CHECK(order_id IS NOT NULL OR (delta>0 AND reason IS NULL) OR (delta<0 AND reason IS NOT NULL)))""")
+        if legacy:
+            db.execute("""INSERT INTO point_entries(seq,event_id,delta,actor,reason,created_at)
+                          SELECT seq,event_id,delta,actor,reason,created_at FROM old_point_entries""")
+            db.execute("DROP TABLE old_point_entries")
+        for name, key, sign in (
+            ("point_credit", "event_id", ">"),
+            ("point_reversal", "event_id", "<"),
+            ("point_debit", "order_id", "<"),
+            ("point_refund", "order_id", ">"),
+        ):
+            db.execute(f"CREATE UNIQUE INDEX IF NOT EXISTS {name} ON point_entries({key}) WHERE delta{sign}0")
+        db.execute("CREATE INDEX IF NOT EXISTS entries_event ON point_entries(event_id)")
+        db.execute("CREATE INDEX IF NOT EXISTS entries_order ON point_entries(order_id)")
+        db.execute("""CREATE VIEW IF NOT EXISTS point_history AS
+            SELECT e.user_id,p.seq,p.event_id,p.order_id,p.delta,p.created_at,e.rule_version,e.kind
+            FROM reward_events e JOIN point_entries p ON p.event_id=e.id
+            UNION ALL
+            SELECT r.user_id,p.seq,p.event_id,p.order_id,p.delta,p.created_at,NULL,
+                   CASE WHEN p.delta<0 THEN 'redemption' ELSE 'refund' END
+            FROM redemptions r JOIN point_entries p ON p.order_id=r.id""")
+    except Exception:
+        db.execute("ROLLBACK TO migrate_entries")
+        raise
+    finally:
+        db.execute("RELEASE migrate_entries")

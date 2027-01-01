@@ -95,3 +95,9 @@ class Correction(Input):
 
 class Reversal(Input):
     reason: Label
+
+
+class Redemption(Input):
+    sku: Code
+    count: int = Field(ge=1, le=1)
+    idempotency_key: Code

@@ -15,6 +15,7 @@ from core.recruit_schema import (
     Edit,
     Invite,
     Join,
+    Redemption,
     Reversal,
     Review,
     RoleChange,
@@ -23,7 +24,7 @@ from core.recruit_schema import (
     Verification,
     Version,
 )
-from service import points, recruit, recruit_spaces
+from service import points, recruit, recruit_spaces, redemptions
 
 router = APIRouter()
 Owner = Annotated[str, Depends(get_current_user)]
@@ -205,3 +206,36 @@ def my_points(
 def pending_rewards(owner: Owner, space_id: str, response: Response):
     response.headers["Cache-Control"] = "private, no-store"
     return points.pending(owner, space_id)
+
+
+@router.get("/me/points/catalog")
+def catalog(owner: Owner, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return redemptions.catalog()
+
+
+@router.post("/me/redemptions")
+def redeem(owner: Owner, body: Redemption):
+    return redemptions.redeem(owner, body)
+
+
+@router.get("/me/redemptions")
+def my_redemptions(owner: Owner, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return redemptions.mine(owner)
+
+
+@router.post("/me/redemptions/{order_id}/activate")
+def activate_badge(owner: Owner, order_id: Code):
+    return redemptions.activate(owner, order_id)
+
+
+@router.post("/me/redemptions/{order_id}/refund")
+def refund_badge(owner: Owner, order_id: Code):
+    return redemptions.refund(owner, order_id)
+
+
+@router.get("/me/badges")
+def my_badges(owner: Owner, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return redemptions.badges(owner)

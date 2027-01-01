@@ -89,32 +89,59 @@ def process(owner, eid, reason=None):
             return {"event_id": eid, "status": _settle(db, event, owner)}
         credit = db.execute("SELECT delta FROM point_entries WHERE event_id=? AND delta>0", (eid,)).fetchone()
         require(credit, "not_credited", 409)
+        if db.execute("SELECT 1 FROM point_entries WHERE event_id=? AND delta<0", (eid,)).fetchone():
+            return {"event_id": eid, "status": "reversed"}
+        if _balance(db, event["user_id"])["balance"] < credit["delta"]:
+            db.execute(
+                """INSERT INTO point_disputes(event_id,actor,reason,created_at) VALUES(?,?,?,?)
+                   ON CONFLICT(event_id) DO NOTHING""",
+                (eid, owner, reason, int(time.time())),
+            )
+            return {"event_id": eid, "status": "needs_review"}
+        db.execute("DELETE FROM point_disputes WHERE event_id=?", (eid,))
         db.execute(
             """INSERT INTO point_entries(event_id,delta,actor,reason,created_at)
-                      VALUES(?,?,?,?,?) ON CONFLICT(event_id) WHERE delta<0 DO NOTHING""",
+                      VALUES(?,?,?,?,?)""",
             (eid, -credit["delta"], owner, reason, int(time.time())),
         )
         return {"event_id": eid, "status": "reversed"}
 
 
+def _balance(db, owner):
+    return db.execute(
+        """SELECT COALESCE(SUM(p.delta),0) AS balance,
+                  COALESCE(SUM(CASE WHEN p.event_id IS NOT NULL THEN p.delta ELSE 0 END),0) AS contribution
+           FROM point_history p WHERE user_id=?""",
+        (owner,),
+    ).fetchone()
+
+
+def summary(db, owner):
+    totals = _balance(db, owner)
+    hold = db.execute(
+        """SELECT COALESCE(SUM(e.amount),0) FROM point_disputes d
+                         JOIN reward_events e ON e.id=d.event_id WHERE e.user_id=?""",
+        (owner,),
+    ).fetchone()[0]
+    frozen = min(hold, totals["balance"])
+    return {"available": totals["balance"] - frozen, "frozen": frozen, "contribution": totals["contribution"]}
+
+
 def mine(owner, before, limit):
     with transaction() as db:
-        totals = db.execute(
-            """SELECT COALESCE(SUM(p.delta),0) AS balance,
-                COALESCE(SUM(CASE WHEN p.seq IS NULL THEN e.amount ELSE 0 END),0) AS pending
-            FROM reward_events e LEFT JOIN point_entries p ON p.event_id=e.id WHERE e.user_id=?""",
+        pending_amount = db.execute(
+            """SELECT COALESCE(SUM(e.amount),0) FROM reward_events e
+               WHERE e.user_id=? AND NOT EXISTS (SELECT 1 FROM point_entries WHERE event_id=e.id)""",
             (owner,),
-        ).fetchone()
+        ).fetchone()[0]
         rows = db.execute(
-            """SELECT p.seq,p.event_id,p.delta,p.created_at,e.kind,e.rule_version
-            FROM reward_events e JOIN point_entries p ON p.event_id=e.id
-            WHERE e.user_id=? AND (? IS NULL OR p.seq<?) ORDER BY p.seq DESC LIMIT ?""",
+            """SELECT seq,event_id,order_id,delta,created_at,rule_version,kind FROM point_history
+               WHERE user_id=? AND (? IS NULL OR seq<?) ORDER BY seq DESC LIMIT ?""",
             (owner, before, before, limit + 1),
         ).fetchall()
         return {
-            "available": totals["balance"],
-            "contribution": totals["balance"],
-            "pending": totals["pending"],
+            **summary(db, owner),
+            "pending": pending_amount,
             "items": [dict(row) for row in rows[:limit]],
             "next_before": rows[limit - 1]["seq"] if len(rows) > limit else None,
         }
