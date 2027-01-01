@@ -167,6 +167,8 @@ async def upload_and_build(
           2. 跑在线程里 —— 这段是纯同步阻塞代码，留在 async def 里会把
              uvicorn 的事件循环占死，期间切会话、看列表全在排队。
         """
+        from service.space_kb import retire_replaced
+
         with pipelines.kb_lock(kb_id):
             pipe = pipelines.get_or_create(uid, kb_id)
             total = 0
@@ -194,6 +196,8 @@ async def upload_and_build(
                 # 文件记录照样要写进去（tests/test_baseline_kb_api.py 盯着这一点）。
                 if pending:
                     pipelines.add_file_records(uid, kb_id, pending)
+                if mode == "rebuild" and pending:
+                    retire_replaced(uid, kb_id, include_missing=True)
             if mode == "rebuild":
                 # 整库重建：本次没上传的旧记录要一并清掉
                 pipelines.retain_file_records(uid, kb_id, {name for _, name in saved})
@@ -330,6 +334,8 @@ async def get_kb_status(kb_id: str, uid: str = Depends(get_current_user)) -> dic
 @router.delete("/{kb_id}/")
 async def delete_kb(kb_id: str, uid: str = Depends(get_current_user)) -> dict:
     """删除知识库。"""
+    from service.space_kb import retire_deleted
+
     _must_own(uid, kb_id)
     # 删 collection + rmtree 原始文件，都是同步 I/O
     if not await asyncio.to_thread(pipelines.delete_kb, uid, kb_id):
@@ -340,6 +346,7 @@ async def delete_kb(kb_id: str, uid: str = Depends(get_current_user)) -> dict:
                 pipelines.get_or_create(uid, kb_id).delete()
 
             await asyncio.to_thread(_force_delete)
+            await asyncio.to_thread(retire_deleted, uid, kb_id)
             # 库都没了，留言/浏览/收藏也就没有了展示对象：这里物理删，
             # 不留软删的行（收藏不清的话，「我的收藏」里会留一张点开就 404 的卡片）
             await asyncio.to_thread(kb_board.purge_kb, kb_id)
@@ -347,6 +354,7 @@ async def delete_kb(kb_id: str, uid: str = Depends(get_current_user)) -> dict:
             await asyncio.to_thread(kb_favs.purge_kb, kb_id)
             return {"ok": True}
         raise HTTPException(status_code=404, detail=f"知识库不存在：{kb_id}")
+    await asyncio.to_thread(retire_deleted, uid, kb_id)
     await asyncio.to_thread(kb_board.purge_kb, kb_id)
     await asyncio.to_thread(kb_views.purge_kb, kb_id)
     await asyncio.to_thread(kb_favs.purge_kb, kb_id)
@@ -879,11 +887,14 @@ async def delete_file(
         raise HTTPException(status_code=400, detail="文件名不能为空")
 
     def _remove() -> tuple[int, int]:
+        from service.space_kb import retire_deleted
+
         # 与入库 / 重建互斥：删的那一刻若有人正在重建，会把删掉的片段又写回来
         with pipelines.kb_lock(kb_id):
             pipe = pipelines.get_or_create(uid, kb_id)
             removed = pipe.delete_by_source(name)
             pipelines.remove_file_record(uid, kb_id, name)
+            retire_deleted(uid, kb_id, name)
             try:
                 p = pipelines.source_path(kb_id, name)
                 if os.path.exists(p):
@@ -989,6 +1000,8 @@ async def rebuild_kb(kb_id: str, req: RebuildRequest, uid: str = Depends(get_cur
     now = int(time.time())
 
     def _rebuild() -> tuple[int, list[dict]]:
+        from service.space_kb import retire_replaced
+
         with pipelines.kb_lock(kb_id):
             pipe = pipelines.get_or_create(uid, kb_id)
             total = 0
@@ -1008,6 +1021,7 @@ async def rebuild_kb(kb_id: str, req: RebuildRequest, uid: str = Depends(get_cur
                 first = False
                 total += n
                 done.append({"name": name, "chunks": n, "added_at": now})
+            retire_replaced(uid, kb_id, include_missing=True)
             return total, done
 
     try:

@@ -157,6 +157,9 @@ def test_explicit_purposes(env, monkeypatch):
     monkeypatch.setattr(env.pipe, "answer_from_docs", lambda *args: ("答复", ""))
     result = env.call("student", path + "/query", QUERY | {"answer": True}).json()
     assert result["answer"] == "答复"
+    assert env.call("student", path + "/query", QUERY | {"answer": True}).is_success
+    with session._get_conn() as db:
+        assert db.execute("SELECT count(*) FROM coverage_learning_days WHERE user_id='student'").fetchone()[0] == 1
     citation = result["citations"][0]
     assert citation["text"] is None
     assert env.call("student", path + "/citations/" + citation["chunk_id"]).status_code == 404
@@ -309,3 +312,11 @@ def test_disabled_points_do_not_require_material_text(env, monkeypatch):
     monkeypatch.setattr(env.pipe, "get_source_chunks", lambda _: pytest.fail("unexpected read"))
     activate(env)
     assert env.call("author", "/me/points").json()["items"] == []
+
+
+def test_deleting_source_retires_coverage_material(env):
+    path = activate(env)
+    assert env.call("author", "/kb/" + env.kid + "/files", {"name": SOURCE}, method="DELETE").is_success
+    assert env.call("student", path + "/query", QUERY).status_code == 404
+    with session._get_conn() as db:
+        assert db.execute("SELECT status FROM space_kb_grants").fetchone()[0] == "revoked"

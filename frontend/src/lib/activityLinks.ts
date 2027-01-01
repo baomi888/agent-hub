@@ -51,12 +51,22 @@ export function takeActivity() {
 }
 
 export function scanId(id: string, channel: string, fallback: string) {
-  const name = "scan:" + id + ":" + channel;
+  const name = "scan:" + id;
+  let event = fallback;
   try {
-    const event = sessionStorage.getItem(name) || fallback;
-    sessionStorage.setItem(name, event);
-    return event;
+    // 沿用旧版本已发送的当前渠道编号。
+    event = sessionStorage.getItem(name + ":" + channel) || fallback;
   } catch {
-    return fallback;
+    // 浏览器可能禁用会话存储。
   }
+  for (const storage of ["localStorage", "sessionStorage"] as const) {
+    try {
+      event = globalThis[storage].getItem(name) || event;
+      globalThis[storage].setItem(name, event);
+      break;
+    } catch {
+      // 持久存储不可用时尝试会话存储。
+    }
+  }
+  return event;
 }

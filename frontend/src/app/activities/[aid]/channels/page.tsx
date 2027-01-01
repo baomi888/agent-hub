@@ -6,7 +6,7 @@ import { activityPath } from "@/lib/activityLinks";
 import ActivityGate from "../ActivityGate";
 
 type Channel = { channel: string | null; scans: number; visitors: number; applicants: number };
-type Report = { title: string; state: string; channels: Channel[] };
+type Report = { title: string; state: string; verified_participants?: number; channels: Channel[] };
 
 export default function Page({ params }: { params: Promise<{ aid: string }> }) {
   const { aid } = use(params);
@@ -15,7 +15,8 @@ export default function Page({ params }: { params: Promise<{ aid: string }> }) {
       {(data) => (
         <>
           <h1>{data.title}</h1>
-          <p>匿名打开按标签页计次，查看与提交按账号去重。报名含已撤回记录。</p>
+          <p>已核验到场 {data.verified_participants ?? "—"} 人</p>
+          <p>匿名打开按浏览器计次。登录查看和报名按账号去重，报名含已撤回记录。</p>
           {data.channels.map((row) => (
             <section key={row.channel ?? ""}>
               <h2>{row.channel ?? "未标记渠道"}</h2>

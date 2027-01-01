@@ -45,6 +45,7 @@ _SEQ = [0]
 
 # 第 2 问的 cron 表：写死在这里，改了代码就必须在这儿显式改一次
 EXPECTED_CRONS = {
+    "coverage.daily": "55 23 * * *",
     "delegate.dispatch": "*/5 * * * *",
     "delegate.retry": "7,22,37,52 * * * *",
     "report.daily": "30 23 * * *",

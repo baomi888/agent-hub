@@ -1,5 +1,6 @@
 """招新接口。同步路由由 FastAPI 派发到线程池。"""
 
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -24,7 +25,7 @@ from core.recruit_schema import (
     Verification,
     Version,
 )
-from service import points, recruit, recruit_spaces, redemptions
+from service import coverage, points, recruit, recruit_spaces, redemptions
 
 router = APIRouter()
 Owner = Annotated[str, Depends(get_current_user)]
@@ -239,3 +240,21 @@ def refund_badge(owner: Owner, order_id: Code):
 def my_badges(owner: Owner, response: Response):
     response.headers["Cache-Control"] = "private, no-store"
     return redemptions.badges(owner)
+
+
+@router.get("/ops/coverage")
+def coverage_report(
+    owner: Owner,
+    response: Response,
+    org: str = Query(min_length=1, max_length=104),
+    day: date | None = None,
+    roster_version: int | None = Query(None, ge=1, le=2147483647),
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    return coverage.report(owner, org, day, roster_version)
+
+
+@router.get("/spaces/{space_id}/coverage")
+def space_coverage(owner: Owner, space_id: str, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return coverage.report(owner, space_id, None, None, public=True)

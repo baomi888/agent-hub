@@ -121,7 +121,8 @@ jobs:
                  tests/test_jwt_header_check.py \
                  tests/test_tool_playbook.py \
                  tests/test_user_acceptance_prompt_security.py -q
-          python -m pytest tests/test_recruit.py tests/test_space_kb.py tests/test_redemptions.py -q
+          python -m pytest tests/test_recruit.py tests/test_space_kb.py tests/test_redemptions.py \
+                 tests/test_coverage.py tests/test_scheduler.py -q
 
       # 数据看板对账：看板数字 vs 裸 SQL、路径归一化、采集范围、不重复计数。
       # 空库也应该全过（0 == 0），所以不需要预置数据。

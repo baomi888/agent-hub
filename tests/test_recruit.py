@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
 from api.recruit import router
-from core import session
+from core import account, session
 from core.auth import get_current_user
 from core.recruit_migration import migrate_recruit
 from core.recruit_schema import Submission
@@ -23,6 +23,7 @@ FORM = dict(
 def call(tmp_path, monkeypatch):
     monkeypatch.delenv("POINTS_PAUSED", raising=False)
     monkeypatch.setenv("AGENT_HUB_DB", str(tmp_path / "test.db"))
+    account._ensure_tables()
     with session._get_conn() as db:
         migrate_recruit(db)
         migrate_recruit(db)
@@ -190,8 +191,8 @@ def test_setup_and_queues(call):
     from tools.init_recruit_space import Setup, provision
 
     with session._get_conn() as db:
-        db.execute("CREATE TABLE users(id TEXT PRIMARY KEY,status INTEGER)")
-        db.execute("INSERT INTO users VALUES('x',1),('y',1),('z',1)")
+        db.execute("""INSERT INTO users(id,username,password_hash,created_at)
+                      VALUES('x','x','unused',1),('y','y','unused',1),('z','z','unused',1)""")
     setup = Setup(space="lab", name="Lab", admin="x", editor="y", reviewer="z")
     provision(setup)
     with pytest.raises(ValueError):

@@ -61,7 +61,11 @@ def scan(aid, event):
             "SELECT body FROM recruit_activities WHERE id=? AND state IN ('published','paused')", (aid,)
         ).fetchone()
         if row and event.channel in Activity.model_validate_json(row["body"]).channels:
-            db.execute("INSERT OR IGNORE INTO recruit_scans VALUES(?,?,?)", (aid, event.channel, event.event_id))
+            db.execute(
+                """INSERT INTO recruit_scans SELECT ?,?,?
+                   WHERE NOT EXISTS (SELECT 1 FROM recruit_scans WHERE activity_id=? AND event_id=?)""",
+                (aid, event.channel, event.event_id, aid, event.event_id),
+            )
 
 
 def first_channel(db, aid, owner, channel):
@@ -332,7 +336,11 @@ def channels(owner, aid):
         row, body = activity(db, aid)
         member(db, owner, row["space_id"], {"admin"})
         scans = dict(
-            db.execute("SELECT channel,count(*) FROM recruit_scans WHERE activity_id=? GROUP BY channel", (aid,))
+            db.execute(
+                """SELECT channel,count(*) FROM recruit_scans WHERE rowid IN (
+                   SELECT min(rowid) FROM recruit_scans WHERE activity_id=? GROUP BY event_id) GROUP BY channel""",
+                (aid,),
+            )
         )
         # 旧数据的访问渠道可能在报名后被改写。以首次申请为准，同时校正两项计数。
         visits = {}
@@ -353,9 +361,13 @@ def channels(owner, aid):
         for code, seen, submitted in rows:
             visits[code] = visits.get(code, 0) + seen
             submissions[code] = submissions.get(code, 0) + submitted
+        participants = db.execute(
+            "SELECT count(*) FROM verified_attendance WHERE activity_id=?", (aid,)
+        ).fetchone()[0]
         return {
             "title": body.title,
             "state": row["state"],
+            "verified_participants": participants,
             "channels": [
                 {
                     "channel": code,

@@ -34,6 +34,7 @@ def migrate_recruit(db: sqlite3.Connection) -> None:
         """CREATE TABLE IF NOT EXISTS recruit_scans (
             activity_id TEXT NOT NULL, channel TEXT NOT NULL, event_id TEXT NOT NULL,
             PRIMARY KEY(activity_id,channel,event_id))""",
+        """CREATE INDEX IF NOT EXISTS recruit_scan_event ON recruit_scans(activity_id,event_id)""",
         """CREATE TABLE IF NOT EXISTS recruit_applications (
             id TEXT PRIMARY KEY, activity_id TEXT NOT NULL, user_id TEXT NOT NULL,
             job TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN
@@ -60,6 +61,7 @@ def migrate_recruit(db: sqlite3.Connection) -> None:
             amount INTEGER NOT NULL CHECK(amount>=0), rule_version INTEGER NOT NULL,
             created_at INTEGER NOT NULL, UNIQUE(kind,business_key),
             UNIQUE(space_id,kind,evidence), CHECK(actor!=user_id))""",
+        """CREATE INDEX IF NOT EXISTS reward_attendance ON reward_events(kind,created_at)""",
         """CREATE INDEX IF NOT EXISTS reward_owner ON reward_events(user_id)""",
         """CREATE TABLE IF NOT EXISTS badge_products (
             sku TEXT PRIMARY KEY, title TEXT NOT NULL UNIQUE, price INTEGER NOT NULL CHECK(price>0),
@@ -76,6 +78,21 @@ def migrate_recruit(db: sqlite3.Connection) -> None:
         """CREATE TABLE IF NOT EXISTS point_disputes (
             event_id TEXT PRIMARY KEY REFERENCES reward_events(id), actor TEXT NOT NULL,
             reason TEXT NOT NULL, created_at INTEGER NOT NULL)""",
+        """CREATE TABLE IF NOT EXISTS coverage_org_spaces (
+            org_id TEXT NOT NULL, space_id TEXT NOT NULL REFERENCES recruit_spaces(id),
+            PRIMARY KEY(org_id,space_id))""",
+        """CREATE TABLE IF NOT EXISTS coverage_rosters (
+            scope TEXT NOT NULL, version INTEGER NOT NULL, effective_day TEXT NOT NULL,
+            population INTEGER NOT NULL CHECK(population>0), target_percent INTEGER NOT NULL,
+            PRIMARY KEY(scope,version))""",
+        """CREATE TABLE IF NOT EXISTS coverage_snapshots (
+            scope TEXT NOT NULL, day TEXT NOT NULL, roster_version INTEGER NOT NULL,
+            body TEXT NOT NULL, PRIMARY KEY(scope,day,roster_version))""",
+        """CREATE TABLE IF NOT EXISTS coverage_first_lit (
+            scope TEXT PRIMARY KEY, day TEXT NOT NULL)""",
+        """CREATE TABLE IF NOT EXISTS coverage_learning_days (
+            space_id TEXT NOT NULL, user_id TEXT NOT NULL, day TEXT NOT NULL,
+            PRIMARY KEY(space_id,user_id,day))""",
         """CREATE TABLE IF NOT EXISTS recruit_audit (
             seq INTEGER PRIMARY KEY, actor TEXT NOT NULL, object_id TEXT NOT NULL,
             action TEXT NOT NULL, version INTEGER NOT NULL, at INTEGER NOT NULL)""",
@@ -111,6 +128,13 @@ def _migrate_entries(db):
             db.execute(f"CREATE UNIQUE INDEX IF NOT EXISTS {name} ON point_entries({key}) WHERE delta{sign}0")
         db.execute("CREATE INDEX IF NOT EXISTS entries_event ON point_entries(event_id)")
         db.execute("CREATE INDEX IF NOT EXISTS entries_order ON point_entries(order_id)")
+        db.execute("""CREATE VIEW IF NOT EXISTS verified_attendance AS
+            SELECT a.id AS activity_id,a.space_id,e.user_id,e.created_at FROM reward_events e
+            JOIN recruit_activities a ON a.id=substr(e.business_key,1,instr(e.business_key,':')-1)
+            JOIN users u ON u.id=e.user_id
+            WHERE e.kind='activity' AND a.state IN ('published','paused') AND u.status=1 AND u.is_internal=0
+              AND NOT EXISTS (SELECT 1 FROM point_entries p WHERE p.event_id=e.id AND p.delta<0)
+              AND NOT EXISTS (SELECT 1 FROM point_disputes d WHERE d.event_id=e.id)""")
         db.execute("""CREATE VIEW IF NOT EXISTS point_history AS
             SELECT e.user_id,p.seq,p.event_id,p.order_id,p.delta,p.created_at,e.rule_version,e.kind
             FROM reward_events e JOIN point_entries p ON p.event_id=e.id

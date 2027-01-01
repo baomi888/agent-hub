@@ -38,10 +38,17 @@ test("OAuth 回跳只能消费一次，过期或被改成站外链接时丢弃",
   assert.equal(takeActivity(), null);
 });
 
-test("同一标签页按活动和渠道复用匿名事件编号", () => {
+test("同一浏览器按活动复用匿名事件编号，切换渠道或标签页也不重复", () => {
+  const browser = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => browser.get(key) ?? null,
+    setItem: (key, value) => browser.set(key, value),
+  };
   assert.equal(scanId(id, "poster", "first"), "first");
   assert.equal(scanId(id, "poster", "retry"), "first");
-  assert.equal(scanId(id, "group", "second"), "second");
+  values.clear();
+  assert.equal(scanId(id, "group", "second"), "first");
+  assert.equal(scanId("b".repeat(32), "group", "other"), "other");
 });
 
 test("邀请链接限定站内空间，授权返回后只读取一次", () => {

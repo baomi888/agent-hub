@@ -8,7 +8,7 @@ from fastapi import HTTPException
 
 from core import account, quota
 from kb import pipelines
-from service import points
+from service import coverage, points
 from service.recruit_spaces import audit, member, require, transaction
 
 
@@ -127,8 +127,19 @@ def history(owner, space):
     return result
 
 
-def retire_replaced(owner, kid):
-    """仅在索引确认同名文件已有不同版本时自动撤回。读索引时不占用写锁。"""
+def retire_deleted(owner, kid, source=None):
+    with transaction(True) as db:
+        rows = db.execute(
+            """UPDATE space_kb_grants SET status='revoked' WHERE contributor=? AND kb_id=?
+               AND status!='revoked' AND (? IS NULL OR source=?) RETURNING id""",
+            (owner, kid, source, source),
+        ).fetchall()
+        for row in rows:
+            audit(db, owner, row["id"], "kb_source_deleted")
+
+
+def retire_replaced(owner, kid, *, include_missing=False):
+    """读取索引后撤回旧授权。重建时还需撤回已从索引移除的来源。"""
     with transaction() as db:
         rows = db.execute(
             """SELECT id,source,version FROM space_kb_grants
@@ -141,7 +152,7 @@ def retire_replaced(owner, kid):
     versions = {}
     for name in {row["source"] for row in rows}:
         ids = pipe.source_ids(name)
-        if ids:
+        if ids or include_missing:
             versions[name] = _version(ids)
     with transaction(True) as db:
         for row in rows:
@@ -195,12 +206,16 @@ def revoke(owner, space, gid):
 
 def _allowed(owner, space, gid, *, pending=False, purpose=None):
     with transaction() as db:
-        member(db, owner, space, {"admin"} if pending else None)
-        g = _grant(db, space, gid)
-        require(g["status"] == ("pending" if pending else "active") and g["expires_at"] > time.time())
-        _contributor(db, g["contributor"], space)
-        if purpose:
-            require(g[purpose])
+        return _check_allowed(db, owner, space, gid, pending=pending, purpose=purpose)
+
+
+def _check_allowed(db, owner, space, gid, *, pending=False, purpose=None):
+    member(db, owner, space, {"admin"} if pending else None)
+    g = _grant(db, space, gid)
+    require(g["status"] == ("pending" if pending else "active") and g["expires_at"] > time.time())
+    _contributor(db, g["contributor"], space)
+    if purpose:
+        require(g[purpose])
     return g
 
 
@@ -220,7 +235,11 @@ def search(owner, space, gid, body):
     answer = None
     if body.answer:
         answer, _ = pipe.answer_from_docs(body.question, docs)
-        _recheck(owner, g, purpose)
+        _source(g)
+        with transaction(True) as db:
+            _check_allowed(db, owner, g["space_id"], g["id"], purpose=purpose)
+            if answer and docs:
+                coverage.learning(db, g["space_id"], owner)
     citations = [
         {
             "chunk_id": doc.metadata["id"],

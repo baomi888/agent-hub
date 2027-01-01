@@ -73,6 +73,8 @@ def index_sources(
     ★ 失败隔离：逐文件 prepare（load+split），某个文件解析失败时保留已成功文件；
     finally 里一次性 store 已成功 chunks + 批量登记记录（与旧 _build 语义一致）。
     """
+    from service.space_kb import retire_replaced
+
     if now is None:
         now = int(time.time())
     with pipelines.kb_lock(kb_id):
@@ -101,6 +103,7 @@ def index_sources(
                 )
             if pending:
                 pipelines.add_file_records(uid, kb_id, pending)
+            retire_replaced(uid, kb_id, include_missing=True)
         if mode == "rebuild":
             pipelines.retain_file_records(uid, kb_id, {name for _, name in saved})
         return sum(r["chunks"] for r in pending), pipelines.get_file_names(uid, kb_id)
