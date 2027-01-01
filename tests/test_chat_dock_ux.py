@@ -190,10 +190,10 @@ def test_reading_footer_floats_inside_thread():
         "阅读态「展开输入框，继续提问」必须挂在 .zs-thread-landscape 内、TurnOutline 之前"
     )
     assert "{!hiddenDock && dock}" in src, "dock 的渲染条件应保持为 !hiddenDock"
-    # 悬浮定位 + 底部安全区 + 背景连续（不再有独立底栏占位）
-    assert ".zs-reading-footer {position:absolute;left:0;right:0;bottom:max(18px,calc(env(safe-area-inset-bottom,0px) + 8px))" in css
+    # 悬浮按钮贴底，底部安全区由导航容器处理。
+    assert ".zs-reading-footer {\n  position:absolute;inset:auto 0 0;" in css
     assert "pointer-events:none" in css and "pointer-events:auto" in css
-    assert ".zs-conversation[data-reading] .chat-scroll {padding-bottom:84px}" in css, (
+    assert ".zs-conversation[data-reading] .chat-scroll {padding-bottom:56px}" in css, (
         "阅读态需要给悬浮按钮留出底部滚动余量，否则最后一行被盖住"
     )
 
@@ -210,11 +210,18 @@ def test_mobile_controls_merge_into_cap_row():
         "不能用裸 .chat-dock{display:flex} —— selectMode 下的 .hidden 会被压过"
     )
     assert ">.zs-mobile-capabilities {order:-2}" in css, "能力胶囊应排在合并行左侧"
-    assert ">.zs-dock-controls {order:-1;flex:1 1 auto;margin:0 102px 9px 0;padding:0;gap:0;justify-content:center;align-items:center}" in css, (
+    assert (
+        ">.zs-dock-controls {order:-1;flex:1 1 auto;margin:0 102px 9px "
+        "0;padding:0;gap:0;justify-content:center;align-items:center}"
+    ) in css, (
         "控制条应占满胶囊与吉祥物之间的剩余空间，把手在其中居中；右侧留 102px 给吉祥物"
     )
     # 手机档把手回到文档流，在剩余空间里居中，宽 72px（比桌面 64 略宽，好按）
-    assert ".zs-conversation .chat-dock .zs-dock-controls [role=separator] {position:static;left:auto;top:auto;transform:none;width:96px;min-width:0;height:36px;flex:none;padding:0}" in css
+    assert (
+        ".zs-conversation .chat-dock .zs-dock-controls [role=separator] "
+        "{position:static;left:auto;top:auto;transform:none;"
+        "width:96px;min-width:0;height:36px;flex:none;padding:0}"
+    ) in css
     assert ".zs-conversation .chat-dock .zs-dock-controls .zs-grip {width:72px;height:5px}" in css
     # 负向：旧版"收起 + 把手靠右聚拢"的补丁已经下架
     assert "margin:0 102px 9px auto" not in css, "旧的靠右聚拢（margin-left:auto）还在"
@@ -237,7 +244,10 @@ def test_mascot_attached_to_input_top_on_phone():
     assert "right:8px;left:auto;top:auto;bottom:calc(100% - 5px)" in block, (
         "手机档吉祥物要贴 Input 框上沿（bottom:calc(100% - 5px)，与桌面同款），不再悬空"
     )
-    assert ".zs-conversation .chat-dock .input-row .zs-restore {right:8px;left:auto;top:auto;bottom:calc(100% - 5px)}" in block
+    assert (
+        ".zs-conversation .chat-dock .input-row .zs-restore "
+        "{right:8px;left:auto;top:auto;bottom:calc(100% - 5px)}"
+    ) in block
     # 负向：挂控制条上方的旧定位已下架
     assert "bottom:calc(100% + 45px)" not in css, "旧的 +45px 悬空定位还在"
     # 能力行定高：容器高度不能再随内容漂

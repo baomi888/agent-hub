@@ -1,6 +1,8 @@
 """On-demand rendering. Never persist pages across requests or users."""
+import hashlib
 import re
 import threading
+from pathlib import Path
 
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse, Response
@@ -15,7 +17,11 @@ def render_page(path, page, mode, width):
     if not _lock.acquire(timeout=8):
         raise HTTPException(503, "预览繁忙，请稍后重试")
     try:
-        with pymupdf.open(path) as doc:
+        snapshot = Path(path).read_bytes() if mode == "exercise" else None
+        document = (
+            pymupdf.open(stream=snapshot, filetype="pdf") if snapshot is not None else pymupdf.open(path)
+        )
+        with document as doc:
             if not doc.is_pdf or doc.needs_pass or not len(doc):
                 raise HTTPException(422, "文件加密或无法读取")
             if page < 1 or page > len(doc):
@@ -64,7 +70,10 @@ def render_page(path, page, mode, width):
                 return JSONResponse(dict(blocks=blocks, scan=not p.get_text().strip(), ratio=w/h), headers=_headers)
             scale = min(width/w, 3200/h, (4800000/(w*h))**0.5)
             pix = p.get_pixmap(matrix=pymupdf.Matrix(scale,scale), alpha=False)
-            return Response(pix.tobytes("jpeg", jpg_quality=90), media_type="image/jpeg", headers=_headers)
+            image = pix.tobytes("jpeg", jpg_quality=90)
+            if snapshot is not None:
+                return p.get_text(sort=True)[:30000], image, hashlib.sha256(snapshot).hexdigest()
+            return Response(image, media_type="image/jpeg", headers=_headers)
     except HTTPException:
         raise
     except Exception as e:
