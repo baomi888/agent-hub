@@ -126,6 +126,14 @@
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-xs) var(--radius-lg);
   box-shadow: var(--shadow-1);
 }
+/* 气泡只包住文字（2027-01-01）：外层宽度由下方操作排「复制/编辑/存进资料库/删除」
+   撑到约 260px，块级气泡会被一起拉满，八个字的短句右边空出一大片。
+   改成按内容收缩并靠到外侧右边缘；长句仍受外层 max-width 85%/75% 限制正常换行。 */
+.zs-user-message .bubble-user {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+}
 .bubble-ai {
   /* Kimi 式排版：AI 回答用纯文本，不套满宽卡片 */
   position: relative;

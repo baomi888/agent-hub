@@ -6,7 +6,8 @@
   ② ChatArea 把 onEditTurn 透传给 Bubble，并在生成/多选时禁用编辑；
   ③ 页面层 editMessageTurn 先删「这条及之后的旧对话」再 sendMessage，
      不能只改本地气泡（服务端消息表才是模型上下文与刷新后的历史）；
-  ④ 多选管理态把新按钮一并藏掉；行内编辑样式与移动端 16px 输入防线在位。
+  ④ 多选管理态把新按钮一并藏掉；行内编辑样式与移动端 16px 输入防线在位；
+  ⑤ 用户气泡按内容收缩，不被下方四个操作按钮的宽度撑出右侧空白（2027-01-01 补）。
 """
 
 from __future__ import annotations
@@ -106,3 +107,20 @@ def test_styles_cover_inline_edit_and_select_mode():
     assert re.search(r"@media \(max-width: 639px\)(.*?)textarea", a11y, re.S), (
         "移动端 16px 输入防线没有覆盖 textarea"
     )
+
+
+def test_user_bubble_hugs_text_instead_of_action_row_width():
+    """短消息气泡的宽度不能被下方操作排（复制/编辑/存进资料库/删除）撑开。
+
+    块级气泡会吃满外层宽度，而外层是 flex item、宽度取「气泡与操作排的
+    max-content 较大者」——加了复制/编辑后操作排约 293px，八个字的气泡
+    右边会空出一大片。必须显式按内容收缩并靠右，同时保留 max-width 兜长句。
+    """
+    css = _read(LAYOUT_CSS)
+    m = re.search(r"\.zs-user-message \.bubble-user\s*\{(.*?)\}", css, re.S)
+    assert m, "缺少「用户气泡按内容收缩」规则"
+    block = m.group(1)
+    assert re.search(r"width\s*:\s*fit-content", block), "气泡没有按内容收缩"
+    assert re.search(r"max-width\s*:\s*100%", block), "气泡缺少 100% 上限，长句会溢出外层"
+    assert re.search(r"margin-left\s*:\s*auto", block), "收缩后的气泡没有靠到右边缘"
+
