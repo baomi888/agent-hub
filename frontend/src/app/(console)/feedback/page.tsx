@@ -28,6 +28,7 @@ import {
 import { Callout, Seg, SkeletonLines } from "@/components/console/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
+import FeedbackPhotos from "@/components/feedback/FeedbackPhotos";
 import type {
   FeedbackDict,
   FeedbackStatsItem,
@@ -803,6 +804,7 @@ export default function FeedbackPage() {
                             <span className="tm">{fmtTime(tk.at)}</span>
                           </div>
                           <div className="fbim-bubble them">{tk.text}</div>
+                          <FeedbackPhotos fid={tk.fid} count={tk.photo_count} />
                           {tk.page || tk.contact ? (
                             <div className="fbim-sub">
                               {tk.page ? `来自 ${tk.page}` : ""}

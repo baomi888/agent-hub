@@ -30,6 +30,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
   type RefObject,
+  type TouchEvent,
 } from "react";
 import AuthGate from "../AuthGate";
 import { AuthLoading } from "../boot/BootSplash";
@@ -229,6 +230,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
+  const sidebarSwipe = useRef<{ id: number; x: number; y: number } | null>(null);
   /* 「更多」面板开着时锁住底层滚动。开合状态归 ConsoleTabBar 自己管 ——
      外壳只关心"要不要锁滚动"，所以它只收一个布尔值。 */
   const [tabOpen, setTabOpen] = useState(false);
@@ -297,6 +299,30 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 
   const closeSidebar = useCallback(() => setSidebarPref(false), []);
   const openSidebar = useCallback(() => setSidebarPref(true), []);
+  const startSidebarSwipe = (event: TouchEvent<HTMLDivElement>) => {
+    sidebarSwipe.current = null;
+    if (!narrow || sidebarOpen || tabOpen || usageOpen || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    if (event.currentTarget.getBoundingClientRect().right - touch.clientX > 96) return;
+    if (!(event.target instanceof Element) ||
+        event.target.closest("input, textarea, select, [contenteditable], [role=dialog], [role=slider]")) return;
+
+    for (let node: Element | null = event.target; node && node !== event.currentTarget; node = node.parentElement) {
+      if (node.scrollWidth > node.clientWidth + 2 && /^(auto|scroll)$/.test(getComputedStyle(node).overflowX)) return;
+    }
+    sidebarSwipe.current = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
+  };
+  const cancelSidebarSwipe = () => { sidebarSwipe.current = null; };
+  const finishSidebarSwipe = (event: TouchEvent<HTMLDivElement>) => {
+    const start = sidebarSwipe.current;
+    cancelSidebarSwipe();
+    if (!start || event.touches.length) return;
+    const touch = Array.from(event.changedTouches).find((item) => item.identifier === start.id);
+    if (!touch) return;
+    const dx = start.x - touch.clientX;
+    const dy = Math.abs(start.y - touch.clientY);
+    if (dx >= 64 && dx > dy * 1.7) openSidebar();
+  };
   const openUsage = useCallback(() => setUsageOpen(true), []);
   const onLogout = useCallback(() => {
     void auth.logout();
@@ -376,6 +402,9 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
             "console-scroll" + (isChat ? " console-scroll--chat" : "") + (narrow && tabOpen ? " is-locked" : "")
           }
           ref={scrollRef}
+          onTouchStart={startSidebarSwipe}
+          onTouchEnd={finishSidebarSwipe}
+          onTouchCancel={cancelSidebarSwipe}
         >
           <div
             className={

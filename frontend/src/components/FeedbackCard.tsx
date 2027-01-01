@@ -13,8 +13,9 @@
 //    用户看不到回音就不会提第二次；这也是"反馈有没有人管"的唯一证据。
 //
 // 3. **不把内容塞进 URL / 不打日志**：反馈可能含个人信息，只走 POST body。
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { compressImage, fmtBytes } from "@/lib/compressImage";
 import type { FeedbackDict, UserFeedbackItem } from "@/lib/types";
 import { Seg } from "./console/ui";
 
@@ -57,6 +58,8 @@ export default function FeedbackCard({
   const [contact, setContact] = useState("");
   const [showContact, setShowContact] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const photoInput = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [mine, setMine] = useState<UserFeedbackItem[]>([]);
   // ★ 2026-11-20：追问（在某条下面补一句）搬去 /my-feedback 了。
@@ -107,6 +110,8 @@ export default function FeedbackCard({
 
   const min = dict?.limits.min_content ?? 5;
   const max = dict?.limits.max_content ?? 2000;
+  const maxPhotos = dict?.limits.max_photos ?? 3;
+  const maxPhotoBytes = dict?.limits.max_photo_bytes ?? 2 * 1024 * 1024;
   const tooShort = content.trim().length > 0 && content.trim().length < min;
 
   const submit = useCallback(async () => {
@@ -118,14 +123,23 @@ export default function FeedbackCard({
     setBusy(true);
     setMsg(null);
     try {
+      const attachments: File[] = [];
+      for (const photo of photos) {
+        const compressed = await compressImage(photo);
+        if (compressed.after > maxPhotoBytes) {
+          throw new Error(`「${photo.name}」处理后超过 ${fmtBytes(maxPhotoBytes)}，请换一张试试`);
+        }
+        attachments.push(compressed.file);
+      }
       await api.submitFeedback({
         category,
         content: text,
         contact: contact.trim(),
         page,
-      });
+      }, attachments);
       setContent("");
       setContact("");
+      setPhotos([]);
       setMsg({
         kind: "ok",
         text: showMine
@@ -139,7 +153,7 @@ export default function FeedbackCard({
     } finally {
       setBusy(false);
     }
-  }, [category, contact, content, loadMine, min, onSubmitted, page, showMine]);
+  }, [category, contact, content, loadMine, maxPhotoBytes, min, onSubmitted, page, photos, showMine]);
 
   const options = (dict?.categories ?? []).map((c) => ({ value: c.value, label: c.label }));
 
@@ -168,6 +182,50 @@ export default function FeedbackCard({
           {content.trim().length} / {max}
           {tooShort ? `（至少 ${min} 个字）` : ""}
         </p>
+      </div>
+
+      <div className="field fb-attachments">
+        <input
+          ref={photoInput}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          disabled={busy}
+          onChange={(event) => {
+            const files = Array.from(event.currentTarget.files ?? []);
+            event.currentTarget.value = "";
+            if (!files.length) return;
+            if (photos.length + files.length > maxPhotos) {
+              setMsg({ kind: "err", text: `最多上传 ${maxPhotos} 张照片` });
+              return;
+            }
+            setMsg(null);
+            setPhotos([...photos, ...files]);
+          }}
+        />
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={busy || photos.length >= maxPhotos}
+          onClick={() => photoInput.current?.click()}
+        >
+          添加照片（{photos.length}/{maxPhotos}）
+        </button>
+        {photos.map((photo, index) => (
+          <div className="fb-file" key={`${index}-${photo.name}`}>
+            <span title={photo.name}>{photo.name}</span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              aria-label={`移除 ${photo.name}`}
+              disabled={busy}
+              onClick={() => setPhotos((current) => current.filter((_, i) => i !== index))}
+            >
+              移除
+            </button>
+          </div>
+        ))}
       </div>
 
       {showContact ? (

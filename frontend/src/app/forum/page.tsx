@@ -21,7 +21,7 @@
  * 动态九宫格、发布弹窗与大图查看在 components/forum/moments.css（前缀 moment-）。
  */
 import NavIcon from "@/components/NavIcon";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -33,6 +33,7 @@ import ConsoleTabBar from "@/components/console/ConsoleTabBar";
 import { avatarIconName, avatarImageUrl } from "@/components/settings/UserAvatar";
 import { Moment, Gallery } from "@/components/forum/Moments";
 import { api } from "@/lib/api";
+import { readForumList, saveForumList } from "@/lib/forumNavigation";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { fmtNum, fmtWhen } from "@/lib/time";
 import type {
@@ -145,18 +146,19 @@ export default function ForumPage() {
   const auth = useAuth();
   /** 登录用户里的管理员。免登录的人恒为 false；后端仍会独立校验，这里只决定显不显示入口 */
   const isAdmin = Boolean(auth.me?.is_admin);
+  const [restored] = useState(readForumList);
 
-  const [cats, setCats] = useState<ForumCat[]>([]);
-  const [stat, setStat] = useState({ total: 0, replies: 0, today: 0 });
+  const [cats, setCats] = useState<ForumCat[]>(restored?.cats ?? []);
+  const [stat, setStat] = useState(restored?.stat ?? { total: 0, replies: 0, today: 0 });
   // 排行榜预览：只取前 3 名（完整榜单在 /me/rank 页签里也能看）
   const [rankTop, setRankTop] = useState<
     { uid: string; name: string; calls: number; badge?: string; avatar?: string }[]
   >([]);
   /** 当前是不是在看「排行榜」tab（原地切换，不跳页） */
   const [showRank, setShowRank] = useState(false);
-  const [topics, setTopics] = useState<ForumTopic[]>([]);
+  const [topics, setTopics] = useState<ForumTopic[]>(restored?.topics ?? []);
   /** 置顶的站务公告，最多 2 条。后端只在「全部话题 + 第一页」时给 */
-  const [pinned, setPinned] = useState<ForumTopic[]>([]);
+  const [pinned, setPinned] = useState<ForumTopic[]>(restored?.pinned ?? []);
   /**
    * 用户关掉过哪一条公告（存 id）。空串 = 没关过。
    *
@@ -172,20 +174,20 @@ export default function ForumPage() {
       return "";
     }
   });
-  const [hot, setHot] = useState<ForumTopic[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [sort, setSort] = useState<ForumSort>("new");
+  const [hot, setHot] = useState<ForumTopic[]>(restored?.hot ?? []);
+  const [hasMore, setHasMore] = useState(restored?.hasMore ?? false);
+  const [sort, setSort] = useState<ForumSort>(restored?.sort ?? "new");
   /** 当前板块，空串 = 全部 */
-  const [cat, setCat] = useState("");
-  const [tag, setTag] = useState("");
+  const [cat, setCat] = useState(restored?.cat ?? "");
+  const [tag, setTag] = useState(restored?.tag ?? "");
   /**
    * 搜索框的字与真正发出去的字分开。
    * 直接绑一个 q 的话每敲一个字就是一次请求，中文输入法拼一个词要发四五次，
    * 而且先到后到的响应会互相覆盖（看到的结果和输入框里的字对不上）。
    */
-  const [q, setQ] = useState("");
-  const [dq, setDq] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState(restored?.q ?? "");
+  const [dq, setDq] = useState(restored?.dq ?? "");
+  const [loading, setLoading] = useState(!restored);
   const [err, setErr] = useState("");
   const [moreBusy, setMoreBusy] = useState(false);
 
@@ -215,7 +217,7 @@ export default function ForumPage() {
    * 所以初始态只填计数，"我"的状态在登录后、或点了按钮后才知道 ——
    * 点按钮时后端返回最新 {liked, count}，据此原地更新。
    */
-  const [socMap, setSocMap] = useState<Record<number, ForumTopic>>({});
+  const [socMap, setSocMap] = useState<Record<number, ForumTopic>>(restored?.socMap ?? {});
   /** 正在切换点赞/收藏的帖子 id（防连点 + 显示忙碌） */
   const [socBusy, setSocBusy] = useState<number>(0);
   /** 通知面板 */
@@ -227,6 +229,18 @@ export default function ForumPage() {
   const [notifBusy, setNotifBusy] = useState(false);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const reuseLoadedTopics = useRef(Boolean(restored));
+
+  useLayoutEffect(() => {
+    if (restored && rootRef.current) rootRef.current.scrollTop = restored.scrollTop;
+  }, [restored]);
+
+  const rememberList = (postId: number) => {
+    saveForumList(postId, {
+      scrollTop: rootRef.current?.scrollTop ?? 0,
+      cats, stat, topics, pinned, hot, hasMore, sort, cat, tag, q, dq, socMap,
+    });
+  };
   /** 手机上的板块条是否已滚到最右 —— 决定右边那条渐隐遮罩要不要留着 */
   const [chipEnd, setChipEnd] = useState(false);
   const railRef = useRef<HTMLDivElement | null>(null);
@@ -373,9 +387,12 @@ export default function ForumPage() {
   // 列表跟着 板块 / 排序 / 关键词 走。放宏任务里发起，避免在 effect 体里
   // 同步 setState 被判成级联渲染（和 /library 同一个处理）。
   useEffect(() => {
+    if (reuseLoadedTopics.current && restored?.cat === cat && restored.sort === sort &&
+        restored.tag === tag && restored.dq === dq) return;
+    reuseLoadedTopics.current = false;
     const t = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(t);
-  }, [load]);
+  }, [cat, dq, load, restored, sort, tag]);
 
   // 手机上的板块条一定放不下七个 chip：右侧不给渐隐，最后那个板块看起来
   // 就是"被切坏了"。滚到尽头再把遮罩撤掉，否则最后一个 chip 会永远淡着半边。
@@ -637,7 +654,7 @@ export default function ForumPage() {
         </div>
 
         {!t.moment && <h3 className="tb-title">
-          <Link href={topicHref(t.id)}>{t.title}</Link>
+          <Link href={topicHref(t.id)} onNavigate={() => rememberList(t.id)}>{t.title}</Link>
         </h3>}
 
         {t.tags?.length > 0 && (
@@ -648,13 +665,13 @@ export default function ForumPage() {
 
         {t.excerpt && <p className="tb-text">{t.excerpt}</p>}
         <Gallery images={t.images}/>
-        {t.moment&&!t.excerpt&&<Link className="moment-write" href={topicHref(t.id)}>查看动态 ›</Link>}
+        {t.moment&&!t.excerpt&&<Link className="moment-write" href={topicHref(t.id)} onNavigate={() => rememberList(t.id)}>查看动态 ›</Link>}
 
         {/* 楼中楼预览：最后一条回复。只给一行 —— 列表里能扫过多少条帖子
             比"把某一条的最新回复看全"重要得多。它回答的是"这楼里刚有人说话吗、
             说的是什么"，一行够用。整行可点，进详情。 */}
         {t.last && (
-          <Link className="tb-lzl" href={topicHref(t.id)}>
+          <Link className="tb-lzl" href={topicHref(t.id)} onNavigate={() => rememberList(t.id)}>
             <span className="tb-lzl-by">
               {t.last.mine ? "我" : t.last.by || "有人"}
             </span>
@@ -663,7 +680,7 @@ export default function ForumPage() {
         )}
 
         <div className="tb-acts">
-          <Link className="tb-act reply" href={topicHref(t.id)}>
+          <Link className="tb-act reply" href={topicHref(t.id)} onNavigate={() => rememberList(t.id)}>
             <CornIcon name="reply" className="h-3.5 w-3.5" />
             {/* 0 条不写「0 条回复」：那等于用一行字宣布"这里什么都没有" */}
             {t.reply_n > 0 ? `${t.reply_n} 条回复` : "回复"}
@@ -804,6 +821,7 @@ export default function ForumPage() {
                 <li key={n.id} className={n.read ? "" : "unread"}>
                   <Link
                     href={n.post_id ? topicHref(n.post_id) : "/forum"}
+                    onNavigate={() => { if (n.post_id) rememberList(n.post_id); }}
                     onClick={() => setNotifOpen(false)}
                   >
                     <span className="tb-notif-actor">{n.actor_name}</span>
@@ -911,7 +929,7 @@ export default function ForumPage() {
                 公告
               </span>
               <div className="tb-notice-main">
-                <Link className="tb-notice-t" href={topicHref(notice.id)}>
+                <Link className="tb-notice-t" href={topicHref(notice.id)} onNavigate={() => rememberList(notice.id)}>
                   {notice.title}
                 </Link>
                 <p className="tb-notice-m">{fmtWhen(notice.at)}</p>
@@ -1128,7 +1146,7 @@ export default function ForumPage() {
               <ol className="tb-hot">
                 {hotLive.map((t) => (
                   <li key={t.id}>
-                    <Link href={topicHref(t.id)}>
+                    <Link href={topicHref(t.id)} onNavigate={() => rememberList(t.id)}>
                       <span className="tb-hot-t">{t.title}</span>
                     </Link>
                   </li>
@@ -1198,7 +1216,7 @@ export default function ForumPage() {
                         {t.status === "removed" ? (
                           t.title
                         ) : (
-                          <Link href={topicHref(t.id)}>{t.title}</Link>
+                          <Link href={topicHref(t.id)} onNavigate={() => rememberList(t.id)}>{t.title}</Link>
                         )}
                       </h3>
                       <span className={"tb-state" + (t.status === "removed" ? " bad" : "")}>
