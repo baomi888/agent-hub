@@ -143,6 +143,47 @@ def report(owner, scope, day: date | None, version, public=False):
         return data
 
 
+def manageable(owner):
+    with transaction() as db:
+        return [
+            dict(row)
+            for row in db.execute(
+                """WITH admin_spaces AS (
+                       SELECT s.id,s.name FROM recruit_spaces s JOIN recruit_members m ON m.space_id=s.id
+                       WHERE m.user_id=? AND m.role='admin' AND m.status='active'
+                         AND (m.expires_at IS NULL OR m.expires_at>?)
+                   )
+                   SELECT id AS scope, name, 'space' AS kind FROM admin_spaces
+                   UNION ALL
+                   SELECT 'org:' || o.org_id, o.org_id, 'organization'
+                   FROM coverage_org_spaces o LEFT JOIN admin_spaces a ON a.id=o.space_id
+                   GROUP BY o.org_id HAVING count(*)=count(a.id)
+                   ORDER BY kind,name,scope""",
+                (owner, time.time()),
+            )
+        ]
+
+
+def snapshot_dates(owner, scope, before, limit):
+    with transaction() as db:
+        for space in _spaces(db, scope):
+            member(db, owner, space, {"admin"})
+        rows = db.execute(
+            """WITH days AS (
+                   SELECT DISTINCT day FROM coverage_snapshots WHERE scope=? AND (? IS NULL OR day<?)
+                   ORDER BY day DESC LIMIT ?
+               )
+               SELECT s.day,s.roster_version FROM coverage_snapshots s JOIN days d USING(day)
+               WHERE s.scope=? ORDER BY s.day DESC,s.roster_version DESC""",
+            (scope, before, before, limit + 1, scope),
+        ).fetchall()
+        days = {}
+        for row in rows:
+            days.setdefault(row["day"], []).append(row["roster_version"])
+        items = [{"day": day, "roster_versions": versions} for day, versions in days.items()]
+        return {"items": items[:limit], "next_before": items[limit - 1]["day"] if len(items) > limit else None}
+
+
 def learning(db, space, owner):
     db.execute("INSERT OR IGNORE INTO coverage_learning_days VALUES(?,?,?)", (space, owner, today().isoformat()))
 

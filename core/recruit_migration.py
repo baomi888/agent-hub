@@ -78,6 +78,9 @@ def migrate_recruit(db: sqlite3.Connection) -> None:
         """CREATE TABLE IF NOT EXISTS point_disputes (
             event_id TEXT PRIMARY KEY REFERENCES reward_events(id), actor TEXT NOT NULL,
             reason TEXT NOT NULL, created_at INTEGER NOT NULL)""",
+        """CREATE TABLE IF NOT EXISTS point_appeals (
+            event_id TEXT PRIMARY KEY REFERENCES point_disputes(event_id),
+            message TEXT NOT NULL, created_at INTEGER NOT NULL)""",
         """CREATE TABLE IF NOT EXISTS coverage_org_spaces (
             org_id TEXT NOT NULL, space_id TEXT NOT NULL REFERENCES recruit_spaces(id),
             PRIMARY KEY(org_id,space_id))""",

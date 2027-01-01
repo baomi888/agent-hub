@@ -540,3 +540,30 @@ def test_credit_failure_rolls_back_and_distinct_rewards_add_up(call, monkeypatch
 
     assert all(r.is_success for r in simultaneous(confirm))
     assert call("r", "/me/points").json()["available"] == 40
+
+
+def test_activity_discovery_respects_visibility_and_does_not_count_visits(call):
+    assert call("", "/activities").status_code == 401
+    hidden=draft(call,audience="members").json()["activity_id"]
+    restricted=live(call,audience="members").rsplit("/",1)[-1]
+    opened=live(call,audience="authenticated").rsplit("/",1)[-1]
+    cancelled=live(call).rsplit("/",1)[-1]
+    assert call("admin",f"/ops/activities/{cancelled}/cancel",{"version":2}).is_success
+    assert call("r","/activities/missing").status_code==404
+    assert [row["activity_id"] for row in call("outsider","/activities").json()["items"]]==[opened]
+    for space in ("air","missing"):
+        assert call("outsider",f"/ops/activities?space_id={space}").status_code==404
+    assert call("r","/ops/activities?space_id=air").status_code==404
+    page=call("r","/activities?space_id=air&limit=1").json()
+    second=call("r","/activities?space_id=air&offset="+str(page["next_offset"])).json()
+    assert {row["activity_id"] for row in page["items"]+second["items"]}=={restricted,opened}
+    assert second["next_offset"] is None
+    assert set(page["items"][0])=={
+        "activity_id","space_id","title","audience","opens_at","closes_at","state","version","can_submit",
+    }
+    states={row["activity_id"]:row["state"] for row in call("admin","/ops/activities?space_id=air").json()["items"]}
+    assert states=={hidden:"draft",restricted:"published",opened:"published",cancelled:"cancelled"}
+    with session._get_conn() as db:
+        assert db.execute("SELECT count(*) FROM recruit_visits").fetchone()[0]==0
+    assert call("r","/spaces/air/leave",{}).is_success
+    assert [row["activity_id"] for row in call("r","/activities").json()["items"]]==[opened]

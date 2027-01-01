@@ -167,3 +167,25 @@ def test_failed_refund_keeps_grant_stock_and_debit(shop):
     assert shop("r", "/me/badges").json() == []
     assert shop("r", "/me/points").json()["available"] == 5
     assert shop("r", CATALOG).json()[0]["stock"] == 1
+
+
+def test_dispute_appeal_is_private_and_retries_are_safe(shop):
+    event = shop("r", "/me/points").json()["items"][0]["event_id"]
+    oid = shop("r", ORDERS, BUY).json()["order_id"]
+    reverse = f"/ops/rewards/{event}/reverse"
+    assert shop("admin", reverse, {"reason": "duplicate"}).json()["status"] == "needs_review"
+    own = "/me/points/disputes"
+    appeal = own + f"/{event}/appeal"
+    ops = "/ops/spaces/air/rewards/disputes"
+    assert shop("r2", own).json()["items"] == []
+    assert shop("r2", appeal, {"message": "other"}).status_code == 404
+    assert shop("outsider", ops).status_code == 404
+    assert shop("r", appeal, {"message": " "}).status_code == 422
+    responses = simultaneous(lambda _: shop("r", appeal, {"message": "please review"}))
+    assert all(r.is_success and r.json() == responses[0].json() for r in responses)
+    assert shop("r", appeal, {"message": "replacement"}).status_code == 409
+    assert shop("admin", ops).json()["items"][0]["appeal"] == "please review"
+    assert shop("r", ORDERS + "/" + oid + "/refund", {}).is_success
+    assert shop("admin", reverse, {"reason": "duplicate"}).json()["status"] == "reversed"
+    assert shop("r", own).json()["items"][0]["resolved_at"] is not None
+    assert shop("r", "/me/points").json()["frozen"] == 0

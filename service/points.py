@@ -98,7 +98,6 @@ def process(owner, eid, reason=None):
                 (eid, owner, reason, int(time.time())),
             )
             return {"event_id": eid, "status": "needs_review"}
-        db.execute("DELETE FROM point_disputes WHERE event_id=?", (eid,))
         db.execute(
             """INSERT INTO point_entries(event_id,delta,actor,reason,created_at)
                       VALUES(?,?,?,?,?)""",
@@ -120,7 +119,8 @@ def summary(db, owner):
     totals = _balance(db, owner)
     hold = db.execute(
         """SELECT COALESCE(SUM(e.amount),0) FROM point_disputes d
-                         JOIN reward_events e ON e.id=d.event_id WHERE e.user_id=?""",
+                         JOIN reward_events e ON e.id=d.event_id WHERE e.user_id=?
+                         AND NOT EXISTS (SELECT 1 FROM point_entries p WHERE p.event_id=d.event_id AND p.delta<0)""",
         (owner,),
     ).fetchone()[0]
     frozen = min(hold, totals["balance"])
@@ -159,3 +159,42 @@ def pending(owner, space):
             (space,),
         )
         return [dict(row) for row in rows]
+
+
+def _disputes(db, *, user=None, space=None, event_id=None, offset=0, limit=20):
+    rows = db.execute(
+        """SELECT d.event_id,e.space_id,e.kind,e.amount,d.reason,d.created_at,
+                  p.created_at AS resolved_at,a.message AS appeal,a.created_at AS appealed_at
+           FROM point_disputes d JOIN reward_events e ON e.id=d.event_id
+           LEFT JOIN point_entries p ON p.event_id=d.event_id AND p.delta<0
+           LEFT JOIN point_appeals a ON a.event_id=d.event_id
+           WHERE (? IS NULL OR e.user_id=?) AND (? IS NULL OR e.space_id=?)
+             AND (? IS NULL OR d.event_id=?)
+           ORDER BY p.seq IS NOT NULL,d.created_at DESC,d.event_id LIMIT ? OFFSET ?""",
+        (user, user, space, space, event_id, event_id, limit + 1, offset),
+    ).fetchall()
+    return {
+        "items": [dict(r) for r in rows[:limit]],
+        "next_offset": offset + limit if len(rows) > limit else None,
+    }
+
+
+def disputes(owner, offset, limit, space=None):
+    with transaction() as db:
+        if space is not None:
+            member(db, owner, space, {"admin"})
+            return _disputes(db, space=space, offset=offset, limit=limit)
+        return _disputes(db, user=owner, offset=offset, limit=limit)
+
+
+def appeal(owner, event_id, message):
+    with transaction(True) as db:
+        items = _disputes(db, user=owner, event_id=event_id)["items"]
+        require(items)
+        existing = items[0]
+        if existing["appeal"] is not None:
+            require(existing["appeal"] == message, "appeal_exists", 409)
+            return existing
+        require(existing["resolved_at"] is None, "dispute_resolved", 409)
+        db.execute("INSERT INTO point_appeals VALUES(?,?,?)", (event_id, message, int(time.time())))
+        return _disputes(db, user=owner, event_id=event_id)["items"][0]

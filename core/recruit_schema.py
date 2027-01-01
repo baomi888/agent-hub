@@ -30,7 +30,7 @@ class Scan(Input):
     event_id: Code
 
 
-class Activity(Input):
+class ActivityFields(Input):
     space_id: Label
     title: Label
     audience: Literal["authenticated", "members"]
@@ -40,6 +40,9 @@ class Activity(Input):
     purpose: Label
     retention_days: int = Field(ge=1, le=3650)
     feedback: Label
+
+
+class Activity(ActivityFields):
     channels: list[Code] = Field(default_factory=list, max_length=50)
 
     @model_validator(mode="after")
@@ -101,3 +104,7 @@ class Redemption(Input):
     sku: Code
     count: int = Field(ge=1, le=1)
     idempotency_key: Code
+
+
+class Appeal(Input):
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]

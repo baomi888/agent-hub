@@ -216,3 +216,58 @@ def test_real_login_member_journey(tmp_path, monkeypatch):
     assert call("r2", MEMBER).status_code == 404
     assert call("r2", path).status_code == 404
     assert call("r2", "/me/badges").json()[0]["order_id"] == order["order_id"]
+
+
+def test_manageable_scope_discovery_and_snapshot_pagination(configured):
+    call = configured
+    root = "/ops/coverage"
+    orgs = root + "/organizations"
+    dates = root + "/dates?org=org:school"
+    assert call("", orgs).status_code == 401
+    assert call("r", orgs).json() == []
+    assert {item["scope"] for item in call("author", orgs).json()} == {"air"}
+    assert {item["scope"] for item in call("admin", orgs).json()} == {"air", "other", "org:school"}
+    assert call("author", dates).status_code == 404
+    assert call("admin", dates).json() == {"items": [], "next_before": None}
+    coverage.snapshot_all()
+    day = coverage.today()
+    set_roster("org:school", 1, day, 10, 80)
+    coverage.snapshot_all()
+    history = call("admin", dates).json()
+    assert history["items"] == [{"day": day.isoformat(), "roster_versions": [1, 0]}]
+    assert call("admin", root + f"?org=org:school&day={day}&roster_version=0").json()["roster_version"] is None
+    assert call("admin", root + f"?org=org:school&day={day}&roster_version=1").json()["roster_version"] == 1
+    earlier = (day - timedelta(days=1)).isoformat()
+    with session._get_conn() as db:
+        db.execute("INSERT INTO coverage_snapshots VALUES('org:school',?,0,'{}')", (earlier,))
+    page = call("admin", dates + "&limit=1").json()
+    assert page["next_before"] == day.isoformat()
+    assert call("admin", dates + "&before=" + page["next_before"]).json()["items"] == [
+        {"day": earlier, "roster_versions": [0]}
+    ]
+    with session._get_conn() as db:
+        db.execute("UPDATE recruit_members SET expires_at=1 WHERE space_id='other' AND user_id='admin'")
+    assert {item["scope"] for item in call("admin", orgs).json()} == {"air"}
+    assert call("admin", dates).status_code == 404
+
+
+def test_main_openapi_documents_recruit_response_contracts():
+    import main
+
+    spec = main.app.openapi()
+    routes = spec["paths"]
+    schemas = spec["components"]["schemas"]
+    tags = {"空间与招新", "空间资料"}
+    tagged = [op for methods in routes.values() for op in methods.values() if tags.intersection(op.get("tags", []))]
+    assert tagged
+    for op in tagged:
+        body = op["responses"]["200"]["content"]["application/json"]["schema"]
+        assert {"type", "$ref", "anyOf"} & body.keys(), op["operationId"]
+    assert routes["/api/activities"]["get"]["responses"]["200"]["content"]["application/json"]["schema"][
+        "$ref"
+    ].endswith("/ActivityPage")
+    assert "roster_versions" in schemas["SnapshotDate"]["properties"]
+    assert "members" in schemas["CoverageReport"]["properties"]
+    assert "members" not in schemas["CoverageStatus"]["properties"]
+    assert "order_id" in schemas["PointEntry"]["properties"]
+    assert "citations" in schemas["SpaceSearch"]["properties"]

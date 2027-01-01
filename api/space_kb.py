@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import Field, model_validator
 
 from core import config
+from core import recruit_responses as out
 from core.auth import get_current_user
 from core.recruit_schema import Input, Label
 from service import space_kb
@@ -39,36 +40,36 @@ class Query(Input):
     answer: bool = False
 
 
-@router.post("")
+@router.post("", response_model=out.SpaceGrant)
 def submit(owner: Owner, space_id: str, body: Share):
     return space_kb.submit(owner, space_id, body)
 
 
-@router.get("")
+@router.get("", response_model=list[out.SpaceGrant])
 def documents(owner: Owner, space_id: str, pending: bool = False):
     return space_kb.list_grants(owner, space_id, pending)
 
 
-@router.get("/history")
+@router.get("/history", response_model=list[out.SpaceGrant])
 def history(owner: Owner, space_id: str):
     return space_kb.history(owner, space_id)
 
 
-@router.post("/{grant_id}/approve")
+@router.post("/{grant_id}/approve", response_model=out.GrantState)
 def approve(owner: Owner, space_id: str, grant_id: str):
     return space_kb.approve(owner, space_id, grant_id)
 
 
-@router.delete("/{grant_id}")
+@router.delete("/{grant_id}", response_model=out.GrantState)
 def revoke(owner: Owner, space_id: str, grant_id: str):
     return space_kb.revoke(owner, space_id, grant_id)
 
 
-@router.post("/{grant_id}/query")
+@router.post("/{grant_id}/query", response_model=out.SpaceSearch)
 def query(owner: Owner, space_id: str, grant_id: str, body: Query):
     return space_kb.search(owner, space_id, grant_id, body)
 
 
-@router.get("/{grant_id}/citations/{chunk_id}")
+@router.get("/{grant_id}/citations/{chunk_id}", response_model=out.SpaceCitation)
 def citation(owner: Owner, space_id: str, grant_id: str, chunk_id: str):
     return space_kb.citation(owner, space_id, grant_id, chunk_id)

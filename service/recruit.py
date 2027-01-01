@@ -55,6 +55,36 @@ def visible(db, owner, aid):
     return row, body
 
 
+def list_activities(owner, space, offset, limit, *, managing=False):
+    """发现列表沿用详情权限，不写入访问或渠道统计。"""
+    with transaction() as db:
+        if managing:
+            member(db, owner, space, {"admin"})
+        now = time.time()
+        rows = db.execute(
+            """SELECT e.id AS activity_id,e.space_id,e.state,e.version,
+                      json_extract(e.body,'$.title') AS title,
+                      json_extract(e.body,'$.audience') AS audience,
+                      json_extract(e.body,'$.opens_at') AS opens_at,
+                      json_extract(e.body,'$.closes_at') AS closes_at
+               FROM recruit_activities e LEFT JOIN recruit_members m
+                 ON m.user_id=:owner AND m.space_id=e.space_id AND m.status='active'
+                AND (m.expires_at IS NULL OR m.expires_at>:now)
+               WHERE (:space IS NULL OR e.space_id=:space)
+               AND (:managing OR (e.state IN ('published','paused')
+                    AND (json_extract(e.body,'$.audience')='authenticated' OR m.user_id IS NOT NULL)))
+               ORDER BY opens_at DESC,e.id LIMIT :take OFFSET :offset""",
+            dict(owner=owner, space=space, managing=managing, now=now, take=limit + 1, offset=offset),
+        ).fetchall()
+        return {
+            "items": [
+                dict(row, can_submit=row["state"] == "published" and row["opens_at"] <= now < row["closes_at"])
+                for row in rows[:limit]
+            ],
+            "next_offset": offset + limit if len(rows) > limit else None,
+        }
+
+
 def scan(aid, event):
     with transaction(True) as db:
         row = db.execute(
