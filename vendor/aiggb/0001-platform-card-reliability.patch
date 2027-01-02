@@ -1,0 +1,3362 @@
+From 31e14d7472002a261adeebecfbf798d05567b73f Mon Sep 17 00:00:00 2001
+From: huashuotianxuan <259113278+kukude-bilibili@users.noreply.github.com>
+Date: Sat, 2 Jan 2027 17:05:08 +0800
+Subject: [PATCH] =?UTF-8?q?feat:=20=E5=B9=B3=E5=8F=B0=E5=B5=8C=E5=85=A5?=
+ =?UTF-8?q?=E5=8D=A1=E7=89=87(2D/3D)=E4=B8=8E=E7=94=BB=E5=B8=83=E5=8A=A0?=
+ =?UTF-8?q?=E8=BD=BD=E6=88=90=E5=8A=9F=E7=8E=87=E5=88=86=E5=B1=82=E5=8A=A0?=
+ =?UTF-8?q?=E5=9B=BA?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- 新增 card.html/hub.html 平台入口与 CardApp/HubApp，接入 agent-hub 双向 SSE 工具桥与平台 LLM 代理
+- 新增 ggbSdkLoader：deployggb.js 失败换 script 标签重下、已结束失败资源快速识别、共享 Promise 与退避
+- GGBCanvas：超时走真实失败回调与状态上报、重试计数与注入代次解耦、ResizeObserver 不再因 objCount=0 误销毁
+- CardApp：首渲染前锁定 appMode、waitForFreshCanvas 严格校验新实例与活性、restore 等新实例后恢复并校验 canvas 数
+- 移除对纯 3D app 的 setPerspective('3d') 调用，修复 3D canvas 清零与 getPNGBase64 报错
+- exportPngSafe 有效长度门槛 + getBase64 预热 + 主 canvas 离屏合成兜底；快照同时保存 XML 与 base64
+- 工具结果 POST 检查 resp.ok 并重试、识别 accepted=false 停止旧任务；SSE 增加空闲看门狗与 reader.cancel()
+- vite platform 构建支持 GWT rewrite、unload 权限策略与 .cache.js immutable 长缓存
+---
+ .gitignore                        |   2 +
+ card.html                         |  18 +
+ hub.html                          |  16 +
+ package.json                      |   2 +
+ src/App.tsx                       |   5 +-
+ src/card/CardApp.tsx              | 784 ++++++++++++++++++++++++++++++
+ src/card/card.css                 |  71 +++
+ src/card/main.tsx                 |  15 +
+ src/components/GGBCanvas.tsx      | 221 ++++++---
+ src/components/SettingsDialog.tsx |  91 ++--
+ src/hub/HubApp.tsx                | 639 ++++++++++++++++++++++++
+ src/hub/hub.css                   | 522 ++++++++++++++++++++
+ src/hub/main.tsx                  |  16 +
+ src/lib/agentLoop.ts              |   2 +-
+ src/lib/aiClient.ts               |  26 +-
+ src/lib/ggbSdkLoader.ts           | 144 ++++++
+ src/lib/platform.ts               |  48 ++
+ src/store/useAppStore.ts          |  14 +-
+ src/types/ggb.d.ts                |   4 +-
+ vite.config.ts                    | 279 +++++++----
+ 20 files changed, 2683 insertions(+), 236 deletions(-)
+ create mode 100644 card.html
+ create mode 100644 hub.html
+ create mode 100644 src/card/CardApp.tsx
+ create mode 100644 src/card/card.css
+ create mode 100644 src/card/main.tsx
+ create mode 100644 src/hub/HubApp.tsx
+ create mode 100644 src/hub/hub.css
+ create mode 100644 src/hub/main.tsx
+ create mode 100644 src/lib/ggbSdkLoader.ts
+ create mode 100644 src/lib/platform.ts
+
+diff --git a/.gitignore b/.gitignore
+index 63f93f6..ea154e9 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -34,3 +34,5 @@ tests/.tmp-*
+ 
+ # 用户视角 E2E 运行产物（截图/results 每次重跑再生；report.md 强制保留）
+ tests/user-e2e/
++
++dist-platform
+diff --git a/card.html b/card.html
+new file mode 100644
+index 0000000..d7c2981
+--- /dev/null
++++ b/card.html
+@@ -0,0 +1,18 @@
++<!doctype html>
++<html lang="zh-CN">
++  <head>
++    <meta charset="UTF-8" />
++    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
++    <title>画图卡片 · agent-hub</title>
++    <!-- GeoGebra SDK：defer 先于 type="module" 执行；GGBCanvas 内部也有 100ms 重试兜底 -->
++    <script src="%BASE_URL%GeoGebra/deployggb.js" defer></script>
++    <style>
++      /* 卡片页首屏防白闪：engine 加载前就是画板白底 */
++      html, body { margin: 0; padding: 0; height: 100%; background: #ffffff; }
++    </style>
++  </head>
++  <body>
++    <div id="root"></div>
++    <script type="module" src="/src/card/main.tsx"></script>
++  </body>
++</html>
+diff --git a/hub.html b/hub.html
+new file mode 100644
+index 0000000..1a7da24
+--- /dev/null
++++ b/hub.html
+@@ -0,0 +1,16 @@
++<!doctype html>
++<html lang="zh-CN">
++  <head>
++    <meta charset="UTF-8" />
++    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
++    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
++    <meta name="description" content="agent-hub 动态画板 — agent-hub Agent 驱动 GeoGebra 核心画布" />
++    <title>动态画板 · agent-hub</title>
++    <!-- GeoGebra SDK：defer 先于 type="module" 执行；GGBCanvas 内部也有 100ms 重试兜底 -->
++    <script src="%BASE_URL%GeoGebra/deployggb.js" defer></script>
++  </head>
++  <body>
++    <div id="root"></div>
++    <script type="module" src="/src/hub/main.tsx"></script>
++  </body>
++</html>
+diff --git a/package.json b/package.json
+index 270beec..4bcbc8a 100644
+--- a/package.json
++++ b/package.json
+@@ -8,7 +8,9 @@
+     "dev": "vite",
+     "demos:regen": "tsx scripts/regen-demos.ts",
+     "build": "tsc -b && vite build",
++    "build:platform": "cross-env VITE_AIGGB_PLATFORM=1 VITE_GGB_PROXY_URL=/api/ggb/v1 tsc -b && cross-env VITE_AIGGB_PLATFORM=1 VITE_GGB_PROXY_URL=/api/ggb/v1 vite build --outDir dist-platform",
+     "preview": "vite preview",
++    "preview:platform": "cross-env VITE_AIGGB_PLATFORM=1 vite preview --outDir dist-platform --port 4173",
+     "deploy": "npm run build && gh-pages -d dist",
+     "deploy:retry": "node scripts/deploy-until-published.mjs",
+     "lint": "eslint .",
+diff --git a/src/App.tsx b/src/App.tsx
+index b2b854c..6ef62c3 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -9,6 +9,7 @@ import { ScriptPanel, SCRIPT_COLLAPSED_KEY } from "./components/ScriptPanel";
+ import { Toolbar } from "./components/Toolbar";
+ import { TemplateGallery } from "./components/TemplateGallery";
+ import { PWAUpdatePrompt } from "./components/PWAUpdatePrompt";
++import { IS_PLATFORM_MODE } from "./lib/platform";
+ 
+ export function App() {
+   const config = useAppStore(s => s.config);
+@@ -23,7 +24,7 @@ export function App() {
+ 
+   // 首次启动或缺失 Key 时自动弹出设置面板
+   useEffect(() => {
+-    if (!config?.apiKey) setSettingsOpen(true);
++    if (!IS_PLATFORM_MODE && !config?.apiKey) setSettingsOpen(true);
+   }, [config?.apiKey]);
+ 
+   useEffect(() => {
+@@ -82,7 +83,7 @@ export function App() {
+       {galleryOpen && <TemplateGallery onClose={() => setGalleryOpen(false)} />}
+       {sessionsOpen && <SessionDialog onClose={() => setSessionsOpen(false)} />}
+       {trainingOpen && <TrainingDialog onClose={() => setTrainingOpen(false)} />}
+-      <PWAUpdatePrompt />
++      {!IS_PLATFORM_MODE && <PWAUpdatePrompt />}
+     </div>
+   );
+ }
+diff --git a/src/card/CardApp.tsx b/src/card/CardApp.tsx
+new file mode 100644
+index 0000000..b81f34a
+--- /dev/null
++++ b/src/card/CardApp.tsx
+@@ -0,0 +1,784 @@
++/**
++ * 主聊天气泡里的"画图卡片"页（iframe 内运行）。
++ *
++ * 职责边界：本页**没有**任何对话 UI——它只挂 AiGGB 原装 GGBCanvas，
++ * 收父页面（agent-hub Next 主聊天）的 postMessage 指令：
++ *   → run     ：带着题目调 /api/ggb/agent/stream，在画布上执行工具并回传结果；
++ *   → restore ：把父页面保存的画布 XML 灌回来（旧卡片重新点「交互演示」）；
++ *   → export  ：回复当前画布 XML + PNG（父页面在把本卡片降级为静态预览前取走状态）；
++ *   → cancel  ：中止正在跑的画图任务。
++ * 对外回传：app-ready / canvas-ready / session / progress / tool / done / error / export。
++ */
++import { useCallback, useEffect, useRef, useState } from "react";
++import { Loader2 } from "lucide-react";
++
++import { GGBCanvas, type GgbCanvasStatus } from "../components/GGBCanvas";
++import { useAppStore } from "../store/useAppStore";
++import { buildAgentSystemPrompt } from "../lib/agentLoop";
++import { executeToolCall } from "../lib/toolExecutor";
++import { exportPNG } from "../lib/ggbBridge";
++import type { GGBAppletApi } from "../types/ggb";
++import type { Domain } from "../lib/prompts";
++
++type AppMode = "2d" | "3d";
++
++type InitMessage =
++  | { type: "ggb-card-init"; mode: "run"; question: string; appMode?: AppMode }
++  | { type: "ggb-card-init"; mode: "restore"; xml: string; appMode: AppMode; b64?: string | null };
++
++interface StreamEvent {
++  type: string;
++  session_id?: string;
++  text?: string;
++  message?: string;
++  id?: string;
++  name?: string;
++  args?: Record<string, unknown>;
++  safety?: string;
++  ok?: boolean;
++  preview?: string;
++}
++
++const PHYSICS_HINTS = [
++  "物理", "速度", "加速度", "力", "抛", "摆", "波", "碰撞", "斜面", "摩擦",
++  "动量", "能量守恒", "折射", "电路", "弹簧", "自由落体", "平抛", "矢量",
++];
++
++const THREE_D_RE =
++  /3d|三维|立体|球(体|面|心)|圆柱|圆锥|圆台|正方体|长方体|棱(柱|锥)|四面体|旋转(体|曲面|抛物面)|抛物面|椭球|双曲面|马鞍面|曲面/i;
++
++const CANVAS_WAIT_TIMEOUT_MS = 55000; // iframe 内单次注入 20s 超时；SDK 脚本自身另有最多 3 次下载重试
++const TOOL_POST_TIMEOUT_MS = 15000;
++const SSE_IDLE_TIMEOUT_MS = 180000; // 模型单请求超时 120s，SSE 超过 180s 无任何字节视为连接静默死亡
++
++// 首次渲染前定好画布模式：通过 URL ?appMode=3d 传入时，直接把 store 置为 3d，
++// 让 GGBCanvas 第一次注入就是 3D——避免先注入 classic 再销毁重建的并发竞争。
++try {
++  if (new URLSearchParams(window.location.search).get("appMode") === "3d") {
++    useAppStore.getState().setAppName("3d");
++  }
++} catch {
++  /* URL 解析失败按默认 2D */
++}
++
++function guessDomain(question: string): Domain {
++  return PHYSICS_HINTS.some(k => question.includes(k)) ? "physics" : "general";
++}
++
++function isApiUsable(api: GGBAppletApi | null): api is GGBAppletApi {
++  if (!api) return false;
++  try {
++    api.getObjectNumber();
++    return true;
++  } catch {
++    return false;
++  }
++}
++
++function safeGetXml(api: GGBAppletApi): string {
++  try {
++    return api.getXML?.() ?? "";
++  } catch {
++    return "";
++  }
++}
++
++/** 读取 GeoGebra 原生压缩包 base64 快照（zip，含完整 3D/样式状态，通常 6~20KB） */
++function getBase64Snapshot(api: GGBAppletApi): Promise<string | null> {
++  return new Promise(resolve => {
++    let settled = false;
++    const finish = (v: string | null) => {
++      if (settled) return;
++      settled = true;
++      clearTimeout(timer);
++      resolve(v);
++    };
++    const timer = setTimeout(() => finish(null), 2000);
++    try {
++      api.getBase64(d => finish(d || null));
++    } catch {
++      finish(null);
++    }
++  });
++}
++
++/**
++ * 安全导出 PNG（踩坑修复）：
++ * setXML 后 GeoGebra 内部 base64 压缩包缓存为空，此时直接 getPNGBase64 会抛
++ * 「Unable to parse base64 string」。先调一次 getBase64 重建内部缓存即可恢复；
++ * 若引擎仍异常，再用 refreshViews + 多 canvas 同步合成兜底截图。
++ */
++function validDataPng(s: string | null | undefined): s is string {
++  return typeof s === "string" && s.startsWith("data:image/") && s.length > 1500;
++}
++
++async function exportPngSafe(api: GGBAppletApi): Promise<string> {
++  try {
++    const s = exportPNG(api);
++    if (validDataPng(s)) return s;
++  } catch {
++    // 进入缓存刷新兜底
++  }
++  await getBase64Snapshot(api);
++  try {
++    api.refreshViews();
++    await new Promise(r => setTimeout(r, 120));
++    const s = exportPNG(api);
++    if (validDataPng(s)) return s;
++  } catch {
++    // 进入画布合成兜底
++  }
++  try {
++    api.refreshViews();
++    const host = document.querySelector("#ggb-container") as HTMLElement | null;
++    if (!host) return "";
++    const minW = Math.floor(host.clientWidth * 0.5);
++    const canvases = Array.from(document.querySelectorAll<HTMLCanvasElement>("#ggb-container canvas"))
++      .filter(c => c.clientWidth >= minW || c.width > 200);
++    if (canvases.length === 0) return "";
++    const w = Math.max(1, host.clientWidth);
++    const h = Math.max(1, host.clientHeight);
++    const off = document.createElement("canvas");
++    off.width = w;
++    off.height = h;
++    const ctx = off.getContext("2d");
++    if (!ctx) return "";
++    ctx.fillStyle = "#ffffff";
++    ctx.fillRect(0, 0, w, h);
++    for (const c of canvases) {
++      try { ctx.drawImage(c, 0, 0, w, h); } catch { /* 跨源或位图不可用时跳过 */ }
++    }
++    return off.toDataURL("image/png");
++  } catch {
++    return "";
++  }
++}
++
++/**
++ * 注意：禁止对 3D App（appName="3d"）调用 api.setPerspective("3d")！
++ * 实测对照矩阵：一旦调用，GeoGebra 内部 #ggb-container 下 canvas 直接归零，
++ * 且 getPNGBase64 抛 "Unable to parse base64 string"（3D App 原生就是纯 3D 视图，
++ * "3d" 视角码只适用于 classic App，强设会销毁渲染层）。
++ */
++function ensureViewRepaint(api: GGBAppletApi): void {
++  try { api.refreshViews(); } catch { /* 忽略 */ }
++}
++
++/** GeoGebra setXML 支持可选完成回调；不支持回调的引擎版本用 600ms 兜底 settle，绝不卡死 */
++function applyXmlWithCallback(api: GGBAppletApi, xml: string): Promise<void> {
++  return new Promise(resolve => {
++    let settled = false;
++    const finish = () => {
++      if (settled) return;
++      settled = true;
++      clearTimeout(timer);
++      resolve();
++    };
++    const timer = setTimeout(finish, 600);
++    try {
++      (api as unknown as { setXML: (x: string, cb?: () => void) => void }).setXML(xml, () => {
++        // 回调后再给一帧让视图重绘落稳
++        setTimeout(finish, 80);
++      });
++    } catch {
++      finish();
++    }
++  });
++}
++
++function isRetryableError(msg: string): boolean {
++  // 权限、配额、限流类重试无意义，交用户手动处理；画布/网络/超时类允许自动重试
++  if (/权限|无权|配额|quota|403|401|限流|rate.?limit|429|余额|insufficient/i.test(msg)) return false;
++  return true;
++}
++
++async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
++  const ctrl = new AbortController();
++  const t = setTimeout(() => ctrl.abort(), timeoutMs);
++  try {
++    return await fetch(url, { ...init, signal: ctrl.signal });
++  } finally {
++    clearTimeout(t);
++  }
++}
++
++export function CardApp() {
++  const [phase, setPhase] = useState<"boot" | "running" | "live" | "error">("boot");
++  const [progressText, setProgressText] = useState("画布加载中…");
++  const [errorMsg, setErrorMsg] = useState<string | null>(null);
++  const [toolCount, setToolCount] = useState(0);
++  const [showOverlay, setShowOverlay] = useState(true);
++
++  const initAppliedRef = useRef(false);
++  const sessionIdRef = useRef<string | null>(null);
++  const abortRef = useRef<AbortController | null>(null);
++  const execChainRef = useRef<Promise<void>>(Promise.resolve());
++  const phaseRef = useRef(phase);
++  phaseRef.current = phase;
++  const cancelledByUserRef = useRef(false);
++  const bridgeClosedRef = useRef(false); // 后端会话已被取消/抢占/结束（非用户主动点本卡停止）
++  /** GGBCanvas 最近一次 fatal 启动失败（用来立即唤醒等待循环，不白等 80s） */
++  const canvasFailRef = useRef<string | null>(null);
++
++  const post = useCallback((msg: Record<string, unknown>) => {
++    if (window.parent === window) return;
++    try {
++      window.parent.postMessage(msg, window.location.origin);
++    } catch {
++      /* 父页面已卸载等情况忽略 */
++    }
++  }, []);
++
++  const cancelBackendRun = useCallback(() => {
++    const sid = sessionIdRef.current;
++    if (!sid) return;
++    try {
++      // keepalive: 即使调用来自即将卸载的 iframe 上下文，浏览器也会把请求发完
++      void fetch("/api/ggb/agent/cancel", {
++        method: "POST",
++        headers: { "Content-Type": "application/json" },
++        credentials: "same-origin",
++        keepalive: true,
++        body: JSON.stringify({ session_id: sid }),
++      }).catch(() => {});
++    } catch {
++      /* 忽略 */
++    }
++  }, []);
++
++  // 通知父页面：监听已挂上（但此时 GeoGebra 画布尚未就绪，不能马上执行工具）
++  useEffect(() => {
++    post({ type: "ggb-card-app-ready" });
++  }, [post]);
++
++  const handleCanvasStatus = useCallback((s: GgbCanvasStatus) => {
++    if (s.state === "failed") {
++      canvasFailRef.current = s.error || "GeoGebra 画布加载失败";
++    } else if (s.state === "injecting" || s.state === "retry") {
++      canvasFailRef.current = null;
++    }
++  }, []);
++
++  /** 等待「目标模式 + 预期的新实例 + API 可用」的画布就绪 */
++  const waitForCanvas = useCallback(
++    async (opts: {
++      want3d: boolean;
++      prevApi: GGBAppletApi | null;
++      requireFresh: boolean;
++      onProgress?: (text: string) => void;
++    }): Promise<{ api: GGBAppletApi; bootMs: number }> => {
++      const t0 = Date.now();
++      const targetStoreName = opts.want3d ? "3d" : "classic";
++      canvasFailRef.current = null;
++      let lastReportedState = "";
++
++      while (Date.now() - t0 < CANVAS_WAIT_TIMEOUT_MS) {
++        const st = useAppStore.getState();
++        const api = st.ggbApi;
++        const modeOk = st.ggbAppName === targetStoreName;
++        const freshOk = !opts.requireFresh || (api !== null && api !== opts.prevApi);
++        if (modeOk && freshOk && isApiUsable(api)) {
++          // 再确认一次 store 没在这几行内换实例
++          if (useAppStore.getState().ggbApi === api) {
++            return { api, bootMs: Date.now() - t0 };
++          }
++        }
++        const fail = canvasFailRef.current;
++        if (fail) {
++          throw new Error(`画布引擎加载失败：${fail}`);
++        }
++        const progressKey = `${st.ggbAppName}:${!!api}:${api ? 1 : 0}`;
++        if (progressKey !== lastReportedState) {
++          lastReportedState = progressKey;
++          opts.onProgress?.(
++            opts.want3d && st.ggbAppName !== "3d" ? "切换到 3D 画布…" : "GeoGebra 画布初始化中…"
++          );
++        }
++        await new Promise(r => setTimeout(r, 150));
++      }
++      throw new Error("GeoGebra 画布加载超时，请重试");
++    },
++    []
++  );
++
++  /** 回传工具结果：检查 resp.ok 与业务 ok，网络/5xx 最多重试 3 次；任务已失效则立即停止本地作图 */
++  const postToolResult = useCallback(async (sessionId: string, toolCallId: string, result: string): Promise<boolean> => {
++    let lastErr = "";
++    for (let attempt = 0; attempt < 3; attempt++) {
++      try {
++        const resp = await fetchWithTimeout(
++          "/api/ggb/agent/tool-result",
++          {
++            method: "POST",
++            headers: { "Content-Type": "application/json" },
++            credentials: "same-origin",
++            body: JSON.stringify({ session_id: sessionId, tool_call_id: toolCallId, result }),
++          },
++          TOOL_POST_TIMEOUT_MS
++        );
++        if (!resp.ok) {
++          lastErr = `HTTP ${resp.status}`;
++          // 404 会话不存在 / 403 越权：重试无意义，立即终止
++          if (resp.status === 404 || resp.status === 403) return false;
++        } else {
++          let body: { ok?: boolean } = {};
++          try {
++            body = await resp.json();
++          } catch {
++            body = { ok: true };
++          }
++          // body.ok === false 表示后端 Future 已不存在（任务被取消/抢占/超时），没必要继续画
++          return body.ok !== false;
++        }
++      } catch (err) {
++        lastErr = err instanceof Error ? err.message : String(err);
++      }
++      if (attempt < 2) await new Promise(r => setTimeout(r, 350 * (attempt + 1)));
++    }
++    throw new Error(`画布执行结果回传失败（${lastErr}），连接已中断`);
++  }, []);
++
++  const startRun = useCallback(
++    async (question: string) => {
++      const api = useAppStore.getState().ggbApi;
++      if (!isApiUsable(api)) {
++        const msg = "GeoGebra 画布尚未就绪，无法开始画图";
++        setPhase("error");
++        setErrorMsg(msg);
++        post({ type: "ggb-card-error", message: msg, retryable: true });
++        return;
++      }
++      const appMode: AppMode = useAppStore.getState().ggbAppName === "3d" ? "3d" : "2d";
++      const domain = guessDomain(question);
++      let names: string[] = [];
++      try {
++        names = api.getAllObjectNames();
++      } catch {
++        names = [];
++      }
++      const systemPrompt = buildAgentSystemPrompt(domain, appMode, names.length === 0, 4);
++
++      setToolCount(0);
++      setProgressText("画图 Agent 思考中…");
++      setShowOverlay(true);
++      cancelledByUserRef.current = false;
++      bridgeClosedRef.current = false;
++      const ac = new AbortController();
++      abortRef.current = ac;
++      execChainRef.current = Promise.resolve();
++
++      const executeOne = async (ev: StreamEvent): Promise<string> => {
++        // 每次工具调用都取当前 store 里的活画布，并做活性校验（防止在已销毁实例上画图）
++        let canvas: GGBAppletApi | null = useAppStore.getState().ggbApi;
++        const tw = Date.now();
++        while (!isApiUsable(canvas) && Date.now() - tw < 10000) {
++          await new Promise(r => setTimeout(r, 150));
++          canvas = useAppStore.getState().ggbApi;
++        }
++        if (!isApiUsable(canvas)) {
++          return JSON.stringify({ success: false, error: "GeoGebra 画布未加载完成，无法执行工具" });
++        }
++        try {
++          const res = executeToolCall(
++            canvas,
++            { id: ev.id || "", name: ev.name || "", arguments: ev.args || {} },
++            appMode
++          );
++          try {
++            canvas.refreshViews();
++          } catch {
++            /* 忽略 */
++          }
++          return res.content;
++        } catch (err) {
++          return JSON.stringify({
++            success: false,
++            error: `执行异常：${err instanceof Error ? err.message : String(err)}`,
++          });
++        }
++      };
++
++      let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
++      try {
++        const resp = await fetch("/api/ggb/agent/stream", {
++          method: "POST",
++          headers: { "Content-Type": "application/json" },
++          credentials: "same-origin",
++          signal: ac.signal,
++          body: JSON.stringify({
++            question,
++            system_prompt: systemPrompt,
++            canvas_objects: names,
++            app_mode: appMode,
++            domain,
++            reset: true, // 每张气泡卡片是独立新任务；后端会据此抢占残留旧任务而不是报 409
++          }),
++        });
++        if (!resp.ok || !resp.body) {
++          let detail = `HTTP ${resp.status}`;
++          try {
++            const j = await resp.json();
++            detail = j?.error?.message || j?.detail || detail;
++          } catch {
++            /* 非 JSON 错误体 */
++          }
++          throw new Error(detail);
++        }
++
++        reader = resp.body.getReader();
++        const decoder = new TextDecoder();
++        let buf = "";
++        let gotDone = false;
++        let lastChunkAt = Date.now();
++        let abortedByIdle = false;
++
++        // 空闲看门狗：代理静默断流 / 连接挂起时主动中断（不走无限转圈）
++        const watchdog = setInterval(() => {
++          if (Date.now() - lastChunkAt > SSE_IDLE_TIMEOUT_MS) {
++            abortedByIdle = true;
++            ac.abort();
++          }
++        }, 5000);
++
++        try {
++          readLoop: while (true) {
++            const { done, value } = await reader.read();
++            if (done) break;
++            lastChunkAt = Date.now();
++            buf += decoder.decode(value, { stream: true });
++            const lines = buf.split("\n");
++            buf = lines.pop() || "";
++            for (const line of lines) {
++              const trimmed = line.trim();
++              if (!trimmed.startsWith("data:")) continue;
++              const payload = trimmed.slice(5).trim();
++              if (!payload) continue;
++              let ev: StreamEvent;
++              try {
++                ev = JSON.parse(payload) as StreamEvent;
++              } catch {
++                continue;
++              }
++              if (ev.type === "session" && ev.session_id) {
++                sessionIdRef.current = ev.session_id;
++                post({ type: "ggb-card-session", session_id: ev.session_id });
++              } else if (ev.type === "token" && ev.text) {
++                setProgressText("画图 Agent 正在生成…");
++              } else if (ev.type === "tool_call" && ev.id) {
++                const callEv = ev;
++                setToolCount(n => n + 1);
++                setProgressText(`正在画布执行：${callEv.name || "工具"}`);
++                post({ type: "ggb-card-tool", name: callEv.name || "", status: "running" });
++                execChainRef.current = execChainRef.current.then(async () => {
++                  if (cancelledByUserRef.current || ac.signal.aborted) return;
++                  const resultStr = await executeOne(callEv);
++                  const sid = sessionIdRef.current || "";
++                  const accepted = await postToolResult(sid, callEv.id!, resultStr);
++                  if (!accepted) {
++                    // 后端任务已不在等待该结果（被取消/抢占/超时）：停止本地后续工具，避免污染新任务
++                    bridgeClosedRef.current = true;
++                    ac.abort();
++                  }
++                });
++              } else if (ev.type === "tool_result" && ev.id) {
++                post({ type: "ggb-card-tool", name: ev.name || "", status: ev.ok ? "ok" : "fail" });
++              } else if (ev.type === "error") {
++                throw new Error(ev.message || "画图 Agent 运行出错");
++              } else if (ev.type === "done") {
++                gotDone = true;
++                break readLoop;
++              }
++            }
++          }
++        } finally {
++          clearInterval(watchdog);
++        }
++
++        // 等已下发的工具执行链收尾（内部已有超时与错误兜底）
++        await execChainRef.current.catch(() => {});
++
++        if (abortedByIdle) {
++          throw new Error("画布与后端的流式连接长时间无响应，已中断");
++        }
++        const cur = useAppStore.getState().ggbApi;
++        const curUsable = isApiUsable(cur);
++        const objCount = curUsable ? (() => { try { return cur.getObjectNumber(); } catch { return 0; } })() : 0;
++
++        if (!gotDone) {
++          // 连接提前结束但画布已有成果：保留部分成果而非清空报错
++          if (curUsable && objCount > 0) {
++            if (appMode === "3d") ensureViewRepaint(cur);
++            const png = await exportPngSafe(cur);
++            const xml = safeGetXml(cur);
++            const b64 = await getBase64Snapshot(cur);
++            post({ type: "ggb-card-done", png, xml, b64, appMode, restored: false, partial: true, session_id: sessionIdRef.current });
++            setPhase("live");
++            setShowOverlay(false);
++            return;
++          }
++          throw new Error("连接提前结束（未收到完成事件）");
++        }
++
++        if (curUsable) {
++          if (appMode === "3d") {
++            ensureViewRepaint(cur);
++            try { cur.refreshViews(); } catch { /* 忽略 */ }
++          }
++          // 给最后一轮渲染留一点落稳时间，避免导出到空白帧
++          await new Promise(r => setTimeout(r, 400));
++          const png = await exportPngSafe(cur);
++          const xml = safeGetXml(cur);
++          const b64 = await getBase64Snapshot(cur);
++          post({ type: "ggb-card-done", png, xml, b64, appMode, restored: false, session_id: sessionIdRef.current });
++          setPhase("live");
++          setShowOverlay(false);
++        } else {
++          const msg = "画布连接中断";
++          setPhase("error");
++          setErrorMsg(msg);
++          post({ type: "ggb-card-error", message: msg, retryable: true });
++        }
++      } catch (err) {
++        const isAbort = err instanceof DOMException && err.name === "AbortError";
++        if (isAbort && cancelledByUserRef.current) {
++          // 用户主动停止：父卡片会自行收起为预览/取消态，这里只收起浮层
++          setShowOverlay(false);
++          return;
++        }
++        // 被后端抢占/结果回传被拒/网络中断：若已有部分图形，保留展示；否则报错让父卡片决定重试
++        {
++          const msg = bridgeClosedRef.current
++            ? "画布任务已被新任务替换或已结束"
++            : err instanceof Error ? err.message : String(err);
++          const cur = useAppStore.getState().ggbApi;
++          let keptPartial = false;
++          try {
++            if (isApiUsable(cur) && cur.getObjectNumber() > 0) {
++              const xml = safeGetXml(cur);
++              const png = await exportPngSafe(cur);
++              const b64 = await getBase64Snapshot(cur);
++              const outMode: AppMode = useAppStore.getState().ggbAppName === "3d" ? "3d" : "2d";
++              post({ type: "ggb-card-done", png, xml, b64, appMode: outMode, restored: false, partial: true, session_id: sessionIdRef.current });
++              setPhase("live");
++              setShowOverlay(false);
++              keptPartial = true;
++            }
++          } catch {
++            /* 快照导出失败再走报错分支 */
++          }
++          if (!keptPartial) {
++            setPhase("error");
++            setErrorMsg(msg);
++            post({ type: "ggb-card-error", message: msg, retryable: isRetryableError(msg) });
++          }
++        }
++      } finally {
++        if (reader) {
++          try { await reader.cancel().catch(() => {}); } catch { /* 忽略 */ }
++        }
++      }
++    },
++    [post, postToolResult]
++  );
++
++  const applyInit = useCallback(
++    async (msg: InitMessage) => {
++      if (initAppliedRef.current) return; // 一张卡片实例只接受一次 init
++      initAppliedRef.current = true;
++
++      if (msg.mode === "restore") {
++        const target3d = msg.appMode === "3d";
++        const targetStoreName = target3d ? "3d" : "classic";
++        setPhase("boot");
++        setProgressText("恢复图形…");
++        setShowOverlay(true);
++        try {
++          const prevApi = useAppStore.getState().ggbApi;
++          const modeMismatch = useAppStore.getState().ggbAppName !== targetStoreName;
++          if (modeMismatch) {
++            useAppStore.getState().setAppName(targetStoreName);
++          }
++          const { api } = await waitForCanvas({
++            want3d: target3d,
++            prevApi,
++            // 切换了模式必须等新实例；模式本来一致则当前实例即可用
++            requireFresh: modeMismatch,
++          });
++          post({ type: "ggb-card-canvas-ready", appMode: msg.appMode });
++
++          let restored: unknown = null;
++          const expectedNonEmpty = msg.xml.includes("<element") || msg.xml.includes("<expression");
++          const applyXmlOnce = async () => {
++            try { await applyXmlWithCallback(api, msg.xml); } catch (e) { restored = e; }
++          };
++          const loadB64Once = async (b64: string): Promise<boolean> => {
++            return await new Promise<boolean>(resolve => {
++              let done = false;
++              const finish = (ok: boolean) => { if (!done) { done = true; resolve(ok); } };
++              const t = setTimeout(() => finish(false), 5000);
++              try {
++                api.setBase64(b64, () => { clearTimeout(t); finish(true); });
++              } catch (e) { clearTimeout(t); restored = e; finish(false); }
++            });
++          };
++          let usedXml = false;
++          const okB64 = msg.b64 ? await loadB64Once(msg.b64) : false;
++          if (!okB64) {
++            usedXml = true;
++            await applyXmlOnce();
++          }
++          let restoredCount = 0;
++          for (let attempt = 0; attempt < 3; attempt++) {
++            try {
++              if (target3d) ensureViewRepaint(api);
++              try { api.refreshViews(); } catch { /* 忽略 */ }
++              await new Promise(r => setTimeout(r, 150));
++              restoredCount = api.getObjectNumber();
++              if (restoredCount > 0 || !expectedNonEmpty) break;
++            } catch (err) {
++              restored = err;
++            }
++            // b64 解包成功但对象数为 0（或回调超时）：用原始 XML 兜底重写一次
++            if (!usedXml && attempt >= 0) {
++              usedXml = true;
++              await applyXmlOnce();
++            } else {
++              await new Promise(r => setTimeout(r, 400));
++            }
++          }
++          if (expectedNonEmpty && restoredCount === 0) {
++            throw restored instanceof Error ? restored : new Error("快照写入后画布为空");
++          }
++          const viewCanvases = document.querySelectorAll("#ggb-container canvas").length;
++          if (restoredCount > 0 && viewCanvases === 0) {
++            throw new Error("图形对象已恢复，但渲染视图未就绪（画布 canvas 为空）");
++          }
++          const png = await exportPngSafe(api);
++          const freshXml = safeGetXml(api) || msg.xml;
++          const freshB64 = await getBase64Snapshot(api);
++          post({
++            type: "ggb-card-done",
++            png,
++            xml: freshXml,
++            b64: freshB64 || msg.b64 || null,
++            appMode: msg.appMode,
++            restored: true,
++          });
++          setPhase("live");
++          setShowOverlay(false);
++        } catch (err) {
++          const msgText = `图形恢复失败：${err instanceof Error ? err.message : String(err)}`;
++          setPhase("error");
++          setErrorMsg(msgText);
++          post({ type: "ggb-card-error", message: msgText, retryable: isRetryableError(msgText) });
++        }
++        return;
++      }
++
++      // run：确保画布处于目标维度（URL 已预置时无需二次重建）
++      const want3d =
++        msg.appMode === "3d" ||
++        (msg.appMode !== "2d" && THREE_D_RE.test(msg.question));
++      const prevApi = useAppStore.getState().ggbApi;
++      const targetStoreName = want3d ? "3d" : "classic";
++      const modeMismatch = useAppStore.getState().ggbAppName !== targetStoreName;
++
++      setPhase("running");
++      setShowOverlay(true);
++      setProgressText(modeMismatch ? (want3d ? "切换到 3D 画布…" : "切换画布…") : "画布加载中…");
++
++      try {
++        if (modeMismatch) {
++          useAppStore.getState().setAppName(targetStoreName);
++        }
++        const { api, bootMs } = await waitForCanvas({
++          want3d,
++          prevApi,
++          requireFresh: modeMismatch,
++        });
++        if (want3d) ensureViewRepaint(api);
++        post({ type: "ggb-card-canvas-ready", appMode: want3d ? "3d" : "2d", bootMs });
++        await startRun(msg.question);
++      } catch (err) {
++        const msgText = err instanceof Error ? err.message : String(err);
++        setPhase("error");
++        setErrorMsg(msgText);
++        post({ type: "ggb-card-error", message: msgText, retryable: isRetryableError(msgText) });
++      }
++    },
++    [post, startRun, waitForCanvas]
++  );
++
++  // 监听父页面指令
++  useEffect(() => {
++    const onMessage = (event: MessageEvent) => {
++      if (event.source !== window.parent) return;
++      const data = event.data as Record<string, unknown> | null;
++      if (!data || typeof data !== "object") return;
++      if (data.type === "ggb-card-init" && !initAppliedRef.current) {
++        void applyInit(data as unknown as InitMessage);
++      } else if (data.type === "ggb-card-export-request") {
++        const api = useAppStore.getState().ggbApi;
++        if (!isApiUsable(api)) {
++          post({ type: "ggb-card-export", ok: false, running: phaseRef.current === "running" });
++          return;
++        }
++        void (async () => {
++          const png = await exportPngSafe(api);
++          const xml = safeGetXml(api);
++          const b64 = await getBase64Snapshot(api);
++          post({
++            type: "ggb-card-export",
++            ok: true,
++            png,
++            xml,
++            b64,
++            appMode: useAppStore.getState().ggbAppName === "3d" ? "3d" : "2d",
++            running: phaseRef.current === "running",
++            session_id: sessionIdRef.current,
++          });
++        })();
++      } else if (data.type === "ggb-card-cancel") {
++        cancelledByUserRef.current = true;
++        abortRef.current?.abort();
++        cancelBackendRun();
++        post({ type: "ggb-card-cancelled" });
++      }
++    };
++    window.addEventListener("message", onMessage);
++    return () => window.removeEventListener("message", onMessage);
++  }, [applyInit, cancelBackendRun, post]);
++
++  // 组件卸载时若任务还在跑，用 keepalive 通知后端停掉
++  useEffect(() => {
++    return () => {
++      abortRef.current?.abort();
++      cancelBackendRun();
++    };
++  }, [cancelBackendRun]);
++
++  return (
++    <div className="card-root" data-phase={phase}>
++      {/* 聊天气泡卡片禁用「心跳自动销毁重建」：3D WebGL 在 set_view / 改样式时 canvas 短暂归零
++          属正常过渡，一旦被误判为画布消失而重建，会冲掉正在执行的工具。 */}
++      {/* maxBootAttempts=1：iframe 内单次 20s 快速失败。若 GWT 主包加载失败，同一 window 的
++          GWT 全局状态已损坏，原地重注无效（实测 3 次全超时耗 62s）；交由父卡片换全新 iframe 重试。 */}
++      <GGBCanvas disableAutoRecover maxBootAttempts={1} onCanvasStatus={handleCanvasStatus} />
++      {showOverlay && phase !== "boot" && (
++        <div className="card-overlay" data-kind={phase === "error" ? "error" : "progress"}>
++          {phase === "error" ? (
++            <span className="card-overlay-err">{errorMsg || "画图出错"}</span>
++          ) : (
++            <>
++              <Loader2 size={14} className="card-spin" />
++              <span>
++                {progressText}
++                {toolCount > 0 ? ` · 已执行 ${toolCount} 步` : ""}
++              </span>
++            </>
++          )}
++        </div>
++      )}
++    </div>
++  );
++}
+diff --git a/src/card/card.css b/src/card/card.css
+new file mode 100644
+index 0000000..7acea8e
+--- /dev/null
++++ b/src/card/card.css
+@@ -0,0 +1,71 @@
++/* 画图卡片页（iframe 内）：只关心把画布铺满 + 一个轻量进度浮层 */
++
++html,
++body,
++#root {
++  margin: 0;
++  padding: 0;
++  width: 100%;
++  height: 100%;
++  overflow: hidden;
++}
++
++.card-root {
++  position: relative;
++  width: 100%;
++  height: 100%;
++  background: #ffffff;
++}
++
++/* 让原装 .ggb-panel 铺满卡片 */
++.card-root .ggb-panel {
++  width: 100%;
++  height: 100%;
++}
++
++.card-overlay {
++  position: absolute;
++  left: 50%;
++  bottom: 12px;
++  transform: translateX(-50%);
++  display: inline-flex;
++  align-items: center;
++  gap: 6px;
++  max-width: calc(100% - 24px);
++  padding: 6px 12px;
++  border-radius: 999px;
++  background: rgba(15, 23, 42, 0.78);
++  color: #f8fafc;
++  font-size: 12px;
++  line-height: 1.2;
++  white-space: nowrap;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  pointer-events: none;
++  z-index: 30;
++  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.25);
++}
++
++.card-overlay[data-kind="error"] {
++  background: rgba(153, 27, 27, 0.85);
++  white-space: normal;
++  text-align: center;
++}
++
++.card-overlay-err {
++  overflow: hidden;
++  display: -webkit-box;
++  -webkit-line-clamp: 2;
++  -webkit-box-orient: vertical;
++}
++
++.card-spin {
++  animation: card-spin 0.9s linear infinite;
++  flex: none;
++}
++
++@keyframes card-spin {
++  to {
++    transform: rotate(360deg);
++  }
++}
+diff --git a/src/card/main.tsx b/src/card/main.tsx
+new file mode 100644
+index 0000000..c147621
+--- /dev/null
++++ b/src/card/main.tsx
+@@ -0,0 +1,15 @@
++import { StrictMode } from "react";
++import { createRoot } from "react-dom/client";
++import { CardApp } from "./CardApp";
++import "../styles/tokens.css";
++import "../styles/global.css";
++import "./card.css";
++
++const container = document.getElementById("root");
++if (!container) throw new Error("#root element missing");
++
++createRoot(container).render(
++  <StrictMode>
++    <CardApp />
++  </StrictMode>
++);
+diff --git a/src/components/GGBCanvas.tsx b/src/components/GGBCanvas.tsx
+index b396cfd..c41f08d 100644
+--- a/src/components/GGBCanvas.tsx
++++ b/src/components/GGBCanvas.tsx
+@@ -12,11 +12,11 @@ import { useEffect, useRef } from "react";
+ import { useAppStore } from "../store/useAppStore";
+ import { resetTmpIds, applyCanvasConfig } from "../lib/ggbBridge";
+ import { restoreSnapshot } from "../lib/pipeline";
++import { ensureGgbSdkLoaded } from "../lib/ggbSdkLoader";
+ import { isRepaintBusy, markRepaintBusy, isDiagVerbose } from "../lib/repaintGate";
+ import type { GGBAppletApi } from "../types/ggb";
+ 
+ const CONTAINER_ID = "ggb-container";
+-const RETRY_INTERVAL = 100;
+ const REBUILD_DEBOUNCE = 350;
+ /** 尺寸变化的稳定等待（ms）：CSS grid 过渡（0.2s）期间会连续触发 ResizeObserver，
+  *  逐帧 setSize 会让 GGB 反复重排 3D 视图 → 抖动/闪烁，故合并为一次 */
+@@ -24,12 +24,32 @@ const RESIZE_SETTLE = 220;
+ /** 画布消失的连续确认次数（心跳间隔 2s）：单次检出可能只是重绘瞬时空白 */
+ const CANVAS_LOST_STRIKES = 2;
+ 
+-export function GGBCanvas() {
++export interface GgbCanvasStatus {
++  state: "engine" | "injecting" | "ready" | "retry" | "failed";
++  appName: "classic" | "3d";
++  attempt: number;
++  bootMs?: number;
++  error?: string;
++}
++
++export function GGBCanvas({
++  disableAutoRecover = false,
++  maxBootAttempts = 2,
++  onCanvasStatus,
++}: {
++  disableAutoRecover?: boolean;
++  maxBootAttempts?: number;
++  onCanvasStatus?: (s: GgbCanvasStatus) => void;
++} = {}) {
+   const setGGBApi = useAppStore(s => s.setGGBApi);
+   const ggbAppName = useAppStore(s => s.ggbAppName);
+   const containerRef = useRef<HTMLDivElement>(null);
+   const lastSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
+   const injectingRef = useRef<boolean>(false);
++  const onStatusRef = useRef(onCanvasStatus);
++  onStatusRef.current = onCanvasStatus;
++  const maxBootAttemptsRef = useRef(maxBootAttempts);
++  maxBootAttemptsRef.current = maxBootAttempts;
+ 
+   useEffect(() => {
+     const containerEl = containerRef.current;
+@@ -40,10 +60,20 @@ export function GGBCanvas() {
+     let rebuildTimer: ReturnType<typeof setTimeout> | null = null;
+     let resizeTimer: ReturnType<typeof setTimeout> | null = null; // 尺寸稳定防抖
+     let loadTimer: ReturnType<typeof setTimeout> | null = null; // applet 加载超时守卫
++    let bootRetryTimer: ReturnType<typeof setTimeout> | null = null; // 启动失败后自动重试定时器
++    let bootAttempt = 0; // 注入令牌：每次进入 inject 自增，用于丢弃过期 appletOnLoad 回调
++    let retryCount = 0; // 已发生的失败重试次数（独立于 bootAttempt，防止未进 inject 时计数恒 0 死循环）
++    let bootedApi: GGBAppletApi | null = null; // 本代次成功就绪的 api（cleanup 只清它自己）
++    const bootT0 = Date.now();
++    const maxBootAttempts = Math.max(1, maxBootAttemptsRef.current);
+     const webglCleanups: Array<() => void> = []; // WebGL 事件监听清理函数
+     const mode = ggbAppName; // 固定本代次的目标模式
+     const diagVerbose = isDiagVerbose(); // 逐节点 DOM 日志开关（默认关）
+ 
++    const reportStatus = (s: GgbCanvasStatus) => {
++      if (active) onStatusRef.current?.(s);
++    };
++
+     /** 取消挂起的加载超时守卫（成功加载 / 切代次时调用） */
+     const clearLoadTimer = () => {
+       if (loadTimer !== null) {
+@@ -64,14 +94,43 @@ export function GGBCanvas() {
+       return { w: Math.floor(r.width), h: Math.floor(r.height) };
+     };
+ 
+-    const inject = (w: number, h: number, force = false) => {
+-      if (!active) {
+-        console.log("[AiGGB:DIAG] inject() called but active=false, skipping");
+-        return; // 已卸载 / 已切换到新模式
++    // 前向引用：inject 的超时/异常分支调用 handleBootFailure 重新调 inject
++    let inject: (w: number, h: number, force?: boolean) => void;
++
++    const handleBootFailure = (reason: string, w: number, h: number, expectedAttempt: number) => {
++      if (!active || expectedAttempt !== bootAttempt) return;
++      clearLoadTimer();
++      injectingRef.current = false;
++      if (bootRetryTimer !== null) { clearTimeout(bootRetryTimer); bootRetryTimer = null; }
++      try { containerEl.innerHTML = ""; } catch { /* 忽略 */ }
++      if (bootedApi && useAppStore.getState().ggbApi === bootedApi) {
++        setGGBApi(null);
++        bootedApi = null;
+       }
++      // retryCount 独立计数：即使失败发生在进 inject 之前（SDK 未就绪 / ensureGgbSdkLoaded reject），
++      // 次数也会严格递增，绝不会出现 bootAttempt=0 → setTimeout(0) → 再失败 的无限循环。
++      if (retryCount < maxBootAttempts - 1) {
++        retryCount += 1;
++        const delayMs = 700 * retryCount;
++        console.warn(`[AiGGB] 画布启动未成功（${reason}），${(delayMs / 1000).toFixed(1)}s 后自动重试第 ${retryCount + 1} 次`);
++        reportStatus({ state: "retry", appName: mode, attempt: retryCount + 1, error: reason });
++        bootRetryTimer = setTimeout(() => {
++          bootRetryTimer = null;
++          if (!active) return;
++          const { w: mw, h: mh } = measureHost();
++          inject(mw || w, mh || h, true);
++        }, delayMs);
++      } else {
++        console.error(`[AiGGB] 画布启动最终失败（已重试 ${retryCount} 次）：${reason}`);
++        reportStatus({ state: "failed", appName: mode, attempt: retryCount + 1, error: reason });
++      }
++    };
++
++    inject = (w: number, h: number, force = false) => {
++      if (!active) return; // 已卸载 / 已切换到新模式
+       if (!window.GGBApplet) {
+-        console.log("[AiGGB:DIAG] deployggb not loaded yet, retrying in", RETRY_INTERVAL, "ms");
+-        retryTimer = setTimeout(() => inject(w, h, force), RETRY_INTERVAL);
++        bootAttempt += 1;
++        handleBootFailure("GeoGebra 引擎脚本未就绪", w, h, bootAttempt);
+         return;
+       }
+       if (injectingRef.current) {
+@@ -79,33 +138,25 @@ export function GGBCanvas() {
+         return;
+       }
+ 
+-      // ★ 防御：已有的 applet 含对象时不重建（避免销毁用户可见的绘图）。
+-      //    GeoGebra HTML5 applet 内部会自适应容器尺寸变化。
+-      //    force=true 时跳过此检查（用于心跳恢复/scene重建）。
++      // ★ 防御：只要已有活 applet 且非强制重建，一律用 setSize 调整尺寸而不销毁——
++      //    即使 objCount === 0（Agent 思考期/刚 clear_canvas）也不能销毁重建。
+       const curApi = useAppStore.getState().ggbApi;
+       if (curApi && !force) {
+         try {
+-          const objCount = curApi.getObjectNumber();
+-          console.log("[AiGGB:DIAG] inject() — getObjectNumber()=", objCount, "mode=", mode);
+-          if (objCount > 0) {
+-            console.log("[AiGGB] inject: skip rebuild (canvas has objects, GeoGebra handles resize internally)");
+-            try { curApi.refreshViews(); } catch { /* 忽略 */ }
+-            return;
++          const apiAny = curApi as unknown as { setSize?: (width: number, height: number) => void };
++          if (typeof apiAny.setSize === "function") {
++            try { apiAny.setSize(w, h); lastSizeRef.current = { w, h }; } catch { /* 忽略 */ }
+           }
+-        } catch (err) {
+-          // ★ getObjectNumber() 可能在 3D 渲染忙碌时抛出异常；
+-          //    此时不应销毁画布——保留现有 applet，仅尝试触发重绘恢复。
+-          console.warn("[AiGGB:DIAG] inject: getObjectNumber() THREW — 不销毁画布，尝试 refreshViews");
+-          console.warn("[AiGGB:DIAG] getObjectNumber error:", err);
+-          try { curApi.refreshViews(); } catch { /* 忽略 */ }
++          console.log("[AiGGB] inject: 已有活画布，跳过销毁重建（仅同步尺寸）");
+           return;
++        } catch {
++          // getObjectNumber 等异常时才继续重建
+         }
+       }
+ 
+-      // ★ 走到了这里 = 即将销毁重建！
+-      console.warn("[AiGGB:DIAG] inject() 即将执行 applet 重建 (mode=" + mode + ", " + w + "x" + h +
+-        (force ? ", FORCE" : "") + ")");
+-
++      bootAttempt += 1;
++      const myAttempt = bootAttempt;
++      reportStatus({ state: "injecting", appName: mode, attempt: myAttempt });
+       injectingRef.current = true;
+ 
+       // ★ 销毁旧 applet（DIAGNOSTIC：这是画布消失的唯一 DOM 销毁点）
+@@ -135,8 +186,13 @@ export function GGBCanvas() {
+           language: "zh",
+           preventFocus: true,
+           appletOnLoad: (api: GGBAppletApi) => {
+-            if (!active) return; // 已切换模式，忽略过期 applet 的回调
++            // 已切换模式、或本次注入已被更新的尝试取代 → 忽略过期回调（防旧实例覆盖新实例）
++            if (!active || myAttempt !== bootAttempt) {
++              console.warn("[AiGGB] 忽略过期 appletOnLoad（myAttempt=" + myAttempt + ", cur=" + bootAttempt + "）");
++              return;
++            }
+             resetTmpIds(); // 新画布：临时对象名从头开始
++            bootedApi = api;
+             setGGBApi(api);
+             // ★ E2E 诊断句柄：deployggb 的 window.ggbApplet 在 applet 重建后会指向
+             //   陈旧实例（2026-09 二轮整机实测 getObjectNumber 恒 0），测试统一改用此句柄
+@@ -149,6 +205,7 @@ export function GGBCanvas() {
+             injectingRef.current = false;
+             clearLoadTimer(); // 加载成功：取消超时守卫
+             console.log("[AiGGB] " + mode + " loaded");
++            reportStatus({ state: "ready", appName: mode, attempt: myAttempt, bootMs: Date.now() - bootT0 });
+ 
+             // ★ 尺寸对账（v1.8）：重建时注入的尺寸可能取自容器残留的内联尺寸（陈旧），
+             //   实测注入 1137×670 而真实面板只有 1168×332 → 画布错位/大片空白。
+@@ -214,29 +271,36 @@ export function GGBCanvas() {
+         (applet as unknown as { setHTML5Codebase: (url: string) => void }).setHTML5Codebase(codebaseUrl);
+       }
+ 
+-      // ★ 加载超时守卫：若 appletOnLoad 迟迟不触发（deployggb/WebGL 卡死），复位 injectingRef，
+-      //   确保心跳恢复等后续 inject 不被永久阻塞。超时后等 GGB 自行恢复或由心跳再次触发。
++      // ★ 加载超时守卫：超时不仅复位 injectingRef，还会清掉半初始化容器并自动重试（最多 maxBootAttempts 次）。
+       clearLoadTimer();
+-      const LOAD_TIMEOUT_MS = 15000;
++      const LOAD_TIMEOUT_MS = 20000;
+       loadTimer = setTimeout(() => {
+-        if (!active) return;
+-        console.warn("[AiGGB:DIAG] ⚠ applet 加载超时（15s），复位 injectingRef 以允许重试");
+-        injectingRef.current = false;
++        if (!active || myAttempt !== bootAttempt) return;
++        console.warn("[AiGGB] ⚠ applet 加载超时（20s，第 " + myAttempt + " 次）→ 清理并尝试恢复");
++        handleBootFailure("画布初始化超时", w, h, myAttempt);
+       }, LOAD_TIMEOUT_MS);
+ 
+       try {
+         applet.inject(CONTAINER_ID);
+       } catch (err) {
+-        // applet.inject 同步抛错：不能让 injectingRef 卡死
+-        console.error("[AiGGB:DIAG] applet.inject() 抛错，复位 injectingRef：", err);
+-        clearLoadTimer();
+-        injectingRef.current = false;
++        // applet.inject 同步抛错：走自动重试而非静默卡死
++        console.error("[AiGGB] applet.inject() 抛错：", err);
++        handleBootFailure(err instanceof Error ? err.message : String(err), w, h, myAttempt);
+       }
+     };
+ 
+-    // 初始注入或 appName 变化时重建（★ 量宿主尺寸，见 measureHost 注释）
++    // 初始注入：先确保 deployggb.js 可靠加载（失败自动重下脚本），再注入 applet。
+     lastSizeRef.current = measureHost();
+-    inject(lastSizeRef.current.w, lastSizeRef.current.h);
++    reportStatus({ state: "engine", appName: mode, attempt: 0 });
++    ensureGgbSdkLoaded()
++      .then(() => {
++        if (!active) return;
++        const { w: cw, h: ch } = measureHost();
++        inject(cw || lastSizeRef.current.w, ch || lastSizeRef.current.h);
++      })
++      .catch(err => {
++        handleBootFailure(err instanceof Error ? err.message : String(err), lastSizeRef.current.w, lastSizeRef.current.h, bootAttempt);
++      });
+ 
+     const ro = new ResizeObserver(entries => {
+       for (const entry of entries) {
+@@ -246,49 +310,37 @@ export function GGBCanvas() {
+         const last = lastSizeRef.current;
+         if (Math.abs(w - last.w) < 40 && Math.abs(h - last.h) < 40) continue;
+         lastSizeRef.current = { w, h };
+-        // ★ 如果画布已有对象，跳过重建以免清空用户可见的绘图。
+-        //    ★ 关键：观察目标是 ggb-panel（会随窗口响应），而非 #ggb-container——
+-        //       GGB 注入时会给 #ggb-container 设内联 width/height 锁死初始尺寸，
+-        //       监听它会导致尺寸永远不变、ResizeObserver 永不触发。
+-        //    有对象时用 setSize 更新 GGB 内部尺寸（内联高度 + canvas 一并跟随）。
++        // ★ 注入进行中：只记目标尺寸，绝不销毁正在加载的画布；
++        //    appletOnLoad 里的尺寸对账会按最终宿主尺寸 setSize 校正一次。
++        if (injectingRef.current) return;
++        // ★ 只要已有活画布（哪怕 objCount=0），一律防抖 setSize 同步尺寸，不重建实例——
++        //    避免 Agent 思考期/清屏后窗口宽度变化导致画布被清空、会话上下文丢失。
+         const curApi = useAppStore.getState().ggbApi;
+         if (curApi) {
+-          try {
+-            const objCount = curApi.getObjectNumber();
+-            console.log("[AiGGB:DIAG] ResizeObserver — getObjectNumber()=", objCount, "size=", w, "x", h);
+-            if (objCount > 0) {
+-              // ★ 防抖：等尺寸稳定后再同步（CSS grid 过渡期间会连续回调，
+-              //    逐帧 setSize + refreshViews 会让 3D 视图反复重排 → 闪烁）
+-              if (resizeTimer !== null) clearTimeout(resizeTimer);
+-              resizeTimer = setTimeout(() => {
+-                resizeTimer = null;
+-                if (!active) return;
+-                const { w: sw, h: sh } = lastSizeRef.current;
+-                const liveApi = useAppStore.getState().ggbApi;
+-                if (!liveApi) return;
+-                console.log("[AiGGB] ResizeObserver: 同步 GGB 内部尺寸 " + sw + "x" + sh + "（保留对象，不重建）");
+-                const apiAny = liveApi as unknown as { setSize?: (w: number, h: number) => void };
+-                if (typeof apiAny.setSize === "function") {
+-                  try { apiAny.setSize(sw, sh); } catch { /* 忽略 */ }
+-                }
+-                // ★ 3D 下不再调用 refreshViews()：size 变更本身已触发重绘，
+-                //    额外 refreshViews 会再做一次整屏重绘（闪烁放大器）
+-                if (mode !== "3d") {
+-                  try { liveApi.refreshViews(); } catch { /* 忽略 */ }
+-                }
+-              }, RESIZE_SETTLE);
+-              return;
++          if (resizeTimer !== null) clearTimeout(resizeTimer);
++          resizeTimer = setTimeout(() => {
++            resizeTimer = null;
++            if (!active) return;
++            const { w: sw, h: sh } = lastSizeRef.current;
++            const liveApi = useAppStore.getState().ggbApi;
++            if (!liveApi) return;
++            console.log("[AiGGB] ResizeObserver: 同步 GGB 内部尺寸 " + sw + "x" + sh + "（不重建实例）");
++            const apiAny = liveApi as unknown as { setSize?: (w: number, h: number) => void };
++            if (typeof apiAny.setSize === "function") {
++              try { apiAny.setSize(sw, sh); } catch { /* 忽略 */ }
+             }
+-          } catch (err) {
+-            // ★ DIAGNOSTIC: 记录异常详情
+-            console.warn("[AiGGB:DIAG] ResizeObserver — getObjectNumber() THREW, 走重建路径 (可能触发画布消失!)");
+-            console.warn("[AiGGB:DIAG] ResizeObserver getObjectNumber error:", err);
+-          }
++            if (mode !== "3d") {
++              try { liveApi.refreshViews(); } catch { /* 忽略 */ }
++            }
++          }, RESIZE_SETTLE);
++          return;
+         }
+-        console.warn("[AiGGB:DIAG] ResizeObserver 触发 inject() — size=", w, "x", h, " hasApi=", !!curApi);
++        // 仅当确实没有活画布且不在注入中时才补注入
++        console.warn("[AiGGB:DIAG] ResizeObserver 补注入画布 — size=", w, "x", h);
+         if (rebuildTimer !== null) clearTimeout(rebuildTimer);
+         rebuildTimer = setTimeout(() => {
+           rebuildTimer = null;
++          if (!active || injectingRef.current) return;
+           inject(w, h);
+         }, REBUILD_DEBOUNCE);
+       }
+@@ -395,7 +447,7 @@ export function GGBCanvas() {
+       const canvasLost = blankStrikes >= CANVAS_LOST_STRIKES;
+ 
+       // 有对象但无 canvas + DockGlassPane → 立即硬重建（AG→3d 软恢复本身也触发闪烁，跳过）
+-      if (canvasLost && hasDockGlassPane && !recoveryInProgress && !dockGlassPaneSeen) {
++      if (!disableAutoRecover && canvasLost && hasDockGlassPane && !recoveryInProgress && !dockGlassPaneSeen) {
+         recoveryInProgress = true;
+         dockGlassPaneSeen = true;
+         console.error(`[AiGGB:DIAG] ⚠ DockGlassPane 导致画布消失 (${objCount}对象) → 保存快照并重建 applet`);
+@@ -454,7 +506,7 @@ export function GGBCanvas() {
+       }
+ 
+       // 有对象但无 canvas (非 DockGlassPane) → 常规软恢复
+-      if (canvasLost && !hasDockGlassPane && !recoveryInProgress) {
++      if (!disableAutoRecover && canvasLost && !hasDockGlassPane && !recoveryInProgress) {
+         recoveryInProgress = true;
+         blankStrikes = 0;
+         console.warn(`[AiGGB:DIAG] ⚠ 画布消失 (${objCount}对象, 非DockGlassPane) → 尝试 refreshViews`);
+@@ -469,16 +521,25 @@ export function GGBCanvas() {
+     }, 2000);
+ 
+     return () => {
+-      console.log("[AiGGB:DIAG] effect cleanup — 即将取消 ggbApi + 清理监听器 (mode=", mode, ")");
++      console.log("[AiGGB:DIAG] effect cleanup — 清理本代监听器 (mode=", mode, ")");
+       active = false;              // 作废本代次：pending retry/rebuild/inject 全部失效
++      bootAttempt += 1;            // 作废未完成的 appletOnLoad / 超时回调
+       if (retryTimer !== null) clearTimeout(retryTimer);
+       if (rebuildTimer !== null) clearTimeout(rebuildTimer);
+       if (resizeTimer !== null) clearTimeout(resizeTimer);
++      if (bootRetryTimer !== null) clearTimeout(bootRetryTimer);
+       clearLoadTimer();           // 取消加载超时守卫
+       ro.disconnect();
+       domMo.disconnect();
+       clearInterval(heartbeat);
+-      setGGBApi(null);
++      // 只清理本代创建并写进 store 的那个 api，避免误清新一代刚就绪的画布
++      if (bootedApi && useAppStore.getState().ggbApi === bootedApi) {
++        setGGBApi(null);
++      }
++      const winApi = (globalThis as { __aiggbApi?: GGBAppletApi }).__aiggbApi;
++      if (bootedApi && winApi === bootedApi) {
++        delete (globalThis as { __aiggbApi?: GGBAppletApi }).__aiggbApi;
++      }
+       injectingRef.current = false; // 复位，确保下一代能正常注入
+       for (const fn of webglCleanups) fn(); // 清理 WebGL 事件监听
+     };
+diff --git a/src/components/SettingsDialog.tsx b/src/components/SettingsDialog.tsx
+index 15ba512..332782f 100644
+--- a/src/components/SettingsDialog.tsx
++++ b/src/components/SettingsDialog.tsx
+@@ -5,6 +5,7 @@ import { useState } from "react";
+ import { X, ExternalLink, ShieldAlert } from "lucide-react";
+ import { useAppStore } from "../store/useAppStore";
+ import { PROVIDER_PRESETS, findProvider, modelSupportsVision } from "../lib/providers";
++import { IS_PLATFORM_MODE } from "../lib/platform";
+ import { ping, AIError, type AIConfig } from "../lib/aiClient";
+ import { isBatch3DEnabled, setBatch3DEnabled } from "../lib/repaintGate";
+ import { TokenUsageChart } from "./TokenUsageChart";
+@@ -104,6 +105,10 @@ export function SettingsDialog({ onClose, onOpenTraining }: Props) {
+       lightModel: lightModel.trim() || undefined,
+       agentModel: agentModel.trim() || undefined,
+       visionModel: visionModel.trim() || undefined,
++      // 平台嵌入模式：锁定连接与模型配置，仅允许保存思考深度 / max_tokens 等推理参数
++      ...(IS_PLATFORM_MODE
++        ? { provider: "deepseek", baseURL: "https://api.deepseek.com", apiKey: "platform-managed" }
++        : {}),
+     };
+   };
+ 
+@@ -169,7 +174,13 @@ export function SettingsDialog({ onClose, onOpenTraining }: Props) {
+           </button>
+         </header>
+ 
+-        {!privacyAcknowledged && (
++        {IS_PLATFORM_MODE && (
++          <div className="privacy-banner">
++            <ShieldAlert size={16} />
++            <span>模型与密钥由平台统一提供，无需配置 API Key。你仍可调整下方的思考深度与输出预算。</span>
++          </div>
++        )}
++        {!IS_PLATFORM_MODE && !privacyAcknowledged && (
+           <div className="privacy-banner">
+             <ShieldAlert size={16} />
+             <span>
+@@ -181,44 +192,48 @@ export function SettingsDialog({ onClose, onOpenTraining }: Props) {
+         )}
+ 
+         <div className="form">
+-          <label>
+-            <span>Provider</span>
+-            <select value={providerId} onChange={e => onProviderChange(e.target.value)}>
+-              {PROVIDER_PRESETS.map(p => (
+-                <option key={p.id} value={p.id}>
+-                  {p.name}
+-                </option>
+-              ))}
+-            </select>
+-            {preset?.note && <small className="hint">{preset.note}</small>}
+-            {preset?.apiKeyUrl && (
+-              <a className="hint" href={preset.apiKeyUrl} target="_blank" rel="noreferrer">
+-                获取 Key <ExternalLink size={10} />
+-              </a>
+-            )}
+-          </label>
++          {!IS_PLATFORM_MODE && (
++            <>
++              <label>
++                <span>Provider</span>
++                <select value={providerId} onChange={e => onProviderChange(e.target.value)}>
++                  {PROVIDER_PRESETS.map(p => (
++                    <option key={p.id} value={p.id}>
++                      {p.name}
++                    </option>
++                  ))}
++                </select>
++                {preset?.note && <small className="hint">{preset.note}</small>}
++                {preset?.apiKeyUrl && (
++                  <a className="hint" href={preset.apiKeyUrl} target="_blank" rel="noreferrer">
++                    获取 Key <ExternalLink size={10} />
++                  </a>
++                )}
++              </label>
+ 
+-          <label>
+-            <span>Base URL</span>
+-            <input
+-              type="text"
+-              value={baseURL}
+-              onChange={e => setBaseURL(e.target.value)}
+-              placeholder="https://api.deepseek.com/v1"
+-              autoComplete="off"
+-            />
+-          </label>
++              <label>
++                <span>Base URL</span>
++                <input
++                  type="text"
++                  value={baseURL}
++                  onChange={e => setBaseURL(e.target.value)}
++                  placeholder="https://api.deepseek.com/v1"
++                  autoComplete="off"
++                />
++              </label>
+ 
+-          <label>
+-            <span>API Key</span>
+-            <input
+-              type="password"
+-              value={apiKey}
+-              onChange={e => setApiKey(e.target.value)}
+-              placeholder="sk-..."
+-              autoComplete="off"
+-            />
+-          </label>
++              <label>
++                <span>API Key</span>
++                <input
++                  type="password"
++                  value={apiKey}
++                  onChange={e => setApiKey(e.target.value)}
++                  placeholder="sk-..."
++                  autoComplete="off"
++                />
++              </label>
++            </>
++          )}
+ 
+           <label>
+             <span>主力模型 (编译/修复)</span>
+@@ -525,7 +540,7 @@ export function SettingsDialog({ onClose, onOpenTraining }: Props) {
+               </button>
+             )}
+             <div className="spacer" />
+-            {existing?.apiKey && (
++            {!IS_PLATFORM_MODE && existing?.apiKey && (
+               <button className="danger" onClick={onClear}>
+                 清除 Key
+               </button>
+diff --git a/src/hub/HubApp.tsx b/src/hub/HubApp.tsx
+new file mode 100644
+index 0000000..e64fc45
+--- /dev/null
++++ b/src/hub/HubApp.tsx
+@@ -0,0 +1,639 @@
++/**
++ * agent-hub 动态画板新壳子（HubApp）
++ *
++ * 与原版 App.tsx 的区别：
++ *   - 不用 AiGGB 的 ChatPanel / agentLoop / aiClient：画图 Agent 循环完全在后端
++ *     agent-hub（`POST /api/ggb/agent/stream` 的 LangChain create_agent）里运行；
++ *   - 输出目标直接是 AiGGB 的核心渲染组件 `GGBCanvas`（原装 GeoGebra 画布），
++ *     工具通过 AiGGB 原装 `executeToolCall` 执行在同一个 `GGBAppletApi` 上；
++ *   - 不调用 `initSessionFromStorage` / `runAgentPipeline`，不读 localStorage 里的
++ *     用户 API Key——模型密钥只存在于后端服务端环境变量中。
++ */
++import { useCallback, useEffect, useRef, useState } from "react";
++import {
++  Sparkles,
++  Send,
++  Square,
++  RotateCcw,
++  Trash2,
++  Camera,
++  Wrench,
++  Check,
++  X,
++  Loader2,
++  ChevronDown,
++  ChevronRight,
++  AlertCircle,
++} from "lucide-react";
++import ReactMarkdown from "react-markdown";
++import remarkGfm from "remark-gfm";
++import remarkMath from "remark-math";
++import rehypeKatex from "rehype-katex";
++
++import { GGBCanvas } from "../components/GGBCanvas";
++import { useAppStore } from "../store/useAppStore";
++import { buildAgentSystemPrompt } from "../lib/agentLoop";
++import { executeToolCall } from "../lib/toolExecutor";
++import { exportPNG } from "../lib/ggbBridge";
++import type { GGBAppletApi } from "../types/ggb";
++import type { Domain } from "../lib/prompts";
++
++type ToolStatus = "running" | "ok" | "fail";
++
++interface ToolActivity {
++  id: string;
++  name: string;
++  args: Record<string, unknown>;
++  status: ToolStatus;
++  preview?: string;
++}
++
++interface HubTurn {
++  id: string;
++  role: "user" | "assistant";
++  text: string;
++  streaming?: boolean;
++  toolCalls?: ToolActivity[];
++  error?: string | null;
++}
++
++interface StreamEvent {
++  type: string;
++  session_id?: string;
++  text?: string;
++  message?: string;
++  id?: string;
++  name?: string;
++  args?: Record<string, unknown>;
++  safety?: string;
++  ok?: boolean;
++  preview?: string;
++  cancelled?: boolean;
++  tool_calls?: number;
++  elapsed?: number;
++}
++
++const EXAMPLES = [
++  { label: "圆与半径滑块", text: "画一个圆，配一个控制半径的滑块 r（范围 0.5~6，初始 2），圆心在原点，并显示半径读数。" },
++  { label: "二次函数与参数", text: "画二次函数 f(x) = a*x^2 + b*x + c，配 a、b、c 三个滑块，并标出顶点。" },
++  { label: "物理斜抛运动", text: "演示斜抛运动：初速度 v0=20 m/s、仰角 θ=45°，配时间滑块 t，显示小球位置、速度矢量、轨迹拖尾和实时高度读数。" },
++  { label: "正弦波动态演示", text: "画正弦函数 y = A*sin(ω*x)，配振幅 A 和角频率 ω 滑块，标出波峰波谷。" },
++];
++
++const MODE_LABEL: Record<string, string> = {
++  classic: "2D 平面",
++  "3d": "3D 立体",
++};
++
++function briefArgs(args: Record<string, unknown>): string {
++  try {
++    const s = JSON.stringify(args);
++    return s.length > 80 ? s.slice(0, 77) + "…" : s;
++  } catch {
++    return "";
++  }
++}
++
++export function HubApp() {
++  const ggbApi = useAppStore(s => s.ggbApi);
++  const ggbAppName = useAppStore(s => s.ggbAppName);
++  const domain = useAppStore(s => s.domain);
++  const setAppName = useAppStore(s => s.setAppName);
++  const setDomain = useAppStore(s => s.setDomain);
++
++  const [turns, setTurns] = useState<HubTurn[]>([]);
++  const [input, setInput] = useState("");
++  const [running, setRunning] = useState(false);
++  const [statusText, setStatusText] = useState("画布加载中…");
++  const [objectCount, setObjectCount] = useState(0);
++  const [allowDangerous, setAllowDangerous] = useState(true);
++  const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
++
++  const sessionIdRef = useRef<string | null>(null);
++  const abortRef = useRef<AbortController | null>(null);
++  const runIdRef = useRef(0);
++  const runningRef = useRef(false);
++  const execChainRef = useRef<Promise<void>>(Promise.resolve());
++  const scrollRef = useRef<HTMLDivElement | null>(null);
++  const modeRef = useRef<"2d" | "3d">(ggbAppName === "3d" ? "3d" : "2d");
++  modeRef.current = ggbAppName === "3d" ? "3d" : "2d";
++
++  useEffect(() => {
++    setStatusText(ggbApi ? "画布已就绪 · agent-hub Agent" : "画布加载中…");
++  }, [ggbApi]);
++
++  // 画布对象计数轮询（轻量，供底栏展示）
++  useEffect(() => {
++    const id = setInterval(() => {
++      const api = useAppStore.getState().ggbApi;
++      if (!api) return;
++      try {
++        setObjectCount(api.getObjectNumber());
++      } catch {
++        /* 渲染忙时忽略单次读数 */
++      }
++    }, 1200);
++    return () => clearInterval(id);
++  }, []);
++
++  // 自动滚到底部
++  useEffect(() => {
++    const el = scrollRef.current;
++    if (el) el.scrollTop = el.scrollHeight;
++  }, [turns, running]);
++
++  const patchAssistant = useCallback((turnId: string, updater: (t: HubTurn) => HubTurn) => {
++    setTurns(prev => prev.map(t => (t.id === turnId ? updater(t) : t)));
++  }, []);
++
++  const executeOneOnCanvas = useCallback(
++    async (ev: StreamEvent, _myRunId: number): Promise<string> => {
++      const callId = ev.id || "";
++      const name = ev.name || "";
++      const args = ev.args || {};
++
++      // 画布句柄未就绪时短暂等待（最多 10s）
++      let api: GGBAppletApi | null = useAppStore.getState().ggbApi;
++      const t0 = Date.now();
++      while (!api && Date.now() - t0 < 10000) {
++        await new Promise(r => setTimeout(r, 150));
++        api = useAppStore.getState().ggbApi;
++      }
++      if (!api) {
++        return JSON.stringify({ success: false, error: "GeoGebra 画布未加载完成，无法执行工具" });
++      }
++
++      if (ev.safety === "dangerous" && !allowDangerous) {
++        return JSON.stringify({
++          success: false,
++          error: "用户当前关闭了危险/底层命令权限（eval_raw / 删除 / 清空），请改用结构化安全工具完成。",
++        });
++      }
++
++      try {
++        // AiGGB 原装工具执行器：Zod 校验 → 安全黑名单 → 语义预检 → 调用 GGB API
++        const res = executeToolCall(
++          api,
++          { id: callId, name, arguments: args },
++          modeRef.current
++        );
++        try {
++          api.refreshViews();
++        } catch {
++          /* 忽略单次重绘异常 */
++        }
++        return res.content;
++      } catch (err) {
++        return JSON.stringify({
++          success: false,
++          error: `执行异常：${err instanceof Error ? err.message : String(err)}`,
++        });
++      }
++    },
++    [allowDangerous]
++  );
++
++  const sendMessage = useCallback(
++    async (rawText?: string) => {
++      const question = (rawText ?? input).trim();
++      if (!question || runningRef.current) return;
++      if (!useAppStore.getState().ggbApi) {
++        setStatusText("画布尚未就绪，请稍候…");
++        return;
++      }
++
++      setInput("");
++      setRunning(true);
++      runningRef.current = true;
++      const myRunId = ++runIdRef.current;
++      const ac = new AbortController();
++      abortRef.current = ac;
++      execChainRef.current = Promise.resolve();
++
++      const userTurnId = `u_${Date.now()}`;
++      const asstTurnId = `a_${Date.now()}`;
++      setTurns(prev => [
++        ...prev,
++        { id: userTurnId, role: "user", text: question },
++        { id: asstTurnId, role: "assistant", text: "", streaming: true, toolCalls: [] },
++      ]);
++      setStatusText("agent-hub Agent 正在思考…");
++
++      try {
++        const api = useAppStore.getState().ggbApi!;
++        const appMode = modeRef.current;
++        const curDomain = useAppStore.getState().domain;
++        let names: string[] = [];
++        try {
++          names = api.getAllObjectNames();
++        } catch {
++          names = [];
++        }
++        const systemPrompt = buildAgentSystemPrompt(curDomain, appMode, names.length === 0, 4);
++
++        const resp = await fetch("/api/ggb/agent/stream", {
++          method: "POST",
++          headers: { "Content-Type": "application/json" },
++          credentials: "same-origin",
++          signal: ac.signal,
++          body: JSON.stringify({
++            question,
++            session_id: sessionIdRef.current || undefined,
++            system_prompt: systemPrompt,
++            canvas_objects: names,
++            app_mode: appMode,
++            domain: curDomain as Domain,
++          }),
++        });
++
++        if (!resp.ok || !resp.body) {
++          let detail = `HTTP ${resp.status}`;
++          try {
++            const j = await resp.json();
++            detail = j?.error?.message || j?.detail || detail;
++          } catch {
++            /* 非 JSON 错误体 */
++          }
++          if (resp.status === 401) detail = "未登录或登录已过期，请先登录 agent-hub 账号。" + detail;
++          throw new Error(detail);
++        }
++
++        const reader = resp.body.getReader();
++        const decoder = new TextDecoder();
++        let buf = "";
++        let gotDone = false;
++
++        const handleEvent = (ev: StreamEvent) => {
++          if (ev.type === "session" && ev.session_id) {
++            sessionIdRef.current = ev.session_id;
++          } else if (ev.type === "token" && ev.text) {
++            const piece = ev.text;
++            patchAssistant(asstTurnId, t => ({ ...t, text: t.text + piece }));
++          } else if (ev.type === "tool_call" && ev.id) {
++            const tc: ToolActivity = {
++              id: ev.id,
++              name: ev.name || "tool",
++              args: ev.args || {},
++              status: "running",
++            };
++            patchAssistant(asstTurnId, t => ({
++              ...t,
++              toolCalls: [...(t.toolCalls || []), tc],
++            }));
++            setStatusText(`正在画布执行：${tc.name}`);
++
++            // 串行队列执行画布工具：保证多个并行 tool_call 顺序落到同一画布，结果逐个回传后端
++            execChainRef.current = execChainRef.current.then(async () => {
++              const resultStr = await executeOneOnCanvas(ev, myRunId);
++              try {
++                await fetch("/api/ggb/agent/tool-result", {
++                  method: "POST",
++                  headers: { "Content-Type": "application/json" },
++                  credentials: "same-origin",
++                  body: JSON.stringify({
++                    session_id: sessionIdRef.current || ev.session_id || "",
++                    tool_call_id: ev.id,
++                    result: resultStr,
++                  }),
++                });
++              } catch (err) {
++                console.warn("[hub] 回传工具结果失败", err);
++              }
++              setStatusText("agent-hub Agent 正在分析工具结果…");
++            });
++          } else if (ev.type === "tool_result" && ev.id) {
++            const tid = ev.id;
++            patchAssistant(asstTurnId, t => ({
++              ...t,
++              toolCalls: (t.toolCalls || []).map(c =>
++                c.id === tid
++                  ? { ...c, status: ev.ok ? "ok" : "fail", preview: ev.preview }
++                  : c
++              ),
++            }));
++          } else if (ev.type === "done") {
++            gotDone = true;
++            const finalText = (ev.text || "").trim();
++            const okCount = turnsToolSummary(ev);
++            patchAssistant(asstTurnId, t => {
++              let text = t.text.trim() ? t.text : finalText;
++              if (ev.cancelled) {
++                text = (text ? text + "\n\n" : "") + "（已手动停止本次任务）";
++              }
++              return { ...t, text, streaming: false };
++            });
++            if (okCount) {
++              // 完成摘要展示在状态栏
++              setStatusText(`完成 · ${okCount}`);
++            }
++          } else if (ev.type === "error") {
++            patchAssistant(asstTurnId, t => ({
++              ...t,
++              streaming: false,
++              error: ev.message || "Agent 运行出错",
++            }));
++          }
++        };
++
++        while (true) {
++          const { done, value } = await reader.read();
++          if (done) break;
++          buf += decoder.decode(value, { stream: true });
++          const lines = buf.split("\n");
++          buf = lines.pop() || "";
++          for (const line of lines) {
++            const trimmed = line.trim();
++            if (!trimmed.startsWith("data:")) continue;
++            const payload = trimmed.slice(5).trim();
++            if (!payload) continue;
++            try {
++              handleEvent(JSON.parse(payload) as StreamEvent);
++            } catch (e) {
++              console.warn("[hub] 无法解析 SSE 行", trimmed, e);
++            }
++          }
++        }
++
++        if (!gotDone && myRunId === runIdRef.current) {
++          patchAssistant(asstTurnId, t => ({
++            ...t,
++            streaming: false,
++            error: t.error || "连接提前结束（未收到完成事件）",
++          }));
++        }
++      } catch (err) {
++        const isAbort = err instanceof DOMException && err.name === "AbortError";
++        patchAssistant(asstTurnId, t => ({
++          ...t,
++          streaming: false,
++          text: t.text || (isAbort ? "已停止本次请求。" : ""),
++          error: isAbort ? t.error : err instanceof Error ? err.message : String(err),
++        }));
++      } finally {
++        if (myRunId === runIdRef.current) {
++          setRunning(false);
++          runningRef.current = false;
++        }
++      }
++    },
++    [input, executeOneOnCanvas, patchAssistant]
++  );
++
++  const stopRun = useCallback(() => {
++    abortRef.current?.abort();
++    runningRef.current = false;
++    setRunning(false);
++    setStatusText("已停止");
++    if (sessionIdRef.current) {
++      void fetch("/api/ggb/agent/cancel", {
++        method: "POST",
++        headers: { "Content-Type": "application/json" },
++        credentials: "same-origin",
++        body: JSON.stringify({ session_id: sessionIdRef.current }),
++      }).catch(() => {});
++    }
++  }, []);
++
++  const resetAll = useCallback(() => {
++    stopRun();
++    sessionIdRef.current = null;
++    setTurns([]);
++    setInput("");
++    setStatusText(ggbApi ? "已开启新对话 · 画布已清空" : "画布加载中…");
++    try {
++      useAppStore.getState().ggbApi?.newConstruction();
++    } catch {
++      /* 忽略 */
++    }
++  }, [stopRun, ggbApi]);
++
++  const clearCanvas = useCallback(() => {
++    const api = useAppStore.getState().ggbApi;
++    if (!api) return;
++    if (!window.confirm("确定清空当前画布上的全部图形吗？（不会删除对话记录）")) return;
++    api.newConstruction();
++    setObjectCount(0);
++  }, []);
++
++  const downloadPng = useCallback(() => {
++    const api = useAppStore.getState().ggbApi;
++    if (!api) return;
++    const dataUrl = exportPNG(api);
++    const a = document.createElement("a");
++    a.href = dataUrl;
++    a.download = `geogebra-${Date.now()}.png`;
++    a.click();
++  }, []);
++
++  return (
++    <div className="hub-root" data-running={running ? "1" : "0"} data-canvas-ready={ggbApi ? "1" : "0"}>
++      <header className="hub-topbar">
++        <div className="hub-brand">
++          <span className="hub-brand-icon">
++            <Sparkles size={16} />
++          </span>
++          <div>
++            <div className="hub-title">动态画板</div>
++            <div className="hub-subtitle">agent-hub Agent · GeoGebra 引擎</div>
++          </div>
++        </div>
++        <div className="hub-top-actions">
++          <div className="hub-seg">
++            {(["classic", "3d"] as const).map(m => (
++              <button
++                key={m}
++                className={ggbAppName === m ? "active" : ""}
++                onClick={() => setAppName(m)}
++                type="button"
++              >
++                {MODE_LABEL[m]}
++              </button>
++            ))}
++          </div>
++          <select
++            className="hub-select"
++            value={domain}
++            onChange={e => setDomain(e.target.value as Domain)}
++            title="领域提示词"
++          >
++            <option value="general">通用数学</option>
++            <option value="physics">物理演示</option>
++          </select>
++          <label className="hub-toggle" title="允许 eval_raw、删除与清空工具直接执行">
++            <input
++              type="checkbox"
++              checked={allowDangerous}
++              onChange={e => setAllowDangerous(e.target.checked)}
++            />
++            <span>高级命令</span>
++          </label>
++          <button type="button" className="hub-btn" onClick={downloadPng} disabled={!ggbApi} title="导出 PNG 图片">
++            <Camera size={14} /> 截图
++          </button>
++          <button type="button" className="hub-btn" onClick={clearCanvas} disabled={!ggbApi} title="清空画布">
++            <Trash2 size={14} /> 清空
++          </button>
++          <button type="button" className="hub-btn" onClick={resetAll} title="新对话并重置画布">
++            <RotateCcw size={14} /> 新对话
++          </button>
++        </div>
++      </header>
++
++      <main className="hub-body">
++        <aside className="hub-chat">
++          <div className="hub-messages" ref={scrollRef}>
++            {turns.length === 0 && (
++              <div className="hub-welcome">
++                <div className="hub-welcome-badge">
++                  <Sparkles size={14} /> agent-hub 原生 Agent 驱动
++                </div>
++                <h2>描述你想看的数学 / 物理图形</h2>
++                <p>
++                  由后端 agent-hub Agent 进行思考与工具规划，实时绘制到右侧 GeoGebra 画布。
++                  画好后可以继续追问微调，比如「把半径改大一点」「加个角度滑块」。
++                </p>
++                <div className="hub-examples">
++                  {EXAMPLES.map(ex => (
++                    <button
++                      key={ex.label}
++                      type="button"
++                      className="hub-example-card"
++                      onClick={() => sendMessage(ex.text)}
++                      disabled={running || !ggbApi}
++                    >
++                      <strong>{ex.label}</strong>
++                      <span>{ex.text}</span>
++                    </button>
++                  ))}
++                </div>
++              </div>
++            )}
++
++            {turns.map(t => (
++              <div key={t.id} className={`hub-msg ${t.role}`}>
++                <div className="hub-msg-role">{t.role === "user" ? "你" : "画板 Agent"}</div>
++                {t.role === "user" ? (
++                  <div className="hub-bubble user-bubble">{t.text}</div>
++                ) : (
++                  <div className="hub-bubble asst-bubble" data-streaming={t.streaming ? "1" : "0"}>
++                    {t.toolCalls && t.toolCalls.length > 0 && (
++                      <div className="hub-tools">
++                        <button
++                          type="button"
++                          className="hub-tools-header"
++                          onClick={() => setExpandedTools(p => ({ ...p, [t.id]: !p[t.id] }))}
++                        >
++                          {expandedTools[t.id] ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
++                          <Wrench size={12} />
++                          <span>
++                            {t.toolCalls.length} 次工具调用 ·{" "}
++                            {t.toolCalls.filter(c => c.status === "ok").length} 成功
++                            {t.toolCalls.some(c => c.status === "running") ? " · 执行中…" : ""}
++                          </span>
++                        </button>
++                        {expandedTools[t.id] && (
++                          <div className="hub-tools-list">
++                            {t.toolCalls.map(c => (
++                              <div key={c.id} className={`hub-tool-row ${c.status}`}>
++                                <span className="hub-tool-icon">
++                                  {c.status === "running" ? (
++                                    <Loader2 size={12} className="hub-spin" />
++                                  ) : c.status === "ok" ? (
++                                    <Check size={12} />
++                                  ) : (
++                                    <X size={12} />
++                                  )}
++                                </span>
++                                <code>{c.name}</code>
++                                <span className="hub-tool-args">{briefArgs(c.args)}</span>
++                              </div>
++                            ))}
++                          </div>
++                        )}
++                      </div>
++                    )}
++
++                    {t.text && (
++                      <div className="hub-markdown">
++                        <ReactMarkdown
++                          remarkPlugins={[remarkGfm, remarkMath]}
++                          rehypePlugins={[rehypeKatex]}
++                        >
++                          {t.text}
++                        </ReactMarkdown>
++                      </div>
++                    )}
++                    {t.streaming && (
++                      <div className="hub-thinking">
++                        <Loader2 size={13} className="hub-spin" />
++                        <span>{t.text ? "继续输出…" : statusText}</span>
++                      </div>
++                    )}
++                    {t.error && (
++                      <div className="hub-error">
++                        <AlertCircle size={13} /> <span>{t.error}</span>
++                      </div>
++                    )}
++                    {!t.text && !t.streaming && !t.error && (t.toolCalls?.length ?? 0) === 0 && (
++                      <div className="hub-muted">（无文字回复）</div>
++                    )}
++                  </div>
++                )}
++              </div>
++            ))}
++          </div>
++
++          <div className="hub-composer-wrap">
++            <div className="hub-composer">
++              <textarea
++                value={input}
++                onChange={e => setInput(e.target.value)}
++                placeholder={ggbApi ? "输入画图需求，如：画一个单位圆并标出角度 θ…" : "画布正在加载…"}
++                rows={2}
++                onKeyDown={e => {
++                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
++                    e.preventDefault();
++                    void sendMessage();
++                  }
++                }}
++              />
++              {running ? (
++                <button type="button" className="hub-send stop" onClick={stopRun} title="停止生成">
++                  <Square size={15} />
++                </button>
++              ) : (
++                <button
++                  type="button"
++                  className="hub-send"
++                  disabled={!input.trim() || !ggbApi}
++                  onClick={() => void sendMessage()}
++                  title="发送"
++                >
++                  <Send size={15} />
++                </button>
++              )}
++            </div>
++            <div className="hub-statusbar">
++              <span className="hub-status-dot" />
++              <span className="hub-status-text">{statusText}</span>
++              <span className="hub-status-right">
++                {ggbAppName === "3d" ? "3D" : "2D"} · {objectCount} 个对象
++              </span>
++            </div>
++          </div>
++        </aside>
++
++        <section className="hub-canvas-area">
++          <GGBCanvas />
++        </section>
++      </main>
++    </div>
++  );
++}
++
++function turnsToolSummary(ev: StreamEvent): string {
++  const n = typeof ev.tool_calls === "number" ? ev.tool_calls : 0;
++  const sec = typeof ev.elapsed === "number" ? `${ev.elapsed}s` : "";
++  if (!n && !sec) return "";
++  return `${n} 次工具调用${sec ? ` · 用时 ${sec}` : ""}`;
++}
+diff --git a/src/hub/hub.css b/src/hub/hub.css
+new file mode 100644
+index 0000000..3002214
+--- /dev/null
++++ b/src/hub/hub.css
+@@ -0,0 +1,522 @@
++/* agent-hub 动态画板新壳子样式：全部限定在 .hub-root 下，避免与原版 global.css 冲突 */
++
++.hub-root {
++  --hub-bg: #f8fafc;
++  --hub-panel: #ffffff;
++  --hub-fg: #0f172a;
++  --hub-fg-2: #475569;
++  --hub-muted: #64748b;
++  --hub-border: #e2e8f0;
++  --hub-primary: #2563eb;
++  --hub-primary-hover: #1d4ed8;
++  --hub-primary-soft: #eff6ff;
++  --hub-ok: #16a34a;
++  --hub-err: #dc2626;
++
++  display: flex;
++  flex-direction: column;
++  width: 100%;
++  height: 100dvh;
++  overflow: hidden;
++  background: var(--hub-bg);
++  color: var(--hub-fg);
++  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
++  font-size: 14px;
++}
++
++.hub-root button {
++  font-family: inherit;
++}
++
++.hub-topbar {
++  flex: 0 0 56px;
++  height: 56px;
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  padding: 0 16px;
++  background: var(--hub-panel);
++  border-bottom: 1px solid var(--hub-border);
++  gap: 12px;
++}
++
++.hub-brand {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++  min-width: 0;
++}
++
++.hub-brand-icon {
++  width: 32px;
++  height: 32px;
++  border-radius: 9px;
++  background: var(--hub-primary);
++  color: #fff;
++  display: flex;
++  align-items: center;
++  justify-content: center;
++  flex-shrink: 0;
++}
++
++.hub-title {
++  font-size: 15px;
++  font-weight: 600;
++  line-height: 1.2;
++  color: var(--hub-fg);
++}
++
++.hub-subtitle {
++  font-size: 11px;
++  color: var(--hub-muted);
++  margin-top: 2px;
++}
++
++.hub-top-actions {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  flex-wrap: wrap;
++  justify-content: flex-end;
++}
++
++.hub-seg {
++  display: inline-flex;
++  background: #f1f5f9;
++  border-radius: 8px;
++  padding: 2px;
++  border: 1px solid var(--hub-border);
++}
++
++.hub-seg button {
++  border: none !important;
++  background: transparent !important;
++  color: var(--hub-fg-2) !important;
++  border-radius: 6px !important;
++  padding: 5px 10px !important;
++  font-size: 12px !important;
++}
++
++.hub-seg button.active {
++  background: var(--hub-panel) !important;
++  color: var(--hub-primary) !important;
++  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
++  font-weight: 600;
++}
++
++.hub-select {
++  width: auto;
++  height: 32px;
++  border: 1px solid var(--hub-border);
++  border-radius: 8px;
++  background: #fff;
++  color: var(--hub-fg);
++  padding: 0 8px;
++  font-size: 12px;
++}
++
++.hub-toggle {
++  display: inline-flex;
++  align-items: center;
++  gap: 5px;
++  font-size: 12px;
++  color: var(--hub-fg-2);
++  cursor: pointer;
++  user-select: none;
++  padding: 0 4px;
++}
++
++.hub-btn {
++  display: inline-flex;
++  align-items: center;
++  gap: 5px;
++  height: 32px;
++  padding: 0 10px !important;
++  font-size: 12px !important;
++  border-radius: 8px !important;
++  border: 1px solid var(--hub-border) !important;
++  background: #fff !important;
++  color: var(--hub-fg) !important;
++}
++
++.hub-btn:hover:not(:disabled) {
++  background: #f8fafc !important;
++  border-color: #cbd5e1 !important;
++}
++
++.hub-btn:disabled {
++  opacity: 0.5;
++  cursor: not-allowed;
++}
++
++.hub-body {
++  flex: 1;
++  min-height: 0;
++  display: flex;
++  overflow: hidden;
++}
++
++.hub-chat {
++  width: 430px;
++  flex-shrink: 0;
++  display: flex;
++  flex-direction: column;
++  border-right: 1px solid var(--hub-border);
++  background: var(--hub-bg);
++  min-height: 0;
++}
++
++.hub-messages {
++  flex: 1;
++  min-height: 0;
++  overflow-y: auto;
++  padding: 18px 16px 12px;
++}
++
++.hub-welcome {
++  padding: 8px 2px;
++}
++
++.hub-welcome-badge {
++  display: inline-flex;
++  align-items: center;
++  gap: 5px;
++  font-size: 11px;
++  font-weight: 500;
++  color: var(--hub-primary);
++  background: var(--hub-primary-soft);
++  padding: 4px 9px;
++  border-radius: 999px;
++  margin-bottom: 12px;
++}
++
++.hub-welcome h2 {
++  margin: 0 0 8px;
++  font-size: 19px;
++  font-weight: 650;
++  color: var(--hub-fg);
++}
++
++.hub-welcome p {
++  margin: 0 0 16px;
++  font-size: 13px;
++  line-height: 1.65;
++  color: var(--hub-fg-2);
++}
++
++.hub-examples {
++  display: grid;
++  grid-template-columns: 1fr 1fr;
++  gap: 8px;
++}
++
++.hub-example-card {
++  display: flex;
++  flex-direction: column;
++  align-items: flex-start;
++  text-align: left;
++  gap: 5px;
++  padding: 10px 11px !important;
++  background: #fff !important;
++  border: 1px solid var(--hub-border) !important;
++  border-radius: 10px !important;
++  transition: border-color 0.15s, box-shadow 0.15s;
++  height: auto;
++}
++
++.hub-example-card:hover:not(:disabled) {
++  border-color: #93c5fd !important;
++  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.07);
++}
++
++.hub-example-card strong {
++  font-size: 12.5px;
++  color: var(--hub-fg);
++}
++
++.hub-example-card span {
++  font-size: 11px;
++  color: var(--hub-muted);
++  line-height: 1.45;
++  display: -webkit-box;
++  -webkit-line-clamp: 3;
++  -webkit-box-orient: vertical;
++  overflow: hidden;
++}
++
++.hub-msg {
++  margin-bottom: 14px;
++}
++
++.hub-msg-role {
++  font-size: 11px;
++  font-weight: 600;
++  color: var(--hub-muted);
++  margin-bottom: 4px;
++}
++
++.hub-msg.user .hub-msg-role {
++  text-align: right;
++}
++
++.hub-bubble {
++  border-radius: 12px;
++  line-height: 1.6;
++  font-size: 13.5px;
++  word-break: break-word;
++}
++
++.user-bubble {
++  background: var(--hub-primary);
++  color: #fff;
++  padding: 9px 13px;
++  margin-left: 48px;
++  border-bottom-right-radius: 4px;
++  white-space: pre-wrap;
++}
++
++.asst-bubble {
++  background: #fff;
++  border: 1px solid var(--hub-border);
++  padding: 10px 13px;
++  margin-right: 20px;
++  border-top-left-radius: 4px;
++}
++
++.hub-markdown p {
++  margin: 0 0 8px;
++}
++.hub-markdown p:last-child {
++  margin-bottom: 0;
++}
++.hub-markdown ul, .hub-markdown ol {
++  margin: 4px 0 8px 18px;
++  padding: 0;
++}
++.hub-markdown code {
++  font-family: var(--font-mono);
++  font-size: 12px;
++  background: #f1f5f9;
++  padding: 1px 4px;
++  border-radius: 4px;
++}
++
++.hub-tools {
++  margin-bottom: 8px;
++  border: 1px solid #e2e8f0;
++  background: #f8fafc;
++  border-radius: 8px;
++  overflow: hidden;
++}
++
++.hub-tools-header {
++  width: 100%;
++  display: flex;
++  align-items: center;
++  gap: 6px;
++  padding: 6px 9px !important;
++  font-size: 11.5px !important;
++  color: var(--hub-fg-2) !important;
++  background: transparent !important;
++  border: none !important;
++  text-align: left;
++}
++
++.hub-tools-list {
++  border-top: 1px solid var(--hub-border);
++  padding: 5px 8px;
++  max-height: 210px;
++  overflow-y: auto;
++}
++
++.hub-tool-row {
++  display: flex;
++  align-items: center;
++  gap: 6px;
++  padding: 3px 0;
++  font-size: 11.5px;
++}
++
++.hub-tool-row code {
++  font-family: var(--font-mono);
++  color: var(--hub-fg);
++  flex-shrink: 0;
++}
++
++.hub-tool-args {
++  color: var(--hub-muted);
++  font-family: var(--font-mono);
++  font-size: 10.5px;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.hub-tool-row.ok .hub-tool-icon { color: var(--hub-ok); display: inline-flex; }
++.hub-tool-row.fail .hub-tool-icon { color: var(--hub-err); display: inline-flex; }
++.hub-tool-row.running .hub-tool-icon { color: var(--hub-primary); display: inline-flex; }
++
++.hub-thinking {
++  display: flex;
++  align-items: center;
++  gap: 6px;
++  color: var(--hub-muted);
++  font-size: 12px;
++  margin-top: 6px;
++}
++
++.hub-error {
++  display: flex;
++  align-items: flex-start;
++  gap: 5px;
++  color: var(--hub-err);
++  font-size: 12px;
++  background: #fef2f2;
++  border: 1px solid #fecaca;
++  padding: 6px 8px;
++  border-radius: 7px;
++  margin-top: 8px;
++}
++
++.hub-muted {
++  color: var(--hub-muted);
++  font-size: 12px;
++}
++
++.hub-spin {
++  animation: hub-spin 1s linear infinite;
++}
++
++@keyframes hub-spin {
++  from { transform: rotate(0deg); }
++  to { transform: rotate(360deg); }
++}
++
++.hub-composer-wrap {
++  flex-shrink: 0;
++  padding: 10px 14px 10px;
++  background: var(--hub-bg);
++  border-top: 1px solid var(--hub-border);
++}
++
++.hub-composer {
++  display: flex;
++  align-items: flex-end;
++  gap: 8px;
++  background: #fff;
++  border: 1px solid var(--hub-border);
++  border-radius: 12px;
++  padding: 8px 10px;
++  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
++}
++
++.hub-composer:focus-within {
++  border-color: #93c5fd;
++  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
++}
++
++.hub-composer textarea {
++  flex: 1;
++  border: none !important;
++  outline: none;
++  resize: none;
++  background: transparent !important;
++  color: var(--hub-fg) !important;
++  font-size: 13.5px;
++  line-height: 1.5;
++  font-family: inherit;
++  min-height: 40px;
++  max-height: 140px;
++  padding: 0 !important;
++}
++
++.hub-send {
++  width: 34px;
++  height: 34px;
++  border-radius: 9px !important;
++  border: none !important;
++  background: var(--hub-primary) !important;
++  color: #fff !important;
++  display: flex;
++  align-items: center;
++  justify-content: center;
++  flex-shrink: 0;
++}
++
++.hub-send:hover:not(:disabled) {
++  background: var(--hub-primary-hover) !important;
++}
++
++.hub-send:disabled {
++  background: #cbd5e1 !important;
++  cursor: not-allowed;
++}
++
++.hub-send.stop {
++  background: var(--hub-err) !important;
++}
++
++.hub-statusbar {
++  display: flex;
++  align-items: center;
++  gap: 6px;
++  margin-top: 7px;
++  font-size: 11px;
++  color: var(--hub-muted);
++}
++
++.hub-status-dot {
++  width: 6px;
++  height: 6px;
++  border-radius: 50%;
++  background: var(--hub-ok);
++  flex-shrink: 0;
++}
++
++.hub-status-text {
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.hub-status-right {
++  margin-left: auto;
++  flex-shrink: 0;
++}
++
++.hub-canvas-area {
++  flex: 1;
++  min-width: 0;
++  min-height: 0;
++  position: relative;
++  display: flex;
++  background: #fff;
++}
++
++.hub-canvas-area .ggb-panel {
++  width: 100%;
++  height: 100%;
++  flex: 1;
++}
++
++@media (max-width: 960px) {
++  .hub-topbar {
++    height: auto;
++    min-height: 52px;
++    flex-wrap: wrap;
++    padding: 8px 10px;
++  }
++  .hub-body {
++    flex-direction: column-reverse;
++  }
++  .hub-chat {
++    width: 100%;
++    height: 46%;
++    border-right: none;
++    border-top: 1px solid var(--hub-border);
++  }
++  .hub-canvas-area {
++    height: 54%;
++    flex: none;
++  }
++}
+diff --git a/src/hub/main.tsx b/src/hub/main.tsx
+new file mode 100644
+index 0000000..66847f2
+--- /dev/null
++++ b/src/hub/main.tsx
+@@ -0,0 +1,16 @@
++import { StrictMode } from "react";
++import { createRoot } from "react-dom/client";
++import { HubApp } from "./HubApp";
++import "../styles/tokens.css";
++import "../styles/global.css";
++import "katex/dist/katex.min.css";
++import "./hub.css";
++
++const container = document.getElementById("root");
++if (!container) throw new Error("#root element missing");
++
++createRoot(container).render(
++  <StrictMode>
++    <HubApp />
++  </StrictMode>
++);
+diff --git a/src/lib/agentLoop.ts b/src/lib/agentLoop.ts
+index 3cb2d26..89a6f58 100644
+--- a/src/lib/agentLoop.ts
++++ b/src/lib/agentLoop.ts
+@@ -198,7 +198,7 @@ export function unregisterConfirmationHandler(): void {
+ 
+ // ──── System Prompt 构建 ────
+ 
+-function buildAgentSystemPrompt(domain: Domain, appMode: "2d" | "3d", canvasEmpty: boolean, maxToolsPerTurn?: number, trapPrompt?: string): string {
++export function buildAgentSystemPrompt(domain: Domain, appMode: "2d" | "3d", canvasEmpty: boolean, maxToolsPerTurn?: number, trapPrompt?: string): string {
+   const modeHeader = appMode === "3d"
+     ? `【3D 三维模式】使用 (x,y,z) 坐标。Cube/Sphere/Tetrahedron/IntersectPath/Surface 等 3D 命令需走 eval_raw。SetViewDirection/SetCaption/SetFilling/SetPointSize/SetAxesRatio/ZoomIn 在纯 3D applet 中不可用。Cross(u,v) 返回自由 Vector → 用 end=O+wVec; Vector(O,end) 两步法。`
+     : `【2D 平面模式】使用 (x,y) 坐标，禁止 z 轴和 3D 几何命令。`;
+diff --git a/src/lib/aiClient.ts b/src/lib/aiClient.ts
+index cfea36f..fed565e 100644
+--- a/src/lib/aiClient.ts
++++ b/src/lib/aiClient.ts
+@@ -9,6 +9,7 @@
+ import { AIResponse, formatZodError, type AIResponse as AIResponseT } from "./schema";
+ import type { ToolDefinition } from "./tools";
+ import { getTraceId } from "./runControl";
++import { applyPlatformOverrides } from "./platform";
+ 
+ // ──── 配置与消息类型 ────
+ 
+@@ -395,7 +396,8 @@ async function fetchCompletion(
+   body: Record<string, unknown>,
+   signal?: AbortSignal
+ ): Promise<Response> {
+-  const baseURL = config.baseURL.replace(/\/+$/, "");
++  const effective = applyPlatformOverrides(config);
++  const baseURL = effective.baseURL.replace(/\/+$/, "");
+   const url = `${baseURL}/chat/completions`;
+ 
+   let resp: Response;
+@@ -404,10 +406,11 @@ async function fetchCompletion(
+       method: "POST",
+       headers: {
+         "Content-Type": "application/json",
+-        Authorization: `Bearer ${config.apiKey}`
++        Authorization: `Bearer ${effective.apiKey}`
+       },
+       body: JSON.stringify(body),
+-      signal
++      signal,
++      credentials: "same-origin"
+     });
+   } catch (err) {
+     throw new AIError(
+@@ -418,7 +421,19 @@ async function fetchCompletion(
+ 
+   if (!resp.ok) {
+     const text = await resp.text().catch(() => "");
+-    throw new AIError(`HTTP ${resp.status} ${resp.statusText} ${text.slice(0, 300)}`);
++    // 优先提取 OpenAI 兼容错误体里的 error.message（如平台返回的 VIP 权限提示），避免把整段 JSON 怼给用户
++    let detail = text.slice(0, 300);
++    try {
++      const parsed = JSON.parse(text) as { error?: { message?: string } | string; message?: string };
++      if (parsed && typeof parsed === "object") {
++        if (typeof parsed.error === "string") detail = parsed.error;
++        else if (parsed.error?.message) detail = parsed.error.message;
++        else if (parsed.message) detail = parsed.message;
++      }
++    } catch {
++      /* 非 JSON 错误体保留原文截断 */
++    }
++    throw new AIError(`HTTP ${resp.status}: ${detail}`);
+   }
+   return resp;
+ }
+@@ -880,7 +895,8 @@ export async function chatRaw(
+  * 不强制 schema，只要 200 + 非空内容即视作通过。
+  */
+ export async function ping(config: AIConfig, signal?: AbortSignal, modelOverride?: string): Promise<void> {
+-  const baseURL = config.baseURL.replace(/\/+$/, "");
++  const effectivePingCfg = applyPlatformOverrides(config);
++  const baseURL = effectivePingCfg.baseURL.replace(/\/+$/, "");
+   // ★ 连接测试同样兜底超时（设置面板「测试连接」不应无限转圈）
+   const t = withCallTimeout(signal, AI_CALL_TIMEOUT_MS);
+   try {
+diff --git a/src/lib/ggbSdkLoader.ts b/src/lib/ggbSdkLoader.ts
+new file mode 100644
+index 0000000..23dc360
+--- /dev/null
++++ b/src/lib/ggbSdkLoader.ts
+@@ -0,0 +1,144 @@
++/**
++ * GeoGebra SDK（deployggb.js）可靠加载器。
++ *
++ * 背景：原版只靠在 index.html/card.html 里放一个 <script defer>，再由 GGBCanvas
++ * 每 100ms 检查 window.GGBApplet —— 一旦这个脚本请求偶发失败（502/网络抖动/缓存 404），
++ * 页面会**永远空转**，既不重下脚本也不报错，用户只能看到画布一直在「加载中」。
++ *
++ * 本模块提供：
++ *   1. 已有 window.GGBApplet 时立即返回（幂等）；
++ *   2. 优先等待页面里已有的 deployggb.js 脚本标签完成（避免重复下载）；
++ *   3. 超时或 script.onerror 时移除旧标签、重新注入新脚本（带重试退避），最多 MAX_ATTEMPTS 次；
++ *   4. 并发调用共享同一个 Promise，不会注入重复脚本。
++ */
++
++const SDK_GLOBAL = "GGBApplet";
++const SDK_WAIT_MS = 15000; // 单次脚本下载/执行最长等待
++const MAX_ATTEMPTS = 3;
++const BACKOFF_MS = [0, 800, 2000];
++
++let inflight: Promise<void> | null = null;
++
++function hasSdk(): boolean {
++  return typeof (window as unknown as Record<string, unknown>)[SDK_GLOBAL] === "function";
++}
++
++function resolveSdkUrl(attempt: number): string {
++  const existing = document.querySelector<HTMLScriptElement>('script[src*="GeoGebra/deployggb.js"]');
++  const baseSrc = existing?.src
++    ? existing.src.split("?")[0]
++    : new URL("./GeoGebra/deployggb.js", window.location.href).href;
++  return attempt === 0 ? baseSrc : `${baseSrc}?sdk_retry=${attempt}_${Date.now()}`;
++}
++
++function loadOnce(attempt: number): Promise<void> {
++  return new Promise<void>((resolve, reject) => {
++    if (hasSdk()) {
++      resolve();
++      return;
++    }
++
++    let settled = false;
++    const finish = (err?: Error) => {
++      if (settled) return;
++      settled = true;
++      clearInterval(poll);
++      clearTimeout(timer);
++      if (script) {
++        script.onload = null;
++        script.onerror = null;
++      }
++      if (err) reject(err);
++      else resolve();
++    };
++
++    // 第一次尝试复用页面里已有的 script 标签（它可能正在下载中）；后续重试一律换全新标签。
++    const existing = attempt === 0
++      ? document.querySelector<HTMLScriptElement>('script[src*="GeoGebra/deployggb.js"]')
++      : null;
++    if (existing) {
++      existing.dataset.ggbTracked = "1";
++    }
++    const script = existing ?? document.createElement("script");
++    script.async = true;
++
++    const startedAt = performance.now();
++    const poll = window.setInterval(() => {
++      if (hasSdk()) {
++        finish();
++        return;
++      }
++      // 复用已有标签时：若该资源在网络层早已结束（失败返回或 404）但 GGBApplet 仍未定义，
++      // 说明它已提前失败（onerror 不会再补发），无需干等 15s 超时，立即进入下一次重试。
++      if (existing && performance.now() - startedAt > 800) {
++        try {
++          const entries = performance.getEntriesByName(existing.src, "resource") as PerformanceResourceTiming[];
++          const last = entries[entries.length - 1];
++          // responseEnd 是相对 performance.timeOrigin 的毫秒偏移，与 performance.now() 同基准
++          if (last && last.responseEnd > 0 && performance.now() - last.responseEnd > 50) {
++            script.remove();
++            finish(new Error("已有 deployggb.js 标签加载已结束但未就绪"));
++          }
++        } catch {
++          /* performance API 不可用则继续走超时兜底 */
++        }
++      }
++    }, 150);
++
++    const timer = window.setTimeout(() => {
++      // 失败脚本标签留在 DOM 里会干扰下一次查找，直接摘掉
++      script.remove();
++      finish(new Error(`GeoGebra 引擎脚本加载超时（第 ${attempt + 1} 次尝试）`));
++    }, SDK_WAIT_MS);
++
++    script.onload = () => {
++      // deployggb.js 同步定义 GGBApplet；个别浏览器 onload 早于全局赋值时靠 poll 兜底
++      if (hasSdk()) finish();
++      else {
++        window.setTimeout(() => {
++          if (hasSdk()) finish();
++          else {
++            script.remove();
++            finish(new Error("deployggb.js 已下载但未定义 GGBApplet"));
++          }
++        }, 300);
++      }
++    };
++    script.onerror = () => {
++      script.remove();
++      finish(new Error(`GeoGebra 引擎脚本请求失败（第 ${attempt + 1} 次尝试）`));
++    };
++
++    if (!existing) {
++      script.src = resolveSdkUrl(attempt);
++      document.head.appendChild(script);
++    }
++  });
++}
++
++export function ensureGgbSdkLoaded(): Promise<void> {
++  if (hasSdk()) return Promise.resolve();
++  if (inflight) return inflight;
++
++  inflight = (async () => {
++    let lastErr: unknown = null;
++    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
++      if (hasSdk()) return;
++      if (attempt > 0) {
++        await new Promise(r => window.setTimeout(r, BACKOFF_MS[attempt] ?? 2000));
++      }
++      try {
++        await loadOnce(attempt);
++        if (hasSdk()) return;
++      } catch (err) {
++        lastErr = err;
++        if (hasSdk()) return;
++      }
++    }
++    throw lastErr instanceof Error ? lastErr : new Error("GeoGebra 引擎加载失败");
++  })().finally(() => {
++    inflight = null;
++  });
++
++  return inflight;
++}
+diff --git a/src/lib/platform.ts b/src/lib/platform.ts
+new file mode 100644
+index 0000000..6f487b6
+--- /dev/null
++++ b/src/lib/platform.ts
+@@ -0,0 +1,48 @@
++/**
++ * 平台嵌入模式（接入 agent-hub 时使用）。
++ *
++ * 通过构建期环境变量开启（不改默认独立行为）：
++ *   VITE_AIGGB_PLATFORM=1        开启嵌入模式
++ *   VITE_GGB_PROXY_URL=/api/ggb/v1  宿主后端的 OpenAI 兼容代理前缀（可覆盖）
++ *
++ * 设计要点：
++ * 1. 保留 provider="deepseek" 与 model="deepseek-flash" 作为逻辑配置，使
++ *    getProviderQuirks / buildThinkingParam / modelSupportsVision 全部按原生
++ *    DeepSeek 规则计算，模型侧行为与原版零漂移。
++ * 2. 真正发 HTTP 请求时才把 baseURL/apiKey 改写为平台代理地址与占位 Key；
++ *    鉴权由浏览器同源自动携带的 HttpOnly Cookie（baomi_session）完成。
++ * 3. Node 单测环境下 import.meta.env 不存在，安全回退为空对象。
++ */
++
++import type { AIConfig } from "./aiClient";
++
++const ENV = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
++
++export const IS_PLATFORM_MODE = ENV.VITE_AIGGB_PLATFORM === "1";
++
++export const PLATFORM_PROXY_BASE_URL = (
++  ENV.VITE_GGB_PROXY_URL || "/api/ggb/v1"
++).replace(/\/+$/, "");
++
++/** 平台模式默认配置：非空占位 apiKey 用于通过 canSend 与首启检查，不会发给上游。 */
++export function platformDefaultConfig(): AIConfig {
++  return {
++    provider: "deepseek",
++    baseURL: "https://api.deepseek.com",
++    apiKey: "platform-managed",
++    model: "deepseek-flash",
++    lightModel: "deepseek-flash",
++    agentModel: "deepseek-flash",
++    visionModel: "deepseek-flash",
++  };
++}
++
++/** HTTP 出口前强制替换真实连接参数，避免本地旧配置把请求直连到外部厂商。 */
++export function applyPlatformOverrides(config: AIConfig): AIConfig {
++  if (!IS_PLATFORM_MODE) return config;
++  return {
++    ...config,
++    baseURL: PLATFORM_PROXY_BASE_URL,
++    apiKey: "platform-managed",
++  };
++}
+diff --git a/src/store/useAppStore.ts b/src/store/useAppStore.ts
+index 0d9d772..e503f3f 100644
+--- a/src/store/useAppStore.ts
++++ b/src/store/useAppStore.ts
+@@ -8,6 +8,7 @@
+  */
+ import { create } from "zustand";
+ import { persist, createJSONStorage } from "zustand/middleware";
++import { IS_PLATFORM_MODE, platformDefaultConfig } from "../lib/platform";
+ import type { GGBAppletApi } from "../types/ggb";
+ import type { AIResponse, Command } from "../lib/schema";
+ import type { AIConfig } from "../lib/aiClient";
+@@ -224,7 +225,7 @@ function logFromMessages(msgs: ChatTurn[]): string[] {
+ export const useAppStore = create<AppState>()(
+   persist(
+     (set, get) => ({
+-      config: null,
++      config: IS_PLATFORM_MODE ? platformDefaultConfig() : null,
+       domain: "general",
+       privacyAcknowledged: false,
+       agentMode: false,
+@@ -551,6 +552,17 @@ export const useAppStore = create<AppState>()(
+         }
+         // v3→v4: no-op（visionModel 可选，缺省时 resolveModel 回退 config.model）
+         return out as PersistedState;
++      },
++      merge: (persistedState, currentState) => {
++        const merged = {
++          ...currentState,
++          ...(persistedState as Partial<AppState> | undefined)
++        } as AppState;
++        // 平台嵌入模式：忽略 localStorage 里历史的自定义 Key/baseURL，强制走平台配置
++        if (IS_PLATFORM_MODE) {
++          merged.config = platformDefaultConfig();
++        }
++        return merged;
+       }
+     }
+   )
+diff --git a/src/types/ggb.d.ts b/src/types/ggb.d.ts
+index 7c0d042..e5ff7cd 100644
+--- a/src/types/ggb.d.ts
++++ b/src/types/ggb.d.ts
+@@ -66,7 +66,9 @@ export interface GGBAppletApi {
+   getPointSize: (label: string) => number;
+   getFilling: (label: string) => number;
+   /** 对象 XML 表示（含 lineOpacity/fillOpacity 等样式属性，透明度精确读取用） */
+-  getXML?: (label: string) => string;
++  getXML?: (label?: string) => string;
++  /** 不传 label 时返回整个构造的 XML（画图卡片快照/恢复用），传 label 时返回单对象 XML */
++  setXML: (xml: string) => void;
+   getCaption: (label: string, substitutePlaceholders?: boolean) => string;
+   getLabelStyle: (label: string) => number;
+   getLabelVisible: (label: string) => boolean;
+diff --git a/vite.config.ts b/vite.config.ts
+index 74039cc..fbae8a2 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -1,119 +1,182 @@
+-import { defineConfig } from "vite";
++import { defineConfig, loadEnv, type Plugin } from "vite";
+ import react from "@vitejs/plugin-react";
+ import { VitePWA } from "vite-plugin-pwa";
+ 
+-export default defineConfig({
+-  base: "./", // 相对路径：兼容 GitHub Pages 子路径部署（https://gmsjy.github.io/aiggb/）
+-  plugins: [
+-    react(),
+-    // GeoGebra GWT 资源路径修正：web3d.nocache.js 可能从根路径加载
+-    // *.cache.js / deferredjs / clear.cache.gif，重写到 public/GeoGebra/HTML5/5.0/web3d/
+-    {
+-      name: "geogebra-gwt-assets",
+-      configureServer(server) {
+-        // Chrome 127+ 禁止 unload handler，GeoGebra 内部用到，加 header 允许
+-        server.middlewares.use((_req, res, next) => {
+-          res.setHeader("Permissions-Policy", "unload=*");
+-          next();
+-        });
+-        const GGB_WEB3D = "/GeoGebra/HTML5/5.0/web3d";
+-        const GGB_5_0 = "/GeoGebra/HTML5/5.0"; // CSS 在 5.0/css/ 与 web3d 同级共享
+-        // GeoGebra web3d 子目录：GWT 编译后从 moduleBase 加载的资源树
+-        const GGB_SUBDIRS = ["js", "fonts", "html", "img", "deferredjs"];
+-        server.middlewares.use((_req, _res, next) => {
+-          const req = _req as unknown as { url?: string };
+-          const u = req.url;
+-          if (!u) return next();
+-          // *.cache.js / clear.cache.gif：GWT 编译产物
+-          if (/^\/[A-Z0-9]{32}\.cache\.js$/.test(u) || u === "/clear.cache.gif") {
+-            req.url = GGB_WEB3D + u;
+-          }
+-          // deferredjs/<hash>/<n>.cache.js：GWT 代码分片
+-          else if (/^\/deferredjs\/[A-Z0-9]{32}\/\d+\.cache\.js$/.test(u)) {
+-            req.url = GGB_WEB3D + u;
+-          }
+-          // GWT leftover fragments: web3d-0.js, web3d-1.js, ...
+-          else if (/^\/web3d-\d+\.js$/.test(u)) {
+-            req.url = GGB_WEB3D + u;
+-          }
+-          // sworker-locked.js: GeoGebra service worker（3D 模块可能注册）
+-          else if (u === "/sworker-locked.js") {
+-            req.url = GGB_WEB3D + u;
+-          }
+-          // css/：共享样式在 5.0/css/（与 web3d 同级，不在 web3d 内）
+-          else if (u.startsWith("/css/")) {
+-            req.url = GGB_5_0 + u;
+-          }
+-          // js/ fonts/ html/ img/：GeoGebra web3d 目录内资源
+-          else if (GGB_SUBDIRS.some(d => u!.startsWith("/" + d + "/"))) {
+-            req.url = GGB_WEB3D + u;
++export default defineConfig(({ mode }) => {
++  const env = loadEnv(mode, process.cwd(), "VITE_");
++  // 平台嵌入模式（--mode platform，读取 .env.platform）：与独立原版互不影响
++  const isPlatform = env.VITE_AIGGB_PLATFORM === "1";
++  const base = isPlatform ? "/aiggb/" : "./";
++  const outDir = isPlatform ? "dist-platform" : "dist";
++  // 挂在子路径下时，GWT 根路径兜底资源也要指回子路径里的 GeoGebra 目录
++  const basePrefix = isPlatform ? "/aiggb" : "";
++
++  const GGB_WEB3D = `${basePrefix}/GeoGebra/HTML5/5.0/web3d`;
++  const GGB_5_0 = `${basePrefix}/GeoGebra/HTML5/5.0`; // CSS 在 5.0/css/ 与 web3d 同级共享
++  const GGB_SUBDIRS = ["js", "fonts", "html", "img", "deferredjs"];
++
++  const rewriteGwtUrl = (u: string): string => {
++    // 已经带平台子路径前缀的正常资源不改写
++    if (basePrefix && u.startsWith(`${basePrefix}/`)) return u;
++    // *.cache.js / clear.cache.gif：GWT 编译产物
++    if (/^\/[A-Z0-9]{32}\.cache\.js$/.test(u) || u === "/clear.cache.gif") return GGB_WEB3D + u;
++    // deferredjs/<hash>/<n>.cache.js：GWT 代码分片
++    if (/^\/deferredjs\/[A-Z0-9]{32}\/\d+\.cache\.js$/.test(u)) return GGB_WEB3D + u;
++    // GWT leftover fragments: web3d-0.js, web3d-1.js, ...
++    if (/^\/web3d-\d+\.js$/.test(u)) return GGB_WEB3D + u;
++    // sworker-locked.js: GeoGebra service worker（3D 模块可能注册）
++    if (u === "/sworker-locked.js") return GGB_WEB3D + u;
++    // css/：共享样式在 5.0/css/（与 web3d 同级，不在 web3d 内）
++    if (u.startsWith("/css/")) return GGB_5_0 + u;
++    // js/ fonts/ html/ img/：GeoGebra web3d 目录内资源
++    if (GGB_SUBDIRS.some(d => u.startsWith("/" + d + "/"))) return GGB_WEB3D + u;
++    return u;
++  };
++
++  // GeoGebra GWT 资源路径修正：dev 与 preview（构建产物）同时生效，
++  // 生产 nginx 需要按同样规则配置（见部署说明）。Permissions-Policy 同理。
++  // ★ 缓存头：主包/分片 *.cache.js 文件名带 32 位内容哈希，永不变更内容——
++  //   给 immutable 长缓存，否则每次挂载卡片 iframe 都要重新协商/下载 ~20MB JS，
++  //   在慢网络或代理并发下极易触发画布加载超时。
++  const setGgbHeaders = (_req: unknown, res: { setHeader: (k: string, v: string) => void }, next: () => void) => {
++    const url = ((_req as { url?: string })?.url) || "";
++    const cacheValue = /\.cache\.js(\?|$)/.test(url)
++      ? "public, max-age=31536000, immutable"
++      : url.includes("GeoGebra")
++        ? "public, max-age=86400"
++        : null;
++    res.setHeader("Permissions-Policy", "unload=*");
++    if (cacheValue) {
++      // sirv（vite preview）内部会 setHeader("Cache-Control", ...) 覆盖预设值，
++      // 这里包装 setHeader 强制保留我们的 GeoGebra 长缓存策略。
++      const origSet = res.setHeader.bind(res);
++      (res as unknown as { setHeader: (k: string, v: string) => void }).setHeader = (k, v) => {
++        if (k.toLowerCase() === "cache-control") return origSet(k, cacheValue);
++        return origSet(k, v);
++      };
++    }
++    next();
++  };
++  const gwtAssetsPlugin: Plugin = {
++    name: "geogebra-gwt-assets",
++    configureServer(server) {
++      server.middlewares.use(setGgbHeaders);
++      server.middlewares.use((_req, _res, next) => {
++        const req = _req as unknown as { url?: string };
++        if (req.url) req.url = rewriteGwtUrl(req.url);
++        next();
++      });
++    },
++    configurePreviewServer(server) {
++      server.middlewares.use(setGgbHeaders);
++      server.middlewares.use((_req, _res, next) => {
++        const req = _req as unknown as { url?: string };
++        if (req.url) req.url = rewriteGwtUrl(req.url);
++        next();
++      });
++    },
++  };
++
++  const pwaPlugin = VitePWA({
++    registerType: "prompt",
++    injectRegister: "auto",
++    manifest: {
++      name: "AiGGB · AI 驱动的 GeoGebra 动图生成器",
++      short_name: "AiGGB",
++      description: "用自然语言生成可交互的数学与物理动态图像",
++      theme_color: "#1e88e5",
++      background_color: "#0f172a",
++      display: "standalone",
++      orientation: "any",
++      lang: "zh-CN",
++      start_url: "./",
++      scope: "./",
++      icons: [
++        { src: "favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
++        // 若生产环境需要安装到桌面，请按 README 指引补充以下 PNG（替换或新增）：
++        // { src: "icon-192.png", sizes: "192x192", type: "image/png" },
++        // { src: "icon-512.png", sizes: "512x512", type: "image/png" },
++        // { src: "icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
++      ]
++    },
++    workbox: {
++      // GGB 引擎（~116MB）不进 SW 预缓存（会导致 SW 巨大），走 runtimeCaching CacheFirst
++      globPatterns: ["**/*.{js,css,html,svg,png,woff,woff2}"],
++      globIgnores: ["**/GeoGebra/**"],
++      navigateFallback: "index.html",
++      runtimeCaching: [
++        // 本地 GeoGebra 库：首次访问后缓存，离线可用
++        {
++          urlPattern: ({ url }) => /\/GeoGebra\//.test(url.pathname),
++          handler: "CacheFirst",
++          options: {
++            cacheName: "ggb-local",
++            expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 365 },
++            cacheableResponse: { statuses: [0, 200] }
+           }
+-          next();
+-        });
+-      },
++        },
++        // AI provider 请求不缓存（涉及密钥与即时性）
++        {
++          urlPattern: ({ url }) => /\/v1\/chat\/completions$/.test(url.pathname),
++          handler: "NetworkOnly"
++        }
++      ]
++    },
++    devOptions: { enabled: false }
++  });
++
++  // 平台模式移除了 VitePWA 插件，需给 PWAUpdatePrompt.tsx 的虚拟模块 import 提供空桩，
++  // 避免 Rolldown 解析失败；组件本身因 IS_PLATFORM_MODE 为常量 false 分支而不渲染。
++  const pwaVirtualStubPlugin: Plugin = {
++    name: "pwa-virtual-stub",
++    resolveId(id) {
++      if (isPlatform && id.startsWith("virtual:pwa-register")) return `\0pwa-stub:${id}`;
++      return null;
+     },
+-    VitePWA({
+-      registerType: "prompt",
+-      injectRegister: "auto",
+-      manifest: {
+-        name: "AiGGB · AI 驱动的 GeoGebra 动图生成器",
+-        short_name: "AiGGB",
+-        description: "用自然语言生成可交互的数学与物理动态图像",
+-        theme_color: "#1e88e5",
+-        background_color: "#0f172a",
+-        display: "standalone",
+-        orientation: "any",
+-        lang: "zh-CN",
+-        start_url: "./",
+-        scope: "./",
+-        icons: [
+-          { src: "favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+-          // 若生产环境需要安装到桌面，请按 README 指引补充以下 PNG（替换或新增）：
+-          // { src: "icon-192.png", sizes: "192x192", type: "image/png" },
+-          // { src: "icon-512.png", sizes: "512x512", type: "image/png" },
+-          // { src: "icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
+-        ]
+-      },
+-      workbox: {
+-        // GGB 引擎（~116MB）不进 SW 预缓存（会导致 SW 巨大），走 runtimeCaching CacheFirst
+-        globPatterns: ["**/*.{js,css,html,svg,png,woff,woff2}"],
+-        globIgnores: ["**/GeoGebra/**"],
+-        navigateFallback: "index.html",
+-        runtimeCaching: [
+-          // 本地 GeoGebra 库：首次访问后缓存，离线可用
+-          {
+-            urlPattern: ({ url }) => /\/GeoGebra\//.test(url.pathname),
+-            handler: "CacheFirst",
+-            options: {
+-              cacheName: "ggb-local",
+-              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 365 },
+-              cacheableResponse: { statuses: [0, 200] }
++    load(id) {
++      if (id.startsWith("\0pwa-stub:virtual:pwa-register")) {
++        return "export const useRegisterSW = () => ({ needRefresh: [false], offlineReady: [false], updateServiceWorker: async () => {} });";
++      }
++      return null;
++    },
++  };
++
++  return {
++    base, // 独立模式 "./" 兼容 GitHub Pages；嵌入模式 "/aiggb/" 供 nginx 子路径托管
++    plugins: [
++      react(),
++      gwtAssetsPlugin,
++      ...(isPlatform ? [pwaVirtualStubPlugin] : []),
++      // 嵌入平台时关闭 PWA：避免 Service Worker navigateFallback 劫持主站路由
++      ...(isPlatform ? [] : [pwaPlugin]),
++    ],
++    server: { port: 5173, open: true },
++    build: {
++      target: "es2022",
++      sourcemap: true,
++      outDir,
++      rollupOptions: {
++        // 嵌入模式同时产出三个入口：
++        //   index.html = AiGGB 原生界面（便于对照原版效果）
++        //   hub.html   = agent-hub 画板工作台（后端 LangChain Agent 驱动 + 原装 GGBCanvas）
++        //   card.html  = 主聊天气泡内的画图卡片（无对话 UI 的纯画布，postMessage 驱动）
++        input: isPlatform
++          ? {
++              main: new URL("./index.html", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"),
++              hub: new URL("./hub.html", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"),
++              card: new URL("./card.html", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"),
+             }
+-          },
+-          // AI provider 请求不缓存（涉及密钥与即时性）
+-          {
+-            urlPattern: ({ url }) => /\/v1\/chat\/completions$/.test(url.pathname),
+-            handler: "NetworkOnly"
+-          }
+-        ]
+-      },
+-      devOptions: { enabled: false }
+-    })
+-  ],
+-  server: { port: 5173, open: true },
+-  build: {
+-    target: "es2022",
+-    sourcemap: true,
+-    rollupOptions: {
+-      output: {
+-        manualChunks: (id: string) => {
+-          if (id.includes("node_modules")) {
+-            if (/[\\/]react(-dom)?[\\/]/.test(id) || /[\\/]zustand[\\/]/.test(id)) return "vendor";
+-            if (/react-markdown|remark-|rehype-|katex/.test(id)) return "markdown";
++          : undefined,
++        output: {
++          manualChunks: (id: string) => {
++            if (id.includes("node_modules")) {
++              if (/[\\/]react(-dom)?[\\/]/.test(id) || /[\\/]zustand[\\/]/.test(id)) return "vendor";
++              if (/react-markdown|remark-|rehype-|katex/.test(id)) return "markdown";
++            }
++            return undefined;
+           }
+-          return undefined;
+         }
+       }
+     }
+-  }
++  };
+ });
+-- 
+2.55.0.windows.3
+
