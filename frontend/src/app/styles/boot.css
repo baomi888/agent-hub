@@ -61,11 +61,9 @@
 }
 
 .zs-boot-splash {
-  transition: opacity 0.18s ease 0.14s, visibility 0.18s ease 0.14s;
-  /* 兜底放行：这层是 fixed + z-index 9999 的不透明纸面，正常由 JS 在 2.08s
-     摘掉。脚本没跑起来（hydration 报错、被拦）时它会把整站永久挡住 —— 所以
-     再挂一条纯 CSS 的保险，5s 后自己让开。动画只在延迟结束后生效，不碰正常的
-     淡出过渡。 */
+  transform-origin: bottom right;
+  transition: transform 0.24s ease-out, opacity 0.18s ease 0.14s, visibility 0.18s ease 0.14s;
+  /* JS 没有运行时也要让出交互。 */
   animation: zs-boot-fail-open 1ms linear 5s forwards;
 }
 
@@ -75,6 +73,12 @@
     visibility: hidden;
     pointer-events: none;
   }
+}
+
+.zs-boot-splash.is-ready {
+  pointer-events: none;
+  transform: translate(-12px, calc(-70px - env(safe-area-inset-bottom, 0px))) scale(0.24);
+  border-radius: 32px;
 }
 
 .zs-boot-splash.is-leaving {

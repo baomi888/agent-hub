@@ -100,19 +100,18 @@ function BootScene({ mode }: { mode: Mode }) {
   );
 }
 
-/**
- * 全站冷启动层。首帧由服务端一起渲染，所以不会先闪一下页面内容；
- * 约 1.7s 后淡出。原生壳里由 CSS `.in-app` 直接隐藏，避免和原生启动层
- * 各演一遍。
- */
+/** 首屏就绪后把动画移到角落，动画按原时长播完。 */
 export default function BootSplash() {
+  const [ready, setReady] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [gone, setGone] = useState(false);
 
   useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setReady(true));
     const fade = window.setTimeout(() => setLeaving(true), 1700);
     const remove = window.setTimeout(() => setGone(true), 2080);
     return () => {
+      window.cancelAnimationFrame(frame);
       window.clearTimeout(fade);
       window.clearTimeout(remove);
     };
@@ -122,7 +121,7 @@ export default function BootSplash() {
 
   return (
     <div
-      className={`zs-boot-splash${leaving ? " is-leaving" : ""}`}
+      className={`zs-boot-splash${ready ? " is-ready" : ""}${leaving ? " is-leaving" : ""}`}
       role="presentation"
       aria-hidden="true"
     >

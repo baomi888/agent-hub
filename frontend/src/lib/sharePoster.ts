@@ -51,9 +51,11 @@ const GOLD = "#7A510D";
 const ART_GOLD = "#C8892A";
 
 const serif = (weight: number, size: number) =>
-  `${weight} ${size}px "Noto Serif SC", "Songti SC", "STSong", serif`;
-const sans = (weight: number, size: number) =>
-  `${weight} ${size}px "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif`;
+  `${weight} ${size}px "Zhisu Poster Serif", "Songti SC", "STSong", serif`;
+const sans = (weight: number, size: number) => {
+  const family = weight === 400 ? '"Noto Sans SC"' : '"Zhisu Poster Sans", "Noto Sans SC"';
+  return `${weight} ${size}px ${family}, "PingFang SC", "Microsoft YaHei", sans-serif`;
+};
 
 /** 当前皮肤对应的插画（与 scenes.css 的 --scene-art 同一套映射） */
 export function sceneArtUrl(s: Pick<HomeSnapshot, "skin" | "series" | "dark" | "special">): string {
@@ -251,21 +253,26 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   return p;
 }
 
-async function ensureFonts(): Promise<void> {
-  if (typeof document === "undefined" || !("fonts" in document)) return;
-  const specs = [
-    '400 16px "Noto Sans SC"',
-    '500 16px "Noto Sans SC"',
-    '700 16px "Noto Sans SC"',
-    '700 16px "Noto Serif SC"',
-    '900 16px "Noto Serif SC"',
-  ];
-  try {
-    await Promise.all(specs.map((s) => document.fonts.load(s, "知穗我的主页分享今天学习进步")));
-    await document.fonts.ready;
-  } catch {
-    // 字体没加载到就用回退字体，不阻断海报
+const posterFonts = [
+  { family: "Zhisu Poster Sans", file: "NotoSansSC-500", weight: "500" },
+  { family: "Zhisu Poster Sans", file: "NotoSansSC-700", weight: "700" },
+  { family: "Zhisu Poster Serif", file: "NotoSerifSC-700", weight: "700" },
+  { family: "Zhisu Poster Serif", file: "NotoSerifSC-900", weight: "900" },
+];
+let posterFontsReady: Promise<void> | undefined;
+
+function ensureFonts(): Promise<void> {
+  if (!posterFontsReady) {
+    const extras = posterFonts.map(async ({ family, file, weight }) => {
+      const face = new FontFace(family, `url("/fonts/${file}.woff2")`, { weight });
+      document.fonts.add(await face.load());
+    });
+    posterFontsReady = Promise.allSettled([
+      document.fonts.load('400 16px "Noto Sans SC"', "知穗"),
+      ...extras,
+    ]).then(() => undefined);
   }
+  return posterFontsReady;
 }
 
 function buildQr(text: string): HTMLCanvasElement {

@@ -42,7 +42,7 @@ html:not(.dark):not([data-skin]) {
   border-right:1px solid var(--line);
   box-shadow:none;
 }
-:is(.console-shell, .drawer-layer) .rail-brand h1 { font-size:1.4rem; font-family: "Noto Serif SC", var(--font-serif); }
+:is(.console-shell, .drawer-layer) .rail-brand h1 { font-size:1.4rem; font-family: var(--font-serif); }
 :is(.console-shell, .drawer-layer) .side-left .rail-item { min-height:42px; gap:12px; padding-inline:13px; }
 :is(.console-shell, .drawer-layer) .rail-nav .rail-item[aria-current="page"] {background:var(--accent-soft); border-color:transparent; color:var(--accent-ink); font-weight:500}
 :is(.console-shell, .drawer-layer) .side-left .session {background:transparent;box-shadow:none;border-color:transparent;padding:9px 10px 9px 24px}
@@ -92,7 +92,7 @@ html:not(.dark):not([data-skin]) {
 .zs-center{display:flex;flex-direction:column;width:min(1100px,91%);margin:0 auto;padding-bottom:40px}
 .zs-field{position:relative;isolation:isolate;height:clamp(165px,21vh,210px);display:flex;flex-direction:column;justify-content:center;gap:10px}
 .zs-field:before{content:"";position:absolute;inset:0 -1% 0 0;z-index:-1;background:url('/study/field.svg') right bottom/auto 95% no-repeat}
-.zs-field h1{font:700 clamp(28px,2.7vw,42px)/1.4 "Noto Serif SC",serif;max-width:52%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.zs-field h1{font:700 clamp(28px,2.7vw,42px)/1.4 var(--font-serif);max-width:52%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .zs-field p{font-size:1.05rem;color:var(--text-2)}
 .zs-ask{background:var(--card-bg);border:1px solid var(--line);border-radius:var(--r-card);padding:19px 21px;box-shadow:0 7px 32px #82602110}
 .zs-ask:focus-within{border-color:color-mix(in srgb,var(--accent-ink) 45%,var(--line))}
