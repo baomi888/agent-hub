@@ -52,7 +52,7 @@ import { sanitizeDiagram } from "@/lib/svgSafe";
  * 切分与防误伤守卫，lib/math.tsx）。没有公式候选时原样返回，
  * 外观与 DOM 结构都和改前一致 —— 纯文字题干零变化。
  */
-function MathText({ text }: { text: string }) {
+export function MathText({ text }: { text: string }) {
   const segs = useMemo(() => splitMath(text), [text]);
   if (segs.every((s) => s.type === "text")) return <>{text}</>;
   return (
@@ -84,7 +84,38 @@ function PracticeImage({ url }: { url: string }) {
   return <img src={attempt ? url + "?retry=" + attempt : url} alt="题目配图" onError={() => setFailed(true)} />;
 }
 
-function StemBody({ raw }: { raw: string }) {
+export function PracticeFigures({ question }: { question: Pick<PracticeQuestion, "images" | "diagram"> }) {
+  return (
+    <>
+      {/* 题目配图（带图第二档）：资料库原图，闸门过滤后才出现在这里 */}
+      {(question.images?.length ?? 0) > 0 && (
+        <div className="pqs-images">
+          {question.images!.map((img) => {
+            const url = kbMediaUrl(img.src);
+            return url ? (
+              <PracticeImage key={img.src} url={url} />
+            ) : null;
+          })}
+        </div>
+      )}
+
+      {/* 模型画的 SVG 题图（带图第三档）：后端已消毒，这里再兜一遍防线。
+          消毒失败（null）就不渲染 —— 图没了题还在。 */}
+      {(() => {
+        const safe = sanitizeDiagram(question.diagram || "");
+        return safe ? (
+          <div
+            className="pqs-diagram"
+            dangerouslySetInnerHTML={{ __html: safe }}
+          />
+        ) : null;
+      })()}
+
+    </>
+  );
+}
+
+export function StemBody({ raw }: { raw: string }) {
   const segs = useMemo(() => splitStem(raw), [raw]);
   return (
     <>
@@ -323,29 +354,7 @@ function Question({
         </div>
       )}
 
-      {/* 题目配图（带图第二档）：资料库原图，闸门过滤后才出现在这里 */}
-      {(question.images?.length ?? 0) > 0 && (
-        <div className="pqs-images">
-          {question.images!.map((img) => {
-            const url = kbMediaUrl(img.src);
-            return url ? (
-              <PracticeImage key={img.src} url={url} />
-            ) : null;
-          })}
-        </div>
-      )}
-
-      {/* 模型画的 SVG 题图（带图第三档）：后端已消毒，这里再兜一遍防线。
-          消毒失败（null）就不渲染 —— 图没了题还在。 */}
-      {(() => {
-        const safe = sanitizeDiagram(question.diagram || "");
-        return safe ? (
-          <div
-            className="pqs-diagram"
-            dangerouslySetInnerHTML={{ __html: safe }}
-          />
-        ) : null;
-      })()}
+      <PracticeFigures question={question} />
 
       {question.kind === "single_choice" && (
         <div className="pqs-options" role="radiogroup" aria-label="选项">

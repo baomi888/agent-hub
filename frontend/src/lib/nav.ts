@@ -71,6 +71,7 @@ export const NAV: NavItem[] = [
   // ★ 移动端：不进 tab，落「更多」。检索型操作在手机上不高频，但确实会用。
   // ★ 这里的 "/knowledge" 字面量是**正本**（本文件就是唯一清单，守卫测试从这里
   //   抽取）；组件里引用 KNOWLEDGE_HREF 常量，别再往组件里写字面量。
+  { href: "/mistakes", icon: "book", label: "我的错题", hint: "回看练习与批改" },
   { href: "/knowledge", icon: "book", label: "资料库", hint: "课件、笔记、论文" },
   // 公开知识库（/library 广场，2026-11-23 恢复导航条目）。
   // 33c4077 曾把独立入口收口成资料库页的第二个 tab —— 但用户次日反馈

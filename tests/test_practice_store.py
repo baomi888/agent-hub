@@ -381,3 +381,142 @@ def test_deletion_triggers_without_foreign_keys(store, target):
         with sqlite3.connect(store.path) as conn:
             for table in ("practice_artifacts", "practice_attempts", "practice_reviews"):
                 assert conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
+
+
+def test_mistake_http_scope_cursor_and_retry(store, monkeypatch):
+    from fastapi import FastAPI, HTTPException
+    from fastapi.testclient import TestClient
+
+    from api import practice
+
+    app = FastAPI()
+    app.include_router(practice.router)
+    monkeypatch.setattr(practice, "get_practice_store", lambda: store)
+    who = "alice"
+
+    def login():
+        if not who:
+            raise HTTPException(401)
+        return who
+
+    app.dependency_overrides[practice.get_current_user] = login
+    client = TestClient(app)
+    assert client.get("/mistakes").json()["items"] == []
+    with sqlite3.connect(store.path) as db:
+        db.execute("INSERT INTO conversations VALUES ('second','alice')")
+        db.execute("INSERT INTO messages(id,conversation_id,role) VALUES (5,'second','assistant')")
+    for sid, mid in [("s", 1), ("second", 5)]:
+        key = store.freeze("alice", sid, mid, draft(), "PRIVATE_SOURCE", "fake")["artifact_id"]
+        for _ in range(2):
+            store.submit("alice", sid, key, "retry", "q3", 1, "a")
+        store.submit("alice", sid, key, "right", "q1", 1, "loads")
+    page = client.get("/mistakes")
+    assert "no-store" in page.headers["cache-control"]
+    first, second = page.json()["items"]
+    assert client.get(f"/mistakes?before={first['id']}").json()["items"] == [second]
+    url = f"/mistakes/{first['id']}"
+    detail = client.get(url)
+    assert "PRIVATE" not in detail.text
+    assert detail.json()["references"] == ["A"] and detail.json()["answer"] == "a"
+    who = "bob"
+    assert client.get(url).status_code == 404 and client.get("/mistakes").json()["items"] == []
+    who = ""
+    assert client.get(url).status_code == client.get("/mistakes").status_code == 401
+    who = "alice"
+    store.submit(who, "second", key, "fixed", "q3", 1, "A")
+    assert client.get(url).status_code == 404
+    assert client.get("/mistakes").json()["items"] == [second]
+
+
+def test_mistakes_survive_unrelated_edit_restart_and_cleanup(store):
+    key = frozen(store)["artifact_id"]
+    args = ("alice", "s", key)
+    store.submit(*args, "a", "q2", 1, "wrong")
+    assert not store.mistakes("alice")["items"]
+    claim = store.claim_batch_review(*args)
+    store.fail_batch_review(*args, claim["token"])
+    assert not store.mistakes("alice")["items"]
+    token = store.claim_batch_review(*args)["token"]
+    item = {"question_id": "q2", "verdict": "incorrect", "feedback": "提示", "reference_answer": "参考"}
+    store.complete_batch_review(*args, token, "总结", [item])
+    assert store.claim_batch_review(*args)["status"] == "done"
+    row = store.mistakes("alice")["items"][0]
+    store.submit(*args, "b", "q1", 1, "bad")
+    restored = PracticeStore(store.path)
+    assert restored.mistakes("alice", limit=1)["next"] is not None
+    assert restored.mistakes("alice", row_id=row["id"])["feedback"] == "提示"
+    store.submit(*args, "c", "q2", 1, "new")
+    with pytest.raises(PracticeNotFound):
+        store.mistakes("alice", row_id=row["id"])
+    with sqlite3.connect(store.path) as db:
+        db.execute("DELETE FROM conversations WHERE id='s'")
+        assert db.execute("SELECT count(*) FROM practice_saved_items").fetchone()[0] == 0
+    assert not restored.mistakes("alice")["items"]
+
+
+@pytest.mark.parametrize("verdict", ["partial", "uncertain", "correct"])
+def test_mistake_excludes_non_errors_and_conflicting_reviews(store, verdict):
+    args = ("alice", "s", frozen(store)["artifact_id"])
+    store.submit(*args, "a", "q2", 1, "answer")
+    store.submit(*args, "b", "q1", 1, "wrong")
+    token = store.claim_batch_review(*args)["token"]
+    items = [{"question_id": q, "verdict": verdict, "feedback": "feedback"} for q in ("q1", "q2")]
+    store.complete_batch_review(*args, token, "overview", items)
+    assert not store.mistakes("alice")["items"]
+
+
+def test_mistake_single_review_and_revocation(store):
+    args = ("alice", "s", frozen(store)["artifact_id"])
+    store.submit(*args, "a", "q2", 1, "answer")
+    store.mark_exported(*args, "a", "kb")
+    token = store.claim_review(*args, "a")["token"]
+    store.start_review(*args, "a", token, 2)
+    assert not store.mistakes("alice")["items"]
+    review = PracticeAssessment(verdict="incorrect", feedback="说明", reference_answer="参考")
+    store.complete_review(*args, "a", token, review, "评阅")
+    assert len(store.mistakes("alice")["items"]) == 1
+    with sqlite3.connect(store.path) as db:
+        db.execute("DELETE FROM messages WHERE id=2")
+    assert not store.mistakes("alice")["items"]
+
+
+def test_mistake_upgrade_legacy_database_and_restore(store, tmp_path):
+    args = ("alice", "s", frozen(store)["artifact_id"])
+    store.submit(*args, "legacy", "q1", 1, "bad")
+    backup = tmp_path / "backup.db"
+    with sqlite3.connect(store.path) as db, sqlite3.connect(backup) as snapshot:
+        db.executescript("""
+            DROP TRIGGER practice_delete_saved_item;
+            DROP TABLE practice_saved_items;
+            DROP INDEX idx_practice_latest;
+        """)
+        db.backup(snapshot)
+        migrate_practice(db)
+        migrate_practice(db)
+        assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert db.execute("SELECT answer FROM practice_attempts").fetchone()[0] == "bad"
+    original = store.mistakes("alice")
+    assert len(original["items"]) == 1
+    with sqlite3.connect(backup) as snapshot, sqlite3.connect(store.path) as db:
+        snapshot.backup(db)
+        assert not db.execute("SELECT name FROM sqlite_master WHERE name='practice_saved_items'").fetchone()
+        assert db.execute("SELECT answer FROM practice_attempts").fetchone()[0] == "bad"
+        migrate_practice(db)
+    assert store.mistakes("alice") == original
+    with sqlite3.connect(store.path) as db:
+        db.execute("UPDATE practice_artifacts SET draft='{}'")
+    assert not store.mistakes("alice")["items"]
+
+
+def test_new_batch_verdict_supersedes_saved_wrong_item(store):
+    args = ("alice", "s", frozen(store)["artifact_id"])
+    store.submit(*args, "original", "q2", 1, "answer")
+    item = {"question_id": "q2", "verdict": "incorrect", "feedback": "feedback"}
+    store.complete_batch_review(*args, store.claim_batch_review(*args)["token"], "first", [item])
+    store.submit(*args, "another", "q1", 1, "loads")
+    assert len(store.mistakes("alice")["items"]) == 1
+    items = [dict(item, question_id=q, verdict="correct") for q in ("q1", "q2")]
+    store.complete_batch_review(*args, store.claim_batch_review(*args)["token"], "next", items)
+    assert not store.mistakes("alice")["items"]
+    store.submit(*args, "again", "q1", 1, "loads")
+    assert not store.mistakes("alice")["items"]

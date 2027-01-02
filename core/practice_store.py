@@ -14,6 +14,7 @@ from contextlib import contextmanager
 
 from core.practice_evidence import ChoiceEvidence
 from core.practice_migration import migrate_practice
+from core.practice_mistakes import collect_mistakes, preserve_batch
 from core.practice_schema import PracticeAssessment, PracticeQuestion, grade_rule, public_part, validate_draft
 
 
@@ -245,7 +246,8 @@ class PracticeStore:
             ):
                 raise PracticeConflict("batch review is already in progress")
             if batch:
-                # A new attempt invalidates any review of the previous answers.
+                # The group overview expires, but unchanged answers retain their own verdict.
+                preserve_batch(conn, artifact_id, revision, batch)
                 conn.execute("DELETE FROM practice_batch_reviews WHERE artifact_id=?", (artifact_id,))
             conn.execute(
                 "INSERT INTO practice_attempts (artifact_id,attempt_id,question_id,revision,"
@@ -262,6 +264,16 @@ class PracticeStore:
                 ),
             )
             return self._public_attempt(self._attempt(conn, owner, sid, artifact_id, attempt_id)[1])
+
+    def mistakes(self, owner, *, row_id=None, before=None, limit=20):
+        with self._connection() as conn:
+            conn.execute("BEGIN")
+            rows = collect_mistakes(conn, owner, row_id, before, limit)
+            if row_id is not None:
+                if not rows:
+                    raise PracticeNotFound("practice resource not found")
+                return rows[0]
+            return {"items": rows[:limit], "next": rows[limit - 1]["id"] if len(rows) > limit else None}
 
     def get_attempt(self, owner, sid, artifact_id, attempt_id):
         with self._connection(write=True) as conn:

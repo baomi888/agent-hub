@@ -69,6 +69,14 @@ def migrate_practice(conn: sqlite3.Connection) -> None:
             message_id INTEGER,
             reserved_at REAL NOT NULL,
             updated_at REAL NOT NULL)""",
+        """CREATE TABLE IF NOT EXISTS practice_saved_items (
+            attempt_row INTEGER PRIMARY KEY, item TEXT NOT NULL)""",
+        """CREATE TRIGGER IF NOT EXISTS practice_delete_saved_item
+            AFTER DELETE ON practice_attempts BEGIN
+                DELETE FROM practice_saved_items WHERE attempt_row=OLD.id;
+            END""",
+        """CREATE INDEX IF NOT EXISTS idx_practice_latest
+            ON practice_attempts(artifact_id, revision, question_id, id DESC)""",
         # 删组时连带删批改结果，别留孤儿行
         """CREATE TRIGGER IF NOT EXISTS practice_delete_artifact_batch
             AFTER DELETE ON practice_artifacts BEGIN
