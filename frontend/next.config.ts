@@ -64,6 +64,12 @@ const nextConfig: NextConfig = {
         source: "/api/:path*",
         destination: "http://localhost:8000/api/:path*",
       },
+      {
+        // GeoGebra 画板（AiGGB 独立构建产物）：生产由 nginx 在 /aiggb/ 直接伺服、不经过 Next；
+        // 本地开发把这条请求转给 vite preview（npm run preview:platform，端口 4173）。
+        source: "/aiggb/:path*",
+        destination: `${process.env.GGB_STATIC_UPSTREAM || "http://127.0.0.1:4173"}/aiggb/:path*`,
+      },
     ];
   },
 

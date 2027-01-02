@@ -25,6 +25,7 @@ import MindMapView, { type MapNode } from "./MindMapView";
 import MapAspectAsk from "./MapAspectAsk";
 import { stripLegacyBlocks } from "./legacyBlocks";
 import PracticeCard from "./PracticeCard";
+import GGBFigureCard, { stripGgbCards } from "./GGBFigureCard";
 import QuestionNav, { parseQuestionSections } from "./QuestionNav";
 import { QuestionPager, QuestionSwap, splitQuestionMarkdown, type QuestionViewMode } from "./QuestionNav";
 import type { KbInfo, PracticeAttempt } from "@/lib/types";
@@ -441,6 +442,15 @@ const Bubble = memo(function Bubble({
     mkStrip(shownContent),
   );
   const shownFinal = mapSplit.text;
+  // ★ 2027-01-02 画图卡片：正文里的隐藏标记（<!--ggbcard:...-->）不能给用户看。
+  //   剥的是显示副本（m.content 不动，赞踩/复制/存库还要原始内容）。
+  //   卡片列表两个来源：① 实时 SSE 挂上的 m.ggbCards（流式/刚答完那轮）；
+  //   ② 正文标记（刷新/退出重进后只剩这个）—— 与导图的双来源同构。
+  const ggbSplit = stripGgbCards(shownFinal);
+  const shownBody = ggbSplit.text;
+  const ggbCards = m.ggbCards && m.ggbCards.length > 0 ? m.ggbCards : ggbSplit.cards;
+  /** 是否为"实时轮"的卡片：决定要不要自动开始画图（刷新恢复的卡片等用户点） */
+  const ggbLiveCards = Boolean(m.ggbCards && m.ggbCards.length > 0);
   // 导图树有两个来源，都要认：
   //   ① done 帧的 m.mindmap —— 刚答完的这一轮有；
   //   ② 正文隐藏标记 —— **刷新 / 退出重进后只剩这个**（后端落库时嵌进去的）。
@@ -500,12 +510,12 @@ const Bubble = memo(function Bubble({
     !(practice && m.parts && m.parts.length > 0) &&
     !isPlanRequest(userQuestion) &&
     !isLast &&
-    shownFinal.length >= 240;
+    shownBody.length >= 240;
   const bodyCollapsed = foldable && !bodyOpen;
-  const qSections = useMemo(() => parseQuestionSections(shownFinal), [shownFinal]);
+  const qSections = useMemo(() => parseQuestionSections(shownBody), [shownBody]);
   // 单题模式按同一套标题规则切原文，只把当前那一题交给 markdown 渲染器。
   // 流式期间不切：正文还在长、光标挂在 .bubble-ai 最后一个子元素上，写完再按偏好落位。
-  const qSplit = useMemo(() => splitQuestionMarkdown(shownFinal), [shownFinal]);
+  const qSplit = useMemo(() => splitQuestionMarkdown(shownBody), [shownBody]);
   const qDual = !m.streaming && qSections.length >= 2 && qSplit.blocks.length >= 2;
   // 默认规则：多题回答一律先给单题（不把回答一次性排在一起），用户点了切换才看连排。
   // 用户手动切过（qPref）就按他的偏好，两类用户都留得住。
@@ -728,7 +738,7 @@ const Bubble = memo(function Bubble({
           ) : !m.streaming && isPlanRequest(userQuestion) ? (
             (() => {
               const plan = parsePlan(m.content);
-              if (!plan) return renderMarkdown(shownFinal, false, cites, knownUrls, refAnchor);
+              if (!plan) return renderMarkdown(shownBody, false, cites, knownUrls, refAnchor);
               // 优先用后端回传的主题（能从历史推断）；没有才退回本句关键词匹配。
               // PlanCard 只用到 topic.name（抬头文案），hint 在这里给空串即可。
               const topic = m.planTopic
@@ -792,7 +802,7 @@ const Bubble = memo(function Bubble({
                     <QuestionPager sections={qSplit.blocks} activeNum={qBlock.num} onSelect={pickQuestion} />
                   </>
                 ) : (
-                  renderMarkdown(shownFinal, !!m.streaming, cites, knownUrls, refAnchor)
+                  renderMarkdown(shownBody, !!m.streaming, cites, knownUrls, refAnchor)
                 )}
                 {m.stopped && <span className="stopped-tag">已停止生成</span>}
               </div>
@@ -809,7 +819,7 @@ const Bubble = memo(function Bubble({
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d={bodyOpen ? "m18 15-6-6-6 6" : "m6 9 6 6 6-6"} />
                   </svg>
-                  {bodyOpen ? "收起" : `展开全文 · ${shownFinal.length} 字`}
+                  {bodyOpen ? "收起" : `展开全文 · ${shownBody.length} 字`}
                 </button>
               )}
               {/* 流式光标不在这里渲染：它不是一段文字，是"这一句还没写完"的记号。
@@ -838,6 +848,20 @@ const Bubble = memo(function Bubble({
         </div>
 
         {practice && m.parts?.map((part) => <PracticeCard key={part.part_id} part={part} {...practice} />)}
+
+        {/* 动态画图卡片（2027-01-02）：不进 .bubble-ai —— 它是这轮回答的产物，
+            流式期（甚至正文还没第一个字时）就可能已经出现。放在资料卡/建议卡
+            同一层次。全局同一时刻只有一张卡处于交互演示态（LRU，见 ggbCardStore），
+            最新卡自动活跃，旧卡退回静态预览，点「交互演示」用快照复活。 */}
+        {ggbCards.map((card, idx) => (
+          <GGBFigureCard
+            key={`${m.id}:ggb:${idx}`}
+            cardKey={`${m.id}:ggb:${idx}`}
+            question={card.question}
+            appMode={card.appMode}
+            autoStart={ggbLiveCards}
+          />
+        ))}
 
         {/* 建库建议卡（板块 D）：回答结束后后端发来一帧 kb_proposal。
             不进 .bubble-ai 里面 —— 它不是回答内容的一部分，是"这一轮聊完，
