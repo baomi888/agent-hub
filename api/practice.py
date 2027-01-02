@@ -6,7 +6,7 @@ import asyncio
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from core import quota
@@ -55,6 +55,27 @@ def http_error(error: Exception) -> HTTPException:
 
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
+
+
+@router.get("/mistakes")
+def mistakes(
+    response: Response,
+    before: int | None = Query(None, gt=0, le=2**63 - 1),
+    uid: str = Depends(get_current_user),
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    return get_practice_store().mistakes(uid, before=before)
+
+
+@router.get("/mistakes/{row_id}")
+def mistake_detail(response: Response, row_id: int, uid: str = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        if not 0 < row_id < 2**63:
+            raise PracticeNotFound()
+        return get_practice_store().mistakes(uid, row_id=row_id)
+    except PracticeNotFound as error:
+        raise http_error(error) from error
 
 
 @router.post("/{sid}/{artifact_id}/attempts")

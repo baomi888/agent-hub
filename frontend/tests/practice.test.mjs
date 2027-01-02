@@ -72,3 +72,16 @@ test('replaying both identities keeps their original place in conversation histo
   assert.deepEqual(Array.from(messages, (m) => m.id), ['ut', 'at', 'later']);
   assert.equal(messages[1].content, '评阅');
 });
+
+test('students can reach their mistake book from desktop and mobile navigation', () => {
+  const nav = {};
+  const source = fs.readFileSync(new URL('../src/lib/nav.ts', import.meta.url), 'utf8');
+  vm.runInNewContext(ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, { exports: nav });
+  for (const menu of [nav.railMore(false, false), nav.railMore(false, true), nav.mobileMoreNav(false)]) {
+    const entries = menu.filter(item => item.href === '/mistakes');
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].label, '我的错题');
+  }
+});
