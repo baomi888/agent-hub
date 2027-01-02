@@ -110,3 +110,14 @@ test("poster fonts load once on demand and failed faces do not block export", as
   assert.equal(added.length, 3);
   assert.ok(added.every(family => family.startsWith("Zhisu Poster ")));
 });
+
+test("only body and handwritten cores are preloaded within a small byte budget", () => {
+  const assets = read("../src/lib/uiFontAssets.ts");
+  const urls = assets.match(/\/fonts\/ui\/[^"\s]+\.woff2/g);
+  assert.equal(urls.length, 2);
+  assert.ok(urls.some(url => url.includes("NotoSansSC-400-core")));
+  assert.ok(urls.some(url => url.includes("LXGWWenKaiScreen-400-core")));
+  const bytes = urls.reduce((total, url) => total + readFileSync(new URL(`../public${url}`, import.meta.url)).length, 0);
+  assert.ok(bytes < 300_000, `critical font preloads unexpectedly grew to ${bytes} bytes`);
+  assert.match(read("../src/app/layout.tsx"), /uiFontPreloads\.map/);
+});

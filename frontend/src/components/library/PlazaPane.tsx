@@ -32,10 +32,12 @@ import KbCover from "@/components/knowledge/KbCover";
 import KbBoard from "@/components/library/KbBoard";
 import { officialCourseTheme } from "@/components/library/courseThemes";
 import AuthGate from "@/components/AuthGate";
-import { AuthLoading } from "@/components/boot/BootSplash";
+import LibrarySkeleton from "@/components/library/LibrarySkeleton";
+import { readLibrarySnapshot, writeLibrarySnapshot } from "@/lib/librarySnapshot";
 import { ToastHost } from "@/components/console/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { getAuthSnapshot } from "@/lib/authStore";
 import { useToast } from "@/lib/hooks/useToast";
 import { fmtNum, fmtWhen } from "@/lib/time";
 import type { AccessMode, FavoriteKbInfo, KbInfo, PublicKbInfo } from "@/lib/types";
@@ -48,6 +50,10 @@ type Sort = "new" | "big" | "hot";
 
 /** 三个平级分类：官方课程 / 同学分享 / 我分享的 */
 type Tab = "official" | "shared" | "mine" | "practice";
+type PlazaSnapshot = { pub: PublicKbInfo[]; mine: KbInfo[]; favs: FavoriteKbInfo[] };
+const NO_PUBLIC: PublicKbInfo[] = [];
+const NO_MINE: KbInfo[] = [];
+const NO_FAVORITES: FavoriteKbInfo[] = [];
 
 /**
  * 热度分：浏览 + 收藏 × 5。
@@ -79,16 +85,37 @@ function Chevron({ className = "" }: { className?: string }) {
 
 export default function PlazaPane({ embedded = false }: { embedded?: boolean }) {
   const auth = useAuth();
+  const owner = auth.me?.user.id;
   const router = useRouter();
   const { toasts, showToast } = useToast();
 
-  const [pub, setPub] = useState<PublicKbInfo[]>([]);
-  const [mine, setMine] = useState<KbInfo[]>([]);
-  const [favs, setFavs] = useState<FavoriteKbInfo[]>([]);
+  const [pubState, setPub] = useState<PublicKbInfo[]>([]);
+  const [mineState, setMine] = useState<KbInfo[]>([]);
+  const [favsState, setFavs] = useState<FavoriteKbInfo[]>([]);
+  const [dataOwner, setDataOwner] = useState<string | null>(null);
+  const cached = readLibrarySnapshot<PlazaSnapshot>("plaza", owner);
+  const pub = dataOwner === owner ? pubState : cached?.pub || NO_PUBLIC;
+  const mine = dataOwner === owner ? mineState : cached?.mine || NO_MINE;
+  const favs = dataOwner === owner ? favsState : cached?.favs || NO_FAVORITES;
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("official");
-  useEffect(()=>{const sync=()=>{if(new URLSearchParams(location.search).get("category")==="practice")setTab("practice")};sync();window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync)},[]);
+  useEffect(() => {
+    const sync = () => {
+      const category = new URLSearchParams(location.search).get("category");
+      setTab(category === "practice" || category === "shared" || category === "mine" ? category : "official");
+    };
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+  const changeTab = (next: Tab) => {
+    const url = new URL(location.href);
+    url.searchParams.set("category", next);
+    if (next !== "practice") for (const name of ["course", "case", "view"]) url.searchParams.delete(name);
+    history.pushState(history.state, "", url);
+    setTab(next);
+  };
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("new");
   /** 正在为哪个库建会话（卡片按钮转圈用） */
@@ -110,9 +137,20 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
   const [shareOpen, setShareOpen] = useState(false);
   /** 正在看哪个库的留言板；null = 没开 */
   const [boardKb, setBoardKb] = useState<PublicKbInfo | null>(null);
+  const loadGeneration = useRef(0);
+  const invalidateLoad = useCallback(() => { loadGeneration.current++; }, []);
+  const needsPlaza = tab !== "practice" || shareOpen;
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!owner) return;
+    const generation = ++loadGeneration.current;
+    const current = () => generation === loadGeneration.current && getAuthSnapshot().me?.user.id === owner;
+    const previous = readLibrarySnapshot<PlazaSnapshot>("plaza", owner);
+    setDataOwner(owner);
+    setPub(previous?.pub || []);
+    setMine(previous?.mine || []);
+    setFavs(previous?.favs || []);
+    setLoading(!previous);
     setErr(null);
     try {
       // 三个接口互不依赖，并行拉：广场列表 + 我的库（"我分享的"分组） + 我的收藏
@@ -121,23 +159,34 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
         api.listKbs(),
         api.listFavoriteKbs().catch(() => ({ kbs: [] as FavoriteKbInfo[] })),
       ]);
+      if (!current()) return;
       setPub(p.kbs.filter((k) => !k.name.endsWith(" · 实训案例")));
       setMine(m.kbs);
       setFavs(f.kbs);
+      writeLibrarySnapshot("plaza", owner, { pub: p.kbs.filter(k => !k.name.endsWith(" · 实训案例")), mine: m.kbs, favs: f.kbs });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "加载失败，请稍后重试");
+      if (current() && !previous) setErr(e instanceof Error ? e.message : "加载失败，请稍后重试");
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, []);
+  }, [owner]);
 
   useEffect(() => {
-    if (!auth.me) return;
+    if (!owner || !needsPlaza) return;
     // 放宏任务里再跑：load 一进去就 setLoading，直接在 effect 体里调会被
     // react-hooks/set-state-in-effect 判成级联渲染（useAuth 里同样的处理）
     const t = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(t);
-  }, [auth.me, load]);
+    return () => {
+      window.clearTimeout(t);
+      invalidateLoad();
+    };
+  }, [owner, load, needsPlaza, invalidateLoad]);
+
+  useEffect(() => {
+    if (owner && dataOwner === owner && !loading && !err) {
+      writeLibrarySnapshot("plaza", owner, { pub: pubState, mine: mineState, favs: favsState });
+    }
+  }, [owner, dataOwner, loading, err, pubState, mineState, favsState]);
 
   const minePublic = useMemo(() => mine.filter((k) => k.public), [mine]);
 
@@ -248,10 +297,7 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
   // 登录门只在独立路由里自己出：嵌进资料库页时，外壳（ConsoleLayout）已经拦过了，
   // 再判一次会让 tab 里出现一张登录卡。
   if (!embedded) {
-    if (auth.loading) {
-      return <AuthLoading />;
-    }
-    if (!auth.me) {
+    if (!auth.loading && !auth.me) {
       return <AuthGate allowSignup={auth.allowSignup} onLogin={auth.login} onRegister={auth.register} />;
     }
   }
@@ -323,17 +369,17 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
               role="tab"
               aria-selected={shownTab === "official"}
               className={"lib-category-tab" + (shownTab === "official" ? " is-on" : "")}
-              onClick={() => setTab("official")}
+              onClick={() => changeTab("official")}
             >
               官方课程<span className="lib-tab-n">{official.length}</span>
             </button>
-<button type="button" role="tab" aria-selected={shownTab === "practice"} className={"lib-category-tab" + (shownTab === "practice" ? " is-on" : "")} onClick={() => setTab("practice")}>实训案例</button>
+<button type="button" role="tab" aria-selected={shownTab === "practice"} className={"lib-category-tab" + (shownTab === "practice" ? " is-on" : "")} onClick={() => changeTab("practice")}>实训案例</button>
             <button
               type="button"
               role="tab"
               aria-selected={shownTab === "shared"}
               className={"lib-category-tab" + (shownTab === "shared" ? " is-on" : "")}
-              onClick={() => setTab("shared")}
+              onClick={() => changeTab("shared")}
             >
               同学分享<span className="lib-tab-n">{shared.length}</span>
             </button>
@@ -342,22 +388,17 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
               role="tab"
               aria-selected={shownTab === "mine"}
               className={"lib-category-tab" + (shownTab === "mine" ? " is-on" : "")}
-              onClick={() => setTab("mine")}
+              onClick={() => changeTab("mine")}
             >
               我分享的<span className="lib-tab-n">{minePublic.length}</span>
             </button>
           </div>
         </div>
 
-        {loading && (
-          <div className="lib-shares" aria-busy="true">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="lib-share-card lib-skel" />
-            ))}
-          </div>
-        )}
+        {shownTab === "practice" && <Practice embedded />}
+        {shownTab !== "practice" && loading && <LibrarySkeleton variant={shownTab === "official" ? "official" : "shared"} />}
 
-        {!loading && err && (
+        {shownTab !== "practice" && !loading && err && (
           <div className="lib-empty">
             <p className="lib-empty-t">{err}</p>
             <button type="button" className="lib-share" onClick={() => void load()}>
@@ -367,9 +408,8 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
           </div>
         )}
 
-        {!loading && !err && (
+        {shownTab !== "practice" && !loading && !err && (
           <>
-            {shownTab === "practice" && <Practice embedded />}
 {/* ============ 官方课程 ============ */}
             {/* 类名保持 lib-sec lib-official 精确写法：命名一致性测试以这里的
                 「官方知识库」眉题作为真名，和后端 source / 详情页副标题对齐。 */}

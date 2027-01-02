@@ -23,6 +23,7 @@ import { AUTHORIZED_EVENT, UNAUTHORIZED_EVENT, api } from "@/lib/api";
 import { resetCampusLocal } from "@/campus/sync";
 import { clearAllDrafts } from "@/lib/hooks/useDraft";
 import type { MeOut, RegistrationEmail } from "@/lib/types";
+import { clearLibrarySnapshots } from "@/lib/librarySnapshot";
 
 export interface AuthSnapshot {
   me: MeOut | null;
@@ -48,6 +49,7 @@ function emit() {
 }
 
 function set(next: Partial<AuthSnapshot>) {
+  if (next.me !== undefined && next.me?.user.id !== snap.me?.user.id) clearLibrarySnapshots();
   const merged = { ...snap, ...next };
   if (
     merged.me === snap.me &&
@@ -100,8 +102,9 @@ export function refreshAuth(): Promise<void> {
   const run = async () => {
     try {
       // allow_signup 是公开端点，未登录也该能读：登录卡片要靠它决定渲染不渲染注册入口
-      const cfg = await api.authConfig().catch(() => null);
-      if (my === gen && cfg) set({ allowSignup: cfg.allow_signup });
+      void api.authConfig().then(cfg => {
+        if (my === gen) set({ allowSignup: cfg.allow_signup });
+      }).catch(() => {});
       const me = await api.me();
       if (my !== gen) return;
       set({ me, loading: false });

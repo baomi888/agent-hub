@@ -3263,3 +3263,16 @@
 .lib-plaza-tabs > .lib-category-tab {font-size:16px;font-weight:400;line-height:1.4;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;box-shadow:none;padding:10px 0 12px;color:var(--text-2)}
 .lib-plaza-tabs > .lib-category-tab.is-on {font-weight:600;border-bottom-color:var(--accent);color:var(--ink)}
 @media(max-width:740px){.lib-plaza-tabs > .lib-category-tab {font-size:15.5px;padding:7px 0 9px}}
+
+/* Match final card geometry instead of replacing the page with short loading text. */
+.lib-tab-n { display:inline-block; min-width:2ch; text-align:right; }
+.lib-placeholder { pointer-events:none; box-shadow:none; }
+.lib-placeholder-book { flex:0 0 46px; width:46px; height:54px; border-radius:7px; background:var(--fill-2); }
+.lib-placeholder-copy { display:flex; flex:1; min-width:0; flex-direction:column; gap:10px; }
+.lib-placeholder-copy i { display:block; height:12px; width:90%; background:var(--fill-2); border-radius:4px; }
+.lib-placeholder-copy i:last-child { width:60%; }
+.lib-placeholder-line { display:block; width:140px; height:20px; border-radius:4px; background:var(--fill-2); }
+.lib-placeholder-button { display:block; width:68px; height:44px; border-radius:10px; background:var(--fill-2); }
+.lib-placeholder-button:last-child { width:110px; margin-left:auto; }
+.lib-placeholder .lib-sc-desc { padding-top:4px; }
+.lib-placeholder.lib-course-card { align-items:center; }

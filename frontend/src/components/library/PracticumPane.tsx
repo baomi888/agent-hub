@@ -8,15 +8,18 @@ import {useRouter} from "next/navigation";
 import CornIcon from "@/components/CornIcon";
 import KbCover from "@/components/knowledge/KbCover";
 import {officialCourseTheme} from "@/components/library/courseThemes";
+import LibrarySkeleton from "@/components/library/LibrarySkeleton";
+import { usePracticumCatalog } from "@/components/library/usePracticumCatalog";
+import type { Course, Case } from "@/components/library/usePracticumCatalog";
 import "@/components/library/public-files.css";
 import "@/app/library/practice/practice.css";
-type Course={id:string;title:string;intro:string;requirements?:string;requirementSource?:string;kb_id?:string;indexed?:boolean;uploaded_at:string;favorited:boolean;favorites:number;posts:number};
-type Case={id:string;course:string;title:string;intro:string;author:string;major:string;pages:number;video:boolean;sources:{id:string;name:string}[];note:string;videoNote:string};
 export default function Practice({embedded=false}:{embedded?:boolean}){
- const {me,loading}=useAuth();const [data,setData]=useState<{courses:Course[];cases:Case[]}|null>(null),[course,setCourse]=useState(""),[item,setItem]=useState(""),[view,setView]=useState(""),[page,setPage]=useState(0),[code,setCode]=useState(""),[source,setSource]=useState("0"),[err,setErr]=useState("");
+ const {me,loading}=useAuth();const {data,setData,error:err}=usePracticumCatalog(me?.user?.id);const [course,setCourse]=useState(""),[item,setItem]=useState(""),[view,setView]=useState(""),[page,setPage]=useState(0),[codeResult,setCodeResult]=useState<{key:string;text:string}|null>(null),[source,setSource]=useState("0");
  const router=useRouter();
  const positions=useRef<Record<string,number>>({});
  const uid=me?.user?.id;
+ const codeKey=[uid,item,source].join(":");
+ const code=codeResult?.key===codeKey?codeResult.text:"";
  function navigate(nextCourse:string,nextItem="",nextView=""){
   positions.current[course+":"+item]=window.scrollY;
   const u=new URL(location.href);u.searchParams.set("category","practice");
@@ -25,26 +28,25 @@ export default function Practice({embedded=false}:{embedded?:boolean}){
   setCourse(nextCourse);setItem(nextItem);setView(nextView);setPage(0);
   requestAnimationFrame(()=>window.scrollTo(0,positions.current[nextCourse+":"+nextItem]||0));
  }
- useEffect(()=>{const restore=()=>{const q=new URLSearchParams(location.search);const id=q.get("course")||"";setCourse(id);setItem(q.get("case")||"");setView(q.get("view")||"");setBoard(id);if(id)void request("/courses/"+id+"/comments").then(r=>setPosts(r.items)).catch(()=>{});requestAnimationFrame(()=>window.scrollTo(0,positions.current[id+":"+(q.get("case")||"")]||0))};restore();window.addEventListener("popstate",restore);return()=>window.removeEventListener("popstate",restore)},[]);
+ useEffect(()=>{const restore=()=>{const q=new URLSearchParams(location.search);const id=q.get("course")||"";setCourse(id);setItem(q.get("case")||"");setView(q.get("view")||"");requestAnimationFrame(()=>window.scrollTo(0,positions.current[id+":"+(q.get("case")||"")]||0))};restore();window.addEventListener("popstate",restore);return()=>window.removeEventListener("popstate",restore)},[]);
 
- const [board,setBoard]=useState(""),[posts,setPosts]=useState<{id:string;text:string;author:string;created:string;mine:boolean}[]>([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(""),[feedback,setFeedback]=useState("");
+ const [busy,setBusy]=useState(""),[feedback,setFeedback]=useState("");
  async function request(path:string,method="GET",body?:unknown){const r=await fetch("/api/practicum"+path,{method,credentials:"include",headers:body?{"Content-Type":"application/json"}:undefined,body:body?JSON.stringify(body):undefined});if(r.status===401)window.dispatchEvent(new Event("baomi:unauthorized"));if(!r.ok)throw Error("操作未完成，请重试");return r.json()}
  async function toggleFavorite(x:Course){setBusy(x.id);setFeedback("");try{const r=await request("/courses/"+x.id+"/favorite","PUT",{favorited:!x.favorited});setData(d=>d?{...d,courses:d.courses.map(c=>c.id===x.id?{...c,...r}:c)}:d)}catch(e){setFeedback((e as Error).message)}finally{setBusy("")}}
- async function showBoard(id:string,focus=true){navigate(id);setBoard(id);setDraft("");setPosts([]);setFeedback("");try{const r=await request("/courses/"+id+"/comments");setPosts(r.items);if(focus)requestAnimationFrame(()=>document.getElementById("practicum-comments")?.scrollIntoView({behavior:"smooth",block:"start"}))}catch(e){setFeedback((e as Error).message)}}
- async function submitComment(){if(!draft.trim())return;setBusy("post");setFeedback("");try{await request("/courses/"+board+"/comments","POST",{text:draft});const r=await request("/courses/"+board+"/comments");setPosts(r.items);setDraft("");setData(d=>d?{...d,courses:d.courses.map(c=>c.id===board?{...c,posts:c.posts+1}:c)}:d)}catch(e){setFeedback((e as Error).message)}finally{setBusy("")}}
- async function deleteComment(id:string){setBusy(id);try{await request("/courses/"+board+"/comments/"+id,"DELETE");setPosts(p=>p.filter(x=>x.id!==id));setData(d=>d?{...d,courses:d.courses.map(c=>c.id===board?{...c,posts:Math.max(0,c.posts-1)}:c)}:d)}catch(e){setFeedback((e as Error).message)}finally{setBusy("")}}
+ function showBoard(id:string,focus=true){navigate(id);setFeedback("");if(focus)requestAnimationFrame(()=>document.getElementById("practicum-comments")?.scrollIntoView({behavior:"smooth",block:"start"}))}
 
- useEffect(()=>{if(!uid)return;let active=true;fetch("/api/practicum",{credentials:"include"}).then(async r=>{if(r.status===401)window.dispatchEvent(new Event("baomi:unauthorized"));if(!r.ok)throw Error("暂时无法读取实训资料");return r.json()}).then(d=>{if(active)setData(d)}).catch(e=>{if(active)setErr(e.message)});return()=>{active=false}},[uid]);
- useEffect(()=>{if(!uid||!item||view!=="code")return;let active=true;setCode("");fetch("/api/practicum/"+item+"/resource/code"+source,{credentials:"include"}).then(async r=>{if(r.status===401)window.dispatchEvent(new Event("baomi:unauthorized"));if(!r.ok)throw Error("源码读取失败");return r.json()}).then(d=>{if(active)setCode(d.text)}).catch(e=>{if(active)setCode(e.message)});return()=>{active=false}},[uid,item,view,source]);
+
+ useEffect(()=>{if(!uid||!item||view!=="code")return;let active=true;fetch("/api/practicum/"+item+"/resource/code"+source,{credentials:"include"}).then(async r=>{if(r.status===401)window.dispatchEvent(new Event("baomi:unauthorized"));if(!r.ok)throw Error("源码读取失败");return r.json()}).then(d=>{if(active)setCodeResult({key:codeKey,text:d.text})}).catch(e=>{if(active)setCodeResult({key:codeKey,text:e.message})});return()=>{active=false}},[uid,item,view,source,codeKey]);
  const c=data?.courses.find(x=>x.id===course),a=data?.cases.find(x=>x.id===item);
  const works=data?.cases.filter(x=>x.course===course)||[];
  const count=(x:Case)=>(x.pages?1:0)+x.sources.length+(x.video?1:0);
  function open(id:string,v=""){navigate(course,id,v);setSource("0");setPage(0)}
- if(loading)return <p>正在确认登录状态…</p>;
+ if(loading)return <LibrarySkeleton variant="practice"/>;
  if(!me)return <p><Link href="/login">登录后查看实训案例</Link></p>;
+ if(data&&course&&!c)return <p>未找到该实训课程。<button onClick={()=>navigate("")}>返回实训案例</button></p>;
  return <div className={embedded?"practicum-embedded pub-detail":"lib-root pub-detail practicum-root"}>{!embedded&&<header className="pd-top"><Link href="/library">‹ 公开知识库</Link></header>}<main className={embedded?"practicum-content":"lib-main practicum-content"}>
- {err?<p role="alert">{err}</p>:!data?<p>正在读取课程…</p>:<>
- {course&&<nav className="practicum-crumb"><button onClick={()=>{navigate("");setBoard("")}}>‹ 返回实训案例</button><span> / </span><button onClick={()=>{open("");void showBoard(course,false)}}>{c?.title}</button>{a&&<span> / {a.title}</span>}</nav>}
+ {err?<p role="alert">{err}</p>:!data?<LibrarySkeleton variant="practice"/>:<>
+ {course&&<nav className="practicum-crumb"><button onClick={()=>{navigate("")}}>‹ 返回实训案例</button><span> / </span><button onClick={()=>{open("");void showBoard(course,false)}}>{c?.title}</button>{a&&<span> / {a.title}</span>}</nav>}
  {!course?<section className="lib-pane"><ul className="lib-shares">{data.courses.map(x=>{const theme=officialCourseTheme(x.title);const cases=data.cases.filter(a=>a.course===x.id);return <li key={x.id} className="lib-share-card practicum-library-card">
  <div className="lib-sc-head"><KbCover name={x.title} className="sm" palette={theme.palette} label={theme.label} art={theme.art}/><div className="lib-sc-id"><b>{x.title}</b><span>{new Date(x.uploaded_at).toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})} 入库</span></div></div>
  <p className="lib-sc-desc">{x.intro}</p>

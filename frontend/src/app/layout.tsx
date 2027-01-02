@@ -1,3 +1,4 @@
+import { uiFontPreloads } from "@/lib/uiFontAssets";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import BootSplash from "@/components/boot/BootSplash";
@@ -135,7 +136,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         {/* 保留原品牌字体，通过 Unicode 子集按页面实际用字加载。海报字体仍按需加载。 */}
         {/* eslint-disable-next-line @next/next/no-css-tags -- 使用 public 下的本地字体子集 */}
-        <link rel="stylesheet" href="/fonts/ui.css?v=e6d0378a406f" />
+        {uiFontPreloads.map((href) => <link key={href} rel="preload" as="font" type="font/woff2" crossOrigin="anonymous" href={href} />)}
+        <link rel="stylesheet" href="/fonts/ui.css?v=2d001c2fa539" />
         {/* iOS 主屏启动画面。必须是 9 个独立 link —— 这个 rel 不支持 srcset，
             每种机型靠 media 精确命中，命中不了就退回系统默认的白屏。 */}
         {SPLASH.map((s) => (
