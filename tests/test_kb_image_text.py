@@ -14,8 +14,17 @@ import sys
 
 sys.path.insert(0, ".")
 
+import pytest
 
 from kb import image_text as it
+
+
+@pytest.fixture(autouse=True)
+def _clear_cache():
+    """缓存按内容哈希跨用例复用，每个用例前清一次，避免互相串结果。"""
+    it.clear_cache()
+    yield
+    it.clear_cache()
 
 
 # ---------------- describe_image：失败一律 None，绝不抛 ----------------
@@ -89,6 +98,33 @@ def test_describe_returns_real_content(tmp_path, monkeypatch):
     monkeypatch.setattr(it.llm_mod, "get_vision_llm", lambda *a, **k: Good())
     got = it.describe_image(str(p))
     assert got == body
+
+
+def test_describe_image_caches_by_content_and_mode(tmp_path, monkeypatch):
+    """同一份内容重复调用只请求一次视觉模型；image/page 两种模式分开缓存。"""
+    calls: list[int] = []
+
+    class Good:
+        def invoke(self, *a, **k):
+            calls.append(1)
+
+            class M:
+                content = "第一章 函数极限：当 x 趋近于 a 时，f(x) 趋近于 L。"
+
+            return M()
+
+    p = tmp_path / "repeat.png"
+    p.write_bytes(b"same-image-bytes")
+    monkeypatch.setattr(it, "_to_data_url", lambda _p: "data:image/png;base64,AA")
+    monkeypatch.setattr(it.llm_mod, "get_vision_llm", lambda *a, **k: Good())
+
+    assert it.describe_image(str(p)) is not None
+    assert it.describe_image(str(p)) is not None
+    assert len(calls) == 1, "同内容第二次调用没有命中缓存"
+
+    assert it.describe_image(str(p), mode="page") is not None
+    assert len(calls) == 2, "page 模式应与 image 模式分开缓存"
+
 
 
 # ---------------- _image_text 接线 ----------------
