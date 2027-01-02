@@ -7,9 +7,9 @@
  *   1. 卡片刚出现：自动抢占活跃位（setActiveGgbCard），挂 /aiggb/card.html iframe；
  *   2. iframe 内先加载 GeoGebra 引擎（GGBCanvas 内部自动重试脚本/applet 启动），
  *      就绪后发 ggb-card-canvas-ready，再跑 /api/ggb/agent/stream 画图；
- *   3. 完成后默认保持「交互演示」——最新卡片就是活跃卡片；
+ *   3. 完成后默认保持「可交互」——最新卡片就是活跃卡片；
  *   4. 当另一张卡片抢走活跃位，本卡片通过 export 协议取走 png/xml 后卸载 iframe，退回静态预览；
- *   5. 点「交互演示」重新挂全新 iframe，用保存的 XML 恢复图形（不重复调模型）。
+ *   5. 点「继续交互」重新挂全新 iframe，用保存的 XML 恢复图形（不重复调模型）。
  *
  * 可靠性保障：
  *   - 分阶段看门狗：页面脚本（app-ready，20s）与画布引擎（canvas-ready，70s）各有超时；
@@ -52,7 +52,7 @@ const IconPointer = () => (
   </svg>
 );
 const IconAlert = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 flex-none text-red-500" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 flex-none" style={{ color: "var(--red)" }} aria-hidden="true">
     <circle cx="12" cy="12" r="9" />
     <path d="M12 8v4M12 16h.01" />
   </svg>
@@ -451,45 +451,41 @@ export function GGBFigureCard({ cardKey, question, appMode, autoStart }: {
     retryHint
       ? retryHint
       : stage === "page"
-        ? "加载画布页面…"
+        ? "正在准备画布…"
         : stage === "engine"
-          ? "加载 GeoGebra 画布引擎…"
+          ? "正在加载画布引擎…"
           : stage === "restore"
-            ? "画布已就绪 · 正在恢复图形…"
-            : "画布已就绪 · Agent 作图中";
+            ? "正在恢复图形…"
+            : "AI 正在作图…";
 
   const lastWasRestore = lastInitRef.current?.restore != null;
   const showBigError = !iframeMounted && !!error;
+  const mode3d = runtime.appMode === "3d" || appMode === "3d";
+  const interactionHint = mode3d
+    ? "拖动可旋转视角，滚轮或双指缩放"
+    : "可拖动图中的点，滚轮或双指缩放";
 
   return (
-    <div className="ggb-card mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-      <div className="ggb-card-stage relative h-72 w-full bg-white sm:h-96 dark:bg-slate-950">
+    <div className="ggb-card" title={question}>
+      <div className="ggb-card-stage">
         {iframeMounted ? (
           <iframe
             key={iframeKey}
             ref={iframeRef}
             src={iframeSrc}
-            title="GeoGebra 画图卡片"
-            className="h-full w-full border-0"
+            title="动态画图卡片"
+            className="ggb-card-frame"
           />
         ) : showBigError && !png ? (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center">
+          <div className="ggb-card-error">
             <IconAlert />
-            <p className="line-clamp-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{error}</p>
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={retryLast}
-                className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500"
-              >
+            <p>{error}</p>
+            <div className="ggb-card-error-actions">
+              <button type="button" onClick={retryLast} className="btn btn-sm btn-primary">
                 重试
               </button>
               {lastWasRestore && (
-                <button
-                  type="button"
-                  onClick={regenerateFresh}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
-                >
+                <button type="button" onClick={regenerateFresh} className="btn btn-sm btn-ghost">
                   重新生成
                 </button>
               )}
@@ -497,36 +493,36 @@ export function GGBFigureCard({ cardKey, question, appMode, autoStart }: {
           </div>
         ) : png ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={png} alt={`GeoGebra 图形：${question.slice(0, 40)}`} className="h-full w-full object-contain" />
+          <img src={png} alt={`动态画图：${question.slice(0, 40)}`} className="ggb-card-static" />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+          <div className="ggb-card-placeholder">
             {showSpinner ? <IconSpinner /> : <IconPointer />}
-            <span>{showSpinner ? stageLabel : "图形尚未生成（页面刷新后不保留交互快照）"}</span>
+            <p>{showSpinner ? stageLabel : "图形还没有生成，点下方按钮开始作图"}</p>
           </div>
         )}
 
         {showSpinner && iframeMounted && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-            <div className="inline-flex items-center gap-2 rounded-full bg-slate-900/80 px-3 py-1.5 text-xs text-slate-100">
-              <IconSpinner />
-              <span>
-                {stageLabel}
-                {!retryHint && toolCount > 0 ? ` · 已 ${toolCount} 步` : ""}
-              </span>
-            </div>
+          <div className="ggb-card-pill" role="status">
+            <IconSpinner />
+            <span>
+              {stageLabel}
+              {!retryHint && toolCount > 0 ? ` · 已完成 ${toolCount} 步` : ""}
+            </span>
           </div>
         )}
 
         {phase === "live" && (
-          <div className="absolute right-2 top-2 flex items-center gap-1.5">
-            <span className="rounded-full bg-emerald-600/90 px-2 py-0.5 text-[11px] font-medium text-white">
-              交互演示中
+          <div className="ggb-card-live">
+            <span className="ggb-card-badge">
+              <span className="ggb-card-badge-dot" aria-hidden="true" />
+              可拖动 · 交互中
             </span>
             <button
               type="button"
               title="在新窗口打开完整画板工作台"
+              aria-label="在新窗口打开完整画板工作台"
               onClick={openFullscreen}
-              className="rounded-full bg-slate-900/70 p-1.5 text-white hover:bg-slate-900"
+              className="ggb-card-expand"
             >
               <IconExpand />
             </button>
@@ -534,30 +530,22 @@ export function GGBFigureCard({ cardKey, question, appMode, autoStart }: {
         )}
 
         {error && png && !iframeMounted && (
-          <div className="absolute inset-x-0 top-2 mx-auto flex max-w-[94%] items-center justify-between gap-2 rounded-lg bg-red-600/90 px-3 py-1.5 text-xs text-white shadow">
-            <span className="line-clamp-2">{error}</span>
-            <button
-              type="button"
-              onClick={retryLast}
-              className="flex-none rounded bg-white/20 px-2 py-0.5 font-medium hover:bg-white/30"
-            >
+          <div className="ggb-card-errbar" role="alert">
+            <span>{error}</span>
+            <button type="button" onClick={retryLast}>
               重试
             </button>
           </div>
         )}
       </div>
 
-      <div className="ggb-card-bar flex items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 dark:border-slate-700">
-        <span className="truncate text-xs text-slate-500 dark:text-slate-400" title={question}>
-          {question}
+      <div className="ggb-card-bar">
+        <span className="ggb-card-hint">
+          {phase === "live" || png ? interactionHint : "由 AI 根据你的问题实时作图"}
         </span>
-        <div className="flex flex-none items-center gap-1.5">
+        <div className="ggb-card-actions">
           {showSpinner && (
-            <button
-              type="button"
-              onClick={stopRun}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
+            <button type="button" onClick={stopRun} className="btn btn-sm btn-ghost">
               <IconStop /> 停止
             </button>
           )}
@@ -565,9 +553,9 @@ export function GGBFigureCard({ cardKey, question, appMode, autoStart }: {
             <button
               type="button"
               onClick={() => setActiveGgbCard(null)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="btn btn-sm btn-ghost"
             >
-              收起为预览
+              收起预览
             </button>
           ) : !showBigError ? (
             <button
@@ -579,9 +567,9 @@ export function GGBFigureCard({ cardKey, question, appMode, autoStart }: {
                     : { runQuestion: question, runAppMode: appMode }
                 )
               }
-              className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-sky-500"
+              className="btn btn-sm btn-primary"
             >
-              {runtime.xml || runtime.b64 ? "交互演示" : "生成图形"}
+              {runtime.xml || runtime.b64 ? "继续交互" : "生成图形"}
             </button>
           ) : null}
         </div>

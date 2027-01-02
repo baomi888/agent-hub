@@ -16,7 +16,7 @@ import { HybridTraceView } from "@/components/HybridTrace";
 import WebSources from "./WebSources";
 import KbProposalCard from "./KbProposalCard";
 import ApprovalCard from "./ApprovalCard";
-import type { IssuedApproval, ToolApprovalRequest, WebSource } from "@/lib/types";
+import type { IssuedApproval, ToolApprovalRequest, ToolEvent, WebSource } from "@/lib/types";
 import { useCopy } from "@/lib/useCopy";
 import HubMark from "./HubMark";
 import SourcePreview from "./SourcePreview";
@@ -32,6 +32,47 @@ import type { KbInfo, PracticeAttempt } from "@/lib/types";
 
 /** 多题回答的阅读方式偏好：用户手动切过就连排/单题一直按他的来 */
 const QMODE_KEY = "baomi.qmode";
+
+/**
+ * 后端会把一次工具调用拆成两帧 SSE `tool`：调用帧带 input、结果帧带 output
+ * （见 api/chat.py 的 ggb agent 分支与 orchestrator 的 tool_call 事件）。
+ * 展示时把相邻同名的一对并成一条记录：否则一次作图会显示「共 2 次」，
+ * 展开后也是同一工具的两张半截卡片。
+ */
+function mergeToolFrames(calls: ToolEvent[]): ToolEvent[] {
+  const rows: ToolEvent[] = [];
+  for (const c of calls) {
+    const prev = rows[rows.length - 1];
+    if (
+      prev &&
+      prev.name === c.name &&
+      c.input === undefined &&
+      c.output !== undefined &&
+      prev.output === undefined
+    ) {
+      rows[rows.length - 1] = { ...prev, output: c.output };
+    } else {
+      rows.push({ ...c });
+    }
+  }
+  return rows;
+}
+
+/** 工具明细里把 ggb_draw 的 dict 入参 / 内部标记翻成人话（只影响展示） */
+function friendlyToolInput(name: string, raw: string): string {
+  if (name !== "ggb_draw") return raw;
+  const m = /['"]question['"]\s*:\s*(['"])([\s\S]*?)\1/.exec(raw);
+  if (m && m[2].trim()) return `作图要求：${m[2].trim()}`;
+  return raw.replace(/^\{|\}$/g, "").replace(/['"]/g, "");
+}
+
+function friendlyToolOutput(name: string, raw: string): string {
+  if (name !== "ggb_draw") return raw;
+  if (raw.startsWith("[GGB_TASK_CREATED]")) return "已创建画图任务，卡片开始作图";
+  if (raw.startsWith("[GGB_TASK_DENIED]")) return "当前账号没有动态画图权限";
+  if (raw.startsWith("[GGB_TASK_ERROR]")) return "作图任务创建失败";
+  return raw;
+}
 
 const Bubble = memo(function Bubble({
   m,
@@ -486,9 +527,8 @@ const Bubble = memo(function Bubble({
       }
     }
   }
-  const toolNames = m.toolCalls
-    ? Array.from(new Set(m.toolCalls.map((t) => toolLabel(t.name))))
-    : [];
+  const toolCalls = m.toolCalls ? mergeToolFrames(m.toolCalls) : [];
+  const toolNames = Array.from(new Set(toolCalls.map((t) => toolLabel(t.name))));
 
   /**
    * 是否可折叠。几条硬约束，每条都对应一个实测过的坑：
@@ -586,7 +626,7 @@ const Bubble = memo(function Bubble({
       <div className="zs-answer-content min-w-0 flex-1 pt-0.5">
         <div className="zs-answer-heading"><strong>知穗</strong>{m.streaming && <span>正在回答</span>}</div>
         {/* 工具调用条：进行中显形（转圈 + 已用工具），结束后收成可展开记录 */}
-        {m.toolCalls && m.toolCalls.length > 0 && (
+        {toolCalls.length > 0 && (
           m.streaming ? (
             <div className="tool-bar" role="status">
               <span className="tool-spin" aria-hidden="true" />
@@ -595,17 +635,25 @@ const Bubble = memo(function Bubble({
           ) : (
             <details className="tool-trace">
               <summary>
-                调用记录：{toolNames.join("、")} · 共 {m.toolCalls.length} 次
+                调用记录：{toolNames.join("、")} · 共 {toolCalls.length} 次
               </summary>
               <div className="mt-2 flex flex-col gap-2">
-                {m.toolCalls.map((t, i) => (
+                {toolCalls.map((t, i) => (
                   <div key={i} className="min-w-0">
                     <span className="tool-chip">
                       {TOOL_META[t.name]?.icon}
                       {toolLabel(t.name)}
                     </span>
-                    {t.input && <div className="mt-1 truncate text-fs-xs opacity-80">入参：{t.input}</div>}
-                    {t.output && <div className="mt-0.5 line-clamp-3 text-fs-xs opacity-80">结果：{t.output}</div>}
+                    {t.input && (
+                      <div className="mt-1 truncate text-fs-xs opacity-80">
+                        入参：{friendlyToolInput(t.name, t.input)}
+                      </div>
+                    )}
+                    {t.output && (
+                      <div className="mt-0.5 line-clamp-3 text-fs-xs opacity-80">
+                        结果：{friendlyToolOutput(t.name, t.output)}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
