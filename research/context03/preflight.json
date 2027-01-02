@@ -1,0 +1,71 @@
+{
+  "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+  "version": "version: 1.1.1-dev (build 13077, commit 9b2d8001a)",
+  "preflight": {
+    "pairs": {
+      "rule-1": [
+        "B",
+        "B"
+      ],
+      "rule-2": [
+        "B",
+        "B"
+      ],
+      "rule-3": [
+        "B",
+        "B"
+      ],
+      "rule-4": [
+        "B",
+        "B"
+      ],
+      "rule-5": [
+        "B",
+        "B"
+      ],
+      "rule-6": [
+        "B",
+        "B"
+      ],
+      "rule-7": [
+        "B",
+        "B"
+      ],
+      "rule-8": [
+        "B",
+        "B"
+      ],
+      "rule-9": [
+        "B",
+        "B"
+      ],
+      "rule-10": [
+        "B",
+        "B"
+      ],
+      "rule-11": [
+        "B",
+        "B"
+      ],
+      "rule-12": [
+        "B",
+        "B"
+      ],
+      "rule-13": [
+        "B",
+        "B"
+      ],
+      "rule-14": [
+        "B",
+        "B"
+      ],
+      "rule-15": [
+        "B",
+        "B"
+      ]
+    },
+    "both": 0,
+    "min_pair_accuracy": 0.9,
+    "passed": false
+  }
+}

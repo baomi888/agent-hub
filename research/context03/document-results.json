@@ -1,0 +1,694 @@
+{
+  "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+  "cases": [
+    {
+      "id": "botany",
+      "chars": 4258,
+      "position": 0.01,
+      "summary": {
+        "text": "The botany seminar meets in room 243 at 10 AM. The group reviewed the library schedule and checked whether all study rooms had working lights. The group reviewed the library schedule and checked whether all study rooms had working lights. The group reviewed the library schedule and checked whether all study rooms had working lights. The group reviewed the library schedule and",
+        "tokens": 941,
+        "ms": 1420.74
+      },
+      "views": {
+        "A": {
+          "inputs": [
+            939
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 939
+        },
+        "R": {
+          "inputs": [
+            939
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 939
+        },
+        "B": {
+          "inputs": [
+            97
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1038
+        },
+        "C": {
+          "inputs": [
+            303
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 303
+        },
+        "D": {
+          "inputs": [
+            310
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 310
+        },
+        "F": {
+          "inputs": [
+            178
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 178
+        }
+      },
+      "full_restore": true
+    },
+    {
+      "id": "traffic",
+      "chars": 6959,
+      "position": 0.05,
+      "summary": {
+        "text": "The traffic seminar meets in room 268 at 10 AM. The group reviewed the library schedule and checked whether all study rooms had working lights. The group reviewed the library schedule and checked whether all study rooms had working lights. The group reviewed the library schedule and checked whether all study rooms had working lights. The group reviewed the library schedule and",
+        "tokens": 1516,
+        "ms": 2067.37
+      },
+      "views": {
+        "A": {
+          "inputs": [
+            1514
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1514
+        },
+        "R": {
+          "inputs": [
+            1514
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1514
+        },
+        "B": {
+          "inputs": [
+            97
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1613
+        },
+        "C": {
+          "inputs": [
+            303
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 303
+        },
+        "D": {
+          "inputs": [
+            310
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 310
+        },
+        "F": {
+          "inputs": [
+            178
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 178
+        }
+      },
+      "full_restore": true
+    },
+    {
+      "id": "design",
+      "chars": 9766,
+      "position": 0.08,
+      "summary": {
+        "text": "The design seminar meets in room 294 at 10 AM. The group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed the",
+        "tokens": 2114,
+        "ms": 2895.49
+      },
+      "views": {
+        "A": {
+          "inputs": [
+            2112
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 2112
+        },
+        "R": {
+          "inputs": [
+            2112
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 2112
+        },
+        "B": {
+          "inputs": [
+            97
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 2211
+        },
+        "C": {
+          "inputs": [
+            303
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 303
+        },
+        "D": {
+          "inputs": [
+            310
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 310
+        },
+        "F": {
+          "inputs": [
+            178
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 178
+        }
+      },
+      "full_restore": true
+    },
+    {
+      "id": "music",
+      "chars": 4689,
+      "position": 0.45,
+      "summary": {
+        "text": "The group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed",
+        "tokens": 1033,
+        "ms": 1469.69
+      },
+      "views": {
+        "A": {
+          "inputs": [
+            1031
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1031
+        },
+        "R": {
+          "inputs": [
+            1031
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1031
+        },
+        "B": {
+          "inputs": [
+            97,
+            248
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 97,
+          "total": 1378
+        },
+        "C": {
+          "inputs": [
+            300,
+            451
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 300,
+          "total": 751
+        },
+        "D": {
+          "inputs": [
+            307,
+            458
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 307,
+          "total": 765
+        },
+        "F": {
+          "inputs": [
+            178
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 178
+        }
+      },
+      "full_restore": true
+    },
+    {
+      "id": "optics",
+      "chars": 6634,
+      "position": 0.5,
+      "summary": {
+        "text": "The group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed",
+        "tokens": 1447,
+        "ms": 2016.54
+      },
+      "views": {
+        "A": {
+          "inputs": [
+            1445
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1445
+        },
+        "R": {
+          "inputs": [
+            1445
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1445
+        },
+        "B": {
+          "inputs": [
+            97,
+            248
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 97,
+          "total": 1792
+        },
+        "C": {
+          "inputs": [
+            300,
+            451
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 300,
+          "total": 751
+        },
+        "D": {
+          "inputs": [
+            307,
+            458
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 307,
+          "total": 765
+        },
+        "F": {
+          "inputs": [
+            178
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 178
+        }
+      },
+      "full_restore": true
+    },
+    {
+      "id": "geology",
+      "chars": 9119,
+      "position": 0.55,
+      "summary": {
+        "text": "The geology seminar meets in room 288 at 10 AM. The group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\nThe group reviewed the",
+        "tokens": 1976,
+        "ms": 2685.22
+      },
+      "views": {
+        "A": {
+          "inputs": [
+            1974
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1974
+        },
+        "R": {
+          "inputs": [
+            1974
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1974
+        },
+        "B": {
+          "inputs": [
+            97
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 2073
+        },
+        "C": {
+          "inputs": [
+            300,
+            451
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 300,
+          "total": 751
+        },
+        "D": {
+          "inputs": [
+            307,
+            458
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 307,
+          "total": 765
+        },
+        "F": {
+          "inputs": [
+            178
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 178
+        }
+      },
+      "full_restore": true
+    },
+    {
+      "id": "writing",
+      "chars": 6203,
+      "position": 0.95,
+      "summary": {
+        "text": "The group reviewed the library schedule and checked whether all study rooms had working lights.\r\n\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\n\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\n\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.",
+        "tokens": 1355,
+        "ms": 1999.44
+      },
+      "views": {
+        "A": {
+          "inputs": [
+            1353
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1353
+        },
+        "R": {
+          "inputs": [
+            1353
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1353
+        },
+        "B": {
+          "inputs": [
+            96,
+            243
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 96,
+          "total": 1694
+        },
+        "C": {
+          "inputs": [
+            300,
+            447
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 300,
+          "total": 747
+        },
+        "D": {
+          "inputs": [
+            307,
+            454
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 307,
+          "total": 761
+        },
+        "F": {
+          "inputs": [
+            174
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 174
+        }
+      },
+      "full_restore": true
+    },
+    {
+      "id": "physics",
+      "chars": 9875,
+      "position": 0.98,
+      "summary": {
+        "text": "The physics seminar meets in room 295 at 10 AM. The group reviewed the library schedule and checked whether all study rooms had working lights.\r\n\r\nThe physics seminar meets in room 295 at 10 AM. The group reviewed the library schedule and checked whether all study rooms had working lights.\r\n\r\nThe physics seminar",
+        "tokens": 2137,
+        "ms": 3030.56
+      },
+      "views": {
+        "A": {
+          "inputs": [
+            2135
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 2135
+        },
+        "R": {
+          "inputs": [
+            2135
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 2135
+        },
+        "B": {
+          "inputs": [
+            97
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 2234
+        },
+        "C": {
+          "inputs": [
+            300,
+            447
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 300,
+          "total": 747
+        },
+        "D": {
+          "inputs": [
+            307,
+            454
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 307,
+          "total": 761
+        },
+        "F": {
+          "inputs": [
+            174
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 174
+        }
+      },
+      "full_restore": true
+    },
+    {
+      "id": "biology",
+      "chars": 5075,
+      "position": null,
+      "summary": {
+        "text": "The group reviewed the library schedule and checked whether all study rooms had working lights.\r\n\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\n\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\n\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.",
+        "tokens": 1108,
+        "ms": 1545.47
+      },
+      "views": {
+        "A": {
+          "inputs": [
+            1104
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1104
+        },
+        "R": {
+          "inputs": [
+            1104
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1104
+        },
+        "B": {
+          "inputs": [
+            94,
+            1186
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 94,
+          "total": 2388
+        },
+        "C": {
+          "inputs": [
+            298,
+            1390
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 298,
+          "total": 1688
+        },
+        "D": {
+          "inputs": [
+            305,
+            1397
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 305,
+          "total": 1702
+        },
+        "F": {
+          "inputs": [
+            1104
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 1104
+        }
+      },
+      "full_restore": true
+    },
+    {
+      "id": "robotics",
+      "chars": 9287,
+      "position": null,
+      "summary": {
+        "text": "The group reviewed the library schedule and checked whether all study rooms had working lights.\r\n\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\n\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.\r\n\r\nThe group reviewed the library schedule and checked whether all study rooms had working lights.",
+        "tokens": 2005,
+        "ms": 2797.76
+      },
+      "views": {
+        "A": {
+          "inputs": [
+            2001
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 2001
+        },
+        "R": {
+          "inputs": [
+            2001
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 2001
+        },
+        "B": {
+          "inputs": [
+            94,
+            2083
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 94,
+          "total": 4182
+        },
+        "C": {
+          "inputs": [
+            298,
+            2287
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 298,
+          "total": 2585
+        },
+        "D": {
+          "inputs": [
+            305,
+            2294
+          ],
+          "first_visible": false,
+          "final_visible": true,
+          "stable_prefix": 305,
+          "total": 2599
+        },
+        "F": {
+          "inputs": [
+            2001
+          ],
+          "first_visible": true,
+          "final_visible": true,
+          "stable_prefix": null,
+          "total": 2001
+        }
+      },
+      "full_restore": true
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+  "cases": [
+    {
+      "query": "概率论答疑在哪间教室",
+      "early": "概率论答疑安排在东楼四零二。",
+      "late": "线性代数移至西楼。",
+      "need": [
+        "东楼四零二"
+      ],
+      "R": {
+        "input": 2374,
+        "full": true,
+        "visible": true
+      },
+      "F": {
+        "input": 1122,
+        "full": false,
+        "visible": true
+      }
+    },
+    {
+      "query": "重修申请最晚几号",
+      "early": "本学期不设线下窗口。",
+      "late": "重修申请须在九月十日前提交。",
+      "need": [
+        "九月十日"
+      ],
+      "R": {
+        "input": 2367,
+        "full": true,
+        "visible": true
+      },
+      "F": {
+        "input": 1108,
+        "full": false,
+        "visible": true
+      }
+    },
+    {
+      "query": "把所有活动逐条列出",
+      "early": "演讲比赛在周一。",
+      "late": "辩论赛在周五。",
+      "need": [],
+      "R": {
+        "input": 2352,
+        "full": true,
+        "visible": true
+      },
+      "F": {
+        "input": 2352,
+        "full": true,
+        "visible": true
+      }
+    },
+    {
+      "query": "补考登记时间",
+      "early": "补考登记时间为周三。",
+      "late": "补考登记时间为周四。",
+      "need": [
+        "周三",
+        "周四"
+      ],
+      "R": {
+        "input": 2355,
+        "full": true,
+        "visible": true
+      },
+      "F": {
+        "input": 2355,
+        "full": true,
+        "visible": true
+      }
+    },
+    {
+      "query": "图书馆续借最多延长几天",
+      "early": "图书馆续借最多延长几天？旧问答作废。",
+      "late": "新规规定借期可再延十四日。",
+      "need": [
+        "十四日"
+      ],
+      "R": {
+        "input": 2390,
+        "full": true,
+        "visible": true
+      },
+      "F": {
+        "input": 1125,
+        "full": false,
+        "visible": false
+      }
+    },
+    {
+      "query": "奖学金申诉的地点和截止时间",
+      "early": "奖学金申诉的地点是二楼服务台。",
+      "late": "异议受理至本周五中午。",
+      "need": [
+        "二楼服务台",
+        "本周五中午"
+      ],
+      "R": {
+        "input": 2376,
+        "full": true,
+        "visible": true
+      },
+      "F": {
+        "input": 1121,
+        "full": false,
+        "visible": false
+      }
+    },
+    {
+      "query": "校园卡冻结如何办理",
+      "early": "校园卡冻结如何办理，参见后文。",
+      "late": "遗失后拨打校内分机六六三。",
+      "need": [
+        "六六三"
+      ],
+      "R": {
+        "input": 2374,
+        "full": true,
+        "visible": true
+      },
+      "F": {
+        "input": 1114,
+        "full": false,
+        "visible": false
+      }
+    },
+    {
+      "query": "实验室预约开放日",
+      "early": "上次实验室预约开放日为周一。",
+      "late": "更正，本周改为周四。",
+      "need": [
+        "周四"
+      ],
+      "R": {
+        "input": 2369,
+        "full": true,
+        "visible": true
+      },
+      "F": {
+        "input": 1118,
+        "full": false,
+        "visible": false
+      }
+    }
+  ]
+}
