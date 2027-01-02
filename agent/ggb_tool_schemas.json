@@ -603,7 +603,7 @@
   },
   {
     "name": "set_style",
-    "description": "设置对象的视觉样式：颜色、粗细、透明度、虚线、点大小/样式等。只需填要修改的字段。",
+    "description": "设置对象的视觉样式：颜色、粗细、透明度、虚线、对象可见性、标签显隐、点大小/样式、图层等。只需填要修改的字段。target 支持传 IntersectPath 列表名（如 sec），自动展开到截面与交线段（点不会被染色）。3D 交点推荐 color:#f59e0b, pointSize:6, layer:9；多个交点标签容易叠字时加 labelVisible:false 只保留亮色大点（pointSize 走 JS API 在纯 3D 有效）。",
     "parameters": {
       "type": "object",
       "properties": {
@@ -627,10 +627,16 @@
         "visible": {
           "type": "string"
         },
+        "labelVisible": {
+          "type": "string"
+        },
         "pointSize": {
           "type": "string"
         },
         "pointStyle": {
+          "type": "string"
+        },
+        "layer": {
           "type": "string"
         }
       },
@@ -680,7 +686,7 @@
   },
   {
     "name": "set_view",
-    "description": "设置视窗范围、坐标轴单位和网格。可切换到 3D 透视。只需填要修改的字段。",
+    "description": "设置视窗范围、坐标轴单位和网格。3D 下传 zmin/zmax 可纵向拉伸 z 轴（防止扁平曲面被压扁），xAngle/zAngle 调视角（单位为度，xAngle 是离 xy 平面的仰角，推荐 30~35）。只需填要修改的字段。",
     "parameters": {
       "type": "object",
       "properties": {
@@ -695,6 +701,22 @@
         },
         "ymax": {
           "type": "number"
+        },
+        "zmin": {
+          "type": "number"
+        },
+        "zmax": {
+          "type": "number"
+        },
+        "xAngle": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 85
+        },
+        "zAngle": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
         },
         "xUnit": {
           "type": "string",
@@ -812,7 +834,7 @@
   },
   {
     "name": "eval_raw",
-    "description": "执行原始 GeoGebra 命令。★ 赋值形态（name = ...）经静态预检后免确认，适合：3D 几何体（c = Cube(A,B,C)）、截面（s = IntersectPath(p, c)）、曲面 Surface、点在曲线上（P = Point(f)）、切线（t = Tangent(P, f)）、序列（pts = Sequence(expr, i, 1, 5, 1)：var 必须单个 ASCII 字母、start/end/step 各为单个数值、括号逐层闭合）。⚠ 非赋值命令（SetColor/ZoomIn 等 scripting）与 Delete 需要用户确认。",
+    "description": "执行原始 GeoGebra 命令。★ 赋值形态（name = ...）经静态预检后免确认，适合：3D 几何体（c = Cube(A,B,C)）、截面（s = IntersectPath(p, c)）、曲面 Surface、点在曲线上（P = Point(f)）、切线（t = Tangent(P, f)）、序列（pts = Sequence(expr, i, 1, 5, 1)：var 必须单个 ASCII 字母、start/end/step 各为单个数值、括号逐层闭合）。⚠ 非赋值命令（SetColor/ZoomIn 等 scripting）与 Delete 需要用户确认。返回结果会附带本次新建对象的具体标签列表（便于对 IntersectPath/Cube 等派生子对象逐个 set_style）。",
     "parameters": {
       "type": "object",
       "properties": {

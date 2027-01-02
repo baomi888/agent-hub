@@ -98,10 +98,10 @@ index d3a20d3..b495a1f 100644
        "version": "2.0.1",
        "resolved": "https://registry.npmmirror.com/unicode-canonical-property-names-ecmascript/-/unicode-canonical-property-names-ecmascript-2.0.1.tgz",
 diff --git a/package.json b/package.json
-index 270beec..5d2e97b 100644
+index 270beec..3a9ad41 100644
 --- a/package.json
 +++ b/package.json
-@@ -8,7 +8,9 @@
+@@ -8,11 +8,13 @@
      "dev": "vite",
      "demos:regen": "tsx scripts/regen-demos.ts",
      "build": "tsc -b && vite build",
@@ -111,6 +111,11 @@ index 270beec..5d2e97b 100644
      "deploy": "npm run build && gh-pages -d dist",
      "deploy:retry": "node scripts/deploy-until-published.mjs",
      "lint": "eslint .",
+-    "test:unit": "node --test --import tsx tests/pipeline.test.ts tests/ggbBridge.test.ts tests/ggbKB.test.ts tests/toolExecutor.test.ts tests/commandValidate.test.ts tests/agentLoop.test.ts tests/agentSmoke.test.ts tests/satisfactionEval.test.ts tests/sessionStore.test.ts tests/trainingStore.test.ts tests/trajectory-replay.test.ts tests/trapStore.test.ts tests/runControl.test.ts tests/problemSchema.test.ts tests/imageInput.test.ts tests/schema.test.ts tests/aiClient.test.ts tests/providers.test.ts tests/repaintGate.test.ts",
++    "test:unit": "node --test --import tsx tests/pipeline.test.ts tests/ggbBridge.test.ts tests/ggbKB.test.ts tests/toolExecutor.test.ts tests/commandValidate.test.ts tests/agentLoop.test.ts tests/agentSmoke.test.ts tests/satisfactionEval.test.ts tests/sessionStore.test.ts tests/trainingStore.test.ts tests/trajectory-replay.test.ts tests/trapStore.test.ts tests/runControl.test.ts tests/problemSchema.test.ts tests/imageInput.test.ts tests/schema.test.ts tests/aiClient.test.ts tests/providers.test.ts tests/repaintGate.test.ts tests/ggb3dContrast.test.ts",
+     "test:replay": "tsx tests/runner.ts",
+     "test:trajectory": "tsx tests/trajectory-replay.ts",
+     "test:e2e": "tsx tests/euclid-e2e.ts",
 @@ -43,6 +45,7 @@
    },
    "devDependencies": {
@@ -151,10 +156,10 @@ index b2b854c..6ef62c3 100644
  }
 diff --git a/src/card/CardApp.tsx b/src/card/CardApp.tsx
 new file mode 100644
-index 0000000..bec9232
+index 0000000..33ef0a1
 --- /dev/null
 +++ b/src/card/CardApp.tsx
-@@ -0,0 +1,800 @@
+@@ -0,0 +1,802 @@
 +/**
 + * 主聊天气泡里的"画图卡片"页（iframe 内运行）。
 + *
@@ -173,7 +178,7 @@ index 0000000..bec9232
 +import { useAppStore } from "../store/useAppStore";
 +import { buildAgentSystemPrompt } from "../lib/agentLoop";
 +import { executeToolCall } from "../lib/toolExecutor";
-+import { exportPNG } from "../lib/ggbBridge";
++import { exportPNG, polish3DScene } from "../lib/ggbBridge";
 +import { installGgbKeyboardPolish } from "../lib/ggbKeyboardPolish";
 +import type { GGBAppletApi } from "../types/ggb";
 +import type { Domain } from "../lib/prompts";
@@ -668,7 +673,7 @@ index 0000000..bec9232
 +        if (!gotDone) {
 +          // 连接提前结束但画布已有成果：保留部分成果而非清空报错
 +          if (curUsable && objCount > 0) {
-+            if (appMode === "3d") ensureViewRepaint(cur);
++            if (appMode === "3d") { polish3DScene(cur); ensureViewRepaint(cur); }
 +            const png = await exportPngSafe(cur);
 +            const xml = safeGetXml(cur);
 +            const b64 = await getBase64Snapshot(cur);
@@ -686,6 +691,7 @@ index 0000000..bec9232
 +            for (let i = 0; i < 8 && document.querySelectorAll("canvas").length === 0; i++) {
 +              await new Promise(r => setTimeout(r, 250));
 +            }
++            polish3DScene(cur);
 +            ensureViewRepaint(cur);
 +            try { cur.refreshViews(); } catch { /* 忽略 */ }
 +          }
@@ -823,6 +829,7 @@ index 0000000..bec9232
 +          applyCardPerspective(api, target3d ? "3d" : "2d");
 +          await new Promise(r => setTimeout(r, 200));
 +          try { api.refreshViews(); } catch { /* 忽略 */ }
++          if (target3d) { polish3DScene(api); ensureViewRepaint(api); }
 +          const png = await exportPngSafe(api);
 +          const freshXml = safeGetXml(api) || msg.xml;
 +          const freshB64 = await getBase64Snapshot(api);
@@ -2827,19 +2834,35 @@ index 0000000..66847f2
 +  </StrictMode>
 +);
 diff --git a/src/lib/agentLoop.ts b/src/lib/agentLoop.ts
-index 3cb2d26..18fd581 100644
+index 3cb2d26..eaa52da 100644
 --- a/src/lib/agentLoop.ts
 +++ b/src/lib/agentLoop.ts
-@@ -198,7 +198,7 @@ export function unregisterConfirmationHandler(): void {
+@@ -198,9 +198,22 @@ export function unregisterConfirmationHandler(): void {
  
  // ──── System Prompt 构建 ────
  
 -function buildAgentSystemPrompt(domain: Domain, appMode: "2d" | "3d", canvasEmpty: boolean, maxToolsPerTurn?: number, trapPrompt?: string): string {
 +export function buildAgentSystemPrompt(domain: Domain, appMode: "2d" | "3d", canvasEmpty: boolean, maxToolsPerTurn?: number, trapPrompt?: string): string {
    const modeHeader = appMode === "3d"
-     ? `【3D 三维模式】使用 (x,y,z) 坐标。Cube/Sphere/Tetrahedron/IntersectPath/Surface 等 3D 命令需走 eval_raw。SetViewDirection/SetCaption/SetFilling/SetPointSize/SetAxesRatio/ZoomIn 在纯 3D applet 中不可用。Cross(u,v) 返回自由 Vector → 用 end=O+wVec; Vector(O,end) 两步法。`
+-    ? `【3D 三维模式】使用 (x,y,z) 坐标。Cube/Sphere/Tetrahedron/IntersectPath/Surface 等 3D 命令需走 eval_raw。SetViewDirection/SetCaption/SetFilling/SetPointSize/SetAxesRatio/ZoomIn 在纯 3D applet 中不可用。Cross(u,v) 返回自由 Vector → 用 end=O+wVec; Vector(O,end) 两步法。`
++    ? `【3D 三维模式】使用 (x,y,z) 坐标。Cube/Sphere/Tetrahedron/IntersectPath/Surface 等 3D 命令需走 eval_raw。SetViewDirection/SetCaption/SetFilling/SetPointSize/SetAxesRatio/ZoomIn 在纯 3D applet 中不可用。Cross(u,v) 返回自由 Vector → 用 end=O+wVec; Vector(O,end) 两步法。
++
++【3D 构图规范（保证立体清晰、不遮挡、临界态正确，均已实机验证）】
++- 视窗与比例：3D 下 setCoordSystem 无效，视窗只能走 set_view 工具。若曲面 z 高度远小于水平跨度（如峰值 1/e≈0.368 而水平到 ±2.4），收尾必须调 set_view 传 xmin:-2.4, xmax:2.4, ymin:-2.4, ymax:2.4, zmin:-0.05, zmax:0.46（自动算 zscale 纵向拉伸）以及 xAngle:32, zAngle:-55。注意 xAngle/zAngle 单位是“度”，xAngle 是离 xy 水平面的仰角（28~36 最立体，严禁传 1.05 之类的弧度值）；水平范围取有效范围，不要把未画到的空域算进去。set_view 会自动整理 3D 图层（多边形平面 layer 1、曲面 layer 3、曲线与文字 layer 9），保证精确同高的圆和平面互不遮挡。
++- 曲面：Surface(u*cos(v), u*sin(v), u^2*exp(-u^2), u, 0, 2.4, v, 0, 2*pi) 用赋值形态 eval_raw 创建（上限取有效范围而非空域），再用 set_style 设 opacity:0.32（该参数已同时设填充与线透明度；GGB 命令 SetFilling 在纯 3D applet 不可用，透明度一律用 set_style）。
++- 水平截平面/切平面：用 Polygon 四顶点平面（如 plC = Polygon((-2.4,-2.4,c),(2.4,-2.4,c),(2.4,2.4,c),(-2.4,2.4,c))），不要用 Surface(s,q,c)（自带密网格线）。plC 画在精确高度 c，set_style 设 opacity:0.10、thickness:1；切平面 plTan 画在精确高度 exp(-1)，opacity:0.08、thickness:1（自动分层后不会盖住金色最高环）。滑块会自动定位在画布左下角供拖动（无需展开代数视图，卡片默认只显示绘图区）。
++- 水平交线圆（r²e^(-r²)=c 这类非初等方程）：用内置 LambertW 精确求根——t1 = If(c*exp(1) <= 1, -LambertW(-c), 1)，t2 = If(c*exp(1) <= 1, -LambertW(-c,-1), 1)，r1 = sqrt(t1)、r2 = sqrt(t2)。临界条件必须用非严格 <=（严禁写 c*e<1 严格小于——浮点误差会导致 c=1/e 时圆变未定义）。圆定义保持纯数学精确高度，不要加偏移：cir1 = If(c*exp(1) <= 1, Curve(r1*cos(t), r1*sin(t), c, t, 0, 2*pi))，cir2 同理（不加 else，无解自动隐藏为未定义，不会报错）。最高环 cirMax = Curve(cos(t), sin(t), exp(-1), t, 0, 2*pi) 常显。配色与图层：cir1 红 #e11d48、cir2 蓝 #2563eb 厚度 6，cirMax 金 #ca8a04 厚度 5，并分别用 set_style 设 layer:9（防止同高圆环互相覆盖或沉到曲面下）。3D 中 Circle 命令不可用，交线圆一律用 Curve。
++- 滑块精度：若演示临界值是无理数（如 1/e≈0.3679），create_sliders 的 step 必须设为 0.001（不能 0.01，否则用户一拖到 0.37 就越过临界点进无解区）。
++- 多模型嵌入/叠放与交接高亮（两个及以上几何体/曲面/模块同时出现时强制执行）：
++  ① 主体分色与透视：严禁让两个主体同色或同色系（GGB 随机默认色常把两个立方体分到同一粉色）。主动用 set_style 给不同主体分色：模型1 蓝 #2563eb、模型2 橙 #ea580c、模型3 青绿 #0d9488、模型4 紫 #9333ea；设 opacity 0.24~0.30（默认球体 0.65 会糊住内嵌模型），实体 thickness:2（默认棱粗 5 太粗）。
++  ② 交接线/交线：两体相交线、截面交线（IntersectPath / IntersectConic）必须与所有主体色不同，用 set_style 设绯红 #e11d48（多组交线再分别用翠绿 #059669、紫 #7c3aed）、thickness:3、layer:9（线宽不要设 5~7 的粗值，收尾也会把过粗交线收敛到 3 以内）。截面赋值如 sec = IntersectPath(pl, cubeA)，set_style 的 target 直接填 sec 即可（自动展开到截面与交线段；也可按 eval_raw 返回的新建对象标签逐个设）。
++  ③ 交接点/交点：Intersect(a,b) 求得的交点或截面顶点交接点，用 set_style 设与所在线/面反差大的颜色（首选亮金 #f59e0b；若线色偏金则用鲜红 #dc2626）、pointSize:6、layer:9（pointSize 走 JS API 在纯 3D 有效，6 已足够醒目，不要设 8~9 以免相邻交点圆点透视粘连）。交点多于 4 个时给交点统一加 labelVisible:false 只留亮色大点，避免黄色字母叠在圆点上。建模过程中产生的辅助方向向量（Vector）和非关键构造点，用 set_style visible:false 隐藏，不要让黑色草稿箭头留在画面里。
++  ④ 截平面 Plane 命令：用三点式 Plane(A,B,C)（大写点），禁止写 Plane((x,y,z), Vector(...))（该重载实测执行失败）。用 Plane 建的截平面设 set_style opacity:0.08（不要给 Plane 设正数 thickness，收尾统一归零以避免 GGB 画出平面内部网格线；截平面自动放最底层不遮交线）。画布收尾已内置自动分色与交点高亮兜底，模型显式 set_style 的颜色/透明度/点大小优先保留。
++- 文字规范（重要）：3D 模式严禁创建说明性/引导性/公式标题类静态文字（例如“拖动滑块观察…”、“最高圆环 r=1…”、“切平面…”等标注一律不要建——数学说明写在回复正文里，画布只呈现几何）。最多创建 1 个简短动态数值读数 HUD：eval_raw 执行 LbHud=(-2.8,-2.4,0.4)、txtHud = Text(If(c*exp(1) < 0.997, "c=" + round(c,2) + "  r1=" + round(r1,2) + "  r2=" + round(r2,2), If(c*exp(1) <= 1.000001, "c≈1/e：两圆重合 r=1", "c>1/e：无交线")), LbHud)，再 set_style 设 LbHud visible:false。滑块不要开启自动播放。`
      : `【2D 平面模式】使用 (x,y) 坐标，禁止 z 轴和 3D 几何命令。`;
-@@ -257,6 +257,12 @@ ${canvasGuide}
+ 
+   const physicsSection = domain === "physics"
+@@ -257,6 +270,12 @@ ${canvasGuide}
  - ★ 复杂操作（3D 几何体、IntersectPath、Surface）用 eval_raw（需用户确认）。
  - ★ 完成后用 set_animation + set_view 启动动画和调整视窗。
  
@@ -2919,6 +2942,651 @@ index cfea36f..fed565e 100644
    // ★ 连接测试同样兜底超时（设置面板「测试连接」不应无限转圈）
    const t = withCallTimeout(signal, AI_CALL_TIMEOUT_MS);
    try {
+diff --git a/src/lib/ggbBridge.ts b/src/lib/ggbBridge.ts
+index 1bc5b38..1cc5f92 100644
+--- a/src/lib/ggbBridge.ts
++++ b/src/lib/ggbBridge.ts
+@@ -68,6 +68,631 @@ export interface ExecResult {
+  *
+  * @returns 调整后的四元组；无法获取画布尺寸（mock/测试环境）时原样返回。
+  */
++// ──── 显式样式追踪（区分模型 set_style 主动设置的样式与 GGB 引擎默认样式） ────
++export type ExplicitStyleField =
++  | "color" | "opacity" | "thickness" | "pointSize" | "pointStyle" | "visible" | "labelVisible" | "layer";
++
++const _explicitStyles = new WeakMap<GGBAppletApi, Map<string, Set<ExplicitStyleField>>>();
++/** 记录模型是否通过 set_view 显式指定过网格显隐（true/false 都算显式指定） */
++export function markExplicitGrid(api: GGBAppletApi, _visible: boolean): void {
++  try {
++    let m = _explicitStyles.get(api);
++    if (!m) { m = new Map(); _explicitStyles.set(api, m); }
++    let s = m.get("__grid__");
++    if (!s) { s = new Set(); m.set("__grid__", s); }
++    s.add("visible");
++  } catch { /* 忽略 */ }
++}
++function hasExplicitGrid(api: GGBAppletApi): boolean {
++  try { return _explicitStyles.get(api)?.get("__grid__")?.has("visible") ?? false; } catch { return false; }
++}
++
++const _explicitViewApi = new WeakSet<GGBAppletApi>();
++/** 记录模型是否通过 set_view 显式调整过视窗范围/视角 */
++export function markExplicitView(api: GGBAppletApi): void {
++  try { _explicitViewApi.add(api); } catch { /* 忽略 */ }
++}
++function hasExplicitView(api: GGBAppletApi): boolean {
++  try { return _explicitViewApi.has(api); } catch { return false; }
++}
++/** 记录模型通过工具主动设置的样式字段，供 3D 收尾时尊重而不覆盖 */
++export function markExplicitStyle(api: GGBAppletApi, label: string, field: ExplicitStyleField): void {
++  try {
++    let m = _explicitStyles.get(api);
++    if (!m) { m = new Map(); _explicitStyles.set(api, m); }
++    let set = m.get(label);
++    if (!set) { set = new Set(); m.set(label, set); }
++    set.add(field);
++  } catch { /* 忽略 */ }
++}
++
++function hasExplicit(api: GGBAppletApi, label: string, field: ExplicitStyleField): boolean {
++  try { return _explicitStyles.get(api)?.get(label)?.has(field) ?? false; } catch { return false; }
++}
++
++// ──── 感知色差与配色（纯函数，便于单测） ────
++
++export function parseHexRgb(hex: string | null | undefined): [number, number, number] | null {
++  if (!hex) return null;
++  const t = hex.trim();
++  const m6 = /^#([0-9a-f]{6})$/i.exec(t);
++  if (m6) {
++    const v = parseInt(m6[1], 16);
++    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
++  }
++  const m3 = /^#([0-9a-f]{3})$/i.exec(t);
++  if (m3) {
++    const h = m3[1];
++    return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)];
++  }
++  const mr = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(t);
++  if (mr) return [Number(mr[1]), Number(mr[2]), Number(mr[3])];
++  return null;
++}
++
++/** redmean 感知色差（0~765，数值越大色差越大；相近红/橙约 100，蓝/橙约 330） */
++export function colorDistance(a: string | null | undefined, b: string | null | undefined): number {
++  const ca = parseHexRgb(a), cb = parseHexRgb(b);
++  if (!ca || !cb) return 999;
++  const rMean = (ca[0] + cb[0]) / 2;
++  const dr = ca[0] - cb[0], dg = ca[1] - cb[1], db = ca[2] - cb[2];
++  return Math.sqrt((2 + rMean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rMean) / 256) * db * db);
++}
++
++/** 从色板挑选与 against 中最接近颜色距离最远的一个（优先第一个达到 minDist 的，保证永远有返回） */
++export function pickDistinctHex(palette: readonly string[], against: string[], minDist = 150): string {
++  let best = palette[0];
++  let bestScore = -1;
++  for (const c of palette) {
++    let minD = Infinity;
++    for (const b of against) minD = Math.min(minD, colorDistance(c, b));
++    if (minD >= minDist) return c;
++    if (minD > bestScore) { bestScore = minD; best = c; }
++  }
++  return best;
++}
++
++/** 多模型主体色板（Okabe-Ito 风格高区分色序：蓝、橙、青绿、紫、玫红、棕金、靛蓝） */
++export const BODY_3D_PALETTE = ["#2563eb", "#ea580c", "#0d9488", "#9333ea", "#db2777", "#b45309", "#4f46e5"] as const;
++/** 交线/截面边界高亮色板 */
++export const INTERSECTION_3D_PALETTE = ["#e11d48", "#7c3aed", "#059669", "#d97706", "#0891b2", "#be185d"] as const;
++/** 交接点/交点高亮色板（亮金优先，在深色粗交线上极醒目） */
++export const POINT_3D_PALETTE = ["#f59e0b", "#dc2626", "#10b981", "#7c3aed", "#0284c7", "#ea580c"] as const;
++
++/** GGB 3D 常见引擎默认体色（小写 hex）；命中且未显式指定颜色时改用规范色板 */
++const GGB_DEFAULT_BODY_HEXES = new Set(["#d81b60", "#d32f2f", "#c75000", "#975fa8", "#90caf9", "#63dbdb"]);
++
++interface XmlCmdInfo { name: string; inputs: string[]; outputs: string[] }
++
++function parseXmlCommands(xml: string): XmlCmdInfo[] {
++  const out: XmlCmdInfo[] = [];
++  for (const m of xml.matchAll(/<command\s+name="([^"]+)"[^>]*>([\s\S]*?)<\/command>/g)) {
++    const body = m[2];
++    const inTag = /<input\b[^>]*>/.exec(body)?.[0] ?? "";
++    const outTag = /<output\b[^>]*>/.exec(body)?.[0] ?? "";
++    const attrs = (tag: string): string[] => {
++      const pairs: Array<[number, string]> = [];
++      for (const am of tag.matchAll(/\ba(\d+)="([^"]*)"/g)) pairs.push([Number(am[1]), am[2]]);
++      pairs.sort((a, b) => a[0] - b[0]);
++      return pairs.map(p => p[1]);
++    };
++    out.push({ name: m[1], inputs: attrs(inTag), outputs: attrs(outTag) });
++  }
++  return out;
++}
++
++function safeObjType(api: GGBAppletApi, n: string): string {
++  try { return String(api.getObjectType(n) ?? ""); } catch { return ""; }
++}
++function safeGeoExists(api: GGBAppletApi, n: string): boolean {
++  try { return api.exists(n) && safeObjType(api, n) !== ""; } catch { return false; }
++}
++function safeVisible(api: GGBAppletApi, n: string): boolean {
++  try { return api.getVisible(n) !== false; } catch { return true; }
++}
++function safeColor(api: GGBAppletApi, n: string): string {
++  try { return api.getColor(n) || ""; } catch { return ""; }
++}
++
++const SOLID_BODY_3D_TYPES = new Set([
++  "cube", "sphere", "cone", "cylinder", "prism", "pyramid", "tetrahedron", "polyhedron", "rightprism"
++]);
++const INTERSECT_CMD_NAMES = new Set(["IntersectPath", "IntersectConic", "Intersect"]);
++
++/**
++ * 3D 多模型视觉分层与配色收尾（实机 5.4.927 验证）：
++ *  1) 多模型主体自动分配感知高区分色板色（尊重 set_style 显式颜色；同撞默认色自动拆开），
++ *     默认体填充降到半透明（不遮内部嵌入模型）；母体颜色会自动传导到多面体面与棱。
++ *  2) 多面体自动生成的辅助顶点/灰蓝杂点隐藏（棱与面不受影响）；棱粗从默认 5 收到 2。
++ *  3) Plane 截平面淡化（fill 0.10）并置最底层 layer 1，不再用大片青色雾罩住几何体；
++ *     多面体面在 layer 2、曲面在 layer 3、普通曲线在 layer 9，精确同高不互相吞线。
++ *  4) IntersectPath / Intersect / IntersectConic 产出的交线/交线段与父体颜色拉开高对比线条（宽 3、line 宽 2、layer 9），
++ *     交点/交接点选亮金等对比色 + pointSize 7 + layer 9，保证在粗交线与半透明体上清晰可辨。
++ */
++function apply3DVisualHierarchy(api: GGBAppletApi): void {
++  const xml = api.getXML?.() ?? "";
++  const cmds = xml ? parseXmlCommands(xml) : [];
++  const cmdOfOutput = new Map<string, XmlCmdInfo>();
++  for (const c of cmds) for (const o of c.outputs) if (!cmdOfOutput.has(o)) cmdOfOutput.set(o, c);
++
++  // 收集所有对象（按构造顺序）
++  const allNames: string[] = [];
++  try {
++    const n = api.getObjectNumber();
++    for (let i = 0; i < n; i++) allNames.push(api.getObjectName(i));
++  } catch {
++    try { allNames.push(...api.getAllObjectNames()); } catch { /* 忽略 */ }
++  }
++
++  // 1) 母子从属关系与子部件映射
++  const subPartOf = new Map<string, string>();
++  const subPartsByBody = new Map<string, string[]>();
++  const solidAutoPoints = new Set<string>();
++  const SCAFFOLD_CMD_NAMES = new Set(["Plane", "Cube", "Cuboid", "Sphere", "Cone", "Cylinder", "Prism", "Pyramid"]);
++  const scaffoldFreePoints = new Set<string>();
++  const polyCornerPoints = new Set<string>();
++  const segEndpointPoints = new Set<string>();
++  for (const c of cmds) {
++    if (c.name === "Polygon") {
++      for (const inp of c.inputs) {
++        try { if (safeObjType(api, inp) === "point" && (api.isIndependent?.(inp) ?? true)) polyCornerPoints.add(inp); } catch { /* 忽略 */ }
++      }
++    } else if (c.name === "Segment" || c.name === "Line") {
++      for (const inp of c.inputs) {
++        try { if (safeObjType(api, inp) === "point" && (api.isIndependent?.(inp) ?? true)) segEndpointPoints.add(inp); } catch { /* 忽略 */ }
++      }
++    }
++    if (SCAFFOLD_CMD_NAMES.has(c.name)) {
++      for (const inp of c.inputs) {
++        try {
++          if (safeObjType(api, inp) === "point" && (api.isIndependent?.(inp) ?? true)) scaffoldFreePoints.add(inp);
++        } catch { /* 忽略 */ }
++      }
++    }
++    if (c.outputs.length < 2) continue;
++    const head = c.outputs[0];
++    if (!safeGeoExists(api, head)) continue;
++    const ht = safeObjType(api, head);
++    if (!SOLID_BODY_3D_TYPES.has(ht) && !ht.startsWith("surface")) continue;
++    const subs = c.outputs.slice(1).filter(o => safeGeoExists(api, o));
++    for (const s of subs) subPartOf.set(s, head);
++    subPartsByBody.set(head, [...(subPartsByBody.get(head) ?? []), ...subs]);
++    // 多面体构造自动生成的非自由输入点（如 Cube 的第三点 A，来自 Circle[...]），不是用户手建点
++    for (const inp of c.inputs) {
++      const t = safeObjType(api, inp);
++      if (t !== "point") continue;
++      const pc = cmdOfOutput.get(inp);
++      const pcExpr = pc ? pc.inputs.join(",") : "";
++      let indep = true;
++      try { indep = api.isIndependent?.(inp) ?? true; } catch { /* 忽略 */ }
++      if (!indep && !INTERSECT_CMD_NAMES.has(pc?.name ?? "") && (pc?.name === "Point" || pcExpr.includes("Circle"))) {
++        solidAutoPoints.add(inp);
++      }
++    }
++  }
++
++  // 2) 主模型主体（独立实体/曲面，排除 cone 附带的子 surface 等从属部件）
++  const mainBodies = allNames.filter(n => {
++    if (subPartOf.has(n) || !safeGeoExists(api, n) || !safeVisible(api, n)) return false;
++    const t = safeObjType(api, n);
++    return SOLID_BODY_3D_TYPES.has(t) || t.startsWith("surface");
++  });
++
++  // 显式曲线颜色也作为避让参考，避免自动给曲面选了和交线圆一样的蓝色
++  const explicitCurveHexes: string[] = [];
++  for (const n of allNames) {
++    if (subPartOf.has(n) || !safeGeoExists(api, n) || !safeVisible(api, n)) continue;
++    const t = safeObjType(api, n);
++    if ((t.startsWith("curve") || t === "circle" || t === "conic" || t === "ellipse") && hasExplicit(api, n, "color")) {
++      const h = safeColor(api, n);
++      if (h) explicitCurveHexes.push(h);
++    }
++  }
++
++  const bodyColors: string[] = [];
++  for (const b of mainBodies) {
++    try {
++      const cur = safeColor(api, b);
++      const curNorm = cur.toLowerCase();
++      let targetHex: string | null = null;
++      if (!hasExplicit(api, b, "color")) {
++        const avoid = [...bodyColors, ...explicitCurveHexes];
++        // 未显式设色的对象：若是默认体色或与已有主体撞色（感知距离 < 135），从色板取区分色
++        const clash = bodyColors.some(bc => colorDistance(bc, cur) < 135) ||
++          bodyColors.some(bc => bc.toLowerCase() === curNorm);
++        if (GGB_DEFAULT_BODY_HEXES.has(curNorm) || clash || !cur) {
++          targetHex = pickDistinctHex(BODY_3D_PALETTE, avoid, 150);
++        }
++      }
++      if (targetHex) {
++        const [r, g, bl] = hexToRgb(targetHex);
++        api.setColor(b, r, g, bl);
++      }
++      const finalHex = safeColor(api, b) || targetHex || "";
++      if (finalHex) bodyColors.push(finalHex);
++
++      // 子部件中的非实体部件（如 Cone 附带的侧面 surface 与底面 circle）同步母体色，避免二次叠色
++      const subs = subPartsByBody.get(b) ?? [];
++      for (const sp of subs) {
++        const st = safeObjType(api, sp);
++        if (st.startsWith("surface")) {
++          if (targetHex) { const [r, g, bl] = hexToRgb(targetHex); api.setColor(sp, r, g, bl); }
++          if (!hasExplicit(api, b, "opacity")) {
++            const f = api.getFilling(sp);
++            if (f > 0.33) api.setFilling(sp, 0.28);
++          }
++          if (!hasExplicit(api, b, "thickness")) api.setLineThickness(sp, 2);
++          api.setLayer(sp, 3);
++        } else if (st.includes("segment") || st === "line" || st === "ray") {
++          if (!hasExplicit(api, b, "thickness")) api.setLineThickness(sp, 2);
++          api.setLayer(sp, 3);
++        } else if (st === "circle" || st === "ellipse" || st === "conic") {
++          if (targetHex) { const [r, g, bl] = hexToRgb(targetHex); api.setColor(sp, r, g, bl); }
++          if (!hasExplicit(api, b, "thickness")) api.setLineThickness(sp, 2);
++          api.setLayer(sp, 3);
++        } else if (st === "quadrilateral" || st === "polygon" || st === "polygon3d" || st === "triangle") {
++          api.setLayer(sp, 2);
++        }
++      }
++
++      // 多面体/球体等默认棱粗高达 5，互嵌时糊成一团 → 收到 2（母体调用同时传导棱）
++      if (!hasExplicit(api, b, "thickness")) {
++        api.setLineThickness(b, 2);
++      }
++      if (safeObjType(api, b).startsWith("surface")) api.setLayer(b, 3);
++      else api.setLayer(b, 2);
++
++      // 默认填充过高（球 0.65 / 立方体 0.4）时降到半透明，保证内嵌模型透视可见
++      if (!hasExplicit(api, b, "opacity")) {
++        const f = api.getFilling(b);
++        if (f > 0.33) api.setFilling(b, f > 0.5 ? 0.26 : 0.28);
++      }
++    } catch { /* 单个主体失败忽略 */ }
++  }
++
++  // 隐藏多面体自带辅助点（构造子输出点与自动第三点），保留用户独立点与交点
++  for (const n of allNames) {
++    try {
++      if (safeObjType(api, n) !== "point" || !hasExplicit(api, n, "visible")) {
++        const isSubPoint = subPartOf.has(n) && safeObjType(api, n) === "point";
++        if ((isSubPoint || solidAutoPoints.has(n)) && !hasExplicit(api, n, "visible")) {
++          api.setVisible(n, false);
++          if (!hasExplicit(api, n, "pointSize")) api.setPointSize(n, 3);
++        }
++      }
++    } catch { /* 忽略 */ }
++  }
++
++  // 3) 图层与平面淡化（setXML 之后统一设置，避免 setXML 冲掉）
++  for (const n of allNames) {
++    try {
++      if (!safeGeoExists(api, n) || subPartOf.has(n)) continue;
++      const t = safeObjType(api, n);
++      if (t === "plane") {
++        api.setLayer(n, 1);
++        if (!hasExplicit(api, n, "opacity") && api.getFilling(n) > 0.08) api.setFilling(n, 0.08);
++        // plane3d 线宽 >0 会触发 GGB 绘制平面内部等距网格线（满屏青色网格的来源），强制归零
++        api.setLineThickness(n, 0);
++      } else if (t === "polygon" || t === "quadrilateral" || t === "polygon3d" || t === "triangle") {
++        const c = cmdOfOutput.get(n);
++        if (!c || !INTERSECT_CMD_NAMES.has(c.name)) api.setLayer(n, 1);
++      } else if (t === "line" && !hasExplicit(api, n, "thickness") && api.getLineThickness(n) > 3) {
++        api.setLineThickness(n, 3);
++      }
++    } catch { /* 忽略 */ }
++  }
++
++  // 4) 交线 / 截面 / 交接点高亮
++  const intersectionPoints = new Set<string>();
++  const usedIntersectionColors: string[] = [];
++  for (const c of cmds) {
++    if (!INTERSECT_CMD_NAMES.has(c.name)) continue;
++    try {
++      const children = c.outputs.filter(o => safeGeoExists(api, o));
++      if (children.length === 0) continue;
++      const shapes: string[] = [];
++      const pts: string[] = [];
++      for (const ch of children) {
++        const t = safeObjType(api, ch);
++        if (t === "point") pts.push(ch);
++        else if (t.includes("segment") || t.startsWith("curve") || t === "circle" || t === "ellipse" || t === "conic" ||
++                 t === "line" || t === "ray" || t === "polygon" || t === "quadrilateral" || t === "triangle") {
++          if (!subPartOf.has(ch)) shapes.push(ch);
++        }
++      }
++
++      let chosen = "";
++      if (shapes.length > 0) {
++        chosen = pickDistinctHex(INTERSECTION_3D_PALETTE, [...bodyColors, ...usedIntersectionColors], 140);
++        usedIntersectionColors.push(chosen);
++        for (const s of shapes) {
++          const st = safeObjType(api, s);
++          const isPoly = st === "polygon" || st === "quadrilateral" || st === "polygon3d" || st === "triangle";
++          if (!hasExplicit(api, s, "color")) {
++            const [r, g, b] = hexToRgb(chosen);
++            api.setColor(s, r, g, b);
++          }
++          if (isPoly) {
++            if (!hasExplicit(api, s, "opacity")) api.setFilling(s, 0.14);
++            if (!hasExplicit(api, s, "thickness") || api.getLineThickness(s) > 1) api.setLineThickness(s, 1);
++            api.setLayer(s, 4);
++          } else {
++            // 交线粗度上限：线段/曲线 3，无限直线 2；模型显式设得更细的保留，设得过粗（6~7）收敛下来避免糊成粗带
++            const maxTh = st === "line" ? 2 : 3;
++            if (!hasExplicit(api, s, "thickness") || api.getLineThickness(s) > maxTh) api.setLineThickness(s, maxTh);
++            api.setLayer(s, 9);
++            if (st.startsWith("curve") || st === "circle" || st === "ellipse" || st === "conic") {
++              try { api.evalCommand(`SetLineOpacity(${s}, 1)`); } catch { /* 忽略 */ }
++            }
++          }
++        }
++      }
++
++      for (const pt of pts) {
++        intersectionPoints.add(pt);
++        const pHex = pickDistinctHex(POINT_3D_PALETTE, [...bodyColors, ...(chosen ? [chosen] : [])], 135);
++        if (!hasExplicit(api, pt, "color")) {
++          const [r, g, b] = hexToRgb(pHex);
++          api.setColor(pt, r, g, b);
++        }
++        // 3D 中 pointSize 直径约为 2 倍像素值，过大（8~9）会让相邻交点圆点互相粘连
++        const explicitPs = api.getPointSize(pt);
++        if (!hasExplicit(api, pt, "pointSize")) api.setPointSize(pt, 6);
++        else if (explicitPs > 7) api.setPointSize(pt, 7);
++        if (!hasExplicit(api, pt, "pointStyle")) api.setPointStyle(pt, 0);
++        api.setLayer(pt, 9);
++        if (!hasExplicit(api, pt, "visible")) api.setVisible(pt, true);
++      }
++    } catch { /* 单组求交对象失败忽略 */ }
++  }
++
++  // 4.45) 全场景高亮交点总数超过 4 个时统一收起自动交点字母标签（模型显式 labelVisible 的除外），只留亮色大点
++  if (intersectionPoints.size > 4) {
++    for (const pt of intersectionPoints) {
++      try {
++        if (!hasExplicit(api, pt, "labelVisible")) api.setLabelVisible(pt, false);
++      } catch { /* 忽略 */ }
++    }
++  }
++
++  // 4.5) 辅助对象与脚手架点收敛：草稿向量隐藏、游离粗线段收细、多边形角点隐藏、线段端点只留小点不留标签，避免喧宾夺主
++  for (const n of allNames) {
++    try {
++      if (!safeGeoExists(api, n)) continue;
++      const t = safeObjType(api, n);
++      if (t === "vector" && !hasExplicit(api, n, "color") && !hasExplicit(api, n, "visible")) {
++        api.setVisible(n, false);
++      } else if (t === "segment" && !subPartOf.has(n) && api.getVisible(n) && api.getLineThickness(n) > 3) {
++        // 模型自画粗线段（如沿截口手绘的 h1..h6 厚度 7，或非显式默认 5）收细；求交子线段上一步已是 3 不受影响
++        api.setLineThickness(n, hasExplicit(api, n, "thickness") ? 3 : 2);
++      }
++    } catch { /* 忽略 */ }
++  }
++  for (const sp of scaffoldFreePoints) {
++    try {
++      if (intersectionPoints.has(sp)) continue;
++      if (!hasExplicit(api, sp, "labelVisible") && !hasExplicit(api, sp, "color") && !hasExplicit(api, sp, "pointSize")) api.setLabelVisible(sp, false);
++      if (!hasExplicit(api, sp, "visible") && !hasExplicit(api, sp, "color") && !hasExplicit(api, sp, "pointSize")) api.setVisible(sp, false);
++    } catch { /* 忽略 */ }
++  }
++  for (const cp of polyCornerPoints) {
++    try {
++      if (intersectionPoints.has(cp)) continue;
++      if (!hasExplicit(api, cp, "visible") && !hasExplicit(api, cp, "color") && !hasExplicit(api, cp, "pointSize")) {
++        api.setVisible(cp, false);
++        api.setLabelVisible(cp, false);
++      }
++    } catch { /* 忽略 */ }
++  }
++  for (const ep of segEndpointPoints) {
++    try {
++      if (intersectionPoints.has(ep) || solidAutoPoints.has(ep)) continue;
++      if (!hasExplicit(api, ep, "labelVisible") && !hasExplicit(api, ep, "color") && !hasExplicit(api, ep, "pointSize")) {
++        api.setLabelVisible(ep, false);
++        api.setPointSize(ep, 3);
++      }
++    } catch { /* 忽略 */ }
++  }
++
++  // 5) 普通曲线与剩余可见用户点：曲线保持 layer 9；点提层并避免灰点/同色淹没
++  const finalBodyColors = bodyColors.length > 0 ? bodyColors : [];
++  for (const n of allNames) {
++    try {
++      if (!safeGeoExists(api, n) || subPartOf.has(n)) continue;
++      const t = safeObjType(api, n);
++      if (t.startsWith("curve") || t === "conic" || t === "circle" || t === "ellipse") {
++        api.setLayer(n, 9);
++      } else if (t === "point" && !intersectionPoints.has(n) && safeVisible(api, n) && !solidAutoPoints.has(n)) {
++        api.setLayer(n, 9);
++        if (!hasExplicit(api, n, "color")) {
++          const cur = safeColor(api, n);
++          const greyish = !cur || cur.toLowerCase() === "#6e6d73" || cur.toLowerCase() === "#000000";
++          const closeToBody = finalBodyColors.some(bc => colorDistance(bc, cur) < 125);
++          if (greyish || closeToBody) {
++            const ph = pickDistinctHex(["#dc2626", "#0f766e", "#ea580c", "#7c3aed"], finalBodyColors, 145);
++            const [r, g, b] = hexToRgb(ph);
++            api.setColor(n, r, g, b);
++          }
++        }
++      }
++    } catch { /* 忽略 */ }
++  }
++}
++
++/**
++ * 3D 场景收尾：图层分离 + 多模型配色/交接线点区分 + 去说明性文字（最多保留 1 个动态 HUD）
++ * + 关闭滑块自动播放并收纳到左下角。几何定义保持纯数学精确（不给交线加偏移）。
++ */
++export function polish3DScene(api: GGBAppletApi): void {
++  try {
++    try { api.stopAnimation?.(); } catch { /* 忽略 */ }
++
++    // XML 级收尾：去除说明性文字（静态标注/标题/提示语全部隐藏，最多保留 1 个动态数值读数），
++    // 同时关闭数值滑块的自动播放，避免滑块数值自己漂移。
++    const rawXml = api.getXML?.() ?? "";
++    if (!rawXml) {
++      try { apply3DVisualHierarchy(api); } catch { /* 忽略 */ }
++      try { api.refreshViews(); } catch { /* 忽略 */ }
++      return;
++    }
++
++    const decodeXml = (t: string) =>
++      t.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
++    // 去掉引号内字面量后，若仍引用了变量名（如 c、r1），则视为动态读数而非静态说明文字
++    const isDynamicExpr = (expr: string): boolean => {
++      const noStr = expr.replace(/"[^"]*"/g, " ");
++      const noFuncs = noStr.replace(/\b(If|round|exp|sin|cos|tan|sqrt|abs|ln|log|pi|frac|text|Text)\b/gi, " ");
++      return /[A-Za-z_]\w*/.test(noFuncs);
++    };
++
++    const textElems: Array<{ label: string; block: string; dyn: boolean }> = [];
++    const textRe = /<element type="text" label="([^"]+)"[^>]*>[\s\S]*?<\/element>/g;
++    for (const m of rawXml.matchAll(textRe)) {
++      textElems.push({ label: m[1], block: m[0], dyn: false });
++    }
++    // 从 <command name="Text"> 里提取 a0 表达式判断是否为动态读数
++    for (const c of rawXml.matchAll(/<command name="Text">([\s\S]*?)<\/command>/g)) {
++      const outM = /<output a0="([^"]+)"/.exec(c[1]);
++      const inM = /<input a0="([^"]*)"/.exec(c[1]);
++      if (!outM || !inM) continue;
++      const t = textElems.find((x) => x.label === outM[1]);
++      if (t) t.dyn = isDynamicExpr(decodeXml(inM[1]));
++    }
++
++    // 找第一个可见的动态读数保留，其余文字（含所有静态说明文字）一律隐藏
++    let keptHud: string | null = null;
++    for (const t of textElems) {
++      const showM = /<show\b[^>]*>/.exec(t.block)?.[0] ?? "";
++      const curVis = /\bobject="true"/.test(showM);
++      if (t.dyn && curVis && !keptHud) keptHud = t.label;
++    }
++
++    const getBlock = (label: string) =>
++      new RegExp(`<element[^>]*label="${label}"[^>]*>[\\s\\S]*?</element>`).exec(rawXml)?.[0] ?? null;
++
++    let nextXml = rawXml;
++    // 隐藏不需要显示的文字，并给保留的 HUD 设图层 9
++    for (const t of textElems) {
++      const hide = t.label !== keptHud;
++      const blk = getBlock(t.label);
++      if (!blk) continue;
++      let nb = blk.replace(/<show\b[^>]*>/, (tag) => {
++        const s1 = tag.includes('object="') ? tag.replace(/object="[^"]*"/, `object="${hide ? "false" : "true"}"`) : tag.replace(/\s*\/?>$/, (m) => (m === "/>" ? ` object="${hide ? "false" : "true"}"/>` : ` object="${hide ? "false" : "true"}">`));
++        return s1;
++      });
++      if (hide) nb = nb.replace(/<labelMode val="\d+"\/>/, '<labelMode val="0"/>');
++      nextXml = nextXml.replace(blk, nb);
++    }
++
++    // 关闭 3D 地面阴影板与默认网格（模型显式 set_view showGrid:true 时尊重模型设置）
++    nextXml = nextXml.replace(/<plate\b[^>]*>/g, (tag) =>
++      tag.includes('show="') ? tag.replace(/show="[^"]*"/, 'show="false"') : tag.replace(/\s*\/?>$/, (m) => (m === "/>" ? ' show="false"/>' : ' show="false">'))
++    );
++    if (!hasExplicitGrid(api)) {
++      nextXml = nextXml.replace(/<euclidianView3D>[\s\S]*?<\/euclidianView3D>/, (blk) =>
++        blk.replace(/<evSettings\b[^>]*>/, (tag) =>
++          tag.includes('grid="') ? tag.replace(/grid="[^"]*"/, 'grid="false"') : tag.replace(/\s*\/?>$/, (m) => (m === "/>" ? ' grid="false"/>' : ' grid="false">'))
++        )
++      );
++    }
++
++    // 3D 轴刻度数字默认隐藏（避免 -1.5/-1/-0.5 与内部交点叠在一起），保留坐标轴与 x/y/z 字母
++    nextXml = nextXml.replace(/<euclidianView3D>[\s\S]*?<\/euclidianView3D>/, (blk) =>
++      blk.replace(/<axis\b[^>]*>/g, (tag) => {
++        if (tag.includes('showNumbers="')) return tag.replace(/showNumbers="[^"]*"/, 'showNumbers="false"');
++        return tag.replace(/\s*\/?>$/, (m) => (m === "/>" ? ' showNumbers="false"/>' : ' showNumbers="false">'));
++      })
++    );
++
++    // 模型未显式 set_view 且仍是默认倍率(scale≈50)时，按点坐标范围温和拉近取景，避免图形只占画布三成
++    if (!hasExplicitView(api)) {
++      const ev3Now = /<euclidianView3D>[\s\S]*?<\/euclidianView3D>/.exec(nextXml)?.[0] ?? "";
++      const scaleNow = Number(/\bscale="([\d.]+)"/.exec(/<coordSystem\b[^>]*>/.exec(ev3Now)?.[0] ?? "")?.[1] ?? 50) || 50;
++      if (scaleNow >= 44 && scaleNow <= 56) {
++        let maxR = 0;
++        for (const pm of nextXml.matchAll(/<element\s+type="point[^"]*"[\s\S]*?<coords\b[^>]*>/g)) {
++          const tag = pm[0].slice(pm[0].indexOf("<coords"));
++          const nx = Number(/\bx="([-\d.]+)"/.exec(tag)?.[1] ?? 0) || 0;
++          const ny = Number(/\by="([-\d.]+)"/.exec(tag)?.[1] ?? 0) || 0;
++          const nz = Number(/\bz="([-\d.]+)"/.exec(tag)?.[1] ?? 0) || 0;
++          const r = Math.sqrt(nx * nx + ny * ny + nz * nz);
++          if (r > maxR && r < 20) maxR = r;
++        }
++        if (maxR > 0.5) {
++          const sz = getViewSizePx(api);
++          const minDim = sz ? Math.min(sz.w, sz.h) : 650;
++          const targetScale = Math.min(95, Math.max(60, Math.round((0.24 * minDim) / maxR)));
++          nextXml = nextXml.replace(/<euclidianView3D>[\s\S]*?<\/euclidianView3D>/, (blk) =>
++            blk.replace(/<coordSystem\b[^>]*>/, (tag) => {
++              if (tag.includes('scale="')) return tag.replace(/\bscale="[^"]*"/, `scale="${targetScale}"`);
++              return tag.replace(/\s*\/?>$/, (m) => (m === "/>" ? ` scale="${targetScale}"/>` : ` scale="${targetScale}">`));
++            })
++          );
++        }
++      }
++    }
++
++    // 数值滑块：关闭自动播放；屏幕固定定位到左下角，避开上方读数与中央图形
++    const size = getViewSizePx(api);
++    const sliderY = size ? Math.max(120, Math.round(size.h - 34)) : 430;
++    nextXml = nextXml.replace(/<element type="numeric" label="([^"]+)"[^>]*>[\s\S]*?<\/element>/g, (blk) => {
++      if (!/<slider\b/.test(blk)) return blk;
++      let nb = blk.replace(/(<animation\b[^>]*\bplaying=")true("[^>]*>)/g, "$1false$2");
++      nb = nb.replace(/<slider\b[^>]*>/, (tag) => {
++        let t = tag;
++        if (t.includes('absoluteScreenLocation="')) t = t.replace(/absoluteScreenLocation="[^"]*"/, 'absoluteScreenLocation="true"');
++        else t = t.replace(/\s*\/?>$/, (m) => (m === "/>" ? ' absoluteScreenLocation="true"/>' : ' absoluteScreenLocation="true">'));
++        t = t.includes('x="') ? t.replace(/x="[^"]*"/, 'x="40"') : t.replace(/\s*\/?>$/, (m) => (m === "/>" ? ' x="40"/>' : ' x="40">'));
++        t = t.includes('y="') ? t.replace(/y="[^"]*"/, `y="${sliderY}"`) : t.replace(/\s*\/?>$/, (m) => (m === "/>" ? ` y="${sliderY}"/>` : ` y="${sliderY}">`));
++        return t;
++      });
++      return nb;
++    });
++
++    // 保留的 HUD 锚点统一放到左前上方（坐标系左上方空白区）
++    if (keptHud) {
++      const ev3 = /<euclidianView3D>[\s\S]*?<\/euclidianView3D>/.exec(rawXml)?.[0] ?? "";
++      const zscale = Number(/\bzscale="([\d.]+)"/.exec(ev3)?.[1] ?? 500) || 500;
++      const cmdRe = new RegExp(`<command name="Text">(?:(?!</command>)[\\s\\S])*?<output a0="${keptHud}"/>[\\s\\S]*?</command>`);
++      const cm = cmdRe.exec(nextXml);
++      let anchorLabel = "";
++      if (cm) {
++        for (const im of cm[0].matchAll(/\ba\d+="([^"]+)"/g)) {
++          const v = decodeXml(im[1]).trim();
++          if (!v.startsWith('"') && getBlock(v)?.includes('type="point')) anchorLabel = v;
++        }
++      }
++      if (anchorLabel) {
++        const aBlk = getBlock(anchorLabel);
++        if (aBlk) {
++          const zTarget = Math.round((180 / zscale) * 1000) / 1000;
++          const newABlk = aBlk.replace(/<coords\b[^>]*>/, (tag) => {
++            let t = tag.includes('x="') ? tag.replace(/x="[^"]*"/, 'x="-2.75"') : tag.replace(/\/?>$/, (m) => (m === "/>" ? ' x="-2.75"/>' : ' x="-2.75">'));
++            t = t.includes('y="') ? t.replace(/y="[^"]*"/, 'y="-2.4"') : t.replace(/\/?>$/, (m) => (m === "/>" ? ' y="-2.4"/>' : ' y="-2.4">'));
++            t = t.includes('z="') ? t.replace(/z="[^"]*"/, `z="${zTarget}"`) : t.replace(/\/?>$/, (m) => (m === "/>" ? ` z="${zTarget}"/>` : ` z="${zTarget}">`));
++            return t;
++          });
++          nextXml = nextXml.replace(aBlk, newABlk);
++        }
++      }
++    }
++
++    if (nextXml !== rawXml) {
++      try { api.setXML(nextXml); } catch { /* setXML 失败仍继续 JS 样式收尾 */ }
++    }
++    // setXML 后兜底同步一次 JS 可见性（防止 GGB 条件可见性覆盖 <show>）
++    for (const t of textElems) {
++      try { api.setVisible(t.label, t.label === keptHud); api.setLayer(t.label, 9); } catch { /* 忽略 */ }
++    }
++    if (!hasExplicitGrid(api)) { try { api.setGridVisible(false); } catch { /* 忽略 */ } }
++    // 所有依赖颜色的 JS 样式必须在 setXML 之后执行
++    try { apply3DVisualHierarchy(api); } catch { /* 配色收尾失败不影响其余画布 */ }
++
++    try { api.stopAnimation?.(); } catch { /* 忽略 */ }
++    try { api.refreshViews(); } catch { /* 忽略 */ }
++  } catch { /* 整体收尾失败不影响画布 */ }
++}
++
+ export function fitViewToAspect(
+   api: GGBAppletApi,
+   xmin: number, xmax: number, ymin: number, ymax: number
+@@ -113,7 +738,7 @@ export function fitViewToAspect(
+  *   2. 容器 rect（canvas 尚未布局 / 隐藏时回退）
+  *   3. GGB 原生 getWidth/getHeight（可能返回注入时的初始尺寸，resize 后过时——最不可靠）
+  */
+-function getViewSizePx(api: GGBAppletApi): { w: number; h: number } | null {
++export function getViewSizePx(api: GGBAppletApi): { w: number; h: number } | null {
+   if (typeof document !== "undefined") {
+     const container = document.getElementById("ggb-container");
+     if (container) {
 diff --git a/src/lib/ggbKeyboardPolish.ts b/src/lib/ggbKeyboardPolish.ts
 new file mode 100644
 index 0000000..b363bc8
@@ -3555,6 +4223,351 @@ index 0000000..6f487b6
 +    apiKey: "platform-managed",
 +  };
 +}
+diff --git a/src/lib/toolExecutor.ts b/src/lib/toolExecutor.ts
+index 6e732f4..1aa2338 100644
+--- a/src/lib/toolExecutor.ts
++++ b/src/lib/toolExecutor.ts
+@@ -11,7 +11,7 @@
+ import type { GGBAppletApi } from "../types/ggb";
+ import { TOOL_SCHEMAS } from "./tools";
+ import { GGB_FORBIDDEN_COMMANDS } from "./commands";
+-import { hexToRgb, fitViewToAspect, isScriptingCommand } from "./ggbBridge";
++import { hexToRgb, fitViewToAspect, getViewSizePx, isScriptingCommand, polish3DScene, markExplicitStyle, markExplicitGrid, markExplicitView } from "./ggbBridge";
+ import { correctCommand } from "./commandCorrect";
+ import { validateGGBCommand } from "./commandValidate";
+ import { shouldBatch, markRepaintBusy } from "./repaintGate";
+@@ -248,7 +248,48 @@ function createOneSlider(
+   return `滑块 ${n} 已创建（${min}~${max}，步长 ${step}，初值 ${value}${unit ? " " + unit : ""}）`;
+ }
+ 
++/**
++ * 解析 set_style 的目标对象标签。
++ * 实测纯 3D GGB 中 `sec = IntersectPath(pl, cube)` 后 `api.exists("sec")` 为 false（sec 只是列表标签），
++ * 真实图形是 <command name="IntersectPath"> <output> 里的 sec_{1}(面)、f..i(线段)、G..J(点)。
++ * 直接点名存在 → [target]；否则按列表前缀解析对应 command 的全部几何子对象。
++ */
++export function resolveStyleTargets(api: GGBAppletApi, target: string): string[] {
++  try {
++    if (api.exists(target)) {
++      const t = String(api.getObjectType(target) ?? "");
++      if (t) return [target];
++    }
++  } catch { /* 继续尝试展开 */ }
++  const xml = (() => { try { return api.getXML?.() ?? ""; } catch { return ""; } })();
++  if (!xml) return [];
++  const decode = (v: string) => v.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
++  for (const cm of xml.matchAll(/<command\s+name="([^"]+)"[^>]*>([\s\S]*?)<\/command>/g)) {
++    const body = cm[2];
++    const outTag = /<output\b[^>]*>/.exec(body)?.[0] ?? "";
++    if (!outTag) continue;
++    const pairs: Array<[number, string]> = [];
++    for (const am of outTag.matchAll(/\ba(\d+)="([^"]*)"/g)) pairs.push([Number(am[1]), decode(am[2])]);
++    pairs.sort((a, b) => a[0] - b[0]);
++    const labels = pairs.map(p => p[1]);
++    if (labels.length === 0) continue;
++    const first = labels[0];
++    if (!(first === target || first.startsWith(target + "_"))) continue;
++    const out: string[] = [];
++    for (const lbl of labels) {
++      try {
++        if (!api.exists(lbl)) continue;
++        const t = String(api.getObjectType(lbl) ?? "");
++        if (t && t !== "text" && t !== "numeric") out.push(lbl);
++      } catch { /* 跳过非几何对象 */ }
++    }
++    if (out.length > 0) return out;
++  }
++  return [];
++}
++
+ function dispatch(
++
+   api: GGBAppletApi,
+   name: string,
+   args: Record<string, unknown>,
+@@ -518,23 +559,55 @@ function dispatch(
+ 
+     // ═══ 修改 ═══
+     case "set_style": {
+-      const { target, color, thickness, opacity, dashed, visible, pointSize, pointStyle } = args as {
++      const { target, color, thickness, opacity, dashed, visible, labelVisible, pointSize, pointStyle, layer } = args as {
++        labelVisible?: boolean;
+         target: string; color?: string; thickness?: number; opacity?: number;
+-        dashed?: boolean; visible?: boolean; pointSize?: number; pointStyle?: number;
++        dashed?: boolean; visible?: boolean; pointSize?: number; pointStyle?: number; layer?: number;
+       };
+-      if (!api.exists(target)) throw new Error(`对象 ${target} 不存在`);
+-      const changes: string[] = [];
+-      if (color) { const [r, g, b] = hexToRgb(color); api.setColor(target, r, g, b); changes.push(`颜色=${color}`); }
+-      if (thickness !== undefined) { api.setLineThickness(target, thickness); changes.push(`粗细=${thickness}`); }
+-      if (dashed !== undefined) { api.setLineStyle(target, dashed ? 1 : 0); changes.push(`虚线=${dashed}`); }
+-      if (visible !== undefined) { api.setVisible(target, visible); changes.push(`可见=${visible}`); }
+-      if (pointSize !== undefined) { api.setPointSize(target, pointSize); changes.push(`点大小=${pointSize}`); }
+-      if (pointStyle !== undefined) { api.setPointStyle(target, pointStyle); changes.push(`点样式=${pointStyle}`); }
+-      if (opacity !== undefined) {
+-        if (!api.evalCommand(`SetLineOpacity(${target}, ${opacity})`)) {
+-          api.setFilling(target, opacity);
++      const targets = resolveStyleTargets(api, target);
++      if (targets.length === 0) throw new Error(`对象 ${target} 不存在`);
++      const expanded = targets.length > 1 || targets[0] !== target;
++      const applyTo: string[] = [];
++      const pointOnlyApplied = new Set<string>();
++      for (const t of targets) {
++        let tType = "";
++        try { tType = String(api.getObjectType(t) ?? ""); } catch { /* 忽略 */ }
++        const isPoint = tType === "point";
++        if (expanded && (color !== undefined || thickness !== undefined || opacity !== undefined || dashed !== undefined || pointSize !== undefined || pointStyle !== undefined) && isPoint) {
++          // 列表名展开时颜色/线型/点径作用于截面与交线段；交点保留对比色与统一醒目点径，不被批量改小或染色
++          continue;
+         }
+-        changes.push(`透明度=${opacity}`);
++        try {
++          if (color !== undefined) { const [r, g, b] = hexToRgb(color); api.setColor(t, r, g, b); markExplicitStyle(api, t, "color"); }
++          if (thickness !== undefined) { api.setLineThickness(t, thickness); markExplicitStyle(api, t, "thickness"); }
++          if (layer !== undefined) { api.setLayer(t, layer); markExplicitStyle(api, t, "layer"); }
++          if (dashed !== undefined) { api.setLineStyle(t, dashed ? 1 : 0); }
++          if (visible !== undefined) { api.setVisible(t, visible); markExplicitStyle(api, t, "visible"); }
++          if (labelVisible !== undefined) { api.setLabelVisible(t, labelVisible); markExplicitStyle(api, t, "labelVisible"); }
++          if (pointSize !== undefined) { api.setPointSize(t, pointSize); markExplicitStyle(api, t, "pointSize"); pointOnlyApplied.add(t); }
++          if (pointStyle !== undefined) { api.setPointStyle(t, pointStyle); markExplicitStyle(api, t, "pointStyle"); pointOnlyApplied.add(t); }
++          if (opacity !== undefined) {
++            // ★ 填充与网格线/描边一起设：对 3D Surface/Polygon 只调 SetLineOpacity 会留下不透明灰板挡住交线
++            api.setFilling(t, opacity);
++            api.evalCommand(`SetLineOpacity(${t}, ${opacity})`);
++            markExplicitStyle(api, t, "opacity");
++          }
++          applyTo.push(t);
++        } catch { /* 展开模式下跳过不支持某属性的个别子对象 */ }
++      }
++      if (applyTo.length === 0) throw new Error(`对象 ${target} 不支持所请求的样式属性`);
++      const changes: string[] = [];
++      if (color !== undefined) changes.push(`颜色=${color}`);
++      if (thickness !== undefined) changes.push(`粗细=${thickness}`);
++      if (layer !== undefined) changes.push(`图层=${layer}`);
++      if (dashed !== undefined) changes.push(`虚线=${dashed}`);
++      if (visible !== undefined) changes.push(`可见=${visible}`);
++      if (labelVisible !== undefined) changes.push(`标签显隐=${labelVisible}`);
++      if (pointSize !== undefined) changes.push(`点大小=${pointSize}`);
++      if (pointStyle !== undefined) changes.push(`点样式=${pointStyle}`);
++      if (opacity !== undefined) changes.push(`填充/线透明度=${opacity}`);
++      if (expanded) {
++        return `样式已应用到 ${applyTo.length} 个对象（自动展开 ${target} → ${applyTo.slice(0, 10).join(", ")}${applyTo.length > 10 ? " 等" : ""}）：${changes.join("，")}`;
+       }
+       return `样式已应用：${target}（${changes.join("，")}）`;
+     }
+@@ -560,14 +633,69 @@ function dispatch(
+     }
+ 
+     case "set_view": {
+-      const { xmin, xmax, ymin, ymax, xUnit, yUnit, showGrid, perspective } = args as {
++      const { xmin, xmax, ymin, ymax, zmin, zmax, xAngle, zAngle, xUnit, yUnit, showGrid, perspective } = args as {
+         xmin?: number; xmax?: number; ymin?: number; ymax?: number;
++        zmin?: number; zmax?: number; xAngle?: number; zAngle?: number;
+         xUnit?: string; yUnit?: string; showGrid?: boolean; perspective?: "2d" | "3d";
+       };
+       const changes: string[] = [];
+-      if (xmin !== undefined && xmax !== undefined && ymin !== undefined && ymax !== undefined) {
++      const hasXY = xmin !== undefined && xmax !== undefined && ymin !== undefined && ymax !== undefined;
++      const is3D = appMode === "3d" || (api.getPerspectiveXML?.()?.includes("3D") ?? false);
++      const rawXml = api.getXML?.() ?? "";
++
++      if (is3D && rawXml.includes("<euclidianView3D>")) {
++        // ★ 3D 视图不走 api.setCoordSystem（实测只改 2D EV，不改 euclidianView3D 的 coordSystem）。
++        //   直接改 XML 中 3D <coordSystem> 的 scale/zscale/xAngle/zAngle 后 setXML（保留全部构造对象，约 60~110ms）。
++        const setAttr = (tag: string, name: string, value: string | number): string => {
++          const re = new RegExp(`\\s${name}="[^"]*"`);
++          if (re.test(tag)) return tag.replace(re, ` ${name}="${value}"`);
++          return tag.replace(/\s*\/?>$/, (end) => (end.includes("/>") ? ` ${name}="${value}"/>` : ` ${name}="${value}">`));
++        };
++        const blockM = /<euclidianView3D>[\s\S]*?<\/euclidianView3D>/.exec(rawXml);
++        if (blockM) {
++          const fit = hasXY ? fitViewToAspect(api, xmin!, xmax!, ymin!, ymax!) : null;
++          const size = getViewSizePx(api);
++          const wPx = size && size.w > 50 ? size.w : 700;
++          const curCoord = /<coordSystem\b[^>]*>/.exec(blockM[0])?.[0] ?? "";
++          const curScale = Number(/\bscale="([\d.]+)"/.exec(curCoord)?.[1] ?? 50) || 50;
++          const nextScale = fit
++            ? Math.round(Math.min(Math.max(wPx / ((fit.xmax - fit.xmin) * 1.12), 10), 800))
++            : curScale;
++          const hasZRange = zmin !== undefined && zmax !== undefined && zmax > zmin;
++
++          let block = blockM[0].replace(/<coordSystem\b[^>]*>/, (tag) => {
++            let t = tag;
++            if (fit) {
++              t = setAttr(t, "scale", nextScale);
++              t = setAttr(t, "xscale", nextScale);
++              t = setAttr(t, "yscale", nextScale);
++            }
++            if (hasZRange) {
++              const zSpan = zmax! - zmin!;
++              // z 全量程约占半幅横向像素（含斜视透视压缩余量），自动做纵向拉伸
++              const zscale = Math.round(Math.min(Math.max((wPx / zSpan) * 0.5, nextScale), nextScale * 40));
++              t = setAttr(t, "zscale", zscale);
++              t = setAttr(t, "zZero", 0);
++            }
++            if (xAngle !== undefined) t = setAttr(t, "xAngle", xAngle);
++            if (zAngle !== undefined) t = setAttr(t, "zAngle", zAngle);
++            return t;
++          });
++          block = block.replace(/<plate\b[^>]*>/, (tag) => setAttr(tag, "show", "false"));
++          if (showGrid !== undefined) {
++            block = block.replace(/<evSettings\b[^>]*>/, (tag) => setAttr(tag, "grid", String(showGrid)));
++          }
++          api.setXML(rawXml.replace(blockM[0], block));
++          polish3DScene(api);
++          if (showGrid !== undefined) api.setGridVisible(showGrid);
++          if (fit) changes.push(`3D 水平视窗≈[${(Math.round(fit.xmin * 100) / 100)},${(Math.round(fit.xmax * 100) / 100)}]（scale=${nextScale}）`);
++          if (hasZRange) changes.push(`3D z 轴纵向拉伸 z=[${zmin},${zmax}]（zscale 已适配）`);
++          if (xAngle !== undefined || zAngle !== undefined) changes.push(`3D 视角 xAngle=${xAngle ?? "保持"}, zAngle=${zAngle ?? "保持"}`);
++          changes.push("已关闭 3D 地面板网格");
++        }
++      } else if (hasXY) {
+         // ★ 视窗宽高比校正：以画布实际宽高比适配，避免圆变椭圆/比例失真
+-        const fit = fitViewToAspect(api, xmin, xmax, ymin, ymax);
++        const fit = fitViewToAspect(api, xmin!, xmax!, ymin!, ymax!);
+         api.setCoordSystem(fit.xmin, fit.xmax, fit.ymin, fit.ymax);
+         changes.push(`视窗=[${fit.xmin},${fit.xmax}]×[${fit.ymin},${fit.ymax}]（按画布宽高比适配）`);
+       }
+@@ -575,7 +703,10 @@ function dispatch(
+         api.setAxisUnits(1, xUnit, yUnit, "");
+         changes.push(`轴单位=${xUnit},${yUnit}`);
+       }
+-      if (showGrid !== undefined) {
++      if (showGrid !== undefined) markExplicitGrid(api, showGrid);
++      if (showGrid !== undefined) markExplicitGrid(api, showGrid);
++      if (hasXY || zmin !== undefined || zmax !== undefined || xAngle !== undefined || zAngle !== undefined) markExplicitView(api);
++      if (showGrid !== undefined && !is3D) {
+         api.setGridVisible(showGrid);
+         changes.push(`网格=${showGrid}`);
+       }
+@@ -715,6 +846,8 @@ function dispatch(
+       // ★ 静态语法预检：接住 GGB 引擎只会回 false 的语法错误（括号/逗号/参数个数）
+       const check = validateGGBCommand(finalCmd, appMode);
+       if (!check.ok) throw new Error(check.message);
++      const beforeNames = new Set<string>();
++      try { for (const n of api.getAllObjectNames()) beforeNames.add(n); } catch { /* 忽略 */ }
+       const ok = api.evalCommand(finalCmd);
+       // ★ scripting 命令成功也返回 false（见 ggbBridge.isScriptingCommand），不以此判失败
+       if (!ok && !isScriptingCommand(finalCmd)) throw new Error(`命令执行失败：${finalCmd}`);
+@@ -723,7 +856,31 @@ function dispatch(
+         : correction.suggestions.length > 0
+         ? `（警告：${correction.suggestions.join("; ")}）`
+         : "";
+-      return `命令已执行：${finalCmd}${note}`;
++      // 多输出命令（IntersectPath/Cube/Sphere 等）会自动派生子对象；把具体标签回传给模型便于后续 set_style
++      let createdNote = "";
++      try {
++        const byType = new Map<string, string[]>();
++        let totalNew = 0;
++        for (const n of api.getAllObjectNames()) {
++          if (beforeNames.has(n)) continue;
++          let t = "";
++          try { t = String(api.getObjectType(n) ?? ""); } catch { continue; }
++          if (!t || t === "text") continue;
++          totalNew++;
++          const arr = byType.get(t) ?? [];
++          if (arr.length < 10) arr.push(n);
++          byType.set(t, arr);
++        }
++        if (totalNew > 0) {
++          const parts: string[] = [];
++          for (const [t, arr] of byType.entries()) parts.push(`${t}: ${arr.join(", ")}`);
++          createdNote = `。新建对象标签 → ${parts.join("；")}`;
++          if (/\bIntersect/.test(finalCmd) && totalNew > 1) {
++            createdNote += "（提示：给截面/交线整体上色时，set_style 的 target 可直接填左侧赋值名如 sec，会自动展开到子对象，也可逐个填上述具体标签）";
++          }
++        }
++      } catch { /* 忽略 */ }
++      return `命令已执行：${finalCmd}${note}${createdNote}`;
+     }
+ 
+     default:
+@@ -824,6 +981,9 @@ function preFlightCheck(
+       if (isNum(args.ymin) && isNum(args.ymax) && args.ymin >= args.ymax) {
+         return `视窗的 ymin(${args.ymin}) 必须小于 ymax(${args.ymax})`;
+       }
++      if (isNum(args.zmin) && isNum(args.zmax) && args.zmin >= args.zmax) {
++        return `视窗的 zmin(${args.zmin}) 必须小于 zmax(${args.zmax})`;
++      }
+       break;
+     }
+ 
+@@ -923,7 +1083,7 @@ function preFlightCheck(
+     ["create_segment", "start"], ["create_segment", "end"],
+     ["create_circle", "center"], ["create_text", "position"],
+     ["create_trace", "target"], ["set_animation", "target"],
+-    ["set_style", "target"], ["get_object_info", "name"],
++    ["get_object_info", "name"],
+     ["delete_object", "target"],
+     // ★ create_vector 的 from 必须与 dispatch 同口径走预检：否则 from 缺失落到 dispatch
+     //   抛「起点 X 不存在」——按硬失败计入熔断，且文案不匹配 MISSING_OBJ_RE 拿不到重试指引
+@@ -932,6 +1092,13 @@ function preFlightCheck(
+     ["attach_vector", "anchor"], ["create_readout", "at"],
+     ["create_spring", "from"], ["create_spring", "to"],
+   ];
++  // set_style 支持 IntersectPath 列表名（如 sec）自动展开到其真实子对象，因此额外做一次展开检查
++  if (name === "set_style") {
++    const st = (args as { target?: unknown }).target;
++    if (typeof st === "string" && !api.exists(st) && resolveStyleTargets(api, st).length === 0) {
++      return `依赖对象 ${st} 不存在；请先用 create_point / create_slider 等创建它`;
++    }
++  }
+   for (const [toolName, field] of refTargets) {
+     if (name === toolName) {
+       const target = args[field];
+diff --git a/src/lib/tools.ts b/src/lib/tools.ts
+index 295526a..5d83111 100644
+--- a/src/lib/tools.ts
++++ b/src/lib/tools.ts
+@@ -174,8 +174,10 @@ export const SetStyleArgs = z.object({
+   opacity: NumLike.refine(n => n >= 0 && n <= 1, "opacity 需为 0~1 的小数").optional(),
+   dashed: BoolLike.optional(),
+   visible: BoolLike.optional(),
++  labelVisible: BoolLike.optional(),
+   pointSize: IntLike.refine(n => n >= 1 && n <= 9, "pointSize 需为 1~9 的整数").optional(),
+   pointStyle: IntLike.refine(n => n >= -1 && n <= 9, "pointStyle 需为 -1~9 的整数").optional(),
++  layer: IntLike.refine(n => n >= 0 && n <= 9, "layer 需为 0~9 的整数").optional(),
+ });
+ export const SetAnimationArgs = z.object({
+   target: Identifier,
+@@ -188,6 +190,10 @@ export const SetViewArgs = z.object({
+   xmax: z.number().optional(),
+   ymin: z.number().optional(),
+   ymax: z.number().optional(),
++  zmin: z.number().optional(),
++  zmax: z.number().optional(),
++  xAngle: z.number().min(5).max(85).optional(),
++  zAngle: z.number().min(-180).max(180).optional(),
+   xUnit: z.string().max(8).optional(),
+   yUnit: z.string().max(8).optional(),
+   showGrid: z.boolean().optional(),
+@@ -480,7 +486,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
+     type: "function",
+     function: {
+       name: "set_style",
+-      description: "设置对象的视觉样式：颜色、粗细、透明度、虚线、点大小/样式等。只需填要修改的字段。",
++      description: "设置对象的视觉样式：颜色、粗细、透明度、虚线、对象可见性、标签显隐、点大小/样式、图层等。只需填要修改的字段。target 支持传 IntersectPath 列表名（如 sec），自动展开到截面与交线段（点不会被染色）。3D 交点推荐 color:#f59e0b, pointSize:6, layer:9；多个交点标签容易叠字时加 labelVisible:false 只保留亮色大点（pointSize 走 JS API 在纯 3D 有效）。",
+       parameters: { type: "object", ...toJsonSchema(SetStyleArgs) },
+     },
+     safety: "safe",
+@@ -498,7 +504,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
+     type: "function",
+     function: {
+       name: "set_view",
+-      description: "设置视窗范围、坐标轴单位和网格。可切换到 3D 透视。只需填要修改的字段。",
++      description: "设置视窗范围、坐标轴单位和网格。3D 下传 zmin/zmax 可纵向拉伸 z 轴（防止扁平曲面被压扁），xAngle/zAngle 调视角（单位为度，xAngle 是离 xy 平面的仰角，推荐 30~35）。只需填要修改的字段。",
+       parameters: { type: "object", ...toJsonSchema(SetViewArgs) },
+     },
+     safety: "safe",
+@@ -571,7 +577,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
+         "执行原始 GeoGebra 命令。★ 赋值形态（name = ...）经静态预检后免确认，适合：3D 几何体（c = Cube(A,B,C)）、" +
+         "截面（s = IntersectPath(p, c)）、曲面 Surface、点在曲线上（P = Point(f)）、切线（t = Tangent(P, f)）、" +
+         "序列（pts = Sequence(expr, i, 1, 5, 1)：var 必须单个 ASCII 字母、start/end/step 各为单个数值、括号逐层闭合）。" +
+-        "⚠ 非赋值命令（SetColor/ZoomIn 等 scripting）与 Delete 需要用户确认。",
++        "⚠ 非赋值命令（SetColor/ZoomIn 等 scripting）与 Delete 需要用户确认。返回结果会附带本次新建对象的具体标签列表（便于对 IntersectPath/Cube 等派生子对象逐个 set_style）。",
+       parameters: { type: "object", ...toJsonSchema(EvalRawArgs) },
+     },
+     safety: "dangerous",
 diff --git a/src/store/useAppStore.ts b/src/store/useAppStore.ts
 index 0d9d772..e503f3f 100644
 --- a/src/store/useAppStore.ts
@@ -3609,6 +4622,101 @@ index 7c0d042..e5ff7cd 100644
    getCaption: (label: string, substitutePlaceholders?: boolean) => string;
    getLabelStyle: (label: string) => number;
    getLabelVisible: (label: string) => boolean;
+diff --git a/tests/ggb3dContrast.test.ts b/tests/ggb3dContrast.test.ts
+new file mode 100644
+index 0000000..98eb5fe
+--- /dev/null
++++ b/tests/ggb3dContrast.test.ts
+@@ -0,0 +1,89 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { colorDistance, pickDistinctHex, BODY_3D_PALETTE, INTERSECTION_3D_PALETTE, POINT_3D_PALETTE } from "../src/lib/ggbBridge";
++import { executeToolCall, resolveStyleTargets } from "../src/lib/toolExecutor";
++import type { GGBAppletApi } from "../src/types/ggb";
++
++function makeListMockApi() {
++  const colors = new Map<string, [number, number, number]>();
++  const types: Record<string, string> = { "sec_{1}": "polygon", G: "point", f: "segment", cubeA: "cube", P: "point" };
++  const existing = new Set(Object.keys(types));
++  const xml = `<geogebra><command name="IntersectPath"><input a0="pl" a1="cubeA"/><output a0="sec_{1}" a1="G" a2="f"/></command></geogebra>`;
++  const api = {
++    exists: (n: string) => existing.has(n),
++    getObjectType: (n: string) => types[n] ?? "",
++    getAllObjectNames: () => Array.from(existing),
++    getXML: () => xml,
++    setColor: (n: string, r: number, g: number, b: number) => { colors.set(n, [r, g, b]); },
++    setLineThickness: () => {},
++    setFilling: () => {},
++    setLayer: () => {},
++    setLineStyle: () => {},
++    setVisible: () => {},
++    setPointSize: () => {},
++    setPointStyle: () => {},
++    evalCommand: (cmd: string) => {
++      if (cmd.includes("sec2")) {
++        types["sec2_{1}"] = "polygon";
++        types["h"] = "segment";
++        existing.add("sec2_{1}");
++        existing.add("h");
++      }
++      return true;
++    },
++  };
++  return { api: api as unknown as GGBAppletApi, colors, types, existing };
++}
++
++test("colorDistance 区分相近的 GGB 默认红/橙，pickDistinctHex 避开父体色", () => {
++  assert.ok(colorDistance("#D32F2F", "#C75000") < 130, "默认红与橙红应当被判定为低色差");
++  assert.ok(colorDistance("#2563eb", "#ea580c") > 200, "蓝与橙应当色差很大");
++  const p = pickDistinctHex(BODY_3D_PALETTE, ["#2563eb"], 150);
++  assert.notEqual(p, "#2563eb");
++  assert.equal(pickDistinctHex(INTERSECTION_3D_PALETTE, [], 150), INTERSECTION_3D_PALETTE[0]);
++  const pt = pickDistinctHex(POINT_3D_PALETTE, ["#e11d48"], 135);
++  assert.notEqual(pt.toLowerCase(), "#e11d48");
++});
++
++test("set_style 支持 IntersectPath 列表名展开，且展开时不把交点染成与线同色", () => {
++  const { api, colors } = makeListMockApi();
++  assert.deepEqual(resolveStyleTargets(api, "sec").sort(), ["G", "f", "sec_{1}"].sort());
++  assert.deepEqual(resolveStyleTargets(api, "P"), ["P"]);
++  const res = executeToolCall(api, { id: "t1", name: "set_style", arguments: { target: "sec", color: "#e11d48" } }, "3d");
++  const parsed = JSON.parse(res.content);
++  assert.equal(parsed.success, true, JSON.stringify(parsed));
++  assert.ok(colors.has("sec_{1}"), "截面多边形应被上色");
++  assert.ok(colors.has("f"), "交线段 f 应被上色");
++  assert.ok(!colors.has("G"), "交点 G 不应被列表展开染成与线同色");
++});
++
++test("set_style 对真正不存在的对象仍报硬失败", () => {
++  const { api } = makeListMockApi();
++  const res = executeToolCall(api, { id: "t2", name: "set_style", arguments: { target: "notThere", color: "#e11d48" } }, "3d");
++  const parsed = JSON.parse(res.content);
++  assert.equal(parsed.success, false);
++  assert.match(parsed.error, /不存在/);
++});
++
++test("eval_raw 返回新建子对象的具体标签列表", () => {
++  const { api } = makeListMockApi();
++  const res = executeToolCall(api, { id: "t3", name: "eval_raw", arguments: { command: "sec2 = IntersectPath(pl, cubeA)" } }, "3d");
++  const parsed = JSON.parse(res.content);
++  assert.equal(parsed.success, true, JSON.stringify(parsed));
++  assert.match(parsed.result, /新建对象标签/);
++  assert.match(parsed.result, /sec2_\{1\}/);
++});
++
++test("set_style 列表展开不改动交点 pointSize，并支持 labelVisible 控制标签显隐", () => {
++  const { api } = makeListMockApi();
++  const psizes = new Map<string, number>();
++  const lvis = new Map<string, boolean>();
++  (api as unknown as Record<string, unknown>).setPointSize = (n: string, v: number) => { psizes.set(n, v); };
++  (api as unknown as Record<string, unknown>).setLabelVisible = (n: string, v: boolean) => { lvis.set(n, v); };
++  const r1 = JSON.parse(executeToolCall(api, { id: "t5a", name: "set_style", arguments: { target: "sec", thickness: 6, pointSize: 4, color: "#e11d48" } }, "3d").content);
++  assert.equal(r1.success, true, JSON.stringify(r1));
++  assert.equal(psizes.get("G"), undefined, "批量设置截面线宽/点径时不应把交点 G 的点径改小");
++  const r2 = JSON.parse(executeToolCall(api, { id: "t5b", name: "set_style", arguments: { target: "G", labelVisible: false } }, "3d").content);
++  assert.equal(r2.success, true, JSON.stringify(r2));
++  assert.equal(lvis.get("G"), false);
++});
 diff --git a/vite.config.ts b/vite.config.ts
 index 74039cc..fbae8a2 100644
 --- a/vite.config.ts
