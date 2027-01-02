@@ -1,0 +1,680 @@
+/* ============================================================
+   学习地图（/path）
+   ------------------------------------------------------------
+   结构照 life-map 的「学习地图」搬过来：分支标签 → 课程站点卡
+   （徽章 / 课程号 / 状态 / 课名 / 四步轨）→ 点开一门的四步详解；
+   另有「层级」视图把 地图 → 分支 → 课程 折成一棵树。
+
+   配色不照搬 life-map 的青蓝海洋皮，改用知穗的纸色令牌：四个分支各取
+   一条 --lane（与全站 cat-* 同一族），站点仍是"纸卡片 + 底衬徽章"。
+   ============================================================ */
+
+.smap {
+  /* 徽章里的点缀色（书签 / 天线 / 招牌 / 心）：全站金，四个分支共用 */
+  --smap-warm: var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 24px;
+}
+
+/* 分支色：站点、标签、树节点共用一组 --lane / --lane-soft。
+   柔色用半透明而不是固定浅色，换皮肤（tokens 里那几套纸面）时不用再补一份。 */
+.smap [data-lane="ch1"] {
+  --lane: #43a184;
+  --lane-soft: rgba(67, 161, 132, 0.16);
+}
+.smap [data-lane="ch2"] {
+  --lane: #5b8cc9;
+  --lane-soft: rgba(91, 140, 201, 0.16);
+}
+.smap [data-lane="ch3"] {
+  --lane: #c99539;
+  --lane-soft: rgba(201, 149, 57, 0.16);
+}
+.smap [data-lane="ch4"] {
+  --lane: #a9729a;
+  --lane-soft: rgba(169, 114, 154, 0.16);
+}
+
+/* 页内说明（复用 .onboard 外壳，只换里面的清单样式） */
+.smap-intro {
+  margin: 9px 0 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.smap-intro li {
+  overflow-wrap: anywhere;
+}
+.smap-intro li::marker {
+  font-size: var(--fs-badge);
+  color: var(--accent);
+}
+.smap-intro b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.smap-foot {
+  margin: 0;
+  padding-left: 2px;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+/* ---------------- 聚焦面板：现在该走哪一门 ---------------- */
+.smap-focus {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-card);
+  background: linear-gradient(115deg, var(--accent-soft), var(--step-1) 58%, var(--fill-3));
+  box-shadow: var(--shadow-1);
+}
+/* 同心弧：life-map 那张聚焦卡上的装饰，换成纸色 + 淡金 */
+.smap-focus::before {
+  content: "";
+  position: absolute;
+  inset: -120% -18% -160% 42%;
+  z-index: -1;
+  transform: rotate(-17deg);
+  mask-image: linear-gradient(90deg, transparent, #000 40%, transparent);
+  background: repeating-radial-gradient(
+    ellipse 50% 37% at 58% 60%,
+    transparent 0 11px,
+    rgba(200, 137, 42, 0.16) 12px,
+    transparent 13px 17px
+  );
+}
+.smap-focus-main {
+  min-width: 0;
+}
+.smap-kicker {
+  display: block;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  color: var(--text-2);
+}
+.smap-focus h3 {
+  margin: 5px 0 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-xl);
+  line-height: 1.35;
+  color: var(--text-1);
+}
+.smap-focus p {
+  margin: 6px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.smap-cta {
+  flex: none;
+  padding: 9px 18px;
+  border-radius: var(--r-ctl);
+  background: var(--solid);
+  color: var(--solid-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: var(--t-color);
+}
+.smap-cta:hover {
+  background: var(--accent-ink);
+  color: var(--step-2);
+}
+
+/* ---------------- 工具条：分支标签 + 视图切换 ---------------- */
+.smap-tools {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.smap-tabs {
+  display: flex;
+  gap: 2px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.smap-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  padding: 9px 14px 8px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.smap-tab small {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.smap-tab:hover {
+  color: var(--text-1);
+  background: var(--fill-3);
+}
+.smap-tab[aria-selected="true"] {
+  color: var(--text-1);
+  border-bottom-color: var(--lane, var(--accent));
+  font-weight: 600;
+}
+.smap-tab[aria-selected="true"] small {
+  color: inherit;
+  opacity: 0.8;
+}
+.smap-views {
+  display: flex;
+  gap: 6px;
+  padding-bottom: 7px;
+}
+.smap-views button {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.smap-views button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+/* ---------------- 站点卡 ---------------- */
+.smap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(246px, 1fr));
+  gap: 12px;
+}
+.smap-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.smap-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.smap-group-head h4 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text-1);
+}
+.smap-group-head small {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.smap-station {
+  --badge: 38px;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 3px;
+  min-width: 0;
+  padding: 11px 15px 12px calc(18px + var(--badge));
+  text-align: left;
+  font: inherit;
+  color: var(--text-1);
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  cursor: pointer;
+  transition: var(--t-color), box-shadow 0.18s ease;
+}
+.smap-station:hover {
+  border-color: var(--lane, var(--accent));
+  box-shadow: var(--shadow-1);
+}
+.smap-station[data-state="current"] {
+  border-color: var(--lane, var(--accent));
+  background: linear-gradient(115deg, var(--lane-soft, var(--accent-soft)), var(--card-bg) 88%);
+  box-shadow: 0 0 0 3px rgba(200, 137, 42, 0.08);
+}
+.smap-station[data-state="passed"] {
+  background: linear-gradient(115deg, var(--lane-soft, var(--accent-soft)), var(--card-bg) 82%);
+}
+.smap-station[data-state="locked"],
+.smap-station[data-state="plan"] {
+  /* 没走到 / 没挂关卡：字降一档，但卡片仍然可点开看这门课 */
+  color: var(--text-2);
+}
+
+.smap-badge {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%) rotate(-5deg);
+  width: var(--badge);
+  height: var(--badge);
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--lane-soft, var(--fill-2));
+  border: 1px solid rgba(61, 47, 26, 0.08);
+}
+.smap-station[data-state="locked"] .smap-badge,
+.smap-station[data-state="plan"] .smap-badge {
+  opacity: 0.62;
+}
+
+.smap-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.smap-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+}
+.smap-code::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 2px solid var(--lane, var(--accent));
+}
+.smap-station[data-state="passed"] .smap-code::before {
+  background: var(--lane, var(--accent));
+}
+.smap-station[data-state="current"] .smap-code::before {
+  background: var(--lane, var(--accent));
+  box-shadow: 0 0 0 3px var(--lane-soft, var(--fill-2));
+}
+.smap-state {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.smap-station[data-state="current"] .smap-state {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.smap-title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.smap-note {
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.smap-rail {
+  display: flex;
+  gap: 4px;
+  margin-top: 7px;
+}
+.smap-rail i {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--fill-1);
+}
+.smap-rail i.is-on {
+  background: var(--lane, var(--accent));
+}
+
+/* ---------------- 层级视图（导图） ---------------- */
+.smap-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.smap-branch {
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--card-bg);
+  overflow: hidden;
+}
+.smap-branch-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 14px;
+  border: none;
+  background: var(--lane-soft, var(--fill-2));
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text-1);
+}
+.smap-branch-head .smap-badge {
+  position: static;
+  transform: rotate(-5deg);
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  border-radius: 10px;
+}
+.smap-branch-text {
+  flex: 1;
+  min-width: 0;
+}
+.smap-branch-text strong {
+  display: block;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.smap-branch-text small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.smap-branch-count {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.smap-branch-head[aria-expanded="true"] .smap-branch-count {
+  color: var(--accent-ink);
+}
+.smap-tree-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0 8px 21px;
+  border-left: 1px dashed var(--line-strong);
+  margin-left: 27px;
+}
+.smap-tree-item + .smap-tree-item {
+  border-top: 1px solid var(--fill-3);
+}
+.smap-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 0;
+}
+.smap-tree-toggle {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.smap-tree-toggle:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+.smap-tree-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 5px 6px;
+  border: none;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: var(--text-1);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.smap-tree-open:hover {
+  background: var(--fill-3);
+}
+.smap-tree-open .smap-code {
+  flex: none;
+}
+.smap-tree-open span.smap-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 400;
+}
+.smap-tree-open small {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.smap-tree-open[data-state="passed"] small {
+  color: var(--accent-ink);
+}
+.smap-steps {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0 0 0 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.smap-steps li {
+  display: flex;
+  gap: 9px;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.smap-steps b {
+  flex: none;
+  font-family: var(--font-mono, monospace);
+  font-weight: 500;
+  color: var(--accent-ink);
+}
+
+/* ---------------- 详情：一门课的四步 + 通关线 ---------------- */
+.smap-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(46, 36, 22, 0.28);
+}
+.smap-sheet {
+  width: 100%;
+  max-width: 460px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-bg);
+  box-shadow: var(--shadow-2);
+}
+.smap-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+.smap-sheet-head .smap-badge {
+  position: static;
+  transform: rotate(-5deg);
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 4px;
+}
+.smap-sheet-head div {
+  flex: 1;
+  min-width: 0;
+}
+.smap-sheet-head h3 {
+  margin: 2px 0 0;
+  font-size: var(--fs-lg);
+  line-height: 1.4;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+.smap-close {
+  flex: none;
+  display: flex;
+  padding: 4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.smap-close:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+.smap-sheet-note {
+  margin: 10px 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.smap-sheet-note a {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.smap-block {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.smap-block h4 {
+  margin: 0 0 8px;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+}
+.smap-check + .smap-check {
+  margin-top: 9px;
+}
+.smap-check-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  margin-bottom: 4px;
+  color: var(--text-2);
+}
+.smap-check-line em {
+  font-style: normal;
+  color: var(--text-1);
+}
+.smap-check-bar {
+  height: 5px;
+  border-radius: 4px;
+  background: var(--fill-1);
+  overflow: hidden;
+}
+.smap-check-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent-ink);
+  opacity: 0.6;
+}
+.smap-check-bar i.is-pass {
+  background: var(--accent);
+  opacity: 1;
+}
+.smap-sheet-foot {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.smap-ghost {
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: var(--t-color);
+}
+.smap-ghost:hover {
+  color: var(--text-1);
+  border-color: var(--line-strong);
+}
+
+/* ---------------- 窄屏 ---------------- */
+@media (max-width: 640px) {
+  .smap-focus {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+  }
+  .smap-focus h3 {
+    font-size: var(--fs-lg);
+  }
+  .smap-tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .smap-tabs {
+    /* 五个标签在 390 上挤成两行，横滑会藏掉后两个分支，不如直接换行 */
+    gap: 0;
+  }
+  .smap-tab {
+    flex: 1 1 50%;
+    padding: 8px 10px 7px;
+  }
+  .smap-views {
+    align-self: flex-end;
+    padding-bottom: 8px;
+  }
+  .smap-grid {
+    grid-template-columns: 1fr;
+  }
+  .smap-tree-list {
+    margin-left: 12px;
+    padding-left: 12px;
+  }
+  .smap-sheet {
+    max-height: 100%;
+    padding: 15px;
+  }
+}
