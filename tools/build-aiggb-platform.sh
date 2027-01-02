@@ -4,7 +4,7 @@
 #
 # 可复现性设计：
 #   不依赖个人 fork 分支长期存在。默认拉取上游 gmsjy/aiggb 固定提交 7f8eba1...，
-#   应用本仓库 vendor/aiggb/0001-platform-card-reliability.patch（与提交 31e14d7 树完全一致），
+#   应用本仓库 vendor/aiggb/0001-platform-card-reliability.patch（与 fork 提交 6abd202 树完全一致，含画布可靠性加固与键盘美化），
 #   再执行 npm ci && npm run build:platform。
 #
 # 用法（在服务器上）：

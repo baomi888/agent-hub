@@ -1,55 +1,3 @@
-From 31e14d7472002a261adeebecfbf798d05567b73f Mon Sep 17 00:00:00 2001
-From: huashuotianxuan <259113278+kukude-bilibili@users.noreply.github.com>
-Date: Sat, 2 Jan 2027 17:05:08 +0800
-Subject: [PATCH] =?UTF-8?q?feat:=20=E5=B9=B3=E5=8F=B0=E5=B5=8C=E5=85=A5?=
- =?UTF-8?q?=E5=8D=A1=E7=89=87(2D/3D)=E4=B8=8E=E7=94=BB=E5=B8=83=E5=8A=A0?=
- =?UTF-8?q?=E8=BD=BD=E6=88=90=E5=8A=9F=E7=8E=87=E5=88=86=E5=B1=82=E5=8A=A0?=
- =?UTF-8?q?=E5=9B=BA?=
-MIME-Version: 1.0
-Content-Type: text/plain; charset=UTF-8
-Content-Transfer-Encoding: 8bit
-
-- 新增 card.html/hub.html 平台入口与 CardApp/HubApp，接入 agent-hub 双向 SSE 工具桥与平台 LLM 代理
-- 新增 ggbSdkLoader：deployggb.js 失败换 script 标签重下、已结束失败资源快速识别、共享 Promise 与退避
-- GGBCanvas：超时走真实失败回调与状态上报、重试计数与注入代次解耦、ResizeObserver 不再因 objCount=0 误销毁
-- CardApp：首渲染前锁定 appMode、waitForFreshCanvas 严格校验新实例与活性、restore 等新实例后恢复并校验 canvas 数
-- 移除对纯 3D app 的 setPerspective('3d') 调用，修复 3D canvas 清零与 getPNGBase64 报错
-- exportPngSafe 有效长度门槛 + getBase64 预热 + 主 canvas 离屏合成兜底；快照同时保存 XML 与 base64
-- 工具结果 POST 检查 resp.ok 并重试、识别 accepted=false 停止旧任务；SSE 增加空闲看门狗与 reader.cancel()
-- vite platform 构建支持 GWT rewrite、unload 权限策略与 .cache.js immutable 长缓存
----
- .gitignore                        |   2 +
- card.html                         |  18 +
- hub.html                          |  16 +
- package.json                      |   2 +
- src/App.tsx                       |   5 +-
- src/card/CardApp.tsx              | 784 ++++++++++++++++++++++++++++++
- src/card/card.css                 |  71 +++
- src/card/main.tsx                 |  15 +
- src/components/GGBCanvas.tsx      | 221 ++++++---
- src/components/SettingsDialog.tsx |  91 ++--
- src/hub/HubApp.tsx                | 639 ++++++++++++++++++++++++
- src/hub/hub.css                   | 522 ++++++++++++++++++++
- src/hub/main.tsx                  |  16 +
- src/lib/agentLoop.ts              |   2 +-
- src/lib/aiClient.ts               |  26 +-
- src/lib/ggbSdkLoader.ts           | 144 ++++++
- src/lib/platform.ts               |  48 ++
- src/store/useAppStore.ts          |  14 +-
- src/types/ggb.d.ts                |   4 +-
- vite.config.ts                    | 279 +++++++----
- 20 files changed, 2683 insertions(+), 236 deletions(-)
- create mode 100644 card.html
- create mode 100644 hub.html
- create mode 100644 src/card/CardApp.tsx
- create mode 100644 src/card/card.css
- create mode 100644 src/card/main.tsx
- create mode 100644 src/hub/HubApp.tsx
- create mode 100644 src/hub/hub.css
- create mode 100644 src/hub/main.tsx
- create mode 100644 src/lib/ggbSdkLoader.ts
- create mode 100644 src/lib/platform.ts
-
 diff --git a/.gitignore b/.gitignore
 index 63f93f6..ea154e9 100644
 --- a/.gitignore
@@ -152,10 +100,10 @@ index b2b854c..6ef62c3 100644
  }
 diff --git a/src/card/CardApp.tsx b/src/card/CardApp.tsx
 new file mode 100644
-index 0000000..b81f34a
+index 0000000..51a7e63
 --- /dev/null
 +++ b/src/card/CardApp.tsx
-@@ -0,0 +1,784 @@
+@@ -0,0 +1,788 @@
 +/**
 + * 主聊天气泡里的"画图卡片"页（iframe 内运行）。
 + *
@@ -175,6 +123,7 @@ index 0000000..b81f34a
 +import { buildAgentSystemPrompt } from "../lib/agentLoop";
 +import { executeToolCall } from "../lib/toolExecutor";
 +import { exportPNG } from "../lib/ggbBridge";
++import { installGgbKeyboardPolish } from "../lib/ggbKeyboardPolish";
 +import type { GGBAppletApi } from "../types/ggb";
 +import type { Domain } from "../lib/prompts";
 +
@@ -373,6 +322,9 @@ index 0000000..b81f34a
 +  const execChainRef = useRef<Promise<void>>(Promise.resolve());
 +  const phaseRef = useRef(phase);
 +  phaseRef.current = phase;
++
++  // 虚拟键盘像素占位图标替换与代数输入框空槽圆角化（纯视觉层，不触碰交互逻辑）
++  useEffect(() => installGgbKeyboardPolish(), []);
 +  const cancelledByUserRef = useRef(false);
 +  const bridgeClosedRef = useRef(false); // 后端会话已被取消/抢占/结束（非用户主动点本卡停止）
 +  /** GGBCanvas 最近一次 fatal 启动失败（用来立即唤醒等待循环，不白等 80s） */
@@ -2804,6 +2756,438 @@ index cfea36f..fed565e 100644
    // ★ 连接测试同样兜底超时（设置面板「测试连接」不应无限转圈）
    const t = withCallTimeout(signal, AI_CALL_TIMEOUT_MS);
    try {
+diff --git a/src/lib/ggbKeyboardPolish.ts b/src/lib/ggbKeyboardPolish.ts
+new file mode 100644
+index 0000000..b363bc8
+--- /dev/null
++++ b/src/lib/ggbKeyboardPolish.ts
+@@ -0,0 +1,426 @@
++/**
++ * GeoGebra 内置虚拟键盘与代数输入框的视觉美化层（仅外观，不改动任何交互逻辑）。
++ *
++ * 原问题：GeoGebra 自带的数学模板图标用 2x2 像素点阵拼出「待输入占位框」（乘方、根号、
++ * 绝对值、矩阵等 15+ 个图标），放大后呈颗粒马赛克感；代数输入框里的空槽则是实心灰块。
++ *
++ * 设计参考（Desmos / NumWorks / MathQuill / Material 3）：
++ * - 待输入槽位统一改为「圆角 + 柔和淡紫底 + 细描边」的槽位胶囊；
++ * - 符号线条统一 1.8px 圆角端点，变量使用衬线斜体；
++ * - 键帽保持原 40px 高度与 flex 布局不变，仅加细边框、微阴影与悬停/按下反馈；
++ * - 顶部页签选中态由刺眼实心紫改为柔和主题色胶囊。
++ */
++
++const SLOT_FILL = "#EEEBFD";
++const SLOT_STROKE = "#7B72B8";
++const INK = "#252633";
++
++function strokeLine(w: string): string {
++  return `fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
++}
++
++const STROKE = `fill="none" stroke="${INK}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"`;
++const MATH_FONT = `font-family="Georgia, 'Times New Roman', serif" font-style="italic" fill="${INK}"`;
++const SANS_FONT = `font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" fill="${INK}"`;
++
++/** 圆角占位槽（替代原来的像素点阵） */
++function slot(x: number, y: number, w: number, h: number, r = 2.2): string {
++  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${SLOT_FILL}" stroke="${SLOT_STROKE}" stroke-width="1.1"/>`;
++}
++
++function wrapSvg(inner: string): string {
++  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="28" height="28">${inner}</svg>`;
++}
++
++function toDataUri(svg: string): string {
++  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
++}
++
++const ICON_SVGS: Record<string, string> = {
++  平方: wrapSvg(
++    `<text x="4" y="21.5" font-size="20" ${MATH_FONT}>x</text>` +
++      `<text x="16.5" y="10.5" font-size="11.5" font-weight="600" ${SANS_FONT}>2</text>`,
++  ),
++  乘方: wrapSvg(slot(3, 10.5, 12, 13) + slot(17.5, 3, 8, 8.5, 2)),
++  平方根: wrapSvg(
++    `<path d="M2 14.5 H6.2 L10.3 24.2 L14.5 4.5 H26" ${STROKE}/>` +
++      slot(15.8, 12.5, 11, 12, 2.4),
++  ),
++  n次方根: wrapSvg(
++    slot(0.8, 6.5, 6.4, 6.4, 1.6) +
++      `<path d="M4.8 15 H8 L11.5 24.2 L15.6 4.5 H27" ${strokeLine("1.7")}/>` +
++      slot(16.2, 12.5, 11, 12, 2.4),
++  ),
++  循环小数: wrapSvg(
++    `<text x="1" y="21.5" font-size="14" font-weight="500" ${SANS_FONT}>0.</text>` +
++      slot(13, 10.5, 13, 12, 2.4) +
++      `<path d="M12.6 6.8 H26.2" ${strokeLine("1.8")}/>`,
++  ),
++  分数: wrapSvg(
++    `<line x1="3.5" y1="14" x2="24.5" y2="14" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>` +
++      slot(7.8, 3, 12.4, 7.6, 2) +
++      slot(7.8, 17.4, 12.4, 7.6, 2),
++  ),
++  带分数: wrapSvg(
++    slot(1.2, 8.8, 6.4, 9.2, 1.8) +
++      `<line x1="9.6" y1="13" x2="26.6" y2="13" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>` +
++      slot(12.4, 2.6, 11.2, 7.4, 1.9) +
++      slot(12.4, 15.8, 11.2, 7.4, 1.9),
++  ),
++  绝对值: wrapSvg(
++    `<path d="M4.5 4 V24 M23.5 4 V24" ${strokeLine("2.1")}/>` +
++      slot(8.5, 6, 11, 16, 2.6),
++  ),
++  向左键: wrapSvg(`<path d="M16.8 6.5 L10 14 L16.8 21.5" ${strokeLine("2.1")}/>`),
++  向右键: wrapSvg(`<path d="M11.2 6.5 L18 14 L11.2 21.5" ${strokeLine("2.1")}/>`),
++  退格键: wrapSvg(
++    `<path d="M9.5 6 H24 A1.8 1.8 0 0 1 25.8 7.8 V20.2 A1.8 1.8 0 0 1 24 22 H9.5 L2 14 Z" ${STROKE}/>` +
++      `<path d="M12.8 10.8 L19.2 17.2 M19.2 10.8 L12.8 17.2" ${STROKE}/>`,
++  ),
++  回车: wrapSvg(
++    `<path d="M23 5.5 V15.5 H5 M10.5 10.2 L5 15.5 L10.5 20.8" ${strokeLine("1.95")}/>`,
++  ),
++  对数: wrapSvg(
++    `<text x="0.8" y="17.2" font-size="13" font-weight="500" ${SANS_FONT}>log</text>` +
++      slot(17.8, 14, 9.4, 9.2, 2.2),
++  ),
++  导数: wrapSvg(
++    `<path d="M4.5 13.5 H23.5" ${strokeLine("1.7")}/>` +
++      `<text x="7.2" y="10.8" font-size="11.5" font-weight="500" ${SANS_FONT}>d</text>` +
++      `<text x="15.2" y="23" font-size="11.5" font-weight="500" ${SANS_FONT}>dx</text>`,
++  ),
++  "e 的乘方": wrapSvg(
++    `<text x="3.2" y="22.5" font-size="21" ${MATH_FONT}>e</text>` +
++      slot(14.8, 3.5, 10, 9, 2.2),
++  ),
++  "10 的乘方": wrapSvg(
++    `<text x="1.2" y="22.2" font-size="15.5" font-weight="500" ${SANS_FONT}>10</text>` +
++      slot(17.2, 3.5, 9.4, 9, 2.2),
++  ),
++  下标: wrapSvg(slot(3, 4.2, 14, 14, 2.6) + slot(17.8, 15, 7.8, 9, 2.2)),
++  向上取整函数: wrapSvg(
++    `<path d="M8 24.5 H4.5 V3.5 H8 M20 3.5 H23.5 V24.5 H20" ${STROKE}/>` +
++      slot(8.5, 8, 11, 12.5, 2.4),
++  ),
++  向下取整函数: wrapSvg(
++    `<path d="M4.5 3.5 V24.5 H8 M23.5 3.5 V24.5 H20" ${STROKE}/>` +
++      slot(8.5, 7.5, 11, 12.5, 2.4),
++  ),
++  点: wrapSvg(
++    `<path d="M8 4 C3 8.5 3 19.5 8 24 M20 4 C25 8.5 25 19.5 20 24" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>` +
++      `<circle cx="14" cy="9.6" r="2" fill="${INK}"/>` +
++      `<circle cx="14" cy="18.4" r="2" fill="${INK}"/>`,
++  ),
++  向量: wrapSvg(
++    `<path d="M8 4 C3 8.5 3 19.5 8 24 M20 4 C25 8.5 25 19.5 20 24" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>` +
++      slot(9.6, 5.6, 8.8, 6.6, 1.8) +
++      slot(9.6, 15.8, 8.8, 6.6, 1.8),
++  ),
++  矩阵: wrapSvg(
++    `<path d="M7 4 H4 V24 H7 M21 4 H24 V24 H21" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>` +
++      slot(7.5, 6.5, 5.4, 6.2, 1.3) +
++      slot(15.1, 6.5, 5.4, 6.2, 1.3) +
++      slot(7.5, 15.3, 5.4, 6.2, 1.3) +
++      slot(15.1, 15.3, 5.4, 6.2, 1.3),
++  ),
++};
++
++const ALIASES: Record<string, string> = {
++  // 常见英文 aria-label / alt
++  square: "平方",
++  power: "乘方",
++  "square root": "平方根",
++  sqrt: "平方根",
++  "nth root": "n次方根",
++  "n-th root": "n次方根",
++  "repeating decimal": "循环小数",
++  fraction: "分数",
++  "mixed fraction": "带分数",
++  abs: "绝对值",
++  "absolute value": "绝对值",
++  backspace: "退格键",
++  delete: "退格键",
++  enter: "回车",
++  log: "对数",
++  logarithm: "对数",
++  derivative: "导数",
++  subscript: "下标",
++  ceiling: "向上取整函数",
++  ceil: "向上取整函数",
++  floor: "向下取整函数",
++  vector: "向量",
++  matrix: "矩阵",
++  point: "点",
++  // 中文别名
++  根式: "平方根",
++  开根号: "平方根",
++  幂: "乘方",
++  乘幂: "乘方",
++  绝对值函数: "绝对值",
++  普通分数: "分数",
++};
++
++const ICON_URIS: Record<string, string> = {};
++
++function getIconUri(key: string): string {
++  if (!ICON_URIS[key]) ICON_URIS[key] = toDataUri(ICON_SVGS[key]);
++  return ICON_URIS[key];
++}
++
++function resolveIconKey(rawLabel: string): string | null {
++  const label = rawLabel.replace(/\u00a0/g, " ").trim();
++  if (!label) return null;
++  if (ICON_SVGS[label]) return label;
++  const lower = label.toLowerCase();
++  if (ALIASES[lower] && ICON_SVGS[ALIASES[lower]]) return ALIASES[lower];
++  return null;
++}
++
++/** 导出内部图标表给离线测试生成前后对比图使用 */
++export const __KEYBOARD_ICON_TEST_TABLE__ = { ICON_SVGS, toDataUri };
++
++const STYLE_ID = "ggb-keyboard-polish-style";
++const POLISH_ATTR = "data-ggb-kbd-icon-v1";
++
++const KEYBOARD_CSS = `
++.KeyBoard.TabbedKeyBoard {
++  background-color: #f5f5fa !important;
++  box-shadow: 0 -2px 12px rgba(26, 25, 60, 0.10) !important;
++}
++.KeyBoard .KeyBoardButton {
++  border: 1px solid rgba(30, 30, 60, 0.06) !important;
++  box-shadow: 0 1px 2px rgba(24, 24, 55, 0.05) !important;
++  border-radius: 9px !important;
++  transition: background-color 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, transform 0.08s ease !important;
++}
++.KeyBoard .KeyBoardButton:hover {
++  background-color: #f3f0ff !important;
++  border-color: rgba(108, 92, 220, 0.24) !important;
++  box-shadow: 0 2px 6px rgba(76, 66, 161, 0.09) !important;
++}
++.KeyBoard .KeyBoardButton:active {
++  background-color: #eae5ff !important;
++  transform: translateY(0.5px) !important;
++}
++.KeyBoard .KeyBoardButton.colored {
++  background-color: #e9e8f0 !important;
++}
++.KeyBoard .KeyBoardButton.colored:hover {
++  background-color: #dfdde9 !important;
++}
++.KeyBoard .KeyboardSwitcher .switcherContents .gwt-Button {
++  transition: background-color 0.15s ease, color 0.15s ease;
++  font-weight: 500;
++}
++.KeyBoard .KeyboardSwitcher .switcherContents .gwt-Button.selected {
++  background-color: #e6e1ff !important;
++  color: #4c42a1 !important;
++  font-weight: 600 !important;
++}
++.KeyBoard .KeyBoardButton img.gwt-Image,
++.KeyBoard .KeyBoardButton img {
++  width: 25px !important;
++  height: 25px !important;
++}
++.matOpenKeyboardBtn {
++  border-radius: 8px;
++  transition: background-color 0.15s ease;
++}
++`;
++
++/** 替换虚拟键盘里的像素占位图标 */
++export function polishAllKeyboardIcons(doc: Document = document): number {
++  const imgs = doc.querySelectorAll<HTMLImageElement>("img.gwt-Image");
++  let changed = 0;
++  imgs.forEach((img) => {
++    if (img.getAttribute(POLISH_ATTR) === "1") return;
++    const btn = img.closest("[role='button'], button");
++    const btnLabel = (btn?.getAttribute("aria-label") || "").trim();
++    const label = (img.alt || btnLabel || "").trim();
++    const key = resolveIconKey(label);
++    if (!key) return;
++    // 只处理键盘区域内的按钮图标（img 在键盘 DOM 内或父按钮带 KeyBoard 类）
++    const inKeyboard =
++      !!img.closest(".KeyBoard, .KeyBoardButton, [class*='Keyboard']") ||
++      (btn ? String((btn as HTMLElement).className || "").includes("KeyBoard") : false);
++    if (!inKeyboard) return;
++    img.src = getIconUri(key);
++    img.style.width = "25px";
++    img.style.height = "25px";
++    img.setAttribute(POLISH_ATTR, "1");
++    changed += 1;
++  });
++  return changed;
++}
++
++type BBox = { minX: number; minY: number; maxX: number; maxY: number };
++
++/**
++ * 代数输入框内部画布把未激活空槽画成 #e6e6eb 的实心矩形路径。
++ * 这里只针对 .algebraView / .scrollableTextBox 内、fillStyle 恰为 #e6e6eb 的路径填充做拦截，
++ * 按路径包围盒改画圆角淡紫槽位；几何绘图区与其它颜色文字路径完全不受影响。
++ */
++function installPlaceholderCanvasHook() {
++  const Ctx2D = window.CanvasRenderingContext2D;
++  if (!Ctx2D) return;
++  const w = window as unknown as { __ggbKbdCanvasHooked?: boolean };
++  if (w.__ggbKbdCanvasHooked) return;
++  w.__ggbKbdCanvasHooked = true;
++
++  const p = Ctx2D.prototype;
++  const bboxMap = new WeakMap<CanvasRenderingContext2D, BBox>();
++
++  const isInputCanvas = (cv: HTMLCanvasElement) =>
++    !!cv && typeof cv.closest === "function" &&
++    (!!cv.closest(".algebraView") || !!cv.closest(".scrollableTextBox") || (cv.height <= 80 && !cv.closest("#ggb-container")));
++
++  const track = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
++    const cv = ctx.canvas;
++    if (!isCanvasInput(cv)) return;
++    const m = ctx.getTransform();
++    const px = m.a * x + m.c * y + m.e;
++    const py = m.b * x + m.d * y + m.f;
++    const prev = bboxMap.get(ctx);
++    if (!prev) bboxMap.set(ctx, { minX: px, minY: py, maxX: px, maxY: py });
++    else {
++      prev.minX = Math.min(prev.minX, px);
++      prev.maxX = Math.max(prev.maxX, px);
++      prev.minY = Math.min(prev.minY, py);
++      prev.maxY = Math.max(prev.maxY, py);
++    }
++  };
++  const isCanvasInput = (cv: HTMLCanvasElement | undefined) => !!cv && isInputCanvas(cv);
++
++  type LooseFn = (...args: never[]) => unknown;
++  const pLoose = p as unknown as Record<string, LooseFn>;
++  const wrapTrack = (name: string, pts: number[][]) => {
++    const orig = pLoose[name];
++    pLoose[name] = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
++      try {
++        for (const [px, py] of pts) track(this, Number(args[px]), Number(args[py]));
++      } catch { /* 忽略追踪异常 */ }
++      return orig.apply(this, args as never[]);
++    };
++  };
++  wrapTrack("moveTo", [[0, 1]]);
++  wrapTrack("lineTo", [[0, 1]]);
++  wrapTrack("quadraticCurveTo", [[2, 3]]);
++  wrapTrack("bezierCurveTo", [[4, 5]]);
++
++  const origRect = p.rect;
++  p.rect = function (this: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) {
++    try { track(this, x, y); track(this, x + width, y + height); } catch { /* ignore */ }
++    return origRect.call(this, x, y, width, height);
++  };
++
++  const origBegin = p.beginPath;
++  p.beginPath = function (this: CanvasRenderingContext2D) {
++    bboxMap.delete(this);
++    return origBegin.call(this);
++  };
++
++  const origFill = p.fill as unknown as (...a: unknown[]) => void;
++  pLoose["fill"] = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
++    try {
++      const fs = typeof this.fillStyle === "string" ? this.fillStyle.toLowerCase() : "";
++      if (fs === "#e6e6eb" || fs === "rgb(230, 230, 235)") {
++        const cv = this.canvas;
++        if (isCanvasInput(cv)) {
++          const b = bboxMap.get(this);
++          if (b) {
++            const bw = b.maxX - b.minX;
++            const bh = b.maxY - b.minY;
++            if (bw >= 3 && bw <= 120 && bh >= 7 && bh <= 60) {
++              this.save();
++              this.setTransform(1, 0, 0, 1, 0, 0);
++              origBegin.call(this);
++              const x0 = b.minX + 0.5;
++              const y0 = b.minY + 0.5;
++              const ww = Math.max(2, bwOr1(bw));
++              const hh = Math.max(2, bh - 1);
++              const r = Math.min(3, ww / 2, hh / 2);
++              this.moveTo(x0 + r, y0);
++              this.lineTo(x0 + ww - r, y0);
++              this.quadraticCurveTo(x0 + ww, y0, x0 + ww, y0 + r);
++              this.lineTo(x0 + ww, y0 + hh - r);
++              this.quadraticCurveTo(x0 + ww, y0 + hh, x0 + ww - r, y0 + hh);
++              this.lineTo(x0 + r, y0 + hh);
++              this.quadraticCurveTo(x0, y0 + hh, x0, y0 + hh - r);
++              this.lineTo(x0, y0 + r);
++              this.quadraticCurveTo(x0, y0, x0 + r, y0);
++              this.closePath();
++              this.fillStyle = "#EFEDFC";
++              origFill.apply(this, []);
++              this.strokeStyle = "rgba(118, 108, 190, 0.48)";
++              this.lineWidth = 1;
++              this.stroke();
++              this.restore();
++              return;
++            }
++          }
++        }
++      }
++    } catch {
++      // 美化失败时回退原生填充
++    }
++    origFill.apply(this, args);
++  };
++}
++
++function bwOr1(v: number) {
++  return v - 1;
++}
++
++/**
++ * 安装键盘美化：注入键帽 CSS + 原型占位块钩子 + DOM 扫描（MutationObserver + 低频兜底）。
++ * 返回清理函数，卸载时移除样式与监听器。
++ */
++export function installGgbKeyboardPolish(): () => void {
++  if (typeof document === "undefined") return () => {};
++
++  try {
++    installPlaceholderCanvasHook();
++  } catch {
++    // 原型不支持时跳过画布钩子
++  }
++
++  let styleEl = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
++  if (!styleEl) {
++    styleEl = document.createElement("style");
++    styleEl.id = STYLE_ID;
++    styleEl.textContent = KEYBOARD_CSS;
++    document.head.appendChild(styleEl);
++  }
++
++  const safeSweep = () => {
++    try {
++      polishAllKeyboardIcons();
++    } catch {
++      // 绝不影响画板主流程
++    }
++  };
++
++  let timer: number | null = null;
++  const schedule = () => {
++    if (timer !== null) return;
++    timer = window.setTimeout(() => {
++      timer = null;
++      safeSweep();
++    }, 30);
++  };
++
++  safeSweep();
++  const observer = new MutationObserver(() => schedule());
++  observer.observe(document.documentElement || document.body, {
++    childList: true,
++    subtree: true,
++  });
++  const interval = window.setInterval(safeSweep, 1500);
++
++  return () => {
++    observer.disconnect();
++    window.clearInterval(interval);
++    if (timer !== null) window.clearTimeout(timer);
++    styleEl?.remove();
++  };
++}
 diff --git a/src/lib/ggbSdkLoader.ts b/src/lib/ggbSdkLoader.ts
 new file mode 100644
 index 0000000..23dc360
@@ -3357,6 +3741,3 @@ index 74039cc..fbae8a2 100644
 -  }
 +  };
  });
--- 
-2.55.0.windows.3
-
