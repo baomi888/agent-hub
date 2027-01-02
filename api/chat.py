@@ -25,6 +25,9 @@ SSE 事件协议：
   event: reasoning  { text: "..." }           思考增量（delta，前端自行累加）
                    仅在服务端配置了思考模型时出现（.env 的 DEEPSEEK_REASONER_MODEL）。
                    前端渲染成可收纳的「思考过程」块；未配置时此事件**完全不出现**。
+  event: ggb_card   { question: "...", appMode: "2d"|"3d" }  动态画图卡片（ggb_draw 工具成功时下发）
+                   前端在气泡里渲染画图卡片并自动调 /api/ggb/agent/stream 开始作图。
+                   卡片同时以隐藏标记随正文落库（core/ggb_card_marker），刷新后恢复。
   event: title      { title: "..." }          自动生成的会话标题（仅首轮）
   event: done       { answer: "...", refs: "", title: "", mode: "", message_id: 123,
                       run_id: "", reasoning: "..." }
@@ -61,6 +64,7 @@ from core import (
     config,
     data_boundary,
     doc_extract,
+    ggb_card_marker,
     llm_gate,
     metrics,
     mindmap_marker,
@@ -531,6 +535,24 @@ def _skip_prefetch_web(question: str) -> bool:
     return any(re.search(p, q, re.I) for p in _SKIP_PREFETCH_PATTERNS)
 
 
+# 画图意图的轻量识别（纯关键词，零模型调用）：命中就把这轮送进 agent 分支，
+# 让常驻的 ggb_draw 工具可见（2027-01-02）。
+# 为什么放在路由层：use_kb / use_web 全关时路由会退到纯 LLM 分支——那条分支
+# 不绑任何工具，模型"想画也画不了"，只会输出一段 HTML 让用户自己开浏览器。
+# 误伤（"画重点""图片多大"这类）代价很小：agent 分支里模型不调工具时与纯
+# 对话几乎等价，只是多带一份工具 schema 前缀；漏判的代价是用户拿不到画图
+# 卡片，比误伤更伤体验，所以关键词宁多勿少。
+_GGB_INTENT_RE = re.compile(
+    r"画|绘图|绘制|示意图|函数图|几何图|动态|动画|演示|滑块|可视化|图象|图像"
+    r"|plot|graph|animation|desmos|geogebra",
+    re.IGNORECASE,
+)
+
+
+def _looks_like_drawing_request(question: str) -> bool:
+    return bool(question) and bool(_GGB_INTENT_RE.search(question))
+
+
 async def _plan_route(
     req: ChatRequest, question: str, kb_id: str | None, kb_exists: bool
 ) -> PlannedRoute:
@@ -568,7 +590,11 @@ async def _plan_route(
 
     # 工作流不可用，或模型判的就是 agent：
     # 两个开关都关 = 没有工具可绑，直接走纯 LLM 分支，省掉一层 ReAct 循环。
+    # ★ 例外（2027-01-02）：画图类问题必须进 agent 分支——ggb_draw 是常驻工具，
+    #   纯 LLM 分支看不到它。见 _GGB_INTENT_RE 的说明。
     mode = "agent" if (use_kb or use_web) else "llm"
+    if mode == "llm" and _looks_like_drawing_request(question):
+        mode = "agent"
     return PlannedRoute(mode, decision.route, use_kb, use_web, f"{source}:{decision.source}")
 
 
@@ -1056,6 +1082,9 @@ class _StreamDraft:
         self.mindmap_tree: dict | None = None
         # 流式预览用：上次尝试解析时的正文长度（见 poll_partial_map）
         self._map_polled = 0
+        # 2027-01-02 画图卡片：agent 分支里 ggb_draw 工具每成功一次收集一条，
+        # 收尾时以隐藏标记落库（零迁移，见 core/ggb_card_marker）。同轮可多张。
+        self.ggb_cards: list[dict] | None = None
 
     def poll_partial_map(self) -> dict | None:
         """流式过程中尝试解析出"半棵树"，用于边生成边预览（2026-12-03）。
@@ -1159,9 +1188,14 @@ class _StreamDraft:
                     )
         except Exception:  # noqa: BLE001 解析失败不影响存正文
             self.mindmap_tree = None
+        # ★ 2027-01-02 画图卡片落库（零迁移，与导图标记同一套机制）。
+        #   嵌入顺序有讲究：ggbcard 必须在 mindmap 标记**前面**——
+        #   mindmap 的剥离正则锚定正文最末尾，ggbcard 排它后面就会
+        #   让刷新后的导图剥不掉（露出一坨 JSON）。见 core/ggb_card_marker。
+        text = ggb_card_marker.embed(self._clean, self.ggb_cards)
         if self.mindmap_tree:
-            return mindmap_marker.embed(self._clean, self.mindmap_tree)
-        return self._clean
+            return mindmap_marker.embed(text, self.mindmap_tree)
+        return text
 
     def clean_text_for_ui(self, fallback: str) -> str:
         """给 done 帧用的干净正文。还没清洗过就现算一次（幂等，不重复跑）。"""
@@ -1634,6 +1668,13 @@ async def _history_before(uid: str, sid: str, user_msg_id: int | None) -> list[d
     )
     if not history:
         return history
+    # 画图卡片隐藏标记不进模型上下文：那是给前端刷新后重画卡片的，
+    # 模型看到 HTML 注释只会浪费 token（mindmap 标记历史上同样喂给了模型，
+    # 为不影响既有行为这里只剥 ggbcard 自己的）。
+    history = [
+        {**m, "content": ggb_card_marker.strip(m["content"]) if m.get("role") == "assistant" else m["content"]}
+        for m in history
+    ]
     from service.practice_dependencies import get_practice_store
 
     summaries = await asyncio.to_thread(get_practice_store().history_context, uid, sid, [m["id"] for m in history])
@@ -2468,6 +2509,9 @@ async def _chat_stream_impl(
                 }
                 full_text = ""
                 agent_reason: str | None = None
+                # ggb_draw 的题目在工具入参里（返回体刻意不带，防弱模型复述）：
+                # tool_call_id → (question, app_mode)，对应 ToolMessage 确认成功后发卡片
+                ggb_args_by_call: dict[str, tuple[str, str]] = {}
                 # 输出侧泄露过滤：Agent 路径不走 _stream_llm，token 出口在这里接
                 agent_guard = _new_leak_guard(turn_id=turn_id, path="agent")
 
@@ -2556,6 +2600,15 @@ async def _chat_stream_impl(
                                     # 模型发起工具调用：AIMessage 带 tool_calls
                                     if isinstance(msg, AIMessage) and getattr(msg, "tool_calls", None):
                                         for tc in msg.tool_calls:
+                                            # 画图卡片：题目在**入参**里（返回体刻意不带，
+                                            # 防弱模型复述）。按 tool_call_id 记下来，
+                                            # 等对应 ToolMessage 确认成功后再发卡片。
+                                            if tc.get("name") == "ggb_draw":
+                                                _ga = tc.get("args") or {}
+                                                ggb_args_by_call[str(tc.get("id") or "")] = (
+                                                    str(_ga.get("question") or ""),
+                                                    str(_ga.get("app_mode") or ""),
+                                                )
                                             yield _sse(
                                                 "tool",
                                                 {
@@ -2572,6 +2625,28 @@ async def _chat_stream_impl(
                                                 "output": str(getattr(msg, "content", ""))[:300],
                                             },
                                         )
+                                        # ★ 画图卡片：ggb_draw 成功时向前端推独立事件，
+                                        #   并收集进 draft（收尾以隐藏标记落库，刷新可恢复）。
+                                        #   放在 ToolMessage 分支而不是工具 SSE 帧上，是因为
+                                        #   那一帧的 output 被截到 300 字，长题目会缺胳膊少腿。
+                                        if getattr(msg, "name", "") == "ggb_draw" and draft is not None:
+                                            content_head = str(msg.content)[:32]
+                                            q_raw, mode_raw = ggb_args_by_call.pop(
+                                                str(msg.tool_call_id or ""), ("", "")
+                                            )
+                                            if content_head.startswith("[GGB_TASK_CREATED]") and q_raw:
+                                                from agent.tools import resolve_ggb_app_mode
+
+                                                card = {
+                                                    "question": q_raw[:1200],
+                                                    "appMode": resolve_ggb_app_mode(q_raw, mode_raw),
+                                                }
+                                                if draft.ggb_cards is None:
+                                                    draft.ggb_cards = []
+                                                # 同轮重复调同一题去重（模型偶尔会重试）
+                                                if card not in draft.ggb_cards:
+                                                    draft.ggb_cards.append(card)
+                                                    yield _sse("ggb_card", card)
 
                 if agent_guard is not None and not agent_guard.blocked:
                     # 流正常结束：吐出被过滤器压住的最后 48 字（同 _stream_llm 口径）

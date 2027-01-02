@@ -96,6 +96,30 @@ server {
         proxy_set_header Connection        '';
     }
 
+    # ---------------- GeoGebra 画板静态产物（AiGGB dist-platform） ----------------
+    # 上线前把 aiggb 仓库执行 npm run build:platform 得到的 dist-platform/ 内容
+    # 放到 __APP_DIR__/aiggb-dist/（如 /opt/agent-hub/aiggb-dist/card.html）。
+    # 页面内画布地址为 /aiggb/card.html，独立工作台为 /aiggb/hub.html。
+    # 所有引擎资源都在 /aiggb/GeoGebra/... 下（codebase 为绝对子路径），无需根路径正则重写。
+    location ^~ /aiggb/ {
+        alias __APP_DIR__/aiggb-dist/;
+
+        # add_header 在 location 内不继承 server 级，这里写全：
+        # 特别注意 Permissions-Policy 必须带 unload=*，否则 Chrome 拦截 GeoGebra 的 unload 监听。
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "geolocation=(self), microphone=(), camera=(), unload=*" always;
+
+        # *.cache.js 文件名带内容哈希，永不变更 → 长缓存 immutable；
+        # 其余（deployggb.js / html / 字体等）缓存 1 天。避免每次开卡片重下 ~20MB 引擎脚本。
+        set $ggb_cache "public, max-age=86400";
+        if ($uri ~* \.cache\.js$) {
+            set $ggb_cache "public, max-age=31536000, immutable";
+        }
+        add_header Cache-Control $ggb_cache always;
+    }
+
     # ---------------- 前端：Next.js (127.0.0.1:3000) ----------------
     location / {
         proxy_pass http://127.0.0.1:3000;

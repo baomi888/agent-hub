@@ -1,11 +1,12 @@
 """Agent 工具集（LangChain v1 @tool 装饰器）。
 
-5 个工具：
+6 个工具：
   1. kb_search      — 从指定知识库检索 top-k 片段
   2. kb_read_file   — 按来源读取某份资料的完整正文（可分页）
   3. web_search     — Serper 联网搜索
   4. get_weather    — 中国城市实时天气（高德 + Open-Meteo 双数据源）
   5. download_file  — 下载文件（文档 / 应用安装包等），文档可并入知识库
+  6. ggb_draw       — 创建动态画图任务（前端卡片内由画板 Agent 在 GeoGebra 上作图）
 
 所有工具函数返回 str（Agent 框架把它作为 Observation 回灌给模型）。
 
@@ -20,6 +21,7 @@ kb_search / download_file **不再接受 kb_id 参数**，改成从 RunnableConf
 "查谁"由服务端说了算。
 """
 
+import json
 import logging
 import threading
 
@@ -506,7 +508,6 @@ def reverse_geocode_city(lat: float, lon: float) -> str | None:
 
     调用方（api/chat.py）应自行吞掉异常，失败时回退到 "你所在位置"。
     """
-    import json
     import urllib.parse
     import urllib.request
 
@@ -639,7 +640,6 @@ def get_weather(city: str = "", days: int = 1, lat: float = None, lon: float = N
     """
     # 延迟导入：避免在无 Key 环境下启动就报错
     import datetime as dt
-    import json
     import re
     import urllib.parse
     import urllib.request
@@ -906,9 +906,89 @@ def download_file(url: str, config: RunnableConfig = None) -> str:
         return "下载失败：该链接无法访问或不是可下载的文档文件。"
 
 
+# ==================== 6. 动态画图任务 ====================
+
+# 画图需求上限。超长题目（整段试卷原文）截断——画板 Agent 只需要关键条件，
+# 塞整页原文只会稀释提示词、多烧 token。
+_GGB_QUESTION_MAX = 1200
+
+
+def resolve_ggb_app_mode(question: str, hint: str = "") -> str:
+    """判定画图卡片该用 2D 还是 3D 画布（返回 "2d" 或 "3d"）。
+
+    优先看模型在 app_mode 里给的明确意图；模型没给或瞎填时，用题目关键词兜底
+    （立体/三维/3D/球体/圆锥/圆柱/正方体/棱锥/抛物面/旋转曲面等）。
+    """
+    h = (hint or "").strip().lower()
+    if h in ("3d", "三维", "立体"):
+        return "3d"
+    import re
+
+    return (
+        "3d"
+        if re.search(
+            r"3d|三维|立体|空间(几何|直角坐标|曲面|向量)|球(体|面|心)|圆柱|圆锥|圆台|正方体|长方体|棱柱|棱锥|四面体|"
+            r"旋转(体|曲面|抛物面)|抛物面|椭球|双曲面|马鞍面|曲面|锥体",
+            question or "",
+            re.I,
+        )
+        else "2d"
+    )
+
+
+@tool
+def ggb_draw(question: str, app_mode: str = "2d", config: RunnableConfig = None) -> str:
+    """创建动态几何/物理画图任务：前端会出现一张卡片，由画板 Agent 在交互式 GeoGebra 画布上作图。
+
+    何时调用：用户想要"画图 / 演示 / 动态展示 / 可视化"，且图形需要可拖动的滑块、
+    动画或交互探索（几何构造、函数图像、物理运动模拟、立体图形等）。
+    不要调用：用户只要静态示意图、文字解释就够、或只是问概念——直接回答即可。
+
+    Args:
+        question: 画图任务的完整需求描述。传用户的原始意图 + 关键数值条件
+            （尺寸、范围、初值、要显示的标注），不要省略数字。
+        app_mode: 画布维度，"2d"（默认，平面几何/平面函数/平面运动）或
+            "3d"（立体几何、球/锥/柱、空间曲面、三维向量等必须三维坐标系呈现的图形）。
+
+    Returns:
+        任务创建状态（一行标记 + 简短说明）。创建成功后前端自动开始生成图形，
+        你只需向用户简短确认；无权限时向用户如实说明。
+    """
+    cfg = _configurable(config)
+    uid = str(cfg.get("owner_id") or "")
+    q = (question or "").strip()
+    if not uid:
+        return "[GGB_TASK_ERROR] 无法确认当前登录用户，画图任务创建失败。请向用户说明稍后再试。"
+    if not q:
+        return "[GGB_TASK_ERROR] 画图需求为空。请先向用户确认想画什么图形，再重新调用本工具。"
+    if len(q) > _GGB_QUESTION_MAX:
+        q = q[:_GGB_QUESTION_MAX] + "…"
+
+    # 权限判定与 /api/ggb 接口层共用同一份规则（core/ggb_access.py）：
+    # 工具层先温和拒绝（模型可以解释），接口层仍会硬校验（防止绕过工具直调端点）。
+    from core import ggb_access
+
+    try:
+        access = ggb_access.evaluate(uid)
+    except Exception:  # noqa: BLE001 —— 权限查询异常按拒绝处理，绝不拖垮对话
+        logger.warning("ggb_draw 权限判定异常 uid=%s", uid, exc_info=True)
+        access = {"allowed": False, "reason": "error"}
+    if not access.get("allowed"):
+        return (
+            "[GGB_TASK_DENIED] 当前账号暂不能使用动态画板"
+            "（该功能面向 VIP / 新用户试用 / 开放期开放）。"
+        )
+
+    # ★ 返回体刻意极短且不含题目：题目从工具入参侧信道送到前端（api/chat.py
+    #   按 tool_call_id 回查），模型上下文里没有任何可复述的内容。
+    #   实测 deepseek-flash 会把较长的返回体原样抄进回答正文，所以这里的文字
+    #   按"被原样回显给用户也不难看"的标准写；标记词由前端剥掉。
+    return "[GGB_TASK_CREATED] 画图任务已创建。"
+
+
 # ==================== 工具清单 ====================
 
-AGENT_TOOLS = [kb_search, kb_read_file, web_search, get_weather, download_file]
+AGENT_TOOLS = [kb_search, kb_read_file, web_search, get_weather, download_file, ggb_draw]
 
 # 注：工具守卫（core/tool_guard.py 的截断/审批/封禁）**不在工具对象上做包装**。
 # 原因：LangChain 的 StructuredTool 会在 `_run` 与 `func` 两层做签名内省并注入

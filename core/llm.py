@@ -33,7 +33,10 @@ _EMBEDDINGS: OpenAIEmbeddings | None = None
 
 
 def get_llm(
-    temperature: float = 0.1, max_tokens: int | None = None, timeout: float | None = None
+    temperature: float = 0.1,
+    max_tokens: int | None = None,
+    timeout: float | None = None,
+    model: str | None = None,
 ) -> ChatOpenAI:
     """返回 DeepSeek Chat 客户端（OpenAI 兼容），按参数缓存复用。
 
@@ -44,16 +47,19 @@ def get_llm(
         timeout: 单次请求超时（秒）。None = 用 config.LLM_TIMEOUT。
             只有执行前路由这类"慢一点就不值得做"的调用才需要单独指定，
             业务调用一律不传，避免两套超时口径。
+        model: 覆盖默认模型名（None = config.DEEPSEEK_MODEL）。供特定业务（如画板 Agent）
+            指定专用模型而不改动全局聊天模型配置。
     """
     request_timeout = config.LLM_TIMEOUT if timeout is None else timeout
-    key = (temperature, max_tokens, request_timeout)
+    model_name = model or config.DEEPSEEK_MODEL
+    key = (temperature, max_tokens, request_timeout, model_name)
     with _CLIENT_LOCK:
         llm = _LLM_CACHE.get(key)
         if llm is None:
             llm = ChatOpenAI(
                 api_key=config.DEEPSEEK_API_KEY,
                 base_url=config.DEEPSEEK_BASE_URL,
-                model=config.DEEPSEEK_MODEL,
+                model=model_name,
                 temperature=temperature,
                 max_tokens=max_tokens,
                 request_timeout=request_timeout,
