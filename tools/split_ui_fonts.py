@@ -3,13 +3,13 @@
 Run with fontTools and Brotli available. Poster exports retain the original files.
 """
 
-from collections import Counter
-from copy import deepcopy
 import hashlib
-from io import BytesIO
-from pathlib import Path
 import json
 import re
+from collections import Counter
+from copy import deepcopy
+from io import BytesIO
+from pathlib import Path
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
