@@ -62,7 +62,7 @@ test("full-screen startup keeps its original playback and exits without waiting 
 
 test("original brand faces use local unicode subsets while startup stays independent", () => {
   const layout = read("../src/app/layout.tsx");
-  assert.match(layout, /href="\/fonts\/ui\.css"/);
+  assert.match(layout, /href="\/fonts\/ui\.css\?v=[a-f0-9]{12}"/);
   assert.doesNotMatch(layout, /fonts\.css|\.woff2/);
   const css = read("../public/fonts/ui.css");
   for (const family of ["LXGW WenKai Screen", "Noto Sans SC", "Noto Serif SC"]) {

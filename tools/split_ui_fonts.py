@@ -98,7 +98,12 @@ def main():
         assert covered == codes
         manifest[filename] = files
         print(filename, "core bytes", files[0]["bytes"], "subsets", len(files), flush=True)
-    (FONTS / "ui.css").write_text("\n".join(css) + "\n", encoding="utf8")
+    content = "\n".join(css) + "\n"
+    (FONTS / "ui.css").write_text(content, encoding="utf8")
+    version = hashlib.sha256(content.encode()).hexdigest()[:12]
+    layout = ROOT / "frontend/src/app/layout.tsx"
+    text = re.sub(r'href="/fonts/ui\.css(?:\?v=[^\"]*)?"', f'href="/fonts/ui.css?v={version}"', layout.read_text(encoding="utf8"))
+    layout.write_text(text, encoding="utf8")
     (dest / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf8")
 
 
