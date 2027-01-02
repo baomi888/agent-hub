@@ -98,7 +98,7 @@ index d3a20d3..b495a1f 100644
        "version": "2.0.1",
        "resolved": "https://registry.npmmirror.com/unicode-canonical-property-names-ecmascript/-/unicode-canonical-property-names-ecmascript-2.0.1.tgz",
 diff --git a/package.json b/package.json
-index 270beec..3a9ad41 100644
+index 270beec..6b70e1a 100644
 --- a/package.json
 +++ b/package.json
 @@ -8,11 +8,13 @@
@@ -112,7 +112,7 @@ index 270beec..3a9ad41 100644
      "deploy:retry": "node scripts/deploy-until-published.mjs",
      "lint": "eslint .",
 -    "test:unit": "node --test --import tsx tests/pipeline.test.ts tests/ggbBridge.test.ts tests/ggbKB.test.ts tests/toolExecutor.test.ts tests/commandValidate.test.ts tests/agentLoop.test.ts tests/agentSmoke.test.ts tests/satisfactionEval.test.ts tests/sessionStore.test.ts tests/trainingStore.test.ts tests/trajectory-replay.test.ts tests/trapStore.test.ts tests/runControl.test.ts tests/problemSchema.test.ts tests/imageInput.test.ts tests/schema.test.ts tests/aiClient.test.ts tests/providers.test.ts tests/repaintGate.test.ts",
-+    "test:unit": "node --test --import tsx tests/pipeline.test.ts tests/ggbBridge.test.ts tests/ggbKB.test.ts tests/toolExecutor.test.ts tests/commandValidate.test.ts tests/agentLoop.test.ts tests/agentSmoke.test.ts tests/satisfactionEval.test.ts tests/sessionStore.test.ts tests/trainingStore.test.ts tests/trajectory-replay.test.ts tests/trapStore.test.ts tests/runControl.test.ts tests/problemSchema.test.ts tests/imageInput.test.ts tests/schema.test.ts tests/aiClient.test.ts tests/providers.test.ts tests/repaintGate.test.ts tests/ggb3dContrast.test.ts",
++    "test:unit": "node --test --import tsx tests/pipeline.test.ts tests/ggbBridge.test.ts tests/ggbKB.test.ts tests/toolExecutor.test.ts tests/commandValidate.test.ts tests/agentLoop.test.ts tests/agentSmoke.test.ts tests/satisfactionEval.test.ts tests/sessionStore.test.ts tests/trainingStore.test.ts tests/trajectory-replay.test.ts tests/trapStore.test.ts tests/runControl.test.ts tests/problemSchema.test.ts tests/imageInput.test.ts tests/schema.test.ts tests/aiClient.test.ts tests/providers.test.ts tests/repaintGate.test.ts tests/ggb3dContrast.test.ts tests/camera3D.test.ts",
      "test:replay": "tsx tests/runner.ts",
      "test:trajectory": "tsx tests/trajectory-replay.ts",
      "test:e2e": "tsx tests/euclid-e2e.ts",
@@ -156,10 +156,10 @@ index b2b854c..6ef62c3 100644
  }
 diff --git a/src/card/CardApp.tsx b/src/card/CardApp.tsx
 new file mode 100644
-index 0000000..33ef0a1
+index 0000000..97c2aeb
 --- /dev/null
 +++ b/src/card/CardApp.tsx
-@@ -0,0 +1,802 @@
+@@ -0,0 +1,853 @@
 +/**
 + * 主聊天气泡里的"画图卡片"页（iframe 内运行）。
 + *
@@ -172,13 +172,14 @@ index 0000000..33ef0a1
 + * 对外回传：app-ready / canvas-ready / session / progress / tool / done / error / export。
 + */
 +import { useCallback, useEffect, useRef, useState } from "react";
-+import { Loader2 } from "lucide-react";
++import { Loader2, ZoomIn, Crosshair } from "lucide-react";
 +
 +import { GGBCanvas, applyCardPerspective, type GgbCanvasStatus } from "../components/GGBCanvas";
 +import { useAppStore } from "../store/useAppStore";
 +import { buildAgentSystemPrompt } from "../lib/agentLoop";
 +import { executeToolCall } from "../lib/toolExecutor";
-+import { exportPNG, polish3DScene } from "../lib/ggbBridge";
++import { exportPNG, polish3DScene, getViewSizePx } from "../lib/ggbBridge";
++import { computeFocusTarget, computeOverviewTarget, applyCameraTarget } from "../lib/camera3D";
 +import { installGgbKeyboardPolish } from "../lib/ggbKeyboardPolish";
 +import type { GGBAppletApi } from "../types/ggb";
 +import type { Domain } from "../lib/prompts";
@@ -367,6 +368,34 @@ index 0000000..33ef0a1
 +
 +export function CardApp() {
 +  const [phase, setPhase] = useState<"boot" | "running" | "live" | "error">("boot");
++  const [camMode, setCamMode] = useState<"overview" | "focus">("overview");
++  const ggbAppName = useAppStore((s) => s.ggbAppName);
++
++  const handleLocalZoom = useCallback(() => {
++    const api = useAppStore.getState().ggbApi;
++    if (!api) return;
++    const size = getViewSizePx(api);
++    const viewport = size && size.w > 50 && size.h > 50 ? { w: size.w, h: size.h } : { w: 760, h: 560 };
++    try {
++      if (applyCameraTarget(api, computeFocusTarget(api, viewport))) {
++        ensureViewRepaint(api);
++        setCamMode("focus");
++      }
++    } catch { /* 忽略相机切换异常 */ }
++  }, []);
++
++  const handleBackToCenter = useCallback(() => {
++    const api = useAppStore.getState().ggbApi;
++    if (!api) return;
++    const size = getViewSizePx(api);
++    const viewport = size && size.w > 50 && size.h > 50 ? { w: size.w, h: size.h } : { w: 760, h: 560 };
++    try {
++      if (applyCameraTarget(api, computeOverviewTarget(api, viewport))) {
++        ensureViewRepaint(api);
++        setCamMode("overview");
++      }
++    } catch { /* 忽略相机切换异常 */ }
++  }, []);
 +  const [progressText, setProgressText] = useState("画布加载中…");
 +  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 +  const [toolCount, setToolCount] = useState(0);
@@ -944,6 +973,28 @@ index 0000000..33ef0a1
 +      {/* chrome="clean"：聊天卡片只展示绘图区（无 GeoGebra 工具栏 / 代数区 / 输入栏），
 +          像调试面板的对象定义列表（eqText / hud / segOP…）不出现在学生眼前 */}
 +      <GGBCanvas disableAutoRecover maxBootAttempts={1} chrome="clean" onCanvasStatus={handleCanvasStatus} />
++      {phase === "live" && ggbAppName === "3d" && (
++        <div className="card-cam-tools" onPointerDown={(e) => e.stopPropagation()}>
++          <button
++            type="button"
++            className={`card-cam-btn${camMode === "focus" ? " is-active" : ""}`}
++            title="聚焦放大交接线/交点等重点局部；薄扁区域自动做非均匀纵向拉伸（不改变几何方程）"
++            onClick={handleLocalZoom}
++          >
++            <ZoomIn size={13} />
++            <span>局部放大</span>
++          </button>
++          <button
++            type="button"
++            className="card-cam-btn"
++            title="回到主体中心与标准全览比例（保留滑块当前数值）"
++            onClick={handleBackToCenter}
++          >
++            <Crosshair size={13} />
++            <span>回到中心</span>
++          </button>
++        </div>
++      )}
 +      {showOverlay && phase !== "boot" && (
 +        <div className="card-overlay" data-kind={phase === "error" ? "error" : "progress"}>
 +          {phase === "error" ? (
@@ -964,10 +1015,10 @@ index 0000000..33ef0a1
 +}
 diff --git a/src/card/card.css b/src/card/card.css
 new file mode 100644
-index 0000000..0863212
+index 0000000..d139c58
 --- /dev/null
 +++ b/src/card/card.css
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,121 @@
 +/* 画图卡片页（iframe 内）：只关心把画布铺满 + 一个轻量进度浮层 */
 +
 +html,
@@ -1047,6 +1098,47 @@ index 0000000..0863212
 +  to {
 +    transform: rotate(360deg);
 +  }
++}
++
++/* 3D 卡片右上角相机控制：局部重点放大（允许非均匀比例夸张）与回到主体中心全览 */
++.card-cam-tools {
++  position: absolute;
++  top: 10px;
++  right: 10px;
++  z-index: 30;
++  display: flex;
++  align-items: center;
++  gap: 6px;
++  user-select: none;
++}
++
++.card-cam-btn {
++  display: inline-flex;
++  align-items: center;
++  gap: 4px;
++  padding: 5px 9px;
++  border-radius: 8px;
++  border: 1px solid #dbe3ee;
++  background: rgba(255, 255, 255, 0.92);
++  backdrop-filter: blur(6px);
++  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
++  color: #334155;
++  font-size: 12px;
++  line-height: 1.2;
++  cursor: pointer;
++  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
++}
++
++.card-cam-btn:hover {
++  background: #f8fafc;
++  border-color: #93c5fd;
++  color: #1d4ed8;
++}
++
++.card-cam-btn.is-active {
++  background: #eff6ff;
++  border-color: #2563eb;
++  color: #1d4ed8;
 +}
 diff --git a/src/card/main.tsx b/src/card/main.tsx
 new file mode 100644
@@ -2942,6 +3034,648 @@ index cfea36f..fed565e 100644
    // ★ 连接测试同样兜底超时（设置面板「测试连接」不应无限转圈）
    const t = withCallTimeout(signal, AI_CALL_TIMEOUT_MS);
    try {
+diff --git a/src/lib/camera3D.ts b/src/lib/camera3D.ts
+new file mode 100644
+index 0000000..f4d60ec
+--- /dev/null
++++ b/src/lib/camera3D.ts
+@@ -0,0 +1,636 @@
++import type { GGBAppletApi } from "../types/ggb";
++
++/**
++ * GeoGebra 5.4 纯 3D 相机定位与非均匀比例模块（0 token、纯确定性、只读计算焦点）。
++ *
++ * 已实机与引擎源码双重验证的事实：
++ * 1. 世界坐标 (cx, cy, cz) 被放到画布正中心的 XML 写法是：
++ *      xZero = -cx, yZero = -cy, zZero = -cz
++ *    （GGB 源码 lWe 中可视世界范围中点为 (-xZero, -yZero, -zZero)；实测点落点误差 < 1.5px）。
++ * 2. `scale` 是水平基准倍率（px/单位）；不写 xscale/yscale 时默认等于 scale；
++ *    `zscale` 控制 z 方向倍率（px/单位），绕当前相机中心做非均匀拉伸，不改变物体方程。
++ * 3. 基于「当前 api.getXML()」只替换 <euclidianView3D> 内的 <coordSystem> 再 setXML：
++ *    - 保留滑块当前数值（实测 setValue 改到 0.27 后 setXML 仍为 0.27）与屏幕固定位置；
++ *    - 保留所有已上好的颜色、填充透明度、线宽、图层、点大小与标签显隐。
++ */
++
++export interface CameraTarget3D {
++  /** 相机注视的世界中心坐标（真实世界坐标，不是像素） */
++  cx: number;
++  cy: number;
++  cz: number;
++  /** 水平基准倍率（px/单位） */
++  scale: number;
++  /** z 方向倍率（px/单位）；等于 scale 时为真实比例 */
++  zscale: number;
++  /** 相机离水平面仰角（度） */
++  xAngle: number;
++  /** 方位角（度） */
++  zAngle: number;
++}
++
++export interface Box3D {
++  minX: number; maxX: number;
++  minY: number; maxY: number;
++  minZ: number; maxZ: number;
++  cx: number; cy: number; cz: number;
++  spanX: number; spanY: number; spanZ: number;
++}
++
++interface CmdEntry {
++  name: string;
++  inputs: string[];
++  outputs: string[];
++}
++
++const SOLID_CMD_NAMES = new Set([
++  "Cube", "Sphere", "Cone", "Cylinder", "Pyramid", "Prism", "Tetrahedron", "Antiprism", "Parallelepiped",
++]);
++const INTERSECT_CMD_NAMES = new Set(["IntersectPath", "IntersectConic", "Intersect"]);
++const CURVE_CMD_NAMES = new Set(["CurveCartesian", "Curve", "Circle", "ParametricCurve"]);
++
++function safeGetXml(api: GGBAppletApi): string {
++  try { return api.getXML?.() ?? ""; } catch { return ""; }
++}
++
++function clamp(v: number, lo: number, hi: number): number {
++  return Math.min(hi, Math.max(lo, v));
++}
++
++function round4(n: number): number {
++  return Math.round(n * 10000) / 10000;
++}
++
++function parseAttr(tag: string, name: string): string | undefined {
++  return new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
++}
++
++/** 解析 XML 里的 <command>，按 a0,a1,a2... 数字顺序还原 input/output 标签列表 */
++export function parseGgbCommands(xml: string): CmdEntry[] {
++  const out: CmdEntry[] = [];
++  const re = /<command\b[^>]*>[\s\S]*?<\/command>/g;
++  for (const block of xml.match(re) || []) {
++    const name = parseAttr(/<command\b[^>]*>/.exec(block)?.[0] || "", "name") || "";
++    const readList = (tagName: "input" | "output"): string[] => {
++      const inner = new RegExp(`<${tagName}\\b[^>]*>`).exec(block)?.[0] || "";
++      const pairs: { idx: number; label: string }[] = [];
++      const attrRe = /\ba(\d+)="([^"]*)"/g;
++      for (const m of inner.matchAll(attrRe)) {
++        pairs.push({ idx: Number(m[1]), label: m[2] });
++      }
++      return pairs.sort((a, b) => a.idx - b.idx).map((p) => p.label);
++    };
++    out.push({ name, inputs: readList("input"), outputs: readList("output") });
++  }
++  return out;
++}
++
++function safeObjType(api: GGBAppletApi, label: string): string {
++  try { return api.exists(label) ? String(api.getObjectType(label)) : ""; } catch { return ""; }
++}
++
++function safePointCoord(api: GGBAppletApi, label: string): [number, number, number] | null {
++  if (safeObjType(api, label) !== "point") return null;
++  try {
++    const x = api.getXcoord(label);
++    const y = api.getYcoord(label);
++    const z = api.getZcoord(label);
++    if (![x, y, z].every((v) => Number.isFinite(v))) return null;
++    return [x, y, z];
++  } catch {
++    return null;
++  }
++}
++
++function safeVisible(api: GGBAppletApi, label: string): boolean {
++  try { return api.getVisible(label) !== false; } catch { return true; }
++}
++
++function safeGetValue(api: GGBAppletApi, label: string): number | null {
++  try {
++    const v = api.getValue?.(label);
++    return typeof v === "number" && Number.isFinite(v) ? v : null;
++  } catch {
++    return null;
++  }
++}
++
++function safeValueString(api: GGBAppletApi, label: string): string {
++  try { return String(api.getValueString?.(label) || ""); } catch { return ""; }
++}
++
++/** 支持点标签，也支持 LLM 常写的内联数值点字面量 "(-1, -1, -1)"（2 元组默认 z=0） */
++export function pointCoordOrLiteral(api: GGBAppletApi, token: string): [number, number, number] | null {
++  const direct = safePointCoord(api, token);
++  if (direct) return direct;
++  const m = /^\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*(?:,\s*(-?\d+(?:\.\d+)?)\s*)?\)\s*$/.exec(token || "");
++  if (!m) return null;
++  const x = Number(m[1]), y = Number(m[2]), z = m[3] !== undefined ? Number(m[3]) : 0;
++  return Math.hypot(x, y, z) < 80 ? [x, y, z] : null;
++}
++
++function makeBox(pts: [number, number, number][]): Box3D | null {
++  if (!pts.length) return null;
++  let minX = Infinity, maxX = -Infinity;
++  let minY = Infinity, maxY = -Infinity;
++  let minZ = Infinity, maxZ = -Infinity;
++  for (const [x, y, z] of pts) {
++    if (x < minX) minX = x; if (x > maxX) maxX = x;
++    if (y < minY) minY = y; if (y > maxY) maxY = y;
++    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
++  }
++  return {
++    minX, maxX, minY, maxY, minZ, maxZ,
++    cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, cz: (minZ + maxZ) / 2,
++    spanX: maxX - minX, spanY: maxY - minY, spanZ: maxZ - minZ,
++  };
++}
++
++function unionBoxes(boxes: (Box3D | null)[]): Box3D | null {
++  const valid = boxes.filter((b): b is Box3D => !!b);
++  if (!valid.length) return null;
++  const pts: [number, number, number][] = [];
++  for (const b of valid) {
++    pts.push([b.minX, b.minY, b.minZ], [b.maxX, b.maxY, b.maxZ]);
++  }
++  return makeBox(pts);
++}
++
++function padBox(b: Box3D, minSpanX: number, minSpanY: number, minSpanZ: number): Box3D {
++  const sx = Math.max(b.spanX, minSpanX);
++  const sy = Math.max(b.spanY, minSpanY);
++  const sz = Math.max(b.spanZ, minSpanZ);
++  return {
++    minX: b.cx - sx / 2, maxX: b.cx + sx / 2,
++    minY: b.cy - sy / 2, maxY: b.cy + sy / 2,
++    minZ: b.cz - sz / 2, maxZ: b.cz + sz / 2,
++    cx: b.cx, cy: b.cy, cz: b.cz,
++    spanX: sx, spanY: sy, spanZ: sz,
++  };
++}
++
++/** 按顶层逗号切分（忽略括号内的逗号，如 "(x, y, z)"） */
++function splitTopLevel(s: string): string[] {
++  const parts: string[] = [];
++  let depth = 0, start = 0;
++  for (let i = 0; i < s.length; i++) {
++    const ch = s[i];
++    if (ch === "(") depth++;
++    else if (ch === ")") depth--;
++    else if (ch === "," && depth === 0) {
++      parts.push(s.slice(start, i).trim());
++      start = i + 1;
++    }
++  }
++  parts.push(s.slice(start).trim());
++  return parts;
++}
++
++type Lin3 = [number, number, number]; // a + b*cos(t) + c*sin(t)
++
++function linAdd(a: Lin3, b: Lin3, sign = 1): Lin3 {
++  return [a[0] + sign * b[0], a[1] + sign * b[1], a[2] + sign * b[2]];
++}
++
++/**
++ * 把 GGB getValueString 输出的单轴参数表达式解析为 c0 + c1*cos(t) + c2*sin(t)。
++ * 支持隐式乘法（如 "0.93 cos(t)"）、数字系数（"2 * 0.54 sin(t)"）、括号与加减乘除常数。
++ * 非线性项（如 cos(t)*sin(t)）返回 null，绝不使用 eval。
++ */
++function parseLinearCosSin(src: string): Lin3 | null {
++  const tokens: string[] = [];
++  const re = /\s*(cos\(t\)|sin\(t\)|\d+(?:\.\d+)?(?:e[+-]?\d+)?|pi|[+\-*/()])/giy;
++  let pos = 0, m: RegExpExecArray | null;
++  const rest = src.replace(/−/g, "-");
++  while ((m = re.exec(rest)) !== null) {
++    if (m.index !== pos) return null;
++    tokens.push(m[1]);
++    pos = re.lastIndex;
++  }
++  if (pos !== rest.length || !tokens.length) return null;
++
++  let idx = 0;
++  const peek = () => tokens[idx];
++  const isPrimaryStart = (t: string | undefined) =>
++    t !== undefined && (t === "(" || /^\d/.test(t) || t === "cos(t)" || t === "sin(t)" || t === "pi");
++
++  function parseExpr(): Lin3 | null {
++    let left = parseTerm();
++    if (!left) return null;
++    while (peek() === "+" || peek() === "-") {
++      const op = tokens[idx++];
++      const right = parseTerm();
++      if (!right) return null;
++      left = linAdd(left, right, op === "+" ? 1 : -1);
++    }
++    return left;
++  }
++
++  const isConst = (v: Lin3) => Math.abs(v[1]) < 1e-12 && Math.abs(v[2]) < 1e-12;
++  const scaleLin = (v: Lin3, k: number): Lin3 => [v[0] * k, v[1] * k, v[2] * k];
++
++  function parseTerm(): Lin3 | null {
++    let left = parseUnary();
++    if (!left) return null;
++    for (;;) {
++      const t = peek();
++      if (t === "*" || t === "/") {
++        idx++;
++        const right = parseUnary();
++        if (!left || !right) return null;
++        if (t === "*") {
++          if (isConst(right)) left = scaleLin(left, right[0]);
++          else if (isConst(left)) left = scaleLin(right, left[0]);
++          else return null;
++        } else {
++          if (!isConst(right) || right[0] === 0) return null;
++          left = scaleLin(left, 1 / right[0]);
++        }
++      } else if (isPrimaryStart(t)) {
++        const right = parseUnary();
++        if (!right) return null;
++        if (isConst(right)) left = scaleLin(left, right[0]);
++        else if (isConst(left)) left = scaleLin(right, left[0]);
++        else return null;
++      } else break;
++    }
++    return left;
++  }
++
++  function parseUnary(): Lin3 | null {
++    if (peek() === "+") { idx++; return parseUnary(); }
++    if (peek() === "-") {
++      idx++;
++      const v = parseUnary();
++      return v ? [-v[0], -v[1], -v[2]] : null;
++    }
++    return parsePrimary();
++  }
++
++  function parsePrimary(): Lin3 | null {
++    const t = tokens[idx++];
++    if (!t) return null;
++    if (t === "(") {
++      const v = parseExpr();
++      if (tokens[idx++] !== ")") return null;
++      return v;
++    }
++    if (t === "cos(t)") return [0, 1, 0];
++    if (t === "sin(t)") return [0, 0, 1];
++    if (t === "pi") return [Math.PI, 0, 0];
++    const n = Number(t);
++    return Number.isFinite(n) ? [n, 0, 0] : null;
++  }
++
++  const out = parseExpr();
++  if (!out || idx !== tokens.length || out.some((v) => !Number.isFinite(v))) return null;
++  return out;
++}
++
++/**
++ * 从 api.getValueString(label) 只读解析曲线/圆轴对齐包围盒（自动代入当前滑块值，不建临时点、不污染撤销栈）。
++ * 支持两类实测格式：
++ *  - 参数坐标三元组：cir2:(1.73 cos(t), 1.73 sin(t), 0.15)
++ *  - 圆心+向量参数式：cirS: X = (0.53, -0.27, -0.27) + (-0.93 cos(t) - 0.54 sin(t), ..., 1.08 sin(t))
++ */
++export function curveBoxFromValueString(vs: string): Box3D | null {
++  const colon = vs.indexOf(":");
++  const body = (colon >= 0 ? vs.slice(colon + 1) : vs).trim();
++  const circles = /^[A-Za-z]+\s*=\s*\(([^)]+)\)\s*\+\s*\((.+)\)\s*$/.exec(body);
++  if (circles) {
++    const centers = splitTopLevel(circles[1]);
++    const vecs = splitTopLevel(circles[2]);
++    if (centers.length !== 3 || vecs.length !== 3) return null;
++    const mins: number[] = [], maxs: number[] = [];
++    for (let i = 0; i < 3; i++) {
++      const c = Number(centers[i]);
++      const lin = parseLinearCosSin(vecs[i]);
++      if (!Number.isFinite(c) || !lin) return null;
++      const base = c + lin[0];
++      const half = Math.hypot(lin[1], lin[2]);
++      mins.push(base - half); maxs.push(base + half);
++    }
++    const b = makeBox([
++      [mins[0], mins[1], mins[2]],
++      [maxs[0], maxs[1], maxs[2]],
++    ]);
++    return b && validCurveBox(b) ? b : null;
++  }
++  if (body.startsWith("(") && body.endsWith(")")) {
++    const parts = splitTopLevel(body.slice(1, -1));
++    if (parts.length !== 3) return null;
++    const lins = parts.map(parseLinearCosSin);
++    if (lins.some((l) => !l)) return null;
++    const mins: number[] = [], maxs: number[] = [];
++    for (const l of lins as Lin3[]) {
++      const half = Math.hypot(l[1], l[2]);
++      mins.push(l[0] - half); maxs.push(l[0] + half);
++    }
++    const b = makeBox([
++      [mins[0], mins[1], mins[2]],
++      [maxs[0], maxs[1], maxs[2]],
++    ]);
++    return b && validCurveBox(b) ? b : null;
++  }
++  return null;
++}
++
++const CURVE_OBJ_TYPES = new Set(["curvecartesian", "curve", "circle", "conic", "ellipse", "curvecartesian3d"]);
++
++/** 汇总可见曲线 AABB：命令名 + 对象类型双通道扫描（兼容 If 条件包裹输出的曲线），按标签去重 */
++function collectCurveBoxes(api: GGBAppletApi, cmds: CmdEntry[]): Box3D[] {
++  const out: Box3D[] = [];
++  const seen = new Set<string>();
++  const add = (lbl: string) => {
++    if (!lbl || seen.has(lbl) || !safeVisible(api, lbl)) return;
++    seen.add(lbl);
++    const cb = curveBoxFromValueString(safeValueString(api, lbl));
++    if (cb) out.push(cb);
++  };
++  for (const c of cmds) {
++    if (CURVE_CMD_NAMES.has(c.name)) for (const o of c.outputs) add(o);
++  }
++  try {
++    for (const n of api.getAllObjectNames()) {
++      if (CURVE_OBJ_TYPES.has(safeObjType(api, n))) add(n);
++    }
++  } catch { /* 忽略 */ }
++  return out;
++}
++
++function validCurveBox(b: Box3D): boolean {
++  return Math.max(Math.abs(b.cx), Math.abs(b.cy), Math.abs(b.cz)) < 60
++    && b.spanX < 80 && b.spanY < 80 && b.spanZ < 80;
++}
++
++/** 计算「主体」几何包围盒：优先可见实体（Cube/Sphere/Cone...），无实体时退回曲面半径 + 可见曲线/多边形范围 */
++export function computeBodyBox(api: GGBAppletApi, xml: string = safeGetXml(api)): Box3D {
++  const cmds = parseGgbCommands(xml);
++  const solidBoxes: Box3D[] = [];
++
++  for (const c of cmds) {
++    if (!SOLID_CMD_NAMES.has(c.name)) continue;
++    const bodyLabel = c.outputs[0] || "";
++    if (bodyLabel && !safeVisible(api, bodyLabel)) continue;
++    const pts: [number, number, number][] = [];
++    for (const inp of c.inputs) {
++      const p = pointCoordOrLiteral(api, inp);
++      if (p) pts.push(p);
++    }
++    for (const o of c.outputs) {
++      const p = safePointCoord(api, o);
++      if (p) pts.push(p);
++    }
++    if (c.name === "Sphere" && c.inputs.length >= 2) {
++      const rVal = Number(c.inputs[1]);
++      const r = Number.isFinite(rVal) && rVal > 0 ? rVal : safeGetValue(api, c.inputs[1]);
++      const center = pointCoordOrLiteral(api, c.inputs[0]);
++      if (center && r && r > 0 && r < 40) {
++        pts.push([center[0] - r, center[1], center[2]], [center[0] + r, center[1], center[2]]);
++        pts.push([center[0], center[1] - r, center[2]], [center[0], center[1] + r, center[2]]);
++        pts.push([center[0], center[1], center[2] - r], [center[0], center[1], center[2] + r]);
++      }
++    }
++    const sb = makeBox(pts);
++    if (sb && Math.hypot(sb.spanX, sb.spanY, sb.spanZ) < 120) solidBoxes.push(sb);
++  }
++
++  if (solidBoxes.length) {
++    return unionBoxes(solidBoxes)!;
++  }
++
++  // 纯曲面/曲线场景（如旋转曲面 + 截交圆）：合并参数曲面水平半径、可见曲线与多边形范围
++  const boxes: Box3D[] = [];
++  const refPts: [number, number, number][] = [];
++  for (const c of cmds) {
++    if (c.name === "Surface" && c.inputs.length >= 6) {
++      const u0 = Number(c.inputs[4]), u1 = Number(c.inputs[5]);
++      if (Number.isFinite(u0) && Number.isFinite(u1) && Math.abs(u0) < 40 && Math.abs(u1) < 40) {
++        const r = Math.max(Math.abs(u0), Math.abs(u1));
++        if (r > 0) {
++          refPts.push([-r, 0, 0], [r, 0, 0], [0, -r, 0], [0, r, 0]);
++        }
++      }
++    }
++    if (c.name === "Polygon") {
++      const lbl = c.outputs[0];
++      if (lbl && safeVisible(api, lbl)) {
++        const pts = c.inputs.map((t) => pointCoordOrLiteral(api, t)).filter((p): p is [number, number, number] => !!p);
++        const b = makeBox(pts);
++        if (b) boxes.push(b);
++      }
++    }
++  }
++  boxes.push(...collectCurveBoxes(api, cmds));
++
++  try {
++    for (const n of api.getAllObjectNames()) {
++      if (safeObjType(api, n) === "point" && safeVisible(api, n)) {
++        const p = safePointCoord(api, n);
++        if (p && Math.hypot(p[0], p[1], p[2]) < 60) refPts.push(p);
++      }
++    }
++  } catch { /* 忽略 */ }
++
++  // 曲线高度 z 基准：用可见曲线中心高度均值代替原点 z=0（例如旋转曲面峰环在 z≈0.37）
++  let zMid = 0;
++  if (boxes.length) zMid = boxes.reduce((s, b) => s + b.cz, 0) / boxes.length;
++  const adjustedRef = refPts.map(([x, y]): [number, number, number] => [x, y, zMid]);
++  const merged = unionBoxes([...boxes, makeBox(adjustedRef)]);
++  return padBox(merged || { minX: -2, maxX: 2, minY: -2, maxY: 2, minZ: -1, maxZ: 1, cx: 0, cy: 0, cz: 0, spanX: 4, spanY: 4, spanZ: 2 }, 1, 1, 0.6);
++}
++
++/**
++ * 计算「重点局部」包围盒（取并集，不漏掉任何交线圆/截面）：
++ * 1) 可见的截交线/截面多边形与交线圆（Intersect* 曲线输出、可见 CurveCartesian/Curve 圆曲线）的精确 AABB；
++ * 2) 可见交接点（Intersect* 点输出）与模型显式放大的重点亮点（pointSize >= 6）；
++ * 3) 都没有时回退到主体中心约 42% 的核心区域。
++ */
++export function computeFocusBox(api: GGBAppletApi, xml: string = safeGetXml(api), bodyBox?: Box3D): Box3D {
++  const bb = bodyBox || computeBodyBox(api, xml);
++  const cmds = parseGgbCommands(xml);
++  const partBoxes: Box3D[] = [];
++  const focusPts: [number, number, number][] = [];
++  const seen = new Set<string>();
++
++  const addPt = (label: string) => {
++    if (seen.has(label)) return;
++    seen.add(label);
++    const p = safePointCoord(api, label);
++    if (p) focusPts.push(p);
++  };
++
++  const curveBoxOfLabel = (lbl: string): Box3D | null => {
++    const t = safeObjType(api, lbl);
++    if (t === "polygon" || t === "hexagon" || t === "quadrilateral" || t === "triangle") {
++      const polyCmd = cmds.find((c) => c.name === "Polygon" && c.outputs[0] === lbl);
++      if (polyCmd) {
++        const pts = polyCmd.inputs.map((tk) => pointCoordOrLiteral(api, tk)).filter((p): p is [number, number, number] => !!p);
++        return makeBox(pts);
++      }
++    }
++    return curveBoxFromValueString(safeValueString(api, lbl));
++  };
++
++  for (const c of cmds) {
++    if (INTERSECT_CMD_NAMES.has(c.name)) {
++      for (const o of c.outputs) {
++        if (!safeVisible(api, o)) continue;
++        if (safeObjType(api, o) === "point") addPt(o);
++        else {
++          const cb = curveBoxOfLabel(o);
++          if (cb) partBoxes.push(cb);
++        }
++      }
++    } else if (CURVE_CMD_NAMES.has(c.name)) {
++      for (const o of c.outputs) {
++        if (!safeVisible(api, o)) continue;
++        const cb = curveBoxFromValueString(safeValueString(api, o));
++        if (cb) partBoxes.push(cb);
++      }
++    }
++  }
++
++  partBoxes.push(...collectCurveBoxes(api, cmds));
++
++  try {
++    for (const n of api.getAllObjectNames()) {
++      if (safeObjType(api, n) !== "point" || !safeVisible(api, n)) continue;
++      const ps = api.getPointSize(n);
++      if (Number.isFinite(ps) && ps >= 6) addPt(n);
++    }
++  } catch { /* 忽略 */ }
++
++  const merged = unionBoxes([...partBoxes, makeBox(focusPts)]);
++  if (merged) {
++    const baseSpan = Math.max(bb.spanX, bb.spanY, 1);
++    const minS = Math.min(0.9, baseSpan * 0.18);
++    return padBox(merged, Math.max(0.6, minS), Math.max(0.6, minS), 0.2);
++  }
++
++  const sx = Math.max(0.8, bb.spanX * 0.42);
++  const sy = Math.max(0.8, bb.spanY * 0.42);
++  const sz = Math.max(0.5, bb.spanZ * 0.5);
++  return {
++    minX: bb.cx - sx / 2, maxX: bb.cx + sx / 2,
++    minY: bb.cy - sy / 2, maxY: bb.cy + sy / 2,
++    minZ: bb.cz - sz / 2, maxZ: bb.cz + sz / 2,
++    cx: bb.cx, cy: bb.cy, cz: bb.cz,
++    spanX: sx, spanY: sy, spanZ: sz,
++  };
++}
++
++/** 从当前 XML 读取 3D 视角参数（还原世界中心坐标 = (-xZero, -yZero, -zZero)） */
++export function readCameraState3D(xml: string): CameraTarget3D | null {
++  const ev3 = /<euclidianView3D>[\s\S]*?<\/euclidianView3D>/.exec(xml)?.[0] || "";
++  const tag = /<coordSystem\b[^>]*>/.exec(ev3)?.[0];
++  if (!tag) return null;
++  const num = (k: string, d: number) => {
++    const v = Number(parseAttr(tag, k));
++    return Number.isFinite(v) ? v : d;
++  };
++  const scale = num("scale", 50);
++  return {
++    cx: -num("xZero", 0),
++    cy: -num("yZero", 0),
++    cz: -num("zZero", -1.5),
++    scale,
++    zscale: num("zscale", scale),
++    xAngle: num("xAngle", 32),
++    zAngle: num("zAngle", -60),
++  };
++}
++
++/** 「回到中心」目标：主体包围盒中心 + 标准仰角 32° + 真实等比例（zscale=scale）的最佳全览尺度 */
++export function computeOverviewTarget(api: GGBAppletApi, viewport: { w: number; h: number }): CameraTarget3D {
++  const xml: string = safeGetXml(api);
++  const bb = computeBodyBox(api, xml);
++  const cur = readCameraState3D(xml);
++  const spanH = Math.max(bb.spanX, bb.spanY, 0.6);
++  // 相机仰角 32° 下：屏幕半宽需求约 spanH/2，半高需求约 (spanH/2)*sin(32°) + spanZ/2
++  const halfW = spanH * 0.5;
++  const halfH = spanH * 0.5 * Math.sin((32 * Math.PI) / 180) + bb.spanZ * 0.5;
++  const vpW = Math.max(240, viewport.w || 760);
++  const vpH = Math.max(200, viewport.h || 560);
++  const scaleW = (0.76 * vpW) / (2 * halfW);
++  const scaleH = (0.80 * vpH) / (2 * Math.max(halfH, 0.3));
++  const scale = clamp(Math.round(Math.min(scaleW, scaleH)), 24, 200);
++  return {
++    cx: round4(bb.cx),
++    cy: round4(bb.cy),
++    cz: round4(bb.cz),
++    scale,
++    zscale: scale,
++    xAngle: 32,
++    zAngle: cur ? clamp(cur.zAngle, -180, 180) : -60,
++  };
++}
++
++/**
++ * 「局部放大」目标（方案 1+3 结合）：
++ * 1) 相机中心切到重点局部包围盒中心，并拉近倍率（焦点区域约占视口短边 60%，至少为全览的 1.7 倍）；
++ * 3) 若重点区域在 z 方向偏薄扁（flat = spanZ / spanXY < 0.45），对 zscale 做非均匀夸张拉伸（上限 2.8 倍，避免旧 set_view 10 倍以上失控），
++ *    让压在一起的截面层/圆环带在屏幕上分开——这是显示比例夸张，不改变几何体真实方程，也不改变滑块数值。
++ */
++export function computeFocusTarget(api: GGBAppletApi, viewport: { w: number; h: number }): CameraTarget3D {
++  const xml: string = safeGetXml(api);
++  const bodyBox = computeBodyBox(api, xml);
++  const focusBox = computeFocusBox(api, xml, bodyBox);
++  const ov = computeOverviewTarget(api, viewport);
++  const cur = readCameraState3D(xml);
++
++  const minDim = Math.max(200, Math.min(viewport.w || 760, viewport.h || 560));
++  const spanH = Math.max(focusBox.spanX, focusBox.spanY, 0.8);
++  const rawScale = Math.round((0.60 * minDim) / spanH);
++  const scale = clamp(rawScale, Math.round(ov.scale * 1.7), Math.round(ov.scale * 4.5));
++  const scaleInt = clamp(scale, 45, 340);
++
++  const flat = focusBox.spanZ / Math.max(spanH, 0.6);
++  const zBoost = flat < 0.45 ? clamp(0.5 / Math.max(flat, 0.05), 1.3, 2.8) : 1;
++  const zscale = Math.round(scaleInt * zBoost);
++
++  return {
++    cx: round4(focusBox.cx),
++    cy: round4(focusBox.cy),
++    cz: round4(focusBox.cz),
++    scale: scaleInt,
++    zscale,
++    xAngle: 32,
++    zAngle: cur ? clamp(cur.zAngle, -180, 180) : ov.zAngle,
++  };
++}
++
++function setXmlAttr(tag: string, key: string, value: string | number): string {
++  const re = new RegExp(`\\s${key}="[^"]*"`);
++  if (re.test(tag)) return tag.replace(re, ` ${key}="${value}"`);
++  return tag.replace(/\s*\/?>$/, (m) => (m.includes("/>") ? ` ${key}="${value}"/>` : ` ${key}="${value}">`));
++}
++
++/** 只改当前 XML 中 <euclidianView3D> 内的 <coordSystem>，保留其余所有对象、滑块当前值与已抛光样式 */
++export function applyCameraTarget(api: GGBAppletApi, target: CameraTarget3D): boolean {
++  try {
++    const xml: string = safeGetXml(api);
++    if (!/<euclidianView3D>[\s\S]*?<\/euclidianView3D>/.test(xml)) return false;
++    const nextXml = xml.replace(/<euclidianView3D>[\s\S]*?<\/euclidianView3D>/, (blk) =>
++      blk.replace(/<coordSystem\b[^>]*>/, (tag) => {
++        let t = tag;
++        t = setXmlAttr(t, "xZero", round4(-target.cx));
++        t = setXmlAttr(t, "yZero", round4(-target.cy));
++        t = setXmlAttr(t, "zZero", round4(-target.cz));
++        t = setXmlAttr(t, "scale", Math.round(target.scale));
++        t = setXmlAttr(t, "xscale", Math.round(target.scale));
++        t = setXmlAttr(t, "yscale", Math.round(target.scale));
++        t = setXmlAttr(t, "zscale", Math.round(target.zscale));
++        t = setXmlAttr(t, "xAngle", round4(target.xAngle));
++        t = setXmlAttr(t, "zAngle", round4(target.zAngle));
++        return t;
++      })
++    );
++    if (nextXml === xml) return false;
++    api.setXML(nextXml);
++    api.refreshViews();
++    return true;
++  } catch {
++    return false;
++  }
++}
 diff --git a/src/lib/ggbBridge.ts b/src/lib/ggbBridge.ts
 index 1bc5b38..1cc5f92 100644
 --- a/src/lib/ggbBridge.ts
@@ -4622,6 +5356,220 @@ index 7c0d042..e5ff7cd 100644
    getCaption: (label: string, substitutePlaceholders?: boolean) => string;
    getLabelStyle: (label: string) => number;
    getLabelVisible: (label: string) => boolean;
+diff --git a/tests/camera3D.test.ts b/tests/camera3D.test.ts
+new file mode 100644
+index 0000000..200913e
+--- /dev/null
++++ b/tests/camera3D.test.ts
+@@ -0,0 +1,208 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import type { GGBAppletApi } from "../src/types/ggb";
++import {
++  parseGgbCommands,
++  computeBodyBox,
++  computeFocusBox,
++  computeOverviewTarget,
++  computeFocusTarget,
++  applyCameraTarget,
++  readCameraState3D,
++  curveBoxFromValueString,
++} from "../src/lib/camera3D";
++
++function makeMockApi(xml: string, pts: Record<string, { xyz: [number, number, number]; visible?: boolean; ps?: number }>) {
++  let currentXml = xml;
++  const setCalls: string[] = [];
++  const api = {
++    exists: (n: string) => n in pts || n === "cube" || n === "sp",
++    getObjectType: (n: string) => (n in pts ? "point" : n === "sp" ? "sphere" : "cube"),
++    getXcoord: (n: string) => pts[n].xyz[0],
++    getYcoord: (n: string) => pts[n].xyz[1],
++    getZcoord: (n: string) => pts[n].xyz[2],
++    getVisible: (n: string) => pts[n]?.visible !== false,
++    getPointSize: (n: string) => pts[n]?.ps ?? 4,
++    getAllObjectNames: () => Object.keys(pts),
++    getXML: () => currentXml,
++    setXML: (x: string) => { currentXml = x; setCalls.push(x); },
++    refreshViews: () => {},
++  } as unknown as GGBAppletApi;
++  return { api, getXml: () => currentXml, setCalls };
++}
++
++const SAMPLE_XML = `<ggb><euclidianView><coordSystem xZero="300" yZero="200" scale="50"/></euclidianView>
++<euclidianView3D><coordSystem xZero="0" yZero="0" zZero="-1.5" scale="50" xAngle="20" zAngle="-60"/></euclidianView3D></ggb>
++<command name="Cube"><input a0="A" a1="B" a2="C"/><output a0="cube" a1="D" a2="E" a3="F" a4="G" a5="H" a6="face1"/></command>
++<command name="Sphere"><input a0="O" a1="1.4"/><output a0="sp"/></command>
++<command name="Plane"><input a0="P1" a1="P2" a2="P3"/><output a0="pl"/></command>
++<command name="IntersectPath"><input a0="pl" a1="cube"/><output a0="sec" a1="K" a2="L" a3="M"/></command>`;
++
++const SAMPLE_PTS: Record<string, { xyz: [number, number, number]; visible?: boolean; ps?: number }> = {
++  A: { xyz: [-1, -1, -1] }, B: { xyz: [1, 1, 1] }, C: { xyz: [-1, 1, 1] },
++  D: { xyz: [1, -1, 1] }, E: { xyz: [1, 1, -1] }, F: { xyz: [-1, -1, 1] }, G: { xyz: [-1, 1, -1] }, H: { xyz: [1, -1, -1] },
++  O: { xyz: [0.8, 0, 0] },
++  P1: { xyz: [-40, -40, 0] }, P2: { xyz: [40, 40, 1] }, P3: { xyz: [0, 40, 40] }, // 远端 Plane 控制点不应拉飞主体中心
++  K: { xyz: [-0.4, -0.3, 0.12], ps: 6 }, L: { xyz: [0.5, -0.2, 0.14], ps: 6 }, M: { xyz: [0.1, 0.45, 0.11], ps: 6 },
++};
++
++test("parseGgbCommands 按数字索引排序 output 标签", () => {
++  const cmds = parseGgbCommands(SAMPLE_XML);
++  assert.equal(cmds.length, 4);
++  assert.equal(cmds[0].name, "Cube");
++  assert.deepEqual(cmds[0].outputs.slice(0, 3), ["cube", "D", "E"]);
++  assert.deepEqual(cmds[3].outputs, ["sec", "K", "L", "M"]);
++});
++
++test("computeBodyBox 排除远端 Plane 控制点并纳入球半径与正方体顶点", () => {
++  const { api } = makeMockApi(SAMPLE_XML, SAMPLE_PTS);
++  const bb = computeBodyBox(api);
++  // 精确期望：minX=-1（cube），maxX=2.2（球 0.8+1.4）→ cx=0.6；minY=-1 maxY=1 → cy=0
++  assert.ok(Math.abs(bb.minX - -1) < 1e-6, `minX=${bb.minX}`);
++  assert.ok(Math.abs(bb.maxX - 2.2) < 1e-6, `maxX=${bb.maxX}`);
++  assert.ok(Math.abs(bb.cx - 0.6) < 1e-6, `cx=${bb.cx}`);
++});
++
++test("computeFocusBox 优先取交接点包围盒", () => {
++  const { api } = makeMockApi(SAMPLE_XML, SAMPLE_PTS);
++  const fb = computeFocusBox(api);
++  assert.ok(Math.abs(fb.cx - 0.05) < 1e-6); // (minX=-0.4, maxX=0.5) 中心 = 0.05
++});
++
++test("薄扁重点区域触发 zscale 非均匀拉伸，且回中心恢复真实等比例", () => {
++  const { api } = makeMockApi(SAMPLE_XML, SAMPLE_PTS);
++  const vp = { w: 900, h: 600 };
++  const ov = computeOverviewTarget(api, vp);
++  assert.equal(ov.zscale, ov.scale);
++  assert.equal(ov.xAngle, 32);
++  assert.ok(Math.abs(ov.cx - 0.6) < 1e-6);
++
++  const focus = computeFocusTarget(api, vp);
++  assert.ok(focus.scale > ov.scale, `focus.scale ${focus.scale} should > ov ${ov.scale}`);
++  assert.ok(focus.zscale > focus.scale, `flat region should stretch z: zscale=${focus.zscale}, scale=${focus.scale}`);
++});
++
++test("非扁平区域局部放大保持 zscale=scale，不强行拉伸", () => {
++  const pts = { ...SAMPLE_PTS, K: { xyz: [-0.5, -0.5, -0.5], ps: 6 }, L: { xyz: [0.5, 0.5, 0.5], ps: 6 }, M: { xyz: [0.5, -0.5, 0.5], ps: 6 } };
++  const { api } = makeMockApi(SAMPLE_XML, pts);
++  const focus = computeFocusTarget(api, { w: 900, h: 600 });
++  assert.equal(focus.zscale, focus.scale);
++});
++
++test("applyCameraTarget 只改 3D coordSystem 且与 readCameraState3D 互逆", () => {
++  const { api, getXml, setCalls } = makeMockApi(SAMPLE_XML, SAMPLE_PTS);
++  const target = { cx: 2.3, cy: -1.7, cz: 1.1, scale: 90, zscale: 150, xAngle: 32, zAngle: -60 };
++  assert.equal(applyCameraTarget(api, target), true);
++  assert.equal(setCalls.length, 1);
++  const out = getXml();
++  // 2D coordSystem 原样保留
++  assert.ok(out.includes('<coordSystem xZero="300" yZero="200" scale="50"/>'));
++  const st = readCameraState3D(out);
++  assert.ok(st);
++  assert.ok(Math.abs(st.cx - 2.3) < 1e-4 && Math.abs(st.cy + 1.7) < 1e-4 && Math.abs(st.cz - 1.1) < 1e-4);
++  assert.equal(st.scale, 90);
++  assert.equal(st.zscale, 150);
++  // 其他对象与命令原样保留
++  assert.ok(out.includes('<command name="Sphere">'));
++  assert.equal(applyCameraTarget(api, { cx: 0, cy: 0, cz: 0, scale: 50, zscale: 50, xAngle: 20, zAngle: -60 }), true);
++  assert.ok(readCameraState3D(getXml())!.zscale === 50);
++});
++
++test("curveBoxFromValueString 解析圆心向量式与参数三元组（含隐式乘法与滑块代入值）", () => {
++  const b1 = curveBoxFromValueString("cirS: X = (0.53, -0.27, -0.27) + (-0.93 cos(t) - 0.54 sin(t), 0.93 cos(t) - 0.54 sin(t), 1.08 sin(t))");
++  assert.ok(b1);
++  assert.ok(Math.abs(b1!.cx - 0.53) < 1e-6 && Math.abs(b1!.cz - -0.27) < 1e-6);
++  assert.ok(Math.abs(b1!.spanX - 2 * Math.hypot(-0.93, -0.54)) < 1e-5, `spanX=${b1!.spanX}`);
++  assert.ok(Math.abs(b1!.spanZ - 2 * 1.08) < 1e-5);
++
++  const b2 = curveBoxFromValueString("cir1:(0.42 cos(t), 0.42 sin(t), 0.15)");
++  assert.ok(b2);
++  assert.ok(Math.abs(b2!.spanX - 0.84) < 1e-6 && Math.abs(b2!.cz - 0.15) < 1e-6);
++
++  const b3 = curveBoxFromValueString("cirP:(0.27 + 0.93 cos(t) + 0.54 sin(t), 0.17 - 0.93 cos(t) + 0.54 sin(t), 0.07 - 2 * 0.54 sin(t))");
++  assert.ok(b3);
++  assert.ok(Math.abs(b3!.cx - 0.27) < 1e-6);
++  assert.ok(Math.abs(b3!.minZ - (0.07 - 1.08)) < 1e-5, `minZ=${b3!.minZ}`);
++
++  assert.equal(curveBoxFromValueString("sig(u,v) = (u cos(v), u sin(v), u^2)"), null);
++});
++
++test("computeBodyBox 支持内联坐标字面量 Sphere/Cube，纯曲面场景用参数半径与曲线 z 范围", () => {
++  const xml = `<ggb><euclidianView3D><coordSystem xZero="0" yZero="0" zZero="0" scale="43" zscale="537"/></euclidianView3D></ggb>
++<command name="Surface"><input a0="(u * cos(v))" a1="(u * sin(v))" a2="(u^(2) * exp(-u^(2)))" a3="u" a4="0" a5="4" a6="v" a7="0" a8="(2 * pi)"/><output a0="sig"/></command>`;
++  const api = {
++    exists: (n: string) => n === "sig",
++    getObjectType: () => "surface",
++    getVisible: () => true,
++    getAllObjectNames: () => ["sig"],
++    getValueString: (n: string) => (n === "cir1" ? "cir1:(0.42 cos(t), 0.42 sin(t), 0.15)" : n === "cirMax" ? "cirMax:(cos(t), sin(t), 0.37)" : ""),
++    getXML: () => xml,
++  } as unknown as GGBAppletApi;
++  const xmlWithCurves = xml + `
++<command name="CurveCartesian"><input a0="0.42 cos(t)" a1="0.42 sin(t)" a2="c"/><output a0="cir1"/></command>
++<command name="CurveCartesian"><input a0="cos(t)" a1="sin(t)" a2="0.37"/><output a0="cirMax"/></command>`;
++  const api2 = Object.assign(Object.create(Object.getPrototypeOf(api)), api, {
++    getVisible: () => true,
++    exists: () => true,
++    getObjectType: (n: string) => (n === "sig" ? "surface" : "curvecartesian"),
++    getXML: () => xmlWithCurves,
++  }) as GGBAppletApi;
++  const bb = computeBodyBox(api2, xmlWithCurves);
++  assert.ok(Math.abs(bb.cx) < 1e-6 && Math.abs(bb.cy) < 1e-6);
++  assert.ok(bb.spanX >= 8 - 1e-6 && bb.spanY >= 8 - 1e-6, `spanX=${bb.spanX}`);
++  assert.ok(bb.minZ <= 0.15 && bb.maxZ >= 0.37, `z=[${bb.minZ},${bb.maxZ}]`);
++
++  // 局部放大聚焦到内外交线圆与峰环薄层，触发非均匀 z 拉伸
++  const focus = computeFocusTarget(api2, { w: 1050, h: 700 });
++  assert.ok(focus.scale > 120, `focus scale=${focus.scale}`);
++  assert.ok(focus.zscale > focus.scale, `zscale=${focus.zscale} should > scale=${focus.scale}`);
++  assert.ok(focus.zscale / focus.scale <= 2.8 + 1e-6, "zBoost must stay bounded");
++});
++
++test("局部放大焦点纳入被 If 包裹的交线圆（考研内外圆 + 峰环并集触发薄层拉伸）", () => {
++  const xml = `<ggb><euclidianView3D><coordSystem xZero="0" yZero="0" zZero="0" scale="43" zscale="537"/></euclidianView3D></ggb>
++<command name="If"><input a0="c &lt; 0.37" a1="CurveCartesian[(r1 * cos(t)), (r1 * sin(t)), c, t, 0, (2 * pi)]"/><output a0="cir1"/></command>`;
++  const vsMap: Record<string, string> = {
++    cirMax: "cirMax:(cos(t), sin(t), 0.37)",
++    cir1: "cir1:(0.42 cos(t), 0.42 sin(t), 0.15)",
++    cir2: "cir2:(1.73 cos(t), 1.73 sin(t), 0.15)",
++  };
++  const api = {
++    exists: (n: string) => n in vsMap,
++    getObjectType: () => "curvecartesian",
++    getVisible: () => true,
++    getAllObjectNames: () => Object.keys(vsMap),
++    getValueString: (n: string) => vsMap[n] || "",
++    getXML: () => xml,
++  } as unknown as GGBAppletApi;
++  const fb = computeFocusBox(api, xml);
++  assert.ok(Math.abs(fb.minX - -1.73) < 1e-5 && Math.abs(fb.maxX - 1.73) < 1e-5, `x=[${fb.minX},${fb.maxX}]`);
++  assert.ok(Math.abs(fb.minZ - 0.15) < 1e-5 && Math.abs(fb.maxZ - 0.37) < 1e-5, `z=[${fb.minZ},${fb.maxZ}]`);
++  const foc = computeFocusTarget(api, { w: 1050, h: 700 });
++  assert.ok(foc.cz > 0.2 && foc.cz < 0.32, `focus cz=${foc.cz}`);
++  assert.ok(foc.zscale > foc.scale && foc.zscale / foc.scale <= 2.8 + 1e-6);
++});
++
++test("局部放大焦点纳入被 If 包裹的交线圆（考研内外圆 + 峰环并集触发薄层拉伸）", () => {
++  const xml = `<ggb><euclidianView3D><coordSystem xZero="0" yZero="0" zZero="0" scale="43" zscale="537"/></euclidianView3D></ggb>
++<command name="If"><input a0="c &lt; 0.37" a1="CurveCartesian[(r1 * cos(t)), (r1 * sin(t)), c, t, 0, (2 * pi)]"/><output a0="cir1"/></command>`;
++  const vsMap: Record<string, string> = {
++    cirMax: "cirMax:(cos(t), sin(t), 0.37)",
++    cir1: "cir1:(0.42 cos(t), 0.42 sin(t), 0.15)",
++    cir2: "cir2:(1.73 cos(t), 1.73 sin(t), 0.15)",
++  };
++  const api = {
++    exists: (n: string) => n in vsMap,
++    getObjectType: () => "curvecartesian",
++    getVisible: () => true,
++    getAllObjectNames: () => Object.keys(vsMap),
++    getValueString: (n: string) => vsMap[n] || "",
++    getXML: () => xml,
++  } as unknown as GGBAppletApi;
++  const fb = computeFocusBox(api, xml);
++  assert.ok(Math.abs(fb.minX - -1.73) < 1e-5 && Math.abs(fb.maxX - 1.73) < 1e-5, `x=[${fb.minX},${fb.maxX}]`);
++  assert.ok(Math.abs(fb.minZ - 0.15) < 1e-5 && Math.abs(fb.maxZ - 0.37) < 1e-5, `z=[${fb.minZ},${fb.maxZ}]`);
++  const foc = computeFocusTarget(api, { w: 1050, h: 700 });
++  assert.ok(foc.cz > 0.2 && foc.cz < 0.32, `focus cz=${foc.cz}`);
++  assert.ok(foc.zscale > foc.scale && foc.zscale / foc.scale <= 2.8 + 1e-6);
++});
 diff --git a/tests/ggb3dContrast.test.ts b/tests/ggb3dContrast.test.ts
 new file mode 100644
 index 0000000..98eb5fe
