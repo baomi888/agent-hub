@@ -945,6 +945,12 @@ def fork_public(owner: str, src_kb_id: str, name: str | None = None) -> dict:
     解析失败的文件登记 0 段但原件照样复制 —— 和导入脚本同一个策略：
     用户能下载到原件，比"整批失败"有用。
     """
+    from pathlib import Path
+    practice_catalog = Path(__file__).resolve().parents[1] / "data" / "practice" / "catalog.json"
+    if practice_catalog.exists():
+        teaching = json.loads(practice_catalog.read_text(encoding="utf8"))
+        if any(c.get("kb_id") == src_kb_id for c in teaching.get("courses", [])):
+            raise NotOwned(src_kb_id)
     src_owner = owner_of(src_kb_id)
     if not src_owner:
         raise NotOwned(src_kb_id)

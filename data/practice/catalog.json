@@ -1,0 +1,124 @@
+{
+  "courses": [
+    {
+      "id": "programming",
+      "title": "程序设计基础综合实验",
+      "intro": "从游戏循环、坐标和碰撞检测开始，理解一个可运行程序的组成。",
+      "requirements": "提交带字幕的系统讲解视频、报告 PDF、可编辑报告及源码压缩包。报告应展示设计思路和核心代码，避免全文堆放源码。\n基本功能包括游戏界面、蛇的移动、食物生成、碰撞、计分、难度、暂停和音效。拓展含关卡、多人、回放与游戏大厅。",
+      "requirementSource": "用户提供的2026年课程作业截图",
+      "uploaded_at": "2027-01-01T14:54:07.804230+00:00",
+      "kb_id": "",
+      "indexed": false
+    },
+    {
+      "id": "structures",
+      "title": "数据结构综合实训",
+      "intro": "通过迷宫和联机大厅，观察栈、树与搜索算法在项目中的应用。",
+      "requirements": "提交带字幕的系统讲解视频、报告 PDF、可编辑报告及源码压缩包。报告应展示设计思路和核心代码，避免全文堆放源码。\n基础任务为迷宫生成与展示、移动控制，以及加载和保存。扩展包含多种生成算法、挑战、联机大厅等。基础部分占 80%，拓展部分占 20%。",
+      "requirementSource": "用户提供的2026年课程作业截图",
+      "uploaded_at": "2027-01-01T14:54:07.804230+00:00",
+      "kb_id": "",
+      "indexed": false
+    },
+    {
+      "id": "python",
+      "title": "Python程序设计与数据可视化",
+      "intro": "从数据清洗到图表、建模和桌面界面，学习完整的数据分析流程。",
+      "requirements": "《Python 程序设计与数据可视化》综合实训 \n一、实训目的 \n通过一个完整的数据处理项目，将数据入库、数据分析与可视化、\n简单建模串联为闭环，并以图形（Tkinter）界面统一承载。完成从\n原始数据集到可交互应用的流程，掌握“数据采集→存储→分析→建\n模→展示”的处理流程。 \n 二、实训工具与环境（参考） \n类别 \n工具/库 \n用途 \n开发环境 Python 、PyCharm / VS Code 代码编写与调试 \nGUI 框架 Tkinter（标准库）/pyqt/自\n选 \n构建统一操作界面 \n数据库 \nSQLite3（标准库）/mysql（可\n选） \n数据入库与查询 \n数据处理 Pandas   \n数据读取，聚合等 \n可视化 \nMatplotlib/seaborn \n折线图、柱状图、饼图等等 \n数据建模 Scikit-learn/joblib. \n线性回归/分类等简单模型\n/模型导出与导入 \n三、实训内容 \n1、数据集准备与数据入库 \n要求：将给定原始数据集（CSV/Excel）清洗后写入 SQLite 数\n据库。 实现数据查询：按条件检索、聚合统计 \n2、数据分析与可视化 \n\n要求：基于数据库/数据集中的数据，完成统计分析并生成至少 5\n个分析图表。 \n内容：可视化图表（折线图、柱状图、饼图等等），图表样式设\n置：标题、坐标轴标签、图例、颜色。 \n3、数据建模 \n要求：利用 Scikit-learn 完成一个基础预测或分类任务。 \n内容： 特征选择与目标变量确定；数据集划分（训练集/测试集）；. \n模型选择：线性回归（预测连续值）或逻辑回归/决策树（分类）；模\n型训练与评估； 将模型封装为可调用函数，输入新样本返回预测结\n果。 \n4、界面集成 \n要求：将前三个模块的功能整合到一个 窗口中，实现“一键式”\n操作。 \n5、验收与报告 \n要求：演示系统功能，提交实训报告。 \n四、评分项与权重 \n评分项 \n评分要点 \n考勤 \n实训期间签到 \n验收 \n功能完整性（入库/分析/建模/界面）；代码可运行；现\n场演示流畅；回答提问准确 \n报告书 \n结构完整、数据真实、分析合理、总结 \n \n",
+      "requirementSource": "Python程序设计与数据可视化综合实训（学生）.pdf · 历史任务书，以当期要求为准",
+      "uploaded_at": "2027-01-01T14:54:07.804230+00:00",
+      "kb_id": "",
+      "indexed": false
+    }
+  ],
+  "cases": [
+    {
+      "id": "chargescope",
+      "course": "python",
+      "title": "充能视界 · ChargeScope",
+      "author": "冯靖豪",
+      "major": "数据科学与大数据技术",
+      "intro": "数据清洗、MySQL、可视化、预测与 Tkinter",
+      "sources": [
+        {
+          "id": "0",
+          "name": "src/chargescope/cleaning.py"
+        },
+        {
+          "id": "1",
+          "name": "src/chargescope/modeling.py"
+        }
+      ],
+      "pages": 43,
+      "video": false,
+      "videoNote": "演示视频待补充",
+      "note": ""
+    },
+    {
+      "id": "maze",
+      "course": "structures",
+      "title": "迷宫大冒险",
+      "author": "冯靖豪",
+      "major": "数据科学与大数据技术",
+      "intro": "深度优先搜索、栈、回溯与迷宫生成",
+      "sources": [
+        {
+          "id": "0",
+          "name": "mazeGame.js"
+        },
+        {
+          "id": "1",
+          "name": "server.js"
+        }
+      ],
+      "pages": 0,
+      "video": false,
+      "videoNote": "演示视频待补充",
+      "note": ""
+    },
+    {
+      "id": "hall",
+      "course": "structures",
+      "title": "Java 多人联机游戏大厅",
+      "author": "顾高霖",
+      "major": "数据科学与大数据技术",
+      "intro": "B+树、账号检索、迷宫与网络通信",
+      "sources": [
+        {
+          "id": "0",
+          "name": "Server/src/account/BplusTree.java"
+        },
+        {
+          "id": "1",
+          "name": "Server/src/account/Node.java"
+        }
+      ],
+      "pages": 16,
+      "video": true,
+      "videoNote": "学生卡区域已遮挡，保留原讲解",
+      "note": "报告原题为迷宫游戏的设计与实现，正文覆盖联机大厅。"
+    },
+    {
+      "id": "snake",
+      "course": "programming",
+      "title": "多人联机贪吃蛇",
+      "author": "顾高霖",
+      "major": "数据科学与大数据技术",
+      "intro": "列表、碰撞检测、房间与联机状态",
+      "sources": [
+        {
+          "id": "0",
+          "name": "client1.py"
+        },
+        {
+          "id": "1",
+          "name": "server1.py"
+        }
+      ],
+      "pages": 9,
+      "video": true,
+      "videoNote": "学生卡区域已遮挡，保留原讲解",
+      "note": ""
+    }
+  ]
+}

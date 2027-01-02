@@ -3258,3 +3258,8 @@
     margin-top: 22px;
   }
 }
+
+/* Shared category control, including the practice category. */
+.lib-plaza-tabs > .lib-category-tab {font-size:16px;font-weight:400;line-height:1.4;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;box-shadow:none;padding:10px 0 12px;color:var(--text-2)}
+.lib-plaza-tabs > .lib-category-tab.is-on {font-weight:600;border-bottom-color:var(--accent);color:var(--ink)}
+@media(max-width:740px){.lib-plaza-tabs > .lib-category-tab {font-size:15.5px;padding:7px 0 9px}}

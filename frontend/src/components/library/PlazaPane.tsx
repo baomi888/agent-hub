@@ -27,6 +27,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import CornIcon from "@/components/CornIcon";
+import Practice from "@/components/library/PracticumPane";
 import KbCover from "@/components/knowledge/KbCover";
 import KbBoard from "@/components/library/KbBoard";
 import { officialCourseTheme } from "@/components/library/courseThemes";
@@ -46,7 +47,7 @@ const DESC_MAX = 200;
 type Sort = "new" | "big" | "hot";
 
 /** 三个平级分类：官方课程 / 同学分享 / 我分享的 */
-type Tab = "official" | "shared" | "mine";
+type Tab = "official" | "shared" | "mine" | "practice";
 
 /**
  * 热度分：浏览 + 收藏 × 5。
@@ -87,6 +88,7 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("official");
+  useEffect(()=>{const sync=()=>{if(new URLSearchParams(location.search).get("category")==="practice")setTab("practice")};sync();window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync)},[]);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("new");
   /** 正在为哪个库建会话（卡片按钮转圈用） */
@@ -119,7 +121,7 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
         api.listKbs(),
         api.listFavoriteKbs().catch(() => ({ kbs: [] as FavoriteKbInfo[] })),
       ]);
-      setPub(p.kbs);
+      setPub(p.kbs.filter((k) => !k.name.endsWith(" · 实训案例")));
       setMine(m.kbs);
       setFavs(f.kbs);
     } catch (e) {
@@ -320,16 +322,17 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
               type="button"
               role="tab"
               aria-selected={shownTab === "official"}
-              className={shownTab === "official" ? "is-on" : ""}
+              className={"lib-category-tab" + (shownTab === "official" ? " is-on" : "")}
               onClick={() => setTab("official")}
             >
               官方课程<span className="lib-tab-n">{official.length}</span>
             </button>
+<button type="button" role="tab" aria-selected={shownTab === "practice"} className={"lib-category-tab" + (shownTab === "practice" ? " is-on" : "")} onClick={() => setTab("practice")}>实训案例</button>
             <button
               type="button"
               role="tab"
               aria-selected={shownTab === "shared"}
-              className={shownTab === "shared" ? "is-on" : ""}
+              className={"lib-category-tab" + (shownTab === "shared" ? " is-on" : "")}
               onClick={() => setTab("shared")}
             >
               同学分享<span className="lib-tab-n">{shared.length}</span>
@@ -338,7 +341,7 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
               type="button"
               role="tab"
               aria-selected={shownTab === "mine"}
-              className={shownTab === "mine" ? "is-on" : ""}
+              className={"lib-category-tab" + (shownTab === "mine" ? " is-on" : "")}
               onClick={() => setTab("mine")}
             >
               我分享的<span className="lib-tab-n">{minePublic.length}</span>
@@ -366,7 +369,8 @@ export default function PlazaPane({ embedded = false }: { embedded?: boolean }) 
 
         {!loading && !err && (
           <>
-            {/* ============ 官方课程 ============ */}
+            {shownTab === "practice" && <Practice embedded />}
+{/* ============ 官方课程 ============ */}
             {/* 类名保持 lib-sec lib-official 精确写法：命名一致性测试以这里的
                 「官方知识库」眉题作为真名，和后端 source / 详情页副标题对齐。 */}
             {shownTab === "official" && (
