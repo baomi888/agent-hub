@@ -1,0 +1,7359 @@
+TY  - CONF
+ID  - HubB5019
+TI  - LLMs Protégés: Tutoring LLMs with Knowledge Gaps Improves Student Learning Outcome
+AU  - Andrei Kucharavy
+AU  - Cyril Vallez
+AU  - Dimitri Percia David
+PY  - 2025
+T2  - BEA 2025
+UR  - https://aclanthology.org/2025.bea-1.19/
+KW  - 以教促学与自我解释
+L1  - https://aclanthology.org/2025.bea-1.19.pdf
+N1  - 研究发现　在算法课中，成功找出 AI 知识缺口的学生相对基准组，第二次期中成绩的估计增益为 0.72 分（1 至 6 分制，95% 置信区间为 0.11 至 1.34 分）。尝试但未成功的组差异不显著。自愿参与和未设盲限制了因果解释。 知穗构想与限制　让学生提交一处错误、一个反例和一条更正。作者推算的全班及格情况不能当作实测结果。
+ER  -
+
+TY  - GEN
+ID  - HubA050
+TI  - Learning-by-teaching with ChatGPT: The effect of teachable ChatGPT agent on programming education
+AU  - Angxuan Chen
+AU  - Yuang Wei
+AU  - Huixiao Le
+AU  - Yan Zhang
+PY  - 2024
+T2  - arXiv 2412.15226
+UR  - https://arxiv.org/abs/2412.15226
+KW  - 以教促学与自我解释
+L1  - https://arxiv.org/pdf/2412.15226
+N1  - 研究发现　教 ChatGPT 编程与代码可读性、逻辑表现改善相关。纠错能力的改善有限，作者认为模型频繁写对可能让学生少了调试机会。 知穗构想与限制　把复述原理和找到错误分成两个任务，观察学生能否独立定位新程序的问题。
+ER  -
+
+TY  - GEN
+ID  - HubA007
+TI  - Exploring the Impact of an LLM-Powered Teachable Agent on Learning Gains and Cognitive Load in Music Education
+AU  - Lingxi Jin
+AU  - Baicheng Lin
+AU  - Mengze Hong
+AU  - Kun Zhang
+AU  - Hyo-Jeong So
+PY  - 2025
+T2  - arXiv 2504.00636
+UR  - https://arxiv.org/abs/2504.00636
+KW  - 以教促学与自我解释
+L1  - https://arxiv.org/pdf/2504.00636
+N1  - 研究发现　28 名有器乐经历的中国大学生参加线上实验。教智能体的一组后测表现更好，自报认知负荷更低。 知穗构想与限制　让学生解释一处节奏或和声判断，再换片段观察迁移。小样本的音乐任务难以代表全部课程。
+ER  -
+
+TY  - GEN
+ID  - HubA019
+TI  - Empowering Vocabulary Learning Through Teaching AI: Using LLMs as a Student to Perform Learning by Teaching in Vocabulary Acquisition
+AU  - Tokio Uchida
+AU  - Ko Watanabe
+AU  - Andrew Vargo
+AU  - Shoya Ishimaru
+AU  - Ralph L. Rose
+AU  - Ayaka Sugawara
+AU  - Andreas Dengel
+AU  - Koichi Kise
+PY  - 2026
+T2  - arXiv 2604.17893
+UR  - https://arxiv.org/abs/2604.17893
+KW  - 以教促学与自我解释
+L1  - https://arxiv.org/pdf/2604.17893
+N1  - 研究发现　10 人词汇研究报告了第 3 天和第 7 天的记忆优势。参与者差异是作者关注的另一个问题。 知穗构想与限制　让学生用反例和情境教会一个词，再在新句子里回忆。先按探索性证据理解。
+ER  -
+
+TY  - GEN
+ID  - HubA106
+TI  - Tutor CoPilot: A Human-AI Approach for Scaling Real-Time Expertise
+AU  - Rose E. Wang
+AU  - Ana T. Ribeiro
+AU  - Carly D. Robinson
+AU  - Susanna Loeb
+AU  - Dora Demszky
+PY  - 2024
+T2  - arXiv 2410.03017
+UR  - https://arxiv.org/abs/2410.03017
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2410.03017
+N1  - 研究发现　随机试验中，使用辅助系统的导师所带学生掌握数学主题的概率提高约 4 个百分点。评级较低的导师对应增幅更大。 知穗构想与限制　给课程助教一条可以采纳或拒绝的追问建议。研究在基础教育场景完成，大学助教需要独立验证。
+ER  -
+
+TY  - CONF
+ID  - HubB6056
+TI  - Confirming Correct, Missing the Rest: LLM Tutoring Agents Struggle Where Feedback Matters Most
+AU  - Tahreem Yasir
+AU  - Wenbo Li
+AU  - Sam Gilson
+AU  - Sutapa Tithi
+AU  - Xiaoyi Tian
+AU  - Tiffany Barnes
+PY  - 2026
+T2  - BEA 2026
+UR  - https://aclanthology.org/2026.bea-1.56/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2026.bea-1.56.pdf
+N1  - 研究发现　命题逻辑研究用 10,836 对模拟解题步骤与反馈考察七个模型。模型可能否定有效但非最优的路径，也可能放过错误步骤。 知穗构想与限制　开设“另一种解法”讨论区，让学生说明一条非标准路径为何成立。
+ER  -
+
+TY  - GEN
+ID  - HubA147
+TI  - Warning About AI Fallibility Increases Help-Seeking in an Intelligent Tutoring System
+AU  - Tomohiro Nagashima
+AU  - Mirella Hladký
+AU  - Vera Rief
+PY  - 2026
+T2  - arXiv 2606.03822
+UR  - https://arxiv.org/abs/2606.03822
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2606.03822
+N1  - 研究发现　252 名七年级学生参加课堂实验。系统行为相同，收到可能出错提醒的一组请求了更多提示。 知穗构想与限制　把求助次数与独立完成情况分开记录。提示增多本身不能说明理解加深。
+ER  -
+
+TY  - GEN
+ID  - HubA214
+TI  - MetaCQ: An etextbook platform with an Open Learner Model to support Metacognition
+AU  - Beier Wang
+AU  - Xueting Huang
+PY  - 2025
+T2  - arXiv 2512.01313
+UR  - https://arxiv.org/abs/2512.01313
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2512.01313
+N1  - 研究发现　MetaCQ 把可查看的学习者模型放进电子教材。作者未能据实验确定哪种测量方式能显著评估学习结果。 知穗构想与限制　允许学生指出画像与实际经验不符的地方，补一条自认为有说服力的学习证据。
+ER  -
+
+TY  - GEN
+ID  - HubA252
+TI  - Option Tracing: Beyond Correctness Analysis in Knowledge Tracing
+AU  - Aritra Ghosh
+AU  - Jay Raspat
+AU  - Andrew Lan
+PY  - 2021
+T2  - arXiv 2104.09043
+UR  - https://arxiv.org/abs/2104.09043
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2104.09043
+N1  - 研究发现　研究在两个大规模作答数据集上预测具体选项，并探索不同题目中的错误选项是否对应共同误解。 知穗构想与限制　把跨题误解显示为待核对的假设，附上相关选择，让学生确认自己的理由。
+ER  -
+
+TY  - GEN
+ID  - HubA320
+TI  - MIRACLE_Multi-Agent Intelligent Regulation to Advance Collaborative Learning Environment
+AU  - Shuang Li
+AU  - Haiyang Xin
+AU  - Yimeng Sun
+AU  - Qiannan Niu
+AU  - Lingyun Huang
+AU  - Gaowei Chen
+AU  - Ching Sing Chai
+PY  - 2026
+T2  - arXiv 2605.12923
+UR  - https://arxiv.org/abs/2605.12923
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2605.12923
+N1  - 研究发现　90 名五年级学生参与准实验。专门负责计划、监控和反思的多智能体方案在多项指标上优于对照组。 知穗构想与限制　在大学小组项目里试用三个固定讨论时点。年龄和任务差异限制了直接外推。
+ER  -
+
+TY  - GEN
+ID  - HubA315
+TI  - Level Up Peer Review in Education: Investigating genAI-driven Gamification system and its influence on Peer Feedback Effectiveness
+AU  - Rafal Wlodarski
+AU  - Leonardo da Silva Sousa
+AU  - Allison Connell Pensky
+PY  - 2025
+T2  - arXiv 2504.02962
+UR  - https://arxiv.org/abs/2504.02962
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2504.02962
+N1  - 研究发现　函数式编程课的随机对照研究发现，游戏化和生成式 AI 组合提升了自愿反馈量及清晰度、相关性与具体性。 知穗构想与限制　要求评论指向一段原作，给出一个可执行建议。组合干预不能单独证明 AI 的贡献。
+ER  -
+
+TY  - GEN
+ID  - HubA400
+TI  - Interpretable Memory Models for Spaced Repetition
+AU  - Anders Schill
+PY  - 2026
+T2  - arXiv 2610.10548
+UR  - https://arxiv.org/abs/2610.10548
+KW  - 记忆与间隔练习
+L1  - https://arxiv.org/pdf/2610.10548
+N1  - 研究发现　论文提出简化的间隔复习模型，并指出现有日志受原调度策略影响，离线预测精度很难说明换策略后的表现。 知穗构想与限制　每次复习建议都说明依据，允许学生手动提早或推迟，并记录原因。
+ER  -
+
+TY  - GEN
+ID  - HubA428
+TI  - Enhancing Student Learning with LLM-Generated Retrieval Practice Questions: An Empirical Study in Data Science Courses
+AU  - Yuan An
+AU  - John Liu
+AU  - Niyam Acharya
+AU  - Ruhma Hashmi
+PY  - 2025
+T2  - arXiv 2507.05629
+UR  - https://arxiv.org/abs/2507.05629
+KW  - 记忆与间隔练习
+L1  - https://arxiv.org/pdf/2507.05629
+N1  - 研究发现　两门大学数据科学课约 60 名学生参与。有提取练习的一周平均正确率为 89%，对照周为 73%。作者强调教师仍需检查题目。 知穗构想与限制　将一周内的内容差异与练习效果分开考虑，不能据此认定自动生成优于教师命题。
+ER  -
+
+TY  - GEN
+ID  - HubA559
+TI  - Have Learning Analytics Dashboards Lived Up to the Hype? A Systematic Review of Impact on Students' Achievement, Motivation, Participation and Attitude
+AU  - Rogers Kaliisa
+AU  - Kamila Misiejuk
+AU  - Sonsoles López-Pernas
+AU  - Mohammad Khalil
+AU  - Mohammed Saqr
+PY  - 2023
+T2  - arXiv 2312.15042
+UR  - https://arxiv.org/abs/2312.15042
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2312.15042
+N1  - 研究发现　综述综合 38 项研究。看板与参与度的联系更明显，学业成绩方面证据有限，自选使用看板也会混淆比较。 知穗构想与限制　用学生看完后采取的下一步行动衡量看板价值，另测一周后的无辅助表现。
+ER  -
+
+TY  - GEN
+ID  - HubA524
+TI  - MetaPlan: GenAI Scaffolding as Metacognitive Support in Task Management for University Students with ADHD
+AU  - Zihao Zhu
+AU  - Xiaoyu Zhang
+AU  - Yu Xu
+AU  - Yuhan Luo
+PY  - 2026
+T2  - arXiv 2612.33599
+UR  - https://arxiv.org/abs/2612.33599
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2612.33599
+N1  - 研究发现　22 名有 ADHD 的大学生在两周部署中使用 MetaPlan。系统以行为记录支持反思，参与者选择性采纳建议，多项自评改善。 知穗构想与限制　让学生主动记录卡点和打算尝试的动作。自评改善不能直接推断成绩变化。
+ER  -
+
+TY  - GEN
+ID  - HubA601
+TI  - LLM-based In-situ Thought Exchanges for Critical Paper Reading
+AU  - Xinrui Fang
+AU  - Anran Xu
+AU  - Chi-Lan Yang
+AU  - Ya-Fang Lin
+AU  - Sylvain Malacria
+AU  - Koji Yatani
+PY  - 2025
+T2  - arXiv 2510.15234
+UR  - https://arxiv.org/abs/2510.15234
+KW  - 科研阅读与证据核查
+DO  - 10.1145/3742413.3789069
+L1  - https://arxiv.org/pdf/2510.15234
+N1  - 研究发现　46 名初级研究者参加两周研究。单智能体组与多智能体组的批判性思维总分均有显著的前后测提升，无智能体组未见显著提升。仅凭这些结果无法认定多角色更好。 知穗构想与限制　学生先写自己的解释，再打开另一种解读。让每次异议都带上原句、证据和适用范围。
+ER  -
+
+TY  - GEN
+ID  - HubF617
+TI  - Threddy: An Interactive System for Personalized Thread-based Exploration and Organization of Scientific Literature
+AU  - Hyeonsu B. Kang
+AU  - Joseph Chee Chang
+AU  - Yongsung Kim
+AU  - Aniket Kittur
+PY  - 2022
+T2  - arXiv 2208.03455
+UR  - https://arxiv.org/abs/2208.03455
+KW  - 科研阅读与证据核查
+DO  - 10.1145/3526113.3545660
+L1  - https://arxiv.org/pdf/2208.03455
+N1  - 研究发现　Threddy 将研究线索和证据片段连在一起，在阅读过程中推荐相关文献。9 名科学家参加实验室研究，作者关注他们如何追踪和整理线索。 知穗构想与限制　同一条主张可以挂多篇支持或反对的摘录，打开后回到原文位置。
+ER  -
+
+TY  - GEN
+ID  - HubA745
+TI  - To Trust or to Think: Cognitive Forcing Functions Can Reduce Overreliance on AI in AI-assisted Decision-making
+AU  - Zana Buçinca
+AU  - Maja Barbara Malaya
+AU  - Krzysztof Z. Gajos
+PY  - 2021
+T2  - arXiv 2102.09692
+UR  - https://arxiv.org/abs/2102.09692
+KW  - 独立思考与 AI 依赖
+DO  - 10.1145/3449287
+L1  - https://arxiv.org/pdf/2102.09692
+N1  - 研究发现　这项在线实验招募了 199 名参与者。AI 给错建议时，要求先思考等设计把识别碳水来源子任务的过度依赖比例从 64% 降至 48%。整体任务对应差异未达显著水平，参与者也较少偏好这类设计。 知穗构想与限制　在关键判断前请学生先写一句预测和信心。记录额外耗时与放弃率，避免处处强制。
+ER  -
+
+TY  - GEN
+ID  - HubA755
+TI  - Generative AI for Data Science 101: Coding Without Learning To Code
+AU  - Jacob Bien
+AU  - Gourab Mukherjee
+PY  - 2024
+T2  - arXiv 2401.17647
+UR  - https://arxiv.org/abs/2401.17647
+KW  - 独立思考与 AI 依赖
+DO  - 10.1080/26939169.2024.2432397
+L1  - https://arxiv.org/pdf/2401.17647
+N1  - 研究发现　这是 MBA 数据科学课程的教学经验报告。学生用自然语言提示 Copilot 生成并执行 R 代码。 知穗构想与限制　把学生提出的问题、选用的统计方法和结果解释保存下来，检查能否独立解释模型输出。
+ER  -
+
+TY  - GEN
+ID  - HubA832
+TI  - Simulated Students in Tutoring Dialogues: Substance or Illusion?
+AU  - Alexander Scarlatos
+AU  - Jaewook Lee
+AU  - Simon Woodhead
+AU  - Andrew Lan
+PY  - 2026
+T2  - arXiv 2601.04025
+UR  - https://arxiv.org/abs/2601.04025
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2601.04025
+N1  - 研究发现　数学辅导对话中的自动和人工评价都发现，简单提示生成的模拟学生表现欠佳，进一步训练虽有改善仍存在局限。 知穗构想与限制　将虚拟学生用作角色演练工具，真实学习成效仍需真实学生数据。
+ER  -
+
+TY  - GEN
+ID  - HubA869
+TI  - Simulating Students with Large Language Models: A Review of Architecture, Mechanisms, and Role Modelling in Education with Generative AI
+AU  - Luis Marquez-Carpintero
+AU  - Alberto Lopez-Sellers
+AU  - Miguel Cazorla
+PY  - 2025
+T2  - arXiv 2511.06078
+UR  - https://arxiv.org/abs/2511.06078
+KW  - 情境模拟与角色扮演
+DO  - 10.1016/j.cosrev.2026.101008
+L1  - https://arxiv.org/pdf/2511.06078
+N1  - 研究发现　这篇主题综述比较多种模拟学生的任务、学习者特征与评估方式，讨论真实性和教育目标之间的差距。 知穗构想与限制　为模拟角色写清知识范围、常见误解和不能代表的人群，防止把语言自然度当成人群代表性。
+ER  -
+
+TY  - GEN
+ID  - HubA913
+TI  - Charting the Future of AI in Project-Based Learning: A Co-Design Exploration with Students
+AU  - Chengbo Zheng
+AU  - Kangyu Yuan
+AU  - Bingcan Guo
+AU  - Reza Hadi Mogavi
+AU  - Zhenhui Peng
+AU  - Shuai Ma
+AU  - Xiaojuan Ma
+PY  - 2024
+T2  - arXiv 2401.14915
+UR  - https://arxiv.org/abs/2401.14915
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2401.14915
+N1  - 研究发现　18 名大学生参与设计工作坊，设想自由使用 AI 但要说明过程的项目课程。不同态度的学生对披露方式有不同偏好。 知穗构想与限制　让小组选择保留哪些关键决策、采纳理由和被否决的建议，避免强制上传完整聊天记录。
+ER  -
+
+TY  - GEN
+ID  - HubA925
+TI  - Human-AI Co-Mentorship in Project-Based Learning: A Case Study in Financial Forecasting
+AU  - Freyaa Chawla
+AU  - Ahan Chawla
+AU  - Rishi Singh
+AU  - Joe Germino
+AU  - Grigorii Khvatskii
+PY  - 2026
+T2  - arXiv 2605.05144
+UR  - https://arxiv.org/abs/2605.05144
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2605.05144
+N1  - 研究发现　案例报告追踪高中与大学低年级学生参加的研究项目。学生用日常短会讨论问题定义和概念理解。 知穗构想与限制　在项目例会前让 AI 列出尚未决定的选项，学生和导师共同决定下一步。单个案例不提供因果估计。
+ER  -
+
+TY  - GEN
+ID  - HubA929
+TI  - Thinking in Graphs with CoMAP: A Shared Visual Workspace for Designing Project-Based Learning
+AU  - Ruijia Li
+AU  - Bo Jiang
+PY  - 2026
+T2  - arXiv 2604.06200
+UR  - https://arxiv.org/abs/2604.06200
+KW  - 项目学习与设计思维
+DO  - 10.1145/3772318.3790273
+L1  - https://arxiv.org/pdf/2604.06200
+N1  - 研究发现　CoMAP 在共享图上呈现设计意图及修改关系。30 名教育工作者参加研究。在 CoMAP 条件下，参与者对自己表达设计意图的能力给出了更高评分。 知穗构想与限制　让团队成员在图上保留替代方案和选择理由。教师设计任务的结果还需要在学生团队中核实。
+ER  -
+
+TY  - CONF
+ID  - HubC0005
+TI  - Learning by Teaching: Designing Teachable Agents to Support Children's Pronunciation Skill Learning
+AU  - Chenyang Wang
+AU  - Yujing Zhang
+AU  - Lucas Burget
+AU  - Pierre Dillenbourg
+PY  - 2025
+T2  - Proceedings of the Extended Abstracts of the CHI Conference on Human Factors in Computing Systems
+UR  - https://doi.org/10.1145/3706599.3719863
+KW  - 以教促学与自我解释
+DO  - 10.1145/3706599.3719863
+ER  -
+
+TY  - GEN
+ID  - HubA056
+TI  - Learning by Teaching: Engaging Students as Instructors of Large Language Models in Computer Science Education
+AU  - Xinming Yang
+AU  - Haasil Pujara
+AU  - Jun Li
+PY  - 2025
+T2  - arXiv 2508.05979
+UR  - https://arxiv.org/abs/2508.05979
+KW  - 以教促学与自我解释
+L1  - https://arxiv.org/pdf/2508.05979
+ER  -
+
+TY  - JOUR
+ID  - HubC0016
+TI  - The role of teachable agents’ personality traits on student-AI interactions and math learning
+AU  - Bailing Lyu
+AU  - Chenglu Li
+AU  - Hai Li
+AU  - Hyunju Oh
+AU  - Yukyeong Song
+AU  - Wangda Zhu
+AU  - Wanli Xing
+PY  - 2025
+JO  - Computers & Education
+UR  - https://doi.org/10.1016/j.compedu.2025.105314
+KW  - 以教促学与自我解释
+DO  - 10.1016/j.compedu.2025.105314
+ER  -
+
+TY  - GEN
+ID  - HubA013
+TI  - Students' Perceived Roles, Opportunities, and Challenges of a Generative AI-powered Teachable Agent: A Case of Middle School Math Class
+AU  - Yukyeong Song
+AU  - Jinhee Kim
+AU  - Zifeng Liu
+AU  - Chenglu Li
+AU  - Wanli Xing
+PY  - 2024
+T2  - arXiv 2409.06721
+UR  - https://arxiv.org/abs/2409.06721
+KW  - 以教促学与自我解释
+L1  - https://arxiv.org/pdf/2409.06721
+ER  -
+
+TY  - GEN
+ID  - HubA005
+TI  - How to Teach Programming in the AI Era? Using LLMs as a Teachable Agent for Debugging
+AU  - Qianou Ma
+AU  - Hua Shen
+AU  - Kenneth Koedinger
+AU  - Tongshuang Wu
+PY  - 2023
+T2  - arXiv 2310.05292
+UR  - https://arxiv.org/abs/2310.05292
+KW  - 以教促学与自我解释
+DO  - 10.1007/978-3-031-64302-6_19
+L1  - https://arxiv.org/pdf/2310.05292
+ER  -
+
+TY  - GEN
+ID  - HubA003
+TI  - Impact of Experiencing Misrecognition by Teachable Agents on Learning and Rapport
+AU  - Yuya Asano
+AU  - Diane Litman
+AU  - Mingzhi Yu
+AU  - Nikki Lobczowski
+AU  - Timothy Nokes-Malach
+AU  - Adriana Kovashka
+AU  - Erin Walker
+PY  - 2023
+T2  - arXiv 2306.07302
+UR  - https://arxiv.org/abs/2306.07302
+KW  - 以教促学与自我解释
+L1  - https://arxiv.org/pdf/2306.07302
+ER  -
+
+TY  - GEN
+ID  - HubA025
+TI  - Learning by Teaching: Key Challenges and Design Implications
+AU  - Amy Debbané
+AU  - Ken Jen Lee
+AU  - Jarvis Tse
+AU  - Edith Law
+PY  - 2023
+T2  - arXiv 2310.11354
+UR  - https://arxiv.org/abs/2310.11354
+KW  - 以教促学与自我解释
+DO  - 10.1145/3579501
+L1  - https://arxiv.org/pdf/2310.11354
+ER  -
+
+TY  - GEN
+ID  - HubA006
+TI  - Teach AI How to Code: Using Large Language Models as Teachable Agents for Programming Education
+AU  - Hyoungwook Jin
+AU  - Seonghee Lee
+AU  - Hyungyu Shin
+AU  - Juho Kim
+PY  - 2023
+T2  - arXiv 2309.14534
+UR  - https://arxiv.org/abs/2309.14534
+KW  - 以教促学与自我解释
+DO  - 10.1145/3613904.3642349
+L1  - https://arxiv.org/pdf/2309.14534
+ER  -
+
+TY  - JOUR
+ID  - HubC0013
+TI  - A Systematic Review of Exploring the Potential of Teachable Agents in English Learning
+AU  - Divya Baranwal
+PY  - 2022
+JO  - Pedagogical Research
+UR  - https://doi.org/10.29333/pr/11553
+KW  - 以教促学与自我解释
+DO  - 10.29333/pr/11553
+ER  -
+
+TY  - GEN
+ID  - HubA002
+TI  - Natural Language Communication with a Teachable Agent
+AU  - Rachel Love
+AU  - Edith Law
+AU  - Philip R. Cohen
+AU  - Dana Kulić
+PY  - 2022
+T2  - arXiv 2203.09016
+UR  - https://arxiv.org/abs/2203.09016
+KW  - 以教促学与自我解释
+L1  - https://arxiv.org/pdf/2203.09016
+ER  -
+
+TY  - GEN
+ID  - HubA030
+TI  - Curiosity Notebook: The Design of a Research Platform for Learning by Teaching
+AU  - Ken Jen Lee
+AU  - Apoorva Chauhan
+AU  - Joslin Goh
+AU  - Elizabeth Nilsen
+AU  - Edith Law
+PY  - 2021
+T2  - arXiv 2108.09809
+UR  - https://arxiv.org/abs/2108.09809
+KW  - 以教促学与自我解释
+DO  - 10.1145/3479538
+L1  - https://arxiv.org/pdf/2108.09809
+ER  -
+
+TY  - JOUR
+ID  - HubC0023
+TI  - How teachable agents influence students’ responses to critical constructive feedback
+AU  - Annika Silvervarg
+AU  - Rachel Wolf
+AU  - Kristen Pilner Blair
+AU  - Magnus Haake
+AU  - Agneta Gulz
+PY  - 2020
+JO  - Journal of Research on Technology in Education
+UR  - https://doi.org/10.1080/15391523.2020.1784812
+KW  - 以教促学与自我解释
+DO  - 10.1080/15391523.2020.1784812
+ER  -
+
+TY  - JOUR
+ID  - HubC0310
+TI  - The Effect of Metacognitive Scaffolding for Learning by Teaching a Teachable Agent
+AU  - Noboru Matsuda
+AU  - Wenting Weng
+AU  - Natalie Wall
+PY  - 2020
+JO  - International Journal of Artificial Intelligence in Education
+UR  - https://doi.org/10.1007/s40593-019-00190-2
+KW  - 以教促学与自我解释
+DO  - 10.1007/s40593-019-00190-2
+ER  -
+
+TY  - GEN
+ID  - HubA024
+TI  - Using Conversational Agents To Support Learning By Teaching
+AU  - Nalin Chhibber
+AU  - Edith Law
+PY  - 2019
+T2  - arXiv 1909.13443
+UR  - https://arxiv.org/abs/1909.13443
+KW  - 以教促学与自我解释
+L1  - https://arxiv.org/pdf/1909.13443
+ER  -
+
+TY  - JOUR
+ID  - HubC0200
+TI  - Inducing Self-Explanation: a Meta-Analysis
+AU  - Kiran Bisra
+AU  - Qing Liu
+AU  - John C. Nesbit
+AU  - Farimah Salimi
+AU  - Philip H. Winne
+PY  - 2018
+JO  - Educational Psychology Review
+UR  - https://doi.org/10.1007/s10648-018-9434-x
+KW  - 以教促学与自我解释
+DO  - 10.1007/s10648-018-9434-x
+ER  -
+
+TY  - JOUR
+ID  - HubC0109
+TI  - Learning by Preparing‐to‐Teach and Teaching: A Meta‐Analysis
+AU  - Keiichi Kobayashi
+PY  - 2018
+JO  - Japanese Psychological Research
+UR  - https://doi.org/10.1111/jpr.12221
+KW  - 以教促学与自我解释
+DO  - 10.1111/jpr.12221
+ER  -
+
+TY  - JOUR
+ID  - HubC0201
+TI  - Promoting self-explanation to improve mathematics learning: A meta-analysis and instructional design principles
+AU  - Bethany Rittle-Johnson
+AU  - Abbey M. Loehr
+AU  - Kelley Durkin
+PY  - 2017
+JO  - ZDM
+UR  - https://doi.org/10.1007/s11858-017-0834-z
+KW  - 以教促学与自我解释
+DO  - 10.1007/s11858-017-0834-z
+ER  -
+
+TY  - GEN
+ID  - HubA041
+TI  - Extending the Learning by Teaching Canvas System: Maximising Academic Learning Time
+AU  - Alexander Berntsen
+PY  - 2016
+T2  - arXiv 1603.04738
+UR  - https://arxiv.org/abs/1603.04738
+KW  - 以教促学与自我解释
+L1  - https://arxiv.org/pdf/1603.04738
+ER  -
+
+TY  - GEN
+ID  - HubA001
+TI  - Persuasive Teachable Agent for Intergenerational Learning
+AU  - Su Fang Lim
+PY  - 2016
+T2  - arXiv 1601.07264
+UR  - https://arxiv.org/abs/1601.07264
+KW  - 以教促学与自我解释
+L1  - https://arxiv.org/pdf/1601.07264
+ER  -
+
+TY  - GEN
+ID  - HubA037
+TI  - Enabling Learning by Teaching: Intuitive Composing of E-Learning Modules
+AU  - Alexander Berntsen
+AU  - Stian Ellingsen
+AU  - Emil Henry Flakk
+PY  - 2015
+T2  - arXiv 1510.09093
+UR  - https://arxiv.org/abs/1510.09093
+KW  - 以教促学与自我解释
+L1  - https://arxiv.org/pdf/1510.09093
+ER  -
+
+TY  - JOUR
+ID  - HubK20
+TI  - The ICAP Framework: Linking Cognitive Engagement to Active Learning Outcomes
+AU  - Michelene T. H. Chi
+AU  - Ruth Wylie
+PY  - 2014
+JO  - Educational Psychologist
+UR  - https://doi.org/10.1080/00461520.2014.965823
+KW  - 以教促学与自我解释
+VL  - 49
+PB  - Informa UK Limited
+IS  - 4
+SP  - 219
+EP  - 243
+DO  - 10.1080/00461520.2014.965823
+ER  -
+
+TY  - CHAP
+ID  - HubC0217
+TI  - The Self-Explanation Principle in Multimedia Learning
+AU  - Ruth Wylie
+AU  - Michelene T. H. Chi
+PY  - 2014
+T2  - The Cambridge Handbook of Multimedia Learning
+UR  - https://doi.org/10.1017/cbo9781139547369.021
+KW  - 以教促学与自我解释
+PB  - Cambridge University Press
+SP  - 413
+EP  - 432
+DO  - 10.1017/cbo9781139547369.021
+ER  -
+
+TY  - CHAP
+ID  - HubC0320
+TI  - Investigating Self-Regulated Learning in Teachable Agent Environments
+AU  - John S. Kinnebrew
+AU  - Gautam Biswas
+AU  - Brian Sulcer
+AU  - Roger S. Taylor
+PY  - 2013
+T2  - Springer International Handbooks of Education
+UR  - https://doi.org/10.1007/978-1-4419-5546-3_29
+KW  - 以教促学与自我解释
+PB  - Springer New York
+SP  - 451
+EP  - 470
+DO  - 10.1007/978-1-4419-5546-3_29
+ER  -
+
+TY  - JOUR
+ID  - HubC0014
+TI  - Learning by Teaching Human Pupils and Teachable Agents: The Importance of Recursive Feedback
+AU  - Sandra Y. Okita
+AU  - Daniel L. Schwartz
+PY  - 2013
+JO  - Journal of the Learning Sciences
+UR  - https://doi.org/10.1080/10508406.2013.807263
+KW  - 以教促学与自我解释
+DO  - 10.1080/10508406.2013.807263
+ER  -
+
+TY  - JOUR
+ID  - HubC0018
+TI  - Young Children Can Learn Scientific Reasoning with Teachable Agents
+AU  - D. B. Chin
+AU  - I. M. Dohmen
+AU  - D. L. Schwartz
+PY  - 2013
+JO  - IEEE Transactions on Learning Technologies
+UR  - https://doi.org/10.1109/tlt.2013.24
+KW  - 以教促学与自我解释
+DO  - 10.1109/tlt.2013.24
+ER  -
+
+TY  - JOUR
+ID  - HubC0000
+TI  - Preparing students for future learning with Teachable Agents
+AU  - Doris B. Chin
+AU  - Ilsa M. Dohmen
+AU  - Britte H. Cheng
+AU  - Marily A. Oppezzo
+AU  - Catherine C. Chase
+AU  - Daniel L. Schwartz
+PY  - 2010
+JO  - Educational Technology Research and Development
+UR  - https://doi.org/10.1007/s11423-010-9154-5
+KW  - 以教促学与自我解释
+DO  - 10.1007/s11423-010-9154-5
+ER  -
+
+TY  - JOUR
+ID  - HubC0007
+TI  - Teachable Agents and the Protégé Effect: Increasing the Effort Towards Learning
+AU  - Catherine C. Chase
+AU  - Doris B. Chin
+AU  - Marily A. Oppezzo
+AU  - Daniel L. Schwartz
+PY  - 2009
+JO  - Journal of Science Education and Technology
+UR  - https://doi.org/10.1007/s10956-009-9180-4
+KW  - 以教促学与自我解释
+DO  - 10.1007/s10956-009-9180-4
+ER  -
+
+TY  - JOUR
+ID  - HubK18
+TI  - Eliciting self-explanations improves understanding
+AU  - M Chi
+PY  - 1994
+JO  - Cognitive Science
+UR  - https://doi.org/10.1016/0364-0213(94)90016-7
+KW  - 以教促学与自我解释
+VL  - 18
+PB  - Wiley
+IS  - 3
+SP  - 439
+EP  - 477
+DO  - 10.1016/0364-0213(94)90016-7
+ER  -
+
+TY  - JOUR
+ID  - HubK19
+TI  - Self‐Explanations: How Students Study and Use Examples in Learning to Solve Problems
+AU  - Michelene T.H. Chi
+AU  - Miriam Bassok
+AU  - Matthew W. Lewis
+AU  - Peter Reimann
+AU  - Robert Glaser
+PY  - 1989
+JO  - Cognitive Science
+UR  - https://doi.org/10.1207/s15516709cog1302_1
+KW  - 以教促学与自我解释
+VL  - 13
+PB  - Wiley
+IS  - 2
+SP  - 145
+EP  - 182
+DO  - 10.1207/s15516709cog1302_1
+ER  -
+
+TY  - GEN
+ID  - HubA125
+TI  - Adaptive Scaffolding for Cognitive Engagement in an Intelligent Tutoring System
+AU  - Sutapa Dey Tithi
+AU  - Nazia Alam
+AU  - Tahreem Yasir
+AU  - Yang Shi
+AU  - Xiaoyi Tian
+AU  - Min Chi
+AU  - Tiffany Barnes
+PY  - 2026
+T2  - arXiv 2602.07308
+UR  - https://arxiv.org/abs/2602.07308
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2602.07308
+ER  -
+
+TY  - GEN
+ID  - HubA111
+TI  - Data-Driven Hints in Intelligent Tutoring Systems
+AU  - Sutapa Dey Tithi
+AU  - Kimia Fazeli
+AU  - Dmitri Droujkov
+AU  - Tahreem Yasir
+AU  - Xiaoyi Tian
+AU  - Tiffany Barnes
+PY  - 2026
+T2  - arXiv 2603.07311
+UR  - https://arxiv.org/abs/2603.07311
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2603.07311
+ER  -
+
+TY  - GEN
+ID  - HubA145
+TI  - EduGuard: A Safe RAG-Based LLM Tutor for Programming Education
+AU  - S M Asif Hossain
+AU  - Ruksat Khan Shayoni
+AU  - M. F. Mridha
+AU  - Jungpil Shin
+PY  - 2026
+T2  - arXiv 2607.15738
+UR  - https://arxiv.org/abs/2607.15738
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2607.15738
+ER  -
+
+TY  - GEN
+ID  - HubA127
+TI  - Evaluating a Data-Driven Redesign Process for Intelligent Tutoring Systems
+AU  - Qianru Lyu
+AU  - Conrad Borchers
+AU  - Meng Xia
+AU  - Karen Xiao
+AU  - Paulo F. Carvalho
+AU  - Kenneth R. Koedinger
+AU  - Vincent Aleven
+PY  - 2026
+T2  - arXiv 2603.29094
+UR  - https://arxiv.org/abs/2603.29094
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2603.29094
+ER  -
+
+TY  - JOUR
+ID  - HubC7003
+TI  - Generative AI as a Virtual Tutor: Improving Learning for Undergraduates
+AU  - Maneesha M
+AU  - Vaishnavi Ch
+PY  - 2026
+JO  - International Scientific Journal of Engineering and Management
+UR  - https://doi.org/10.55041/isjem06221
+KW  - 对话导师与提示
+DO  - 10.55041/isjem06221
+ER  -
+
+TY  - GEN
+ID  - HubA138
+TI  - ITAS: A Multi-Agent Architecture for LLM-Based Intelligent Tutoring
+AU  - Iizalaarab Elhaimeur
+AU  - Nikos Chrisochoides
+PY  - 2026
+T2  - arXiv 2604.24808
+UR  - https://arxiv.org/abs/2604.24808
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2604.24808
+ER  -
+
+TY  - GEN
+ID  - HubA116
+TI  - Knowledge Distillation for Automated AI Tutor Evaluation
+AU  - Tahmid Al Hannan
+AU  - Diego Garcia
+AU  - Alex Njoroge
+AU  - Suha Al Juboori
+AU  - Tarek Sakakini
+PY  - 2026
+T2  - arXiv 2607.10647
+UR  - https://arxiv.org/abs/2607.10647
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2607.10647
+ER  -
+
+TY  - GEN
+ID  - HubA156
+TI  - LLM Pedagogical Behavior in AI Tutoring Interactions
+AU  - Suhyeon Lee
+AU  - Juneha Baek
+AU  - Jaehyeong Park
+AU  - Donghyuk Shin
+PY  - 2026
+T2  - arXiv 2608.22993
+UR  - https://arxiv.org/abs/2608.22993
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2608.22993
+ER  -
+
+TY  - CONF
+ID  - HubB6058
+TI  - LLM-Powered but Rule-Grounded: Pedagogically Relevant Grammatical Error Characterization for Learner Model Construction
+AU  - Soroosh Akef
+AU  - Amália Mendes
+AU  - Patrick Rebuschat
+AU  - Detmar Meurers
+PY  - 2026
+T2  - BEA 2026
+UR  - https://aclanthology.org/2026.bea-1.58/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2026.bea-1.58.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA132
+TI  - Latency and Cost of Multi-Agent Intelligent Tutoring at Scale
+AU  - Iizalaarab Elhaimeur
+AU  - Nikos Chrisochoides
+PY  - 2026
+T2  - arXiv 2604.24110
+UR  - https://arxiv.org/abs/2604.24110
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2604.24110
+ER  -
+
+TY  - CHAP
+ID  - HubC7020
+TI  - Learner-Stage-Aware AI Tutor Improves Learning Processes: Initial Evidence from a Field Experiment
+AU  - Maria Poiaganova
+AU  - Tino Endres
+AU  - Cesarina Criscione
+AU  - April Yi Wang
+AU  - Radu Tănase
+PY  - 2026
+T2  - Lecture Notes in Computer Science
+UR  - https://doi.org/10.1007/978-3-032-29763-1_39
+KW  - 对话导师与提示
+PB  - Springer Nature Switzerland
+SP  - 576
+EP  - 590
+DO  - 10.1007/978-3-032-29763-1_39
+ER  -
+
+TY  - CONF
+ID  - HubB6007
+TI  - Letting Tutor Personas Speak Up for LLMs: Learning Steering Vectors from Dialogue via Preference Optimization
+AU  - Jaewook Lee
+AU  - Alexander Scarlatos
+AU  - Simon Woodhead
+AU  - Andrew Lan
+PY  - 2026
+T2  - BEA 2026
+UR  - https://aclanthology.org/2026.bea-1.7/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2026.bea-1.7.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA101
+TI  - Mitigating Scaffolding Collapse in Socratic Tutors via Representation Alignment
+AU  - Jing Shao
+AU  - Qifeng Wu
+AU  - Hanyu Zhang
+AU  - Sixia Sun
+AU  - Jun Zhuang
+PY  - 2026
+T2  - arXiv 2607.19371
+UR  - https://arxiv.org/abs/2607.19371
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2607.19371
+ER  -
+
+TY  - GEN
+ID  - HubA100
+TI  - PEARL: Training Socratic Tutors with Pedagogically Aligned Reinforcement Learning
+AU  - Qikai Chang
+AU  - Zhenrong Zhang
+AU  - Linbo Chen
+AU  - Pengfei Hu
+AU  - Jianshu Zhang
+AU  - Youhui Guo
+AU  - Jun Du
+PY  - 2026
+T2  - arXiv 2605.29582
+UR  - https://arxiv.org/abs/2605.29582
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2605.29582
+ER  -
+
+TY  - GEN
+ID  - HubA141
+TI  - PromptDecipher: Supporting AI Tutor Authoring Through Editable Simulated Interactions
+AU  - Miina Koyama
+AU  - Ruiwei Xiao
+AU  - John Stamper
+PY  - 2026
+T2  - arXiv 2605.16605
+UR  - https://arxiv.org/abs/2605.16605
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2605.16605
+ER  -
+
+TY  - CONF
+ID  - HubB6057
+TI  - Retrieval-Augmented Tutoring for Algorithm Tracing and Problem-Solving in AI Education
+AU  - Mragisha Jain
+AU  - Tirth Bhatt
+AU  - Griffin Pitts
+AU  - Aum Pandya
+AU  - Peter Brusilovsky
+AU  - Narges Norouzi
+AU  - Arto Hellas
+AU  - Juho Leinonen
+AU  - Bita Akram
+PY  - 2026
+T2  - BEA 2026
+UR  - https://aclanthology.org/2026.bea-1.57/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2026.bea-1.57.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA102
+TI  - SocraticRepair: Planning-Guided Socratic Tutoring for Program Debugging and Misconception Repair
+AU  - Mykhailo Kopytskyi
+AU  - Jianhua Yang
+AU  - Mir Seyedebrahimi
+PY  - 2026
+T2  - arXiv 2610.15204
+UR  - https://arxiv.org/abs/2610.15204
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2610.15204
+ER  -
+
+TY  - CONF
+ID  - HubB6010
+TI  - Towards Pedagogically Aligned LLM Tutors for Math Mistake Remediation
+AU  - Kseniia Petukhova
+AU  - Tien Dat Nguyen
+AU  - Ekaterina Kochmar
+PY  - 2026
+T2  - BEA 2026
+UR  - https://aclanthology.org/2026.bea-1.10/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2026.bea-1.10.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA153
+TI  - A Comprehensive Review of AI-based Intelligent Tutoring Systems: Applications and Challenges
+AU  - Meriem Zerkouk
+AU  - Miloud Mihoubi
+AU  - Belkacem Chikhaoui
+PY  - 2025
+T2  - arXiv 2507.18882
+UR  - https://arxiv.org/abs/2507.18882
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2507.18882
+ER  -
+
+TY  - GEN
+ID  - HubA157
+TI  - AITutor-EvalKit: Exploring the Capabilities of AI Tutors
+AU  - Numaan Naeem
+AU  - Kaushal Kumar Maurya
+AU  - Kseniia Petukhova
+AU  - Ekaterina Kochmar
+PY  - 2025
+T2  - arXiv 2512.03688
+UR  - https://arxiv.org/abs/2512.03688
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2512.03688
+ER  -
+
+TY  - CONF
+ID  - HubB5006
+TI  - Alignment Drift in CEFR-prompted LLMs for Interactive Spanish Tutoring
+AU  - Mina Almasi
+AU  - Ross Deans Kristensen-McLachlan
+PY  - 2025
+T2  - BEA 2025
+UR  - https://aclanthology.org/2025.bea-1.6/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2025.bea-1.6.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA160
+TI  - An Integrated Platform for Studying Learning with Intelligent Tutoring Systems: CTAT+TutorShop
+AU  - Vincent Aleven
+AU  - Conrad Borchers
+AU  - Yun Huang
+AU  - Tomohiro Nagashima
+AU  - Bruce McLaren
+AU  - Paulo Carvalho
+AU  - Octav Popescu
+AU  - Jonathan Sewall
+AU  - Kenneth Koedinger
+PY  - 2025
+T2  - arXiv 2502.10395
+UR  - https://arxiv.org/abs/2502.10395
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2502.10395
+ER  -
+
+TY  - CHAP
+ID  - HubC1107
+TI  - Beyond Final Answers: Evaluating Large Language Models for Math Tutoring
+AU  - Adit Gupta
+AU  - Jennifer Reddig
+AU  - Tommaso Calò
+AU  - Daniel Weitekamp
+AU  - Christopher J. MacLellan
+PY  - 2025
+T2  - Lecture Notes in Computer Science
+UR  - https://doi.org/10.1007/978-3-031-98414-3_23
+KW  - 对话导师与提示
+PB  - Springer Nature Switzerland
+SP  - 323
+EP  - 337
+DO  - 10.1007/978-3-031-98414-3_23
+ER  -
+
+TY  - CHAP
+ID  - HubC1113
+TI  - Can Large Language Models Match Tutoring System Adaptivity? A Benchmarking Study
+AU  - Conrad Borchers
+AU  - Tianze Shou
+PY  - 2025
+T2  - Lecture Notes in Computer Science
+UR  - https://doi.org/10.1007/978-3-031-98417-4_29
+KW  - 对话导师与提示
+PB  - Springer Nature Switzerland
+SP  - 407
+EP  - 420
+DO  - 10.1007/978-3-031-98417-4_29
+ER  -
+
+TY  - CONF
+ID  - HubB5064
+TI  - Comparing Behavioral Patterns of LLM and Human Tutors: A Population-level Analysis with the CIMA Dataset
+AU  - Aayush Kucheria
+AU  - Nitin Sawhney
+AU  - Arto Hellas
+PY  - 2025
+T2  - BEA 2025
+UR  - https://aclanthology.org/2025.bea-1.64/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2025.bea-1.64.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA119
+TI  - Detecting Student Intent for Chat-Based Intelligent Tutoring Systems
+AU  - Ella Cutler
+AU  - Zachary Levonian
+AU  - S. Thomas Christie
+PY  - 2025
+T2  - arXiv 2502.15096
+UR  - https://arxiv.org/abs/2502.15096
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2502.15096
+ER  -
+
+TY  - CONF
+ID  - HubB5028
+TI  - Educators’ Perceptions of Large Language Models as Tutors: Comparing Human and AI Tutors in a Blind Text-only Setting
+AU  - Sankalan Pal Chowdhury
+AU  - Terry Jingchen Zhang
+AU  - Donya Rooein
+AU  - Dirk Hovy
+AU  - Tanja Käser
+AU  - Mrinmaya Sachan
+PY  - 2025
+T2  - BEA 2025
+UR  - https://aclanthology.org/2025.bea-1.28/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2025.bea-1.28.pdf
+ER  -
+
+TY  - CHAP
+ID  - HubC7013
+TI  - Evaluating Generative AI in Education: LLM as English Tutor
+AU  - Henrique Jost Vargas
+AU  - Rafael Luiz Charneca Santos Pereira
+AU  - André Fabiano de Moraes
+AU  - Luís Augusto Silva
+PY  - 2025
+T2  - Advances in Intelligent Systems and Computing
+UR  - https://doi.org/10.1007/978-3-031-99474-6_40
+KW  - 对话导师与提示
+PB  - Springer Nature Switzerland
+SP  - 447
+EP  - 458
+DO  - 10.1007/978-3-031-99474-6_40
+ER  -
+
+TY  - CONF
+ID  - HubB5055
+TI  - Exploring LLMs for Predicting Tutor Strategy and Student Outcomes in Dialogues
+AU  - Fareya Ikram
+AU  - Alexander Scarlatos
+AU  - Andrew Lan
+PY  - 2025
+T2  - BEA 2025
+UR  - https://aclanthology.org/2025.bea-1.55/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2025.bea-1.55.pdf
+ER  -
+
+TY  - CONF
+ID  - HubB5077
+TI  - Findings of the BEA 2025 Shared Task on Pedagogical Ability Assessment of AI-powered Tutors
+AU  - Ekaterina Kochmar
+AU  - Kaushal Kumar Maurya
+AU  - Kseniia Petukhova
+AU  - KV Aditya Srivatsa
+AU  - Anaïs Tack
+AU  - Justin Vasselli
+PY  - 2025
+T2  - BEA 2025
+UR  - https://aclanthology.org/2025.bea-1.77/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2025.bea-1.77.pdf
+ER  -
+
+TY  - CONF
+ID  - HubB5063
+TI  - Intent Matters: Enhancing AI Tutoring with Fine-Grained Pedagogical Intent Annotation
+AU  - Kseniia Petukhova
+AU  - Ekaterina Kochmar
+PY  - 2025
+T2  - BEA 2025
+UR  - https://aclanthology.org/2025.bea-1.63/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2025.bea-1.63.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA137
+TI  - Pedagogy-driven Evaluation of Generative AI-powered Intelligent Tutoring Systems
+AU  - Kaushal Kumar Maurya
+AU  - Ekaterina Kochmar
+PY  - 2025
+T2  - arXiv 2510.22581
+UR  - https://arxiv.org/abs/2510.22581
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2510.22581
+ER  -
+
+TY  - GEN
+ID  - HubA104
+TI  - Resurrecting Socrates in the Age of AI: A Study Protocol for Evaluating a Socratic Tutor to Support Research Question Development in Higher Education
+AU  - Ben Degen
+PY  - 2025
+T2  - arXiv 2504.06294
+UR  - https://arxiv.org/abs/2504.06294
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2504.06294
+ER  -
+
+TY  - GEN
+ID  - HubA103
+TI  - Sakshm AI: Advancing AI-Assisted Coding Education for Engineering Students in India Through Socratic Tutoring and Comprehensive Feedback
+AU  - Raj Gupta
+AU  - Harshita Goyal
+AU  - Dhruv Kumar
+AU  - Apurv Mehra
+AU  - Sanchit Sharma
+AU  - Kashish Mittal
+AU  - Jagat Sesh Challa
+PY  - 2025
+T2  - arXiv 2503.12479
+UR  - https://arxiv.org/abs/2503.12479
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2503.12479
+ER  -
+
+TY  - CONF
+ID  - HubC7001
+TI  - Steerable Generative AI-Based Virtual Tutor for Design Learning
+AU  - Chi-Yu Huang
+AU  - Yi-Wen Chu
+AU  - Kai-Chen Weng
+AU  - Tsung-Hao Yang
+AU  - Li Cho
+AU  - Po-Ying Chu
+PY  - 2025
+T2  - 2025 IEEE International Conference on Consumer Electronics - Taiwan (ICCE-Taiwan)
+UR  - https://doi.org/10.1109/icce-taiwan66881.2025.11207751
+KW  - 对话导师与提示
+DO  - 10.1109/icce-taiwan66881.2025.11207751
+ER  -
+
+TY  - GEN
+ID  - HubA122
+TI  - Towards an Efficient, Customizable, and Accessible AI Tutor
+AU  - Juan Segundo Hevia
+AU  - Facundo Arredondo
+AU  - Vishesh Kumar
+PY  - 2025
+T2  - arXiv 2510.06255
+UR  - https://arxiv.org/abs/2510.06255
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2510.06255
+ER  -
+
+TY  - GEN
+ID  - HubA128
+TI  - AI-Tutoring in Software Engineering Education
+AU  - Eduard Frankford
+AU  - Clemens Sauerwein
+AU  - Patrick Bassner
+AU  - Stephan Krusche
+AU  - Ruth Breu
+PY  - 2024
+T2  - arXiv 2404.02548
+UR  - https://arxiv.org/abs/2404.02548
+KW  - 对话导师与提示
+DO  - 10.1145/3639474.3640061
+L1  - https://arxiv.org/pdf/2404.02548
+ER  -
+
+TY  - GEN
+ID  - HubA140
+TI  - CourseAssist: Pedagogically Appropriate AI Tutor for Computer Science Education
+AU  - Ty Feng
+AU  - Sa Liu
+AU  - Dipak Ghosal
+PY  - 2024
+T2  - arXiv 2407.10246
+UR  - https://arxiv.org/abs/2407.10246
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2407.10246
+ER  -
+
+TY  - CONF
+ID  - HubC1102
+TI  - Empowering Private Tutoring by Chaining Large Language Models
+AU  - Yulin Chen
+AU  - Ning Ding
+AU  - Hai-Tao Zheng
+AU  - Zhiyuan Liu
+AU  - Maosong Sun
+AU  - Bowen Zhou
+PY  - 2024
+T2  - Proceedings of the 33rd ACM International Conference on Information and Knowledge Management
+UR  - https://doi.org/10.1145/3627673.3679665
+KW  - 对话导师与提示
+DO  - 10.1145/3627673.3679665
+ER  -
+
+TY  - CONF
+ID  - HubB4010
+TI  - Improving Socratic Question Generation using Data Augmentation and Preference Optimization
+AU  - Nischal Ashok Kumar
+AU  - Andrew Lan
+PY  - 2024
+T2  - BEA 2024
+UR  - https://aclanthology.org/2024.bea-1.10/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2024.bea-1.10.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA129
+TI  - Integrating AI Tutors in a Programming Course
+AU  - Iris Ma
+AU  - Alberto Krone Martins
+AU  - Cristina Videira Lopes
+PY  - 2024
+T2  - arXiv 2407.15718
+UR  - https://arxiv.org/abs/2407.15718
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2407.15718
+ER  -
+
+TY  - GEN
+ID  - HubA108
+TI  - Prerequisite Structure Discovery in Intelligent Tutoring Systems
+AU  - Louis Annabi
+AU  - Sao Mai Nguyen
+PY  - 2024
+T2  - arXiv 2402.01672
+UR  - https://arxiv.org/abs/2402.01672
+KW  - 对话导师与提示
+DO  - 10.1109/icdl55364.2023.10364416
+L1  - https://arxiv.org/pdf/2402.01672
+ER  -
+
+TY  - GEN
+ID  - HubA120
+TI  - Safe Generative Chats in a WhatsApp Intelligent Tutoring System
+AU  - Zachary Levonian
+AU  - Owen Henkel
+PY  - 2024
+T2  - arXiv 2407.04915
+UR  - https://arxiv.org/abs/2407.04915
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2407.04915
+ER  -
+
+TY  - CONF
+ID  - HubC7011
+TI  - Towards Educator-Driven Tutor Authoring: Generative AI Approaches for Creating Intelligent Tutor Interfaces
+AU  - Tommaso Calo
+AU  - Christopher Maclellan
+PY  - 2024
+T2  - Proceedings of the Eleventh ACM Conference on Learning @ Scale
+UR  - https://doi.org/10.1145/3657604.3664694
+KW  - 对话导师与提示
+DO  - 10.1145/3657604.3664694
+ER  -
+
+TY  - CONF
+ID  - HubB4024
+TI  - Towards Fine-Grained Pedagogical Control over English Grammar Complexity in Educational Text Generation
+AU  - Dominik Glandorf
+AU  - Detmar Meurers
+PY  - 2024
+T2  - BEA 2024
+UR  - https://aclanthology.org/2024.bea-1.24/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2024.bea-1.24.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA143
+TI  - Unifying AI Tutor Evaluation: An Evaluation Taxonomy for Pedagogical Ability Assessment of LLM-Powered AI Tutors
+AU  - Kaushal Kumar Maurya
+AU  - KV Aditya Srivatsa
+AU  - Kseniia Petukhova
+AU  - Ekaterina Kochmar
+PY  - 2024
+T2  - arXiv 2412.09416
+UR  - https://arxiv.org/abs/2412.09416
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2412.09416
+ER  -
+
+TY  - GEN
+ID  - HubA133
+TI  - Visualizing Intelligent Tutor Interactions for Responsive Pedagogy
+AU  - Grace Guo
+AU  - Aishwarya Mudgal Sunil Kumar
+AU  - Adit Gupta
+AU  - Adam Coscia
+AU  - Chris MacLellan
+AU  - Alex Endert
+PY  - 2024
+T2  - arXiv 2404.12944
+UR  - https://arxiv.org/abs/2404.12944
+KW  - 对话导师与提示
+DO  - 10.1145/3656650.3656667
+L1  - https://arxiv.org/pdf/2404.12944
+ER  -
+
+TY  - CONF
+ID  - HubB3002
+TI  - Improving Mathematics Tutoring With A Code Scratchpad
+AU  - Shriyash Upadhyay
+AU  - Etan Ginsberg
+AU  - Chris Callison-Burch
+PY  - 2023
+T2  - BEA 2023
+UR  - https://aclanthology.org/2023.bea-1.2/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2023.bea-1.2.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA105
+TI  - ItsSQL: Intelligent Tutoring System for SQL
+AU  - Sören Aguirre Reid
+AU  - Frank Kammer
+AU  - Johannes Kunz
+AU  - Timon Pellekoorne
+AU  - Markus Siepermann
+AU  - Jonas Wölfer
+PY  - 2023
+T2  - arXiv 2311.10730
+UR  - https://arxiv.org/abs/2311.10730
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2311.10730
+ER  -
+
+TY  - JOUR
+ID  - HubC1124
+TI  - Learning Mathematics with Large Language Models
+AU  - Nikolaos Matzakos
+AU  - Spyridon Doukakis
+AU  - Maria Moundridou
+PY  - 2023
+JO  - International Journal of Emerging Technologies in Learning (iJET)
+UR  - https://doi.org/10.3991/ijet.v18i20.42979
+KW  - 对话导师与提示
+DO  - 10.3991/ijet.v18i20.42979
+ER  -
+
+TY  - GEN
+ID  - HubA149
+TI  - Leveraging Deep Reinforcement Learning for Metacognitive Interventions across Intelligent Tutoring Systems
+AU  - Mark Abdelshiheed
+AU  - John Wesley Hostetter
+AU  - Tiffany Barnes
+AU  - Min Chi
+PY  - 2023
+T2  - arXiv 2304.09821
+UR  - https://arxiv.org/abs/2304.09821
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2304.09821
+ER  -
+
+TY  - CONF
+ID  - HubB3057
+TI  - Socratic Questioning of Novice Debuggers: A Benchmark Dataset and Preliminary Evaluations
+AU  - Erfan Al-Hossami
+AU  - Razvan Bunescu
+AU  - Ryan Teehan
+AU  - Laurel Powell
+AU  - Khyati Mahajan
+AU  - Mohsen Dorodchi
+PY  - 2023
+T2  - BEA 2023
+UR  - https://aclanthology.org/2023.bea-1.57/
+KW  - 对话导师与提示
+L1  - https://aclanthology.org/2023.bea-1.57.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA110
+TI  - Question Personalization in an Intelligent Tutoring System
+AU  - Sabina Elkins
+AU  - Robert Belfer
+AU  - Ekaterina Kochmar
+AU  - Iulian Serban
+AU  - Jackie C. K. Cheung
+PY  - 2022
+T2  - arXiv 2206.14145
+UR  - https://arxiv.org/abs/2206.14145
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2206.14145
+ER  -
+
+TY  - GEN
+ID  - HubA150
+TI  - Automated Personalized Feedback Improves Learning Gains in an Intelligent Tutoring System
+AU  - Ekaterina Kochmar
+AU  - Dung Do Vu
+AU  - Robert Belfer
+AU  - Varun Gupta
+AU  - Iulian Vlad Serban
+AU  - Joelle Pineau
+PY  - 2020
+T2  - arXiv 2005.02431
+UR  - https://arxiv.org/abs/2005.02431
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/2005.02431
+ER  -
+
+TY  - GEN
+ID  - HubA130
+TI  - Intelligent Tutoring Systems: A Comprehensive Historical Survey with Recent Developments
+AU  - Ali Alkhatlan
+AU  - Jugal Kalita
+PY  - 2018
+T2  - arXiv 1812.09628
+UR  - https://arxiv.org/abs/1812.09628
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/1812.09628
+ER  -
+
+TY  - GEN
+ID  - HubA115
+TI  - Interactive, Intelligent Tutoring for Auxiliary Constructions in Geometry Proofs
+AU  - Ke Wang
+AU  - Zhendong Su
+PY  - 2017
+T2  - arXiv 1711.07154
+UR  - https://arxiv.org/abs/1711.07154
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/1711.07154
+ER  -
+
+TY  - JOUR
+ID  - HubC1000
+TI  - Intelligent tutoring systems and learning outcomes: A meta-analysis.
+AU  - Wenting Ma
+AU  - Olusola O. Adesope
+AU  - John C. Nesbit
+AU  - Qing Liu
+PY  - 2014
+JO  - Journal of Educational Psychology
+UR  - https://doi.org/10.1037/a0037123
+KW  - 对话导师与提示
+DO  - 10.1037/a0037123
+ER  -
+
+TY  - GEN
+ID  - HubA109
+TI  - Multi-Armed Bandits for Intelligent Tutoring Systems
+AU  - Benjamin Clement
+AU  - Didier Roy
+AU  - Pierre-Yves Oudeyer
+AU  - Manuel Lopes
+PY  - 2013
+T2  - arXiv 1310.3174
+UR  - https://arxiv.org/abs/1310.3174
+KW  - 对话导师与提示
+L1  - https://arxiv.org/pdf/1310.3174
+ER  -
+
+TY  - GEN
+ID  - HubA118
+TI  - Towards an Intelligent Tutor for Mathematical Proofs
+AU  - Serge Autexier
+AU  - Dominik Dietrich
+AU  - Marvin Schiller
+PY  - 2012
+T2  - arXiv 1202.4828
+UR  - https://arxiv.org/abs/1202.4828
+KW  - 对话导师与提示
+DO  - 10.4204/EPTCS.79.1
+L1  - https://arxiv.org/pdf/1202.4828
+ER  -
+
+TY  - JOUR
+ID  - HubK10
+TI  - The Relative Effectiveness of Human Tutoring, Intelligent Tutoring Systems, and Other Tutoring Systems
+AU  - KURT VanLEHN
+PY  - 2011
+JO  - Educational Psychologist
+UR  - https://doi.org/10.1080/00461520.2011.611369
+KW  - 对话导师与提示
+VL  - 46
+PB  - Informa UK Limited
+IS  - 4
+SP  - 197
+EP  - 221
+DO  - 10.1080/00461520.2011.611369
+ER  -
+
+TY  - GEN
+ID  - HubA246
+TI  - Behavior-Informed Student Modeling in Programming Practice
+AU  - Griffin Pitts
+AU  - Arjun Mamidala
+AU  - Aum Pandya
+AU  - Bita Akram
+PY  - 2026
+T2  - arXiv 2612.12297
+UR  - https://arxiv.org/abs/2612.12297
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2612.12297
+ER  -
+
+TY  - CONF
+ID  - HubB6062
+TI  - From Dialogue to Learner Modeling: Identifying Candidate Signals of Productive Use in LLM-Based Grammar Practice
+AU  - Luisa Ribeiro-Flucht
+AU  - Lanhua Huang
+AU  - Xiaobin Chen
+PY  - 2026
+T2  - BEA 2026
+UR  - https://aclanthology.org/2026.bea-1.62/
+KW  - 学习者建模与知识追踪
+L1  - https://aclanthology.org/2026.bea-1.62.pdf
+ER  -
+
+TY  - CONF
+ID  - HubB6043
+TI  - Interpretable Difficulty-Aware Knowledge Tracing in Tutor-Student Dialogues
+AU  - Shuyan Huang
+AU  - Alexander Scarlatos
+AU  - Jaewook Lee
+AU  - Andrew Lan
+PY  - 2026
+T2  - BEA 2026
+UR  - https://aclanthology.org/2026.bea-1.43/
+KW  - 学习者建模与知识追踪
+L1  - https://aclanthology.org/2026.bea-1.43.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA249
+TI  - MERIT: Memory-Enhanced Retrieval for Interpretable Knowledge Tracing
+AU  - Runze Li
+AU  - Kedi Chen
+AU  - Guwei Feng
+AU  - Mo Yu
+AU  - Jun Wang
+AU  - Wei Zhang
+PY  - 2026
+T2  - arXiv 2603.22289
+UR  - https://arxiv.org/abs/2603.22289
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2603.22289
+ER  -
+
+TY  - CONF
+ID  - HubB6046
+TI  - Measuring Optimal Challenge: Trajectory-Based Difficulty Alignment in Open-Ended Language Tutoring
+AU  - Ziqi Shu
+AU  - Shuman Wang
+AU  - Michael Hardy
+PY  - 2026
+T2  - BEA 2026
+UR  - https://aclanthology.org/2026.bea-1.46/
+KW  - 学习者建模与知识追踪
+L1  - https://aclanthology.org/2026.bea-1.46.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA212
+TI  - Random Splits Overstate Knowledge Tracing
+AU  - Haiwei Yu
+PY  - 2026
+T2  - arXiv 2612.17303
+UR  - https://arxiv.org/abs/2612.17303
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2612.17303
+ER  -
+
+TY  - GEN
+ID  - HubA238
+TI  - Stable and Faithful Explanations for Knowledge Tracing
+AU  - Praveena Padi
+AU  - Arun Morampudi
+AU  - Ujval Sai Gopal Irrinki
+AU  - Pradeep Kumar Dolabehera Kakitapelli
+PY  - 2026
+T2  - arXiv 2609.28502
+UR  - https://arxiv.org/abs/2609.28502
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2609.28502
+ER  -
+
+TY  - GEN
+ID  - HubA268
+TI  - StanBKT: Rethinking Parameter Estimation in Bayesian Knowledge Tracing
+AU  - Siddhartha Pradhan
+AU  - Yanping Pei
+AU  - Morgan Lee
+AU  - Puyuan Zhang
+AU  - Erin Ottmar
+AU  - Adam C. Sales
+PY  - 2026
+T2  - arXiv 2605.23048
+UR  - https://arxiv.org/abs/2605.23048
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2605.23048
+ER  -
+
+TY  - GEN
+ID  - HubA243
+TI  - Extracting Causal Relations in Deep Knowledge Tracing
+AU  - Kevin Hong
+AU  - Kia Karbasi
+AU  - Gregory Pottie
+PY  - 2025
+T2  - arXiv 2511.03948
+UR  - https://arxiv.org/abs/2511.03948
+KW  - 学习者建模与知识追踪
+DO  - 10.5281/zenodo.15870217
+L1  - https://arxiv.org/pdf/2511.03948
+ER  -
+
+TY  - GEN
+ID  - HubA256
+TI  - Hierarchical Bayesian Knowledge Tracing in Undergraduate Engineering Education
+AU  - Yiwei Sun
+PY  - 2025
+T2  - arXiv 2506.00057
+UR  - https://arxiv.org/abs/2506.00057
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2506.00057
+ER  -
+
+TY  - GEN
+ID  - HubA261
+TI  - KeenKT: Knowledge Mastery-State Disambiguation for Knowledge Tracing
+AU  - Zhifei Li
+AU  - Lifan Chen
+AU  - Jiali Yi
+AU  - Xiaoju Hou
+AU  - Yue Zhao
+AU  - Wenxin Huang
+AU  - Miao Zhang
+AU  - Kui Xiao
+AU  - Bing Yang
+PY  - 2025
+T2  - arXiv 2512.18709
+UR  - https://arxiv.org/abs/2512.18709
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2512.18709
+ER  -
+
+TY  - GEN
+ID  - HubA267
+TI  - Knowledge Tracing in Programming Education Integrating Students' Questions
+AU  - Doyoun Kim
+AU  - Suin Kim
+AU  - Yojan Jo
+PY  - 2025
+T2  - arXiv 2502.10408
+UR  - https://arxiv.org/abs/2502.10408
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2502.10408
+ER  -
+
+TY  - GEN
+ID  - HubA266
+TI  - Personalized Exercise Recommendation with Semantically-Grounded Knowledge Tracing
+AU  - Yilmazcan Ozyurt
+AU  - Tunaberk Almaci
+AU  - Stefan Feuerriegel
+AU  - Mrinmaya Sachan
+PY  - 2025
+T2  - arXiv 2507.11060
+UR  - https://arxiv.org/abs/2507.11060
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2507.11060
+ER  -
+
+TY  - JOUR
+ID  - HubC2021
+TI  - Rethinking and Improving Student Learning and Forgetting Processes for Attention based Knowledge Tracing Models
+AU  - Youheng Bai
+AU  - Xueyi Li
+AU  - Zitao Liu
+AU  - Yaying Huang
+AU  - Mi Tian
+AU  - Weiqi Luo
+PY  - 2025
+JO  - Proceedings of the AAAI Conference on Artificial Intelligence
+UR  - https://doi.org/10.1609/aaai.v39i27.34998
+KW  - 学习者建模与知识追踪
+DO  - 10.1609/aaai.v39i27.34998
+ER  -
+
+TY  - GEN
+ID  - HubA208
+TI  - Uncertainty-aware Knowledge Tracing
+AU  - Weihua Cheng
+AU  - Hanwen Du
+AU  - Chunxiao Li
+AU  - Ersheng Ni
+AU  - Liangdi Tan
+AU  - Tianqi Xu
+AU  - Yongxin Ni
+PY  - 2025
+T2  - arXiv 2501.05415
+UR  - https://arxiv.org/abs/2501.05415
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2501.05415
+ER  -
+
+TY  - GEN
+ID  - HubA219
+TI  - A Survey of Explainable Knowledge Tracing
+AU  - Yanhong Bai
+AU  - Jiabao Zhao
+AU  - Tingjiang Wei
+AU  - Qing Cai
+AU  - Liang He
+PY  - 2024
+T2  - arXiv 2403.07279
+UR  - https://arxiv.org/abs/2403.07279
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2403.07279
+ER  -
+
+TY  - GEN
+ID  - HubA235
+TI  - Addressing Label Leakage in Knowledge Tracing Models
+AU  - Yahya Badran
+AU  - Christine Preisach
+PY  - 2024
+T2  - arXiv 2403.15304
+UR  - https://arxiv.org/abs/2403.15304
+KW  - 学习者建模与知识追踪
+DO  - 10.5220/0013275200003932
+L1  - https://arxiv.org/pdf/2403.15304
+ER  -
+
+TY  - GEN
+ID  - HubA216
+TI  - Explainable Few-shot Knowledge Tracing
+AU  - Haoxuan Li
+AU  - Jifan Yu
+AU  - Yuanxin Ouyang
+AU  - Zhuang Liu
+AU  - Wenge Rong
+AU  - Juanzi Li
+AU  - Zhang Xiong
+PY  - 2024
+T2  - arXiv 2405.14391
+UR  - https://arxiv.org/abs/2405.14391
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2405.14391
+ER  -
+
+TY  - GEN
+ID  - HubA230
+TI  - Fair Knowledge Tracing in Second Language Acquisition
+AU  - Weitao Tang
+AU  - Guanliang Chen
+AU  - Shuaishuai Zu
+AU  - Jiangyi Luo
+PY  - 2024
+T2  - arXiv 2412.18048
+UR  - https://arxiv.org/abs/2412.18048
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2412.18048
+ER  -
+
+TY  - GEN
+ID  - HubA239
+TI  - Language Model Can Do Knowledge Tracing: Simple but Effective Method to Integrate Language Model and Knowledge Tracing Task
+AU  - Unggi Lee
+AU  - Jiyeong Bae
+AU  - Dohee Kim
+AU  - Sookbun Lee
+AU  - Jaekwon Park
+AU  - Taekyung Ahn
+AU  - Gunho Lee
+AU  - Damji Stratton
+AU  - Hyeoncheol Kim
+PY  - 2024
+T2  - arXiv 2406.02893
+UR  - https://arxiv.org/abs/2406.02893
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2406.02893
+ER  -
+
+TY  - CONF
+ID  - HubC2023
+TI  - Leveraging Pedagogical Theories to Understand Student Learning Process with Graph-based Reasonable Knowledge Tracing
+AU  - Jiajun Cui
+AU  - Hong Qian
+AU  - Bo Jiang
+AU  - Wei Zhang
+PY  - 2024
+T2  - Proceedings of the 30th ACM SIGKDD Conference on Knowledge Discovery and Data Mining
+UR  - https://doi.org/10.1145/3637528.3671853
+KW  - 学习者建模与知识追踪
+DO  - 10.1145/3637528.3671853
+ER  -
+
+TY  - CONF
+ID  - HubB3008
+TI  - Enhancing Video-based Learning Using Knowledge Tracing: Personalizing Students’ Learning Experience with ORBITS
+AU  - Shady Shehata
+AU  - David Santandreu Calonge
+AU  - Philip Purnell
+AU  - Mark Thompson
+PY  - 2023
+T2  - BEA 2023
+UR  - https://aclanthology.org/2023.bea-1.8/
+KW  - 学习者建模与知识追踪
+L1  - https://aclanthology.org/2023.bea-1.8.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA263
+TI  - Forgetting-aware Linear Bias for Attentive Knowledge Tracing
+AU  - Yoonjin Im
+AU  - Eunseong Choi
+AU  - Heejin Kook
+AU  - Jongwuk Lee
+PY  - 2023
+T2  - arXiv 2309.14796
+UR  - https://arxiv.org/abs/2309.14796
+KW  - 学习者建模与知识追踪
+DO  - 10.1145/3583780.3615191
+L1  - https://arxiv.org/pdf/2309.14796
+ER  -
+
+TY  - GEN
+ID  - HubA269
+TI  - Knowledge Tracing Challenge: Optimal Activity Sequencing for Students
+AU  - Yann Hicke
+PY  - 2023
+T2  - arXiv 2311.14707
+UR  - https://arxiv.org/abs/2311.14707
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2311.14707
+ER  -
+
+TY  - CONF
+ID  - HubC2011
+TI  - Learning Behavior-oriented Knowledge Tracing
+AU  - Bihan Xu
+AU  - Zhenya Huang
+AU  - Jiayu Liu
+AU  - Shuanghong Shen
+AU  - Qi Liu
+AU  - Enhong Chen
+AU  - Jinze Wu
+AU  - Shijin Wang
+PY  - 2023
+T2  - Proceedings of the 29th ACM SIGKDD Conference on Knowledge Discovery and Data Mining
+UR  - https://doi.org/10.1145/3580305.3599407
+KW  - 学习者建模与知识追踪
+DO  - 10.1145/3580305.3599407
+ER  -
+
+TY  - GEN
+ID  - HubA209
+TI  - Quiz-based Knowledge Tracing
+AU  - Shuanghong Shen
+AU  - Enhong Chen
+AU  - Bihan Xu
+AU  - Qi Liu
+AU  - Zhenya Huang
+AU  - Linbo Zhu
+AU  - Yu Su
+PY  - 2023
+T2  - arXiv 2304.02413
+UR  - https://arxiv.org/abs/2304.02413
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2304.02413
+ER  -
+
+TY  - GEN
+ID  - HubA218
+TI  - Transition-Aware Multi-Activity Knowledge Tracing
+AU  - Siqian Zhao
+AU  - Chunpai Wang
+AU  - Shaghayegh Sahebi
+PY  - 2023
+T2  - arXiv 2301.12916
+UR  - https://arxiv.org/abs/2301.12916
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2301.12916
+ER  -
+
+TY  - CONF
+ID  - HubC2010
+TI  - Contrastive Learning for Knowledge Tracing
+AU  - Wonsung Lee
+AU  - Jaeyoon Chun
+AU  - Youngmin Lee
+AU  - Kyoungsoo Park
+AU  - Sungrae Park
+PY  - 2022
+T2  - Proceedings of the ACM Web Conference 2022
+UR  - https://doi.org/10.1145/3485447.3512105
+KW  - 学习者建模与知识追踪
+DO  - 10.1145/3485447.3512105
+ER  -
+
+TY  - GEN
+ID  - HubA240
+TI  - Equity and Fairness of Bayesian Knowledge Tracing
+AU  - Sebastian Tschiatschek
+AU  - Maria Knobelsdorf
+AU  - Adish Singla
+PY  - 2022
+T2  - arXiv 2205.02333
+UR  - https://arxiv.org/abs/2205.02333
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2205.02333
+ER  -
+
+TY  - GEN
+ID  - HubA223
+TI  - GPT-based Open-Ended Knowledge Tracing
+AU  - Naiming Liu
+AU  - Zichao Wang
+AU  - Richard G. Baraniuk
+AU  - Andrew Lan
+PY  - 2022
+T2  - arXiv 2203.03716
+UR  - https://arxiv.org/abs/2203.03716
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2203.03716
+ER  -
+
+TY  - GEN
+ID  - HubA207
+TI  - Knowledge Tracing: A Survey
+AU  - Ghodai Abdelrahman
+AU  - Qing Wang
+AU  - Bernardo Pereira Nunes
+PY  - 2022
+T2  - arXiv 2201.06953
+UR  - https://arxiv.org/abs/2201.06953
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2201.06953
+ER  -
+
+TY  - JOUR
+ID  - HubC2001
+TI  - Monitoring Student Progress for Learning Process-Consistent Knowledge Tracing
+AU  - Shuanghong Shen
+AU  - Enhong Chen
+AU  - Qi Liu
+AU  - Zhenya Huang
+AU  - Wei Huang
+AU  - Yu Yin
+AU  - Yu Su
+AU  - Shijin Wang
+PY  - 2022
+JO  - IEEE Transactions on Knowledge and Data Engineering
+UR  - https://doi.org/10.1109/tkde.2022.3221985
+KW  - 学习者建模与知识追踪
+DO  - 10.1109/tkde.2022.3221985
+ER  -
+
+TY  - GEN
+ID  - HubA205
+TI  - Visual Knowledge Tracing
+AU  - Neehar Kondapaneni
+AU  - Pietro Perona
+AU  - Oisin Mac Aodha
+PY  - 2022
+T2  - arXiv 2207.10157
+UR  - https://arxiv.org/abs/2207.10157
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2207.10157
+ER  -
+
+TY  - GEN
+ID  - HubA200
+TI  - Interpretable Knowledge Tracing: Simple and Efficient Student Modeling with Causal Relations
+AU  - Sein Minn
+AU  - Jill-Jenn Vie
+AU  - Koh Takeuchi
+AU  - Hisashi Kashima
+AU  - Feida Zhu
+PY  - 2021
+T2  - arXiv 2112.11209
+UR  - https://arxiv.org/abs/2112.11209
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2112.11209
+ER  -
+
+TY  - GEN
+ID  - HubA259
+TI  - Interpreting Deep Knowledge Tracing Model on EdNet Dataset
+AU  - Deliang Wang
+AU  - Yu Lu
+AU  - Qinggang Meng
+AU  - Penghe Chen
+PY  - 2021
+T2  - arXiv 2111.00419
+UR  - https://arxiv.org/abs/2111.00419
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2111.00419
+ER  -
+
+TY  - CONF
+ID  - HubC2012
+TI  - Learning Process-consistent Knowledge Tracing
+AU  - Shuanghong Shen
+AU  - Qi Liu
+AU  - Enhong Chen
+AU  - Zhenya Huang
+AU  - Wei Huang
+AU  - Yu Yin
+AU  - Yu Su
+AU  - Shijin Wang
+PY  - 2021
+T2  - Proceedings of the 27th ACM SIGKDD Conference on Knowledge Discovery & Data Mining
+UR  - https://doi.org/10.1145/3447548.3467237
+KW  - 学习者建模与知识追踪
+DO  - 10.1145/3447548.3467237
+ER  -
+
+TY  - GEN
+ID  - HubA201
+TI  - BKT-LSTM: Efficient Student Modeling for knowledge tracing and student performance prediction
+AU  - Sein Minn
+PY  - 2020
+T2  - arXiv 2012.12218
+UR  - https://arxiv.org/abs/2012.12218
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2012.12218
+ER  -
+
+TY  - GEN
+ID  - HubA215
+TI  - Context-Aware Attentive Knowledge Tracing
+AU  - Aritra Ghosh
+AU  - Neil Heffernan
+AU  - Andrew S. Lan
+PY  - 2020
+T2  - arXiv 2007.12324
+UR  - https://arxiv.org/abs/2007.12324
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2007.12324
+ER  -
+
+TY  - CONF
+ID  - HubC2000
+TI  - Convolutional Knowledge Tracing: Modeling Individualization in Student Learning Process
+AU  - Shuanghong Shen
+AU  - Qi Liu
+AU  - Enhong Chen
+AU  - Han Wu
+AU  - Zhenya Huang
+AU  - Weihao Zhao
+AU  - Yu Su
+AU  - Haiping Ma
+AU  - Shijin Wang
+PY  - 2020
+T2  - Proceedings of the 43rd International ACM SIGIR Conference on Research and Development in Information Retrieval
+UR  - https://doi.org/10.1145/3397271.3401288
+KW  - 学习者建模与知识追踪
+DO  - 10.1145/3397271.3401288
+ER  -
+
+TY  - GEN
+ID  - HubA217
+TI  - Deep Knowledge Tracing with Learning Curves
+AU  - Shanghui Yang
+AU  - Mengxia Zhu
+AU  - Xuesong Lu
+PY  - 2020
+T2  - arXiv 2008.01169
+UR  - https://arxiv.org/abs/2008.01169
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2008.01169
+ER  -
+
+TY  - GEN
+ID  - HubA213
+TI  - Domain Adaption for Knowledge Tracing
+AU  - Song Cheng
+AU  - Qi Liu
+AU  - Enhong Chen
+PY  - 2020
+T2  - arXiv 2001.04841
+UR  - https://arxiv.org/abs/2001.04841
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2001.04841
+ER  -
+
+TY  - GEN
+ID  - HubA260
+TI  - Towards Interpretable Deep Learning Models for Knowledge Tracing
+AU  - Yu Lu
+AU  - Deliang Wang
+AU  - Qinggang Meng
+AU  - Penghe Chen
+PY  - 2020
+T2  - arXiv 2005.06139
+UR  - https://arxiv.org/abs/2005.06139
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/2005.06139
+ER  -
+
+TY  - GEN
+ID  - HubA232
+TI  - A Self-Attentive model for Knowledge Tracing
+AU  - Shalini Pandey
+AU  - George Karypis
+PY  - 2019
+T2  - arXiv 1907.06837
+UR  - https://arxiv.org/abs/1907.06837
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/1907.06837
+ER  -
+
+TY  - CONF
+ID  - HubC2002
+TI  - Deep Knowledge Tracing and Dynamic Student Classification for Knowledge Tracing
+AU  - Sein Minn
+AU  - Yi Yu
+AU  - Michel C. Desmarais
+AU  - Feida Zhu
+AU  - Jill-Jenn Vie
+PY  - 2018
+T2  - 2018 IEEE International Conference on Data Mining (ICDM)
+UR  - https://doi.org/10.1109/icdm.2018.00156
+KW  - 学习者建模与知识追踪
+DO  - 10.1109/icdm.2018.00156
+ER  -
+
+TY  - GEN
+ID  - HubA210
+TI  - Deep Trustworthy Knowledge Tracing
+AU  - Heonseok Ha
+AU  - Uiwon Hwang
+AU  - Yongjun Hong
+AU  - Jahee Jang
+AU  - Sungroh Yoon
+PY  - 2018
+T2  - arXiv 1805.10768
+UR  - https://arxiv.org/abs/1805.10768
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/1805.10768
+ER  -
+
+TY  - GEN
+ID  - HubA202
+TI  - Knowledge Tracing Machines: Factorization Machines for Knowledge Tracing
+AU  - Jill-Jênn Vie
+AU  - Hisashi Kashima
+PY  - 2018
+T2  - arXiv 1811.03388
+UR  - https://arxiv.org/abs/1811.03388
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/1811.03388
+ER  -
+
+TY  - GEN
+ID  - HubA248
+TI  - Dynamic Key-Value Memory Networks for Knowledge Tracing
+AU  - Jiani Zhang
+AU  - Xingjian Shi
+AU  - Irwin King
+AU  - Dit-Yan Yeung
+PY  - 2016
+T2  - arXiv 1611.08108
+UR  - https://arxiv.org/abs/1611.08108
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/1611.08108
+ER  -
+
+TY  - GEN
+ID  - HubA211
+TI  - How deep is knowledge tracing?
+AU  - Mohammad Khajah
+AU  - Robert V. Lindsey
+AU  - Michael C. Mozer
+PY  - 2016
+T2  - arXiv 1604.02416
+UR  - https://arxiv.org/abs/1604.02416
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/1604.02416
+ER  -
+
+TY  - CONF
+ID  - HubC2028
+TI  - Structured Knowledge Tracing Models for Student Assessment on Coursera
+AU  - Zhuo Wang
+AU  - Jile Zhu
+AU  - Xiang Li
+AU  - Zhiting Hu
+AU  - Ming Zhang
+PY  - 2016
+T2  - Proceedings of the Third (2016) ACM Conference on Learning @ Scale
+UR  - https://doi.org/10.1145/2876034.2893416
+KW  - 学习者建模与知识追踪
+DO  - 10.1145/2876034.2893416
+ER  -
+
+TY  - GEN
+ID  - HubA204
+TI  - Deep Knowledge Tracing
+AU  - Chris Piech
+AU  - Jonathan Spencer
+AU  - Jonathan Huang
+AU  - Surya Ganguli
+AU  - Mehran Sahami
+AU  - Leonidas Guibas
+AU  - Jascha Sohl-Dickstein
+PY  - 2015
+T2  - arXiv 1506.05908
+UR  - https://arxiv.org/abs/1506.05908
+KW  - 学习者建模与知识追踪
+L1  - https://arxiv.org/pdf/1506.05908
+ER  -
+
+TY  - JOUR
+ID  - HubK14
+TI  - Knowledge tracing: Modeling the acquisition of procedural knowledge
+AU  - Albert T. Corbett
+AU  - John R. Anderson
+PY  - 1995
+JO  - User Modelling and User-Adapted Interaction
+UR  - https://doi.org/10.1007/bf01099821
+KW  - 学习者建模与知识追踪
+VL  - 4
+PB  - Springer Science and Business Media LLC
+IS  - 4
+SP  - 253
+EP  - 278
+DO  - 10.1007/bf01099821
+ER  -
+
+TY  - GEN
+ID  - HubA324
+TI  - Exposía: Teaching and Assessment of Academic Writing Skills for Research Project Proposals and Peer Feedback
+AU  - Dennis Zyska
+AU  - Alla Rozovskaya
+AU  - Ilia Kuznetsov
+AU  - Iryna Gurevych
+PY  - 2026
+T2  - arXiv 2601.06536
+UR  - https://arxiv.org/abs/2601.06536
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2601.06536
+ER  -
+
+TY  - CONF
+ID  - HubB6047
+TI  - PeerMathDial: A Middle School Dialogue Dataset for Student Collaborative Math Problem Solving
+AU  - Murong Yue
+AU  - Desmond Mcglone
+AU  - Emily Slutz
+AU  - Wenhan Lyu
+AU  - Yixuan Zhang
+AU  - Jennifer Suh
+AU  - Ziyu Yao
+PY  - 2026
+T2  - BEA 2026
+UR  - https://aclanthology.org/2026.bea-1.47/
+KW  - 同伴互评与协作
+L1  - https://aclanthology.org/2026.bea-1.47.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA343
+TI  - Analyzing Students' Emerging Roles Based on Quantity and Heterogeneity of Individual Contributions in Small Group Online Collaborative Learning Using Bipartite Network Analysis
+AU  - Shihui Feng
+AU  - David Gibson
+AU  - Dragan Gasevic
+PY  - 2025
+T2  - arXiv 2502.19112
+UR  - https://arxiv.org/abs/2502.19112
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2502.19112
+ER  -
+
+TY  - GEN
+ID  - HubA367
+TI  - LLM Bazaar: A Service Design for Supporting Collaborative Learning with an LLM-Powered Multi-Party Collaboration Infrastructure
+AU  - Zhen Wu
+AU  - Jiaxin Shi
+AU  - R. Charles Murray
+AU  - Carolyn Rosé
+AU  - Micah San Andres
+PY  - 2025
+T2  - arXiv 2510.18877
+UR  - https://arxiv.org/abs/2510.18877
+KW  - 同伴互评与协作
+DO  - 10.22318/cscl2025.674934
+L1  - https://arxiv.org/pdf/2510.18877
+ER  -
+
+TY  - GEN
+ID  - HubA339
+TI  - Modeling Engagement Signals in Technology-Enhanced Collaborative Learning: Toward AI-Ready Feedback
+AU  - Joan Zhong
+PY  - 2025
+T2  - arXiv 2601.11549
+UR  - https://arxiv.org/abs/2601.11549
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2601.11549
+ER  -
+
+TY  - GEN
+ID  - HubA352
+TI  - Scaffolding Collaborative Learning in STEM: A Two-Year Evaluation of a Tool-Integrated Project-Based Methodology
+AU  - Caterina Fuster-Barcelo
+AU  - Gonzalo R. Rios-Munoz
+AU  - Arrate Munoz-Barrutia
+PY  - 2025
+T2  - arXiv 2509.02355
+UR  - https://arxiv.org/abs/2509.02355
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2509.02355
+ER  -
+
+TY  - GEN
+ID  - HubA341
+TI  - Two-Stage Final Exams: An Assessment Strategy for Enhanced Collaborative Learning and Reduced Student Stress
+AU  - Kristina Callaghan
+AU  - Tim Milbourne
+AU  - Anna Klales
+AU  - Greg Kestin
+AU  - Carlso Arguelles
+AU  - Logan McCarty
+AU  - Louis Deslauriers
+PY  - 2025
+T2  - arXiv 2504.04281
+UR  - https://arxiv.org/abs/2504.04281
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2504.04281
+ER  -
+
+TY  - GEN
+ID  - HubA309
+TI  - Using Sentiment Analysis to Investigate Peer Feedback by Native and Non-Native English Speakers
+AU  - Brittney Exline
+AU  - Melanie Duffin
+AU  - Brittany Harbison
+AU  - Chrissa da Gomez
+AU  - David Joyner
+PY  - 2025
+T2  - arXiv 2507.22924
+UR  - https://arxiv.org/abs/2507.22924
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2507.22924
+ER  -
+
+TY  - GEN
+ID  - HubA344
+TI  - A Computer-Supported Collaborative Learning Environment for Computer Science Education
+AU  - Michael Holly
+AU  - Jannik Hildebrandt
+AU  - Johanna Pirker
+PY  - 2024
+T2  - arXiv 2406.03055
+UR  - https://arxiv.org/abs/2406.03055
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2406.03055
+ER  -
+
+TY  - GEN
+ID  - HubA366
+TI  - Active Learning at Scale: Investigating the Benefits of Peer Instruction in Undergraduate Mathematics
+AU  - Raymond Vozzo
+AU  - Stuart Johnson
+AU  - Jonathan Tuke
+AU  - Tanya Evans
+PY  - 2024
+T2  - arXiv 2405.14151
+UR  - https://arxiv.org/abs/2405.14151
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2405.14151
+ER  -
+
+TY  - GEN
+ID  - HubA307
+TI  - Automatically Detecting Confusion and Conflict During Collaborative Learning Using Linguistic, Prosodic, and Facial Cues
+AU  - Yingbo Ma
+AU  - Yukyeong Song
+AU  - Mehmet Celepkolu
+AU  - Kristy Elizabeth Boyer
+AU  - Eric Wiebe
+AU  - Collin F. Lynch
+AU  - Maya Israel
+PY  - 2024
+T2  - arXiv 2401.15201
+UR  - https://arxiv.org/abs/2401.15201
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2401.15201
+ER  -
+
+TY  - GEN
+ID  - HubA314
+TI  - Building Collaborative Learning: Exploring Social Annotation in Introductory Programming
+AU  - Francisco Gomes de Oliveira Neto
+AU  - Felix Dobslaw
+PY  - 2024
+T2  - arXiv 2407.10322
+UR  - https://arxiv.org/abs/2407.10322
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2407.10322
+ER  -
+
+TY  - JOUR
+ID  - HubC3215
+TI  - Discourse moves and socio-emotional interactions in collaborative argumentation: Exploring how their co-occurrence impacts argumentation quality
+AU  - Lei Gao
+AU  - Xiaoran Li
+AU  - Yaqian Zheng
+AU  - Yanyan Li
+AU  - Deliang Wang
+AU  - Haogang Bao
+PY  - 2024
+JO  - Thinking Skills and Creativity
+UR  - https://doi.org/10.1016/j.tsc.2024.101525
+KW  - 同伴互评与协作
+DO  - 10.1016/j.tsc.2024.101525
+ER  -
+
+TY  - CONF
+ID  - HubC8007
+TI  - Does Peer Assessment Affect Higher Education Student Learning? Evidence From a Meta-Analysis
+AU  - Zhuotao Lu
+PY  - 2024
+T2  - Proceedings of the 2024 AERA Annual Meeting
+UR  - https://doi.org/10.3102/2104562
+KW  - 同伴互评与协作
+DO  - 10.3102/2104562
+ER  -
+
+TY  - GEN
+ID  - HubA355
+TI  - Exploring the Impact of ChatGPT on Student Interactions in Computer-Supported Collaborative Learning
+AU  - Han Kyul Kim
+AU  - Shriniwas Nayak
+AU  - Aleyeh Roknaldin
+AU  - Xiaoci Zhang
+AU  - Marlon Twyman
+AU  - Stephen Lu
+PY  - 2024
+T2  - arXiv 2403.07082
+UR  - https://arxiv.org/abs/2403.07082
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2403.07082
+ER  -
+
+TY  - GEN
+ID  - HubA336
+TI  - Generating Situated Reflection Triggers about Alternative Solution Paths: A Case Study of Generative AI for Computer-Supported Collaborative Learning
+AU  - Atharva Naik
+AU  - Jessica Ruhan Yin
+AU  - Anusha Kamath
+AU  - Qianou Ma
+AU  - Sherry Tongshuang Wu
+AU  - Charles Murray
+AU  - Christopher Bogart
+AU  - Majd Sakr
+AU  - Carolyn P. Rose
+PY  - 2024
+T2  - arXiv 2404.18262
+UR  - https://arxiv.org/abs/2404.18262
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2404.18262
+ER  -
+
+TY  - GEN
+ID  - HubA358
+TI  - PICA: A Data-driven Synthesis of Peer Instruction and Continuous Assessment
+AU  - Steve Geinitz
+PY  - 2024
+T2  - arXiv 2407.17633
+UR  - https://arxiv.org/abs/2407.17633
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2407.17633
+ER  -
+
+TY  - GEN
+ID  - HubA313
+TI  - Collaborative Learning with Artificial Intelligence Speakers (CLAIS): Pre-Service Elementary Science Teachers' Responses to the Prototype
+AU  - Gyeong-Geon Lee
+AU  - Seonyeong Mun
+AU  - Myeong-Kyeong Shin
+AU  - Xiaoming Zhai
+PY  - 2023
+T2  - arXiv 2401.05400
+UR  - https://arxiv.org/abs/2401.05400
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2401.05400
+ER  -
+
+TY  - GEN
+ID  - HubA303
+TI  - The Synthesis Lab: Empowering Collaborative Learning in Higher Education through Knowledge Synthesis
+AU  - Xinran Zhu
+AU  - Hong Shui
+AU  - Bodong Chen
+PY  - 2023
+T2  - arXiv 2307.04872
+UR  - https://arxiv.org/abs/2307.04872
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2307.04872
+ER  -
+
+TY  - JOUR
+ID  - HubC3216
+TI  - Using an integrated discourse analysis approach to analyze a group's collaborative argumentation
+AU  - Fan Ouyang
+AU  - Zifan Tang
+AU  - Mengting Cheng
+AU  - Zixuan Chen
+PY  - 2023
+JO  - Thinking Skills and Creativity
+UR  - https://doi.org/10.1016/j.tsc.2022.101227
+KW  - 同伴互评与协作
+DO  - 10.1016/j.tsc.2022.101227
+ER  -
+
+TY  - GEN
+ID  - HubA342
+TI  - A modified peer instruction protocol: peer versus teacher's instruction
+AU  - Boon Leong Lan
+AU  - Pooi Mee Lim
+AU  - Patrick W. C. Ho
+PY  - 2022
+T2  - arXiv 2201.10804
+UR  - https://arxiv.org/abs/2201.10804
+KW  - 同伴互评与协作
+DO  - 10.1119/5.0071188
+L1  - https://arxiv.org/pdf/2201.10804
+ER  -
+
+TY  - GEN
+ID  - HubA365
+TI  - Exploring Interactions and Regulations in Collaborative Learning: An Interdisciplinary Multimodal Dataset
+AU  - Yante Li
+AU  - Yang Liu
+AU  - KhÁnh Nguyen
+AU  - Henglin Shi
+AU  - Eija Vuorenmaa
+AU  - Sanna Jarvela
+AU  - Guoying Zhao
+PY  - 2022
+T2  - arXiv 2210.05419
+UR  - https://arxiv.org/abs/2210.05419
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2210.05419
+ER  -
+
+TY  - CHAP
+ID  - HubC3202
+TI  - Learning Through Collaborative Argumentation
+AU  - K. G. Srinivasa
+AU  - Muralidhar Kurni
+AU  - Kuppala Saritha
+PY  - 2022
+T2  - Springer Texts in Education
+UR  - https://doi.org/10.1007/978-981-19-6734-4_3
+KW  - 同伴互评与协作
+PB  - Springer Nature Singapore
+SP  - 27
+EP  - 58
+DO  - 10.1007/978-981-19-6734-4_3
+ER  -
+
+TY  - GEN
+ID  - HubA346
+TI  - FERN: Fair Team Formation for Mutually Beneficial Collaborative Learning
+AU  - Maria Kalantzi
+AU  - Agoritsa Polyzou
+AU  - George Karypis
+PY  - 2020
+T2  - arXiv 2011.11611
+UR  - https://arxiv.org/abs/2011.11611
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/2011.11611
+ER  -
+
+TY  - GEN
+ID  - HubA304
+TI  - Leveraging Peer Feedback to Improve Visualization Education
+AU  - Zachariah Beasley
+AU  - Alon Friedman
+AU  - Les Piegl
+AU  - Paul Rosen
+PY  - 2020
+T2  - arXiv 2001.07549
+UR  - https://arxiv.org/abs/2001.07549
+KW  - 同伴互评与协作
+DO  - 10.1109/PacificVis48177.2020.1261
+L1  - https://arxiv.org/pdf/2001.07549
+ER  -
+
+TY  - CONF
+ID  - HubC3207
+TI  - Collaborative Science Discourse: Student-Generated Questions and Dialogic Argumentation
+AU  - Lana Minshew
+PY  - 2019
+T2  - Proceedings of the 2019 AERA Annual Meeting
+UR  - https://doi.org/10.3102/1431844
+KW  - 同伴互评与协作
+DO  - 10.3102/1431844
+ER  -
+
+TY  - GEN
+ID  - HubA305
+TI  - Computer-Supported Collaborative Learning in Software Engineering Education: A Systematic Mapping Study
+AU  - Antti Knutas
+AU  - Jouni Ikonen
+AU  - Jari Porras
+PY  - 2019
+T2  - arXiv 1906.10710
+UR  - https://arxiv.org/abs/1906.10710
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/1906.10710
+ER  -
+
+TY  - GEN
+ID  - HubA369
+TI  - Developing Peer Instruction questions for quantitative problems for an upper-division astronomy course
+AU  - Colin S. Wallace
+PY  - 2019
+T2  - arXiv 1909.02394
+UR  - https://arxiv.org/abs/1909.02394
+KW  - 同伴互评与协作
+DO  - 10.1119/10.0000504
+L1  - https://arxiv.org/pdf/1909.02394
+ER  -
+
+TY  - GEN
+ID  - HubA312
+TI  - Student Outcomes Across Collaborative Learning Environments
+AU  - Xochhith Herrera
+AU  - Jayson Nissen
+AU  - Ben Van Dusen
+PY  - 2018
+T2  - arXiv 1808.07076
+UR  - https://arxiv.org/abs/1808.07076
+KW  - 同伴互评与协作
+DO  - 10.1119/perc.2018.pr.Herrera
+L1  - https://arxiv.org/pdf/1808.07076
+ER  -
+
+TY  - GEN
+ID  - HubA308
+TI  - Using Peer Feedback to Promote Reflection on Open-Ended Problems
+AU  - Daniel L. Reinholz
+AU  - Dimitri R. Dounas-Frazer
+PY  - 2016
+T2  - arXiv 1603.03686
+UR  - https://arxiv.org/abs/1603.03686
+KW  - 同伴互评与协作
+DO  - 10.1119/1.4961181
+L1  - https://arxiv.org/pdf/1603.03686
+ER  -
+
+TY  - GEN
+ID  - HubA348
+TI  - Reflection-in-Action Markers for Reflection-on-Action in Computer-Supported Collaborative Learning Settings
+AU  - Élise Lavoué
+AU  - Gaëlle Molinari
+AU  - Yannick Prié
+AU  - Safè Khezami
+PY  - 2015
+T2  - arXiv 1505.04609
+UR  - https://arxiv.org/abs/1505.04609
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/1505.04609
+ER  -
+
+TY  - GEN
+ID  - HubA300
+TI  - Using Socrative and Smartphones for the support of collaborative learning
+AU  - Mohammad Awedh
+AU  - Ahmed Mueen
+AU  - Bassam Zafar
+AU  - Umar Manzoor
+PY  - 2015
+T2  - arXiv 1501.01276
+UR  - https://arxiv.org/abs/1501.01276
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/1501.01276
+ER  -
+
+TY  - JOUR
+ID  - HubK07
+TI  - Active learning increases student performance in science, engineering, and mathematics
+AU  - Scott Freeman
+AU  - Sarah L. Eddy
+AU  - Miles McDonough
+AU  - Michelle K. Smith
+AU  - Nnadozie Okoroafor
+AU  - Hannah Jordt
+AU  - Mary Pat Wenderoth
+PY  - 2014
+JO  - Proceedings of the National Academy of Sciences
+UR  - https://doi.org/10.1073/pnas.1319030111
+KW  - 同伴互评与协作
+VL  - 111
+PB  - National Academy of Sciences
+IS  - 23
+SP  - 8410
+EP  - 8415
+DO  - 10.1073/pnas.1319030111
+ER  -
+
+TY  - GEN
+ID  - HubA328
+TI  - Collaborative Learning Through Formative Peer Review With Technology
+AU  - Carrie Diaz Eaton
+AU  - Stephanie Wade
+PY  - 2014
+T2  - arXiv 1405.7581
+UR  - https://arxiv.org/abs/1405.7581
+KW  - 同伴互评与协作
+DO  - 10.1080/10511970.2014.881442
+L1  - https://arxiv.org/pdf/1405.7581
+ER  -
+
+TY  - JOUR
+ID  - HubC3116
+TI  - Conceptual question response times in Peer Instruction classrooms
+AU  - Kelly Miller
+AU  - Nathaniel Lasry
+AU  - Brian Lukoff
+AU  - Julie Schell
+AU  - Eric Mazur
+PY  - 2014
+JO  - Physical Review Special Topics - Physics Education Research
+UR  - https://doi.org/10.1103/physrevstper.10.020113
+KW  - 同伴互评与协作
+DO  - 10.1103/physrevstper.10.020113
+ER  -
+
+TY  - GEN
+ID  - HubA332
+TI  - The Course Design To Develop Meta-Cognitive Skills for Collaborative Learning Through Tool-Assisted Discourse Analysis
+AU  - Yoshiaki Matsuzawa
+AU  - Sayaka Tohyama
+AU  - Sanshiro Sakai
+PY  - 2013
+T2  - arXiv 1308.1612
+UR  - https://arxiv.org/abs/1308.1612
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/1308.1612
+ER  -
+
+TY  - CONF
+ID  - HubC3107
+TI  - Improving students' understanding of quantum mechanics by using peer instruction tools
+AU  - Chandralekha Singh
+AU  - Guangtian Zhu
+AU  - N. Sanjay Rebello
+AU  - Paula V. Engelhardt
+AU  - Chandralekha Singh
+PY  - 2012
+T2  - AIP Conference Proceedings
+UR  - https://doi.org/10.1063/1.3679998
+KW  - 同伴互评与协作
+DO  - 10.1063/1.3679998
+ER  -
+
+TY  - JOUR
+ID  - HubC3217
+TI  - Collaborative argumentation and cognitive elaboration in a computer-supported collaborative learning environment
+AU  - Karsten Stegmann
+AU  - Christof Wecker
+AU  - Armin Weinberger
+AU  - Frank Fischer
+PY  - 2011
+JO  - Instructional Science
+UR  - https://doi.org/10.1007/s11251-011-9174-5
+KW  - 同伴互评与协作
+DO  - 10.1007/s11251-011-9174-5
+ER  -
+
+TY  - JOUR
+ID  - HubC3214
+TI  - Collaborative argumentation and justifications: A statistical discourse analysis of online discussions
+AU  - Jingyan Lu
+AU  - Ming Ming Chiu
+AU  - Nancy WaiYing Law
+PY  - 2011
+JO  - Computers in Human Behavior
+UR  - https://doi.org/10.1016/j.chb.2010.11.021
+KW  - 同伴互评与协作
+DO  - 10.1016/j.chb.2010.11.021
+ER  -
+
+TY  - JOUR
+ID  - HubC3104
+TI  - THE IMPACT OF PEER INSTRUCTION ON COLLEGE STUDENTS’ BELIEFS ABOUT PHYSICS AND CONCEPTUAL UNDERSTANDING OF ELECTRICITY AND MAGNETISM
+AU  - Tolga Gok
+PY  - 2011
+JO  - International Journal of Science and Mathematics Education
+UR  - https://doi.org/10.1007/s10763-011-9316-x
+KW  - 同伴互评与协作
+DO  - 10.1007/s10763-011-9316-x
+ER  -
+
+TY  - CHAP
+ID  - HubC3209
+TI  - Collaborative Argumentation in Learning Resource Evaluation
+AU  - John C Nesbit
+AU  - Tracey L. Leacock
+PY  - 2009
+T2  - Handbook of Research on Learning Design and Learning Objects
+UR  - https://doi.org/10.4018/978-1-59904-861-1.ch028
+KW  - 同伴互评与协作
+PB  - IGI Global
+SP  - 574
+EP  - 588
+DO  - 10.4018/978-1-59904-861-1.ch028
+ER  -
+
+TY  - JOUR
+ID  - HubK05
+TI  - Why Peer Discussion Improves Student Performance on In-Class Concept Questions
+AU  - M. K. Smith
+AU  - W. B. Wood
+AU  - W. K. Adams
+AU  - C. Wieman
+AU  - J. K. Knight
+AU  - N. Guild
+AU  - T. T. Su
+PY  - 2009
+JO  - Science
+UR  - https://doi.org/10.1126/science.1165919
+KW  - 同伴互评与协作
+VL  - 323
+PB  - American Association for the Advancement of Science (AAAS)
+IS  - 5910
+SP  - 122
+EP  - 124
+DO  - 10.1126/science.1165919
+ER  -
+
+TY  - GEN
+ID  - HubA322
+TI  - Peer Instruction: Comparing Clickers to Flashcards
+AU  - Nathaniel Lasry
+PY  - 2007
+T2  - arXiv physics/0702186
+UR  - https://arxiv.org/abs/physics/0702186
+KW  - 同伴互评与协作
+L1  - https://arxiv.org/pdf/physics/0702186
+ER  -
+
+TY  - CHAP
+ID  - HubC3208
+TI  - Designing Argumentation Tools for Collaborative Learning
+AU  - Gellof Kanselaar
+AU  - Gijsbert Erkens
+AU  - Jerry Andriessen
+AU  - Maaike Prangsma
+AU  - Arja Veerman
+AU  - Jos Jaspers
+PY  - 2003
+T2  - Computer Supported Cooperative Work
+UR  - https://doi.org/10.1007/978-1-4471-0037-9_3
+KW  - 同伴互评与协作
+PB  - Springer London
+SP  - 51
+EP  - 73
+DO  - 10.1007/978-1-4471-0037-9_3
+ER  -
+
+TY  - JOUR
+ID  - HubC3227
+TI  - The role of diagrams in collaborative argumentation-based learning
+AU  - Lisette Munneke
+AU  - Marije van Amelsvoort
+AU  - Jerry Andriessen
+PY  - 2003
+JO  - International Journal of Educational Research
+UR  - https://doi.org/10.1016/s0883-0355(03)00076-4
+KW  - 同伴互评与协作
+DO  - 10.1016/s0883-0355(03)00076-4
+ER  -
+
+TY  - JOUR
+ID  - HubK06
+TI  - Peer Instruction: Ten years of experience and results
+AU  - Catherine H. Crouch
+AU  - Eric Mazur
+PY  - 2001
+JO  - American Journal of Physics
+UR  - https://doi.org/10.1119/1.1374249
+KW  - 同伴互评与协作
+VL  - 69
+PB  - American Association of Physics Teachers (AAPT)
+IS  - 9
+SP  - 970
+EP  - 977
+DO  - 10.1119/1.1374249
+ER  -
+
+TY  - JOUR
+ID  - HubC3212
+TI  - Computer-mediated Collaborative Learning of Legal Argumentation
+AU  - T.J.M. Bench-Capon
+AU  - P.H. Leng
+PY  - 2000
+JO  - Information & Communications Technology Law
+UR  - https://doi.org/10.1080/713670486
+KW  - 同伴互评与协作
+DO  - 10.1080/713670486
+ER  -
+
+TY  - CONF
+ID  - HubC3210
+TI  - Collaborative learning through computer-mediated argumentation
+AU  - Arja L. Veerman
+AU  - Jerry Andriessen
+AU  - Gellof Kanselaar
+PY  - 1999
+T2  - Proceedings of the International Conference on Computer-Supported Collaborative Learning
+UR  - https://doi.org/10.22318/cscl1999.894
+KW  - 同伴互评与协作
+DO  - 10.22318/cscl1999.894
+ER  -
+
+TY  - GEN
+ID  - HubA405
+TI  - Memdora: Designing Cognitively-Grounded Flashcard Interactions for AI-Powered Spaced Repetition
+AU  - Ruiyang Zhang
+PY  - 2026
+T2  - arXiv 2607.25096
+UR  - https://arxiv.org/abs/2607.25096
+KW  - 记忆与间隔练习
+L1  - https://arxiv.org/pdf/2607.25096
+ER  -
+
+TY  - GEN
+ID  - HubA410
+TI  - Personalised 3D Mnemonics for Vocabulary Learning in Context
+AU  - Karolina Trajkovska
+AU  - Matjaž Kljun
+AU  - Maheshya Weerasinghe
+AU  - Klen Čopič Pucihar
+PY  - 2026
+T2  - arXiv 2610.40760
+UR  - https://arxiv.org/abs/2610.40760
+KW  - 记忆与间隔练习
+L1  - https://arxiv.org/pdf/2610.40760
+ER  -
+
+TY  - GEN
+ID  - HubA414
+TI  - Predicting Contextual Informativeness for Vocabulary Learning using Deep Learning
+AU  - Tao Wu
+AU  - Adam Kapelner
+PY  - 2026
+T2  - arXiv 2602.18326
+UR  - https://arxiv.org/abs/2602.18326
+KW  - 记忆与间隔练习
+L1  - https://arxiv.org/pdf/2602.18326
+ER  -
+
+TY  - GEN
+ID  - HubA436
+TI  - VocabulARy 2.0: A Generative AR System Enabling Personalised 3D Mnemonics for Vocabulary Learning in Context
+AU  - Karolina Trajkovska
+AU  - Matjaž Kljun
+AU  - Maheshya Weerasinghe
+AU  - Klen Čopič Pucihar
+PY  - 2026
+T2  - arXiv 2611.07798
+UR  - https://arxiv.org/abs/2611.07798
+KW  - 记忆与间隔练习
+L1  - https://arxiv.org/pdf/2611.07798
+ER  -
+
+TY  - GEN
+ID  - HubA431
+TI  - WordCraft: Scaffolding the Keyword Method for L2 Vocabulary Learning with Multimodal LLMs
+AU  - Yuheng Shao
+AU  - Junjie Xiong
+AU  - Chaoran Wu
+AU  - Xiyuan Wang
+AU  - Ziyu Zhou
+AU  - Yang Ouyang
+AU  - Qinyi Tao
+AU  - Quan Li
+PY  - 2026
+T2  - arXiv 2602.00762
+UR  - https://arxiv.org/abs/2602.00762
+KW  - 记忆与间隔练习
+L1  - https://arxiv.org/pdf/2602.00762
+ER  -
+
+TY  - GEN
+ID  - HubA416
+TI  - CoVoL: A Cooperative Vocabulary Learning Game for Children with Autism
+AU  - Pawel Chodkiewicz
+AU  - Pragya Verma
+AU  - Grischa Liebel
+PY  - 2025
+T2  - arXiv 2505.08515
+UR  - https://arxiv.org/abs/2505.08515
+KW  - 记忆与间隔练习
+L1  - https://arxiv.org/pdf/2505.08515
+ER  -
+
+TY  - CONF
+ID  - HubB5033
+TI  - LangEye: Toward ‘Anytime’ Learner-Driven Vocabulary Learning From Real-World Objects
+AU  - Mariana Shimabukuro
+AU  - Deval Panchal
+AU  - Christopher Collins
+PY  - 2025
+T2  - BEA 2025
+UR  - https://aclanthology.org/2025.bea-1.33/
+KW  - 记忆与间隔练习
+L1  - https://aclanthology.org/2025.bea-1.33.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA429
+TI  - Text-to-Image Generation for Vocabulary Learning Using the Keyword Method
+AU  - Nuwan T. Attygalle
+AU  - Matjaž Kljun
+AU  - Aaron Quigley
+AU  - Klen čOpič Pucihar
+AU  - Jens Grubert
+AU  - Verena Biener
+AU  - Luis A. Leiva
+AU  - Juri Yoneyama
+AU  - Alice Toniolo
+AU  - Angela Miguel
+AU  - Hirokazu Kato
+AU  - Maheshya Weerasinghe
+PY  - 2025
+T2  - arXiv 2501.17099
+UR  - https://arxiv.org/abs/2501.17099
+KW  - 记忆与间隔练习
+DO  - 10.1145/3708359.3712073
+L1  - https://arxiv.org/pdf/2501.17099
+ER  -
+
+TY  - GEN
+ID  - HubA435
+TI  - Vocabuild: An Accessible Augmented Tangible Interface for Gamified Vocabulary Learning of Constructing Meaning
+AU  - Siying Hu
+AU  - Zhenhao Zhang
+PY  - 2025
+T2  - arXiv 2509.11027
+UR  - https://arxiv.org/abs/2509.11027
+KW  - 记忆与间隔练习
+L1  - https://arxiv.org/pdf/2509.11027
+ER  -
+
+TY  - GEN
+ID  - HubA424
+TI  - ARLang: An Outdoor Augmented Reality Application for Portuguese Vocabulary Learning
+AU  - Arthur Caetano
+AU  - Alyssa Lawson
+AU  - Yimeng Liu
+AU  - Misha Sra
+PY  - 2024
+T2  - arXiv 2411.05211
+UR  - https://arxiv.org/abs/2411.05211
+KW  - 记忆与间隔练习
+DO  - 10.1145/3563657.3596090
+L1  - https://arxiv.org/pdf/2411.05211
+ER  -
+
+TY  - GEN
+ID  - HubA413
+TI  - Storyfier: Exploring Vocabulary Learning Support with Text Generation Models
+AU  - Zhenhui Peng
+AU  - Xingbo Wang
+AU  - Qiushi Han
+AU  - Junkai Zhu
+AU  - Xiaojuan Ma
+AU  - Huamin Qu
+PY  - 2023
+T2  - arXiv 2308.03864
+UR  - https://arxiv.org/abs/2308.03864
+KW  - 记忆与间隔练习
+DO  - 10.1145/3586183.3606786
+L1  - https://arxiv.org/pdf/2308.03864
+ER  -
+
+TY  - JOUR
+ID  - HubC4006
+TI  - Interleaving Retrieval Practice Promotes Science Learning
+AU  - Faria Sana
+AU  - Veronica X. Yan
+PY  - 2022
+JO  - Psychological Science
+UR  - https://doi.org/10.1177/09567976211057507
+KW  - 记忆与间隔练习
+DO  - 10.1177/09567976211057507
+ER  -
+
+TY  - JOUR
+ID  - HubC4212
+TI  - The benefits of successive relearning on multiple learning outcomes.
+AU  - Philip A. Higham
+AU  - Bettina Zengel
+AU  - Laura K. Bartlett
+AU  - Julie A. Hadwin
+PY  - 2022
+JO  - Journal of Educational Psychology
+UR  - https://doi.org/10.1037/edu0000693
+KW  - 记忆与间隔练习
+DO  - 10.1037/edu0000693
+ER  -
+
+TY  - GEN
+ID  - HubA412
+TI  - VocabulARy: Learning Vocabulary in AR Supported by Keyword Visualisations
+AU  - Maheshya Weerasinghe
+AU  - Verena Biener
+AU  - Jens Grubert
+AU  - Aaron J Quigley
+AU  - Alice Toniolo
+AU  - Klen Čopič Pucihar
+AU  - Matjaž Kljun
+PY  - 2022
+T2  - arXiv 2207.00896
+UR  - https://arxiv.org/abs/2207.00896
+KW  - 记忆与间隔练习
+DO  - 10.1109/TVCG.2022.3203116
+L1  - https://arxiv.org/pdf/2207.00896
+ER  -
+
+TY  - GEN
+ID  - HubA419
+TI  - Broccoli: Sprinkling Lightweight Vocabulary Learning into Everyday Information Diets
+AU  - Roland Aydin
+AU  - Lars Klein
+AU  - Arnaud Miribel
+AU  - Robert West
+PY  - 2021
+T2  - arXiv 2104.07941
+UR  - https://arxiv.org/abs/2104.07941
+KW  - 记忆与间隔练习
+DO  - 10.1145/3366423.3380209
+L1  - https://arxiv.org/pdf/2104.07941
+ER  -
+
+TY  - GEN
+ID  - HubA401
+TI  - Adaptive Forgetting Curves for Spaced Repetition Language Learning
+AU  - Ahmed Zaidi
+AU  - Andrew Caines
+AU  - Russell Moore
+AU  - Paula Buttery
+AU  - Andrew Rice
+PY  - 2020
+T2  - arXiv 2004.11327
+UR  - https://arxiv.org/abs/2004.11327
+KW  - 记忆与间隔练习
+L1  - https://arxiv.org/pdf/2004.11327
+ER  -
+
+TY  - GEN
+ID  - HubA418
+TI  - Employing distributional semantics to organize task-focused vocabulary learning
+AU  - Haemanth Santhi Ponnusamy
+AU  - Detmar Meurers
+PY  - 2020
+T2  - arXiv 2011.11115
+UR  - https://arxiv.org/abs/2011.11115
+KW  - 记忆与间隔练习
+L1  - https://arxiv.org/pdf/2011.11115
+ER  -
+
+TY  - GEN
+ID  - HubA408
+TI  - The effect of a physical robot on vocabulary learning
+AU  - Andreas Wedenborn
+AU  - Preben Wik
+AU  - Olov Engwall
+AU  - Jonas Beskow
+PY  - 2019
+T2  - arXiv 1901.10461
+UR  - https://arxiv.org/abs/1901.10461
+KW  - 记忆与间隔练习
+L1  - https://arxiv.org/pdf/1901.10461
+ER  -
+
+TY  - GEN
+ID  - HubA421
+TI  - Design and Evaluation of a Tutor Platform for Personalized Vocabulary Learning
+AU  - Ravi Kokku
+AU  - Aditya Vempaty
+AU  - Tamer Abuelsaad
+AU  - Prasenjit Dey
+AU  - Tammy Humphrey
+AU  - Akimi Gibson
+AU  - Jennifer Kotler
+PY  - 2018
+T2  - arXiv 1807.03224
+UR  - https://arxiv.org/abs/1807.03224
+KW  - 记忆与间隔练习
+L1  - https://arxiv.org/pdf/1807.03224
+ER  -
+
+TY  - JOUR
+ID  - HubC4103
+TI  - Distributed retrieval practice promotes superior recall of anatomy information
+AU  - John L. Dobson
+AU  - Jose Perez
+AU  - Tracy Linderholm
+PY  - 2016
+JO  - Anatomical Sciences Education
+UR  - https://doi.org/10.1002/ase.1668
+KW  - 记忆与间隔练习
+DO  - 10.1002/ase.1668
+ER  -
+
+TY  - JOUR
+ID  - HubC4025
+TI  - Does Providing Prompts During Retrieval Practice Improve Learning?
+AU  - Megan A. Smith
+AU  - Janell R. Blunt
+AU  - Joshua W. Whiffen
+AU  - Jeffrey D. Karpicke
+PY  - 2016
+JO  - Applied Cognitive Psychology
+UR  - https://doi.org/10.1002/acp.3227
+KW  - 记忆与间隔练习
+DO  - 10.1002/acp.3227
+ER  -
+
+TY  - JOUR
+ID  - HubC4210
+TI  - Effects of successive relearning on recall: Does relearning override the effects of initial learning criterion?
+AU  - Kalif E. Vaughn
+AU  - John Dunlosky
+AU  - Katherine A. Rawson
+PY  - 2016
+JO  - Memory & Cognition
+UR  - https://doi.org/10.3758/s13421-016-0606-y
+KW  - 记忆与间隔练习
+DO  - 10.3758/s13421-016-0606-y
+ER  -
+
+TY  - GEN
+ID  - HubA402
+TI  - Unbounded Human Learning: Optimal Scheduling for Spaced Repetition
+AU  - Siddharth Reddy
+AU  - Igor Labutov
+AU  - Siddhartha Banerjee
+AU  - Thorsten Joachims
+PY  - 2016
+T2  - arXiv 1602.07032
+UR  - https://arxiv.org/abs/1602.07032
+KW  - 记忆与间隔练习
+DO  - 10.1145/2939672.2939850
+L1  - https://arxiv.org/pdf/1602.07032
+ER  -
+
+TY  - JOUR
+ID  - HubK03
+TI  - Improving Students’ Learning With Effective Learning Techniques
+AU  - John Dunlosky
+AU  - Katherine A. Rawson
+AU  - Elizabeth J. Marsh
+AU  - Mitchell J. Nathan
+AU  - Daniel T. Willingham
+PY  - 2013
+JO  - Psychological Science in the Public Interest
+UR  - https://doi.org/10.1177/1529100612453266
+KW  - 记忆与间隔练习
+VL  - 14
+PB  - SAGE Publications
+IS  - 1
+SP  - 4
+EP  - 58
+DO  - 10.1177/1529100612453266
+ER  -
+
+TY  - JOUR
+ID  - HubC4201
+TI  - The Power of Successive Relearning: Improving Performance on Course Exams and Long-Term Retention
+AU  - Katherine A. Rawson
+AU  - John Dunlosky
+AU  - Sharon M. Sciartelli
+PY  - 2013
+JO  - Educational Psychology Review
+UR  - https://doi.org/10.1007/s10648-013-9240-4
+KW  - 记忆与间隔练习
+DO  - 10.1007/s10648-013-9240-4
+ER  -
+
+TY  - JOUR
+ID  - HubK02
+TI  - Retrieval Practice Produces More Learning than Elaborative Studying with Concept Mapping
+AU  - Jeffrey D. Karpicke
+AU  - Janell R. Blunt
+PY  - 2011
+JO  - Science
+UR  - https://doi.org/10.1126/science.1199327
+KW  - 记忆与间隔练习
+VL  - 331
+PB  - American Association for the Advancement of Science (AAAS)
+IS  - 6018
+SP  - 772
+EP  - 775
+DO  - 10.1126/science.1199327
+ER  -
+
+TY  - JOUR
+ID  - HubC4100
+TI  - Distributed practice in verbal recall tasks: A review and quantitative synthesis.
+AU  - Nicholas J. Cepeda
+AU  - Harold Pashler
+AU  - Edward Vul
+AU  - John T. Wixted
+AU  - Doug Rohrer
+PY  - 2006
+JO  - Psychological Bulletin
+UR  - https://doi.org/10.1037/0033-2909.132.3.354
+KW  - 记忆与间隔练习
+DO  - 10.1037/0033-2909.132.3.354
+ER  -
+
+TY  - JOUR
+ID  - HubK00
+TI  - Test-Enhanced Learning
+AU  - Henry L. Roediger
+AU  - Jeffrey D. Karpicke
+PY  - 2006
+JO  - Psychological Science
+UR  - https://doi.org/10.1111/j.1467-9280.2006.01693.x
+KW  - 记忆与间隔练习
+VL  - 17
+PB  - SAGE Publications
+IS  - 3
+SP  - 249
+EP  - 255
+DO  - 10.1111/j.1467-9280.2006.01693.x
+ER  -
+
+TY  - GEN
+ID  - HubA567
+TI  - 'I Spend All My Energy Preparing': Balancing AI Automation and Agency for Self-Regulated Learning in SmartFlash
+AU  - Hongming Li
+AU  - Salah Esmaeiligoujar
+AU  - Nazanin Adham
+AU  - Hai Li
+AU  - Rui Huang
+PY  - 2026
+T2  - arXiv 2602.14431
+UR  - https://arxiv.org/abs/2602.14431
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2602.14431
+ER  -
+
+TY  - GEN
+ID  - HubA568
+TI  - AI-Assisted Code Review as a Scaffold for Code Quality and Self-Regulated Learning: An Experience Report
+AU  - Eduardo Oliveira
+AU  - Michael Fu
+AU  - Patanamon Thongtanunam
+AU  - Sonsoles López-Pernas
+AU  - Mohammed Saqr
+PY  - 2026
+T2  - arXiv 2604.23251
+UR  - https://arxiv.org/abs/2604.23251
+KW  - 元认知与自主学习
+DO  - 10.1145/3786580.3786956
+L1  - https://arxiv.org/pdf/2604.23251
+ER  -
+
+TY  - GEN
+ID  - HubA547
+TI  - Investigating Self-regulated Learning Sequences within a Generative AI-based Intelligent Tutoring System
+AU  - Jie Gao
+AU  - Shasha Li
+AU  - Jianhua Zhang
+AU  - Shan Li
+AU  - Tingting Wang
+PY  - 2026
+T2  - arXiv 2601.17000
+UR  - https://arxiv.org/abs/2601.17000
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2601.17000
+ER  -
+
+TY  - GEN
+ID  - HubA561
+TI  - Regulating the AI Tutor: Intentions, Help-Seeking, and Self-Regulated Learning in Adolescent GenAI Use
+AU  - Rania Abdelghani
+AU  - Peter Kaiser
+AU  - Kou Murayama
+PY  - 2026
+T2  - arXiv 2606.08568
+UR  - https://arxiv.org/abs/2606.08568
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2606.08568
+ER  -
+
+TY  - GEN
+ID  - HubA553
+TI  - SAGE: A Guardrailed LLM Tutoring System with Scaffolded Self-Regulated Learning for Adult Education
+AU  - Kwan Hui Lim
+AU  - Jing Ren
+AU  - Yimiao Zhang
+AU  - Stefanie Chye
+AU  - Amy Wong
+PY  - 2026
+T2  - arXiv 2612.34661
+UR  - https://arxiv.org/abs/2612.34661
+KW  - 元认知与自主学习
+DO  - 10.1145/3799682.3840260
+L1  - https://arxiv.org/pdf/2612.34661
+ER  -
+
+TY  - GEN
+ID  - HubA544
+TI  - Scaffolding Metacognition with GenAI: Exploring Design Opportunities to Support Task Management for University Students with ADHD
+AU  - Zihao Zhu
+AU  - Junnan Yu
+AU  - Yuhan Luo
+PY  - 2026
+T2  - arXiv 2602.09381
+UR  - https://arxiv.org/abs/2602.09381
+KW  - 元认知与自主学习
+DO  - 10.1145/3772318.3790697
+L1  - https://arxiv.org/pdf/2602.09381
+ER  -
+
+TY  - GEN
+ID  - HubA548
+TI  - Self-Regulated Learning in Essay Writing: Consistency of Strategies and Impact on Outcomes
+AU  - Gloria Fernández-Nieto
+AU  - Kiyoshige Garcés
+AU  - Mladen Raković
+AU  - Tongguang Li
+AU  - Xinyu Li
+AU  - Linxuan Zhao
+AU  - Dragan Gašević
+PY  - 2026
+T2  - arXiv 2605.14228
+UR  - https://arxiv.org/abs/2605.14228
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2605.14228
+ER  -
+
+TY  - CONF
+ID  - HubD6083
+TI  - TartanMaroon: Multi-Agent Academic Advising with Iterative Negotiation and Transparent Collaboration
+AU  - Peidi Dong
+AU  - Houda Bouamor
+AU  - Yunze Xiao
+AU  - Devi G Kurup
+PY  - 2026
+T2  - ACL-DEMO 2026
+UR  - https://aclanthology.org/2026.acl-demo.83/
+KW  - 元认知与自主学习
+L1  - https://aclanthology.org/2026.acl-demo.83.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA566
+TI  - The Scaffold-Adoption Paradox: A Design-Based Research Study of Self-regulated Learning Tool in Higher Education
+AU  - Aarjan Ghimire
+AU  - Bachan Ghimire
+AU  - Allyson Hadwin
+AU  - Daniela Damian
+PY  - 2026
+T2  - arXiv 2612.17414
+UR  - https://arxiv.org/abs/2612.17414
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2612.17414
+ER  -
+
+TY  - GEN
+ID  - HubA550
+TI  - Tracing Temporal Profiles of Self-Regulated Learning in AI-Scaffolded Multi-Source Writing
+AU  - Onur Ramazan
+AU  - Tongguang Li
+AU  - Conrad Borchers
+AU  - Mladen Raković
+AU  - Rui Guan
+AU  - Xinyu Li
+AU  - Debarshi Nath
+AU  - Yizhou Fan
+AU  - Luzhen Tang
+AU  - Rafael Ferreira Leite de Mello
+AU  - Heba Abuzayyad-Nuseibah
+AU  - Dragan Gašević
+PY  - 2026
+T2  - arXiv 2612.31569
+UR  - https://arxiv.org/abs/2612.31569
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2612.31569
+ER  -
+
+TY  - GEN
+ID  - HubA551
+TI  - Understanding Gaming the System by Analyzing Self-Regulated Learning in Think-Aloud Protocols
+AU  - Jiayi Zhang
+AU  - Conrad Borchers
+AU  - Canwen Wang
+AU  - Vishal Kumar
+AU  - Leah Teffera
+AU  - Bruce M. McLaren
+AU  - Ryan S. Baker
+PY  - 2026
+T2  - arXiv 2601.04487
+UR  - https://arxiv.org/abs/2601.04487
+KW  - 元认知与自主学习
+DO  - 10.1145/3785022.3785025
+L1  - https://arxiv.org/pdf/2601.04487
+ER  -
+
+TY  - GEN
+ID  - HubA533
+TI  - Can theory-driven learning analytics dashboard enhance human-AI collaboration in writing learning? Insights from an empirical experiment
+AU  - Angxuan Chen
+AU  - Jingjing Lian
+AU  - Xinran Kuang
+AU  - Jiyou Jia
+PY  - 2025
+T2  - arXiv 2506.19364
+UR  - https://arxiv.org/abs/2506.19364
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2506.19364
+ER  -
+
+TY  - GEN
+ID  - HubA556
+TI  - Directive, Metacognitive or a Blend of Both? A Comparison of AI-Generated Feedback Types on Student Engagement, Confidence, and Outcomes
+AU  - Omar Alsaiari
+AU  - Nilufar Baghaei
+AU  - Jason M. Lodge
+AU  - Omid Noroozi
+AU  - Dragan Gašević
+AU  - Marie Boden
+AU  - Hassan Khosravi
+PY  - 2025
+T2  - arXiv 2510.19685
+UR  - https://arxiv.org/abs/2510.19685
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2510.19685
+ER  -
+
+TY  - GEN
+ID  - HubA532
+TI  - Discovering Self-Regulated Learning Patterns in Chatbot-Powered Education Environment
+AU  - Yilin Lyu
+AU  - Ren Ding
+PY  - 2025
+T2  - arXiv 2510.01275
+UR  - https://arxiv.org/abs/2510.01275
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2510.01275
+ER  -
+
+TY  - GEN
+ID  - HubA514
+TI  - Enhancing Critical Thinking in Generative AI Search with Metacognitive Prompts
+AU  - Anjali Singh
+AU  - Zhitong Guan
+AU  - Soo Young Rieh
+PY  - 2025
+T2  - arXiv 2505.24014
+UR  - https://arxiv.org/abs/2505.24014
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2505.24014
+ER  -
+
+TY  - GEN
+ID  - HubA501
+TI  - Evaluation of LLM-based Explanations for a Learning Analytics Dashboard
+AU  - Alina Deriyeva
+AU  - Benjamin Paassen
+PY  - 2025
+T2  - arXiv 2511.11671
+UR  - https://arxiv.org/abs/2511.11671
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2511.11671
+ER  -
+
+TY  - GEN
+ID  - HubA529
+TI  - From Co-Design to Metacognitive Laziness: Evaluating Generative AI in Vocational Education
+AU  - Amir Yunus
+AU  - Peng Rend Gay
+AU  - Oon Teng Lee
+PY  - 2025
+T2  - arXiv 2512.12306
+UR  - https://arxiv.org/abs/2512.12306
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2512.12306
+ER  -
+
+TY  - GEN
+ID  - HubA536
+TI  - How Adding Metacognitive Requirements in Support of AI Feedback in Practice Exams Transforms Student Learning Behaviors
+AU  - Mak Ahmad
+AU  - Prerna Ravi
+AU  - David Karger
+AU  - Marc Facciotti
+PY  - 2025
+T2  - arXiv 2505.13381
+UR  - https://arxiv.org/abs/2505.13381
+KW  - 元认知与自主学习
+DO  - 10.1145/3698205.3729542
+L1  - https://arxiv.org/pdf/2505.13381
+ER  -
+
+TY  - GEN
+ID  - HubA543
+TI  - Owlgorithm: Supporting Self-Regulated Learning in Competitive Programming through LLM-Driven Reflection
+AU  - Juliana Nieto-Cardenas
+AU  - Erin Joy Kramer
+AU  - Peter Kurto
+AU  - Ethan Dickey
+AU  - Andres Bejarano
+PY  - 2025
+T2  - arXiv 2511.09969
+UR  - https://arxiv.org/abs/2511.09969
+KW  - 元认知与自主学习
+DO  - 10.1145/3770762.3772662
+L1  - https://arxiv.org/pdf/2511.09969
+ER  -
+
+TY  - GEN
+ID  - HubA523
+TI  - Plan More, Debug Less: Applying Metacognitive Theory to AI-Assisted Programming Education
+AU  - Tung Phung
+AU  - Heeryung Choi
+AU  - Mengyan Wu
+AU  - Adish Singla
+AU  - Christopher Brooks
+PY  - 2025
+T2  - arXiv 2509.03171
+UR  - https://arxiv.org/abs/2509.03171
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2509.03171
+ER  -
+
+TY  - GEN
+ID  - HubA537
+TI  - SRLAgent: Enhancing Self-Regulated Learning Skills through Gamification and LLM Assistance
+AU  - Wentao Ge
+AU  - Yuqing Sun
+AU  - Ziyan Wang
+AU  - Haoyue Zheng
+AU  - Weiyang He
+AU  - Piaohong Wang
+AU  - Qianyu Zhu
+AU  - Benyou Wang
+PY  - 2025
+T2  - arXiv 2506.09968
+UR  - https://arxiv.org/abs/2506.09968
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2506.09968
+ER  -
+
+TY  - GEN
+ID  - HubA517
+TI  - Scaffolding Metacognition in Programming Education: Understanding Student-AI Interactions and Design Implications
+AU  - Boxuan Ma
+AU  - Huiyong Li
+AU  - Gen Li
+AU  - Li Chen
+AU  - Cheng Tang
+AU  - Yinjie Xie
+AU  - Chenghao Gu
+AU  - Atsushi Shimada
+AU  - Shin'ichi Konomi
+PY  - 2025
+T2  - arXiv 2511.04144
+UR  - https://arxiv.org/abs/2511.04144
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2511.04144
+ER  -
+
+TY  - GEN
+ID  - HubA565
+TI  - Towards Reliable Generative AI-Driven Scaffolding: Reducing Hallucinations and Enhancing Quality in Self-Regulated Learning Support
+AU  - Keyang Qian
+AU  - Shiqi Liu
+AU  - Tongguang Li
+AU  - Mladen Raković
+AU  - Xinyu Li
+AU  - Rui Guan
+AU  - Inge Molenaar
+AU  - Sadia Nawaz
+AU  - Zachari Swiecki
+AU  - Lixiang Yan
+AU  - Dragan Gašević
+PY  - 2025
+T2  - arXiv 2508.05929
+UR  - https://arxiv.org/abs/2508.05929
+KW  - 元认知与自主学习
+DO  - 10.1016/j.compedu.2025.105448
+L1  - https://arxiv.org/pdf/2508.05929
+ER  -
+
+TY  - GEN
+ID  - HubA526
+TI  - TrackThinkDashboard: Understanding Student Self-Regulated Learning in Programming Study
+AU  - Ko Watanabe
+AU  - Yuki Matsuda
+AU  - Yugo Nakamura
+AU  - Yutaka Arakawa
+AU  - Shoya Ishimaru
+PY  - 2025
+T2  - arXiv 2503.19460
+UR  - https://arxiv.org/abs/2503.19460
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2503.19460
+ER  -
+
+TY  - GEN
+ID  - HubA558
+TI  - What Can Student-AI Dialogues Tell Us About Students' Self-Regulated Learning? An exploratory framework
+AU  - Long Zhang
+AU  - Fangwei Lin
+AU  - Weilin Wang
+PY  - 2025
+T2  - arXiv 2601.11576
+UR  - https://arxiv.org/abs/2601.11576
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2601.11576
+ER  -
+
+TY  - GEN
+ID  - HubA500
+TI  - When learning analytics dashboard is explainable: An exploratory study on the effect of GenAI-supported learning analytics dashboard
+AU  - Angxuan Chen
+PY  - 2025
+T2  - arXiv 2506.16312
+UR  - https://arxiv.org/abs/2506.16312
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2506.16312
+ER  -
+
+TY  - JOUR
+ID  - HubC8013
+TI  - Academic Procrastination in Higher Education: A Meta-Analysis
+AU  - Diya Rofika Rahmawati
+AU  - Dewi Kusuma Wardani
+AU  - Leny Noviani
+PY  - 2024
+JO  - Economic Education and Entrepreneurship Journal
+UR  - https://doi.org/10.23960/e3j/v7i2.109-122
+KW  - 元认知与自主学习
+DO  - 10.23960/e3j/v7i2.109-122
+ER  -
+
+TY  - GEN
+ID  - HubA541
+TI  - Chatting with a Learning Analytics Dashboard: The Role of Generative AI Literacy on Learner Interaction with Conventional and Scaffolding Chatbots
+AU  - Yueqiao Jin
+AU  - Kaixun Yang
+AU  - Lixiang Yan
+AU  - Vanessa Echeverria
+AU  - Linxuan Zhao
+AU  - Riordan Alfredo
+AU  - Mikaela Milesi
+AU  - Jie Fan
+AU  - Xinyu Li
+AU  - Dragan Gašević
+AU  - Roberto Martinez-Maldonado
+PY  - 2024
+T2  - arXiv 2411.15597
+UR  - https://arxiv.org/abs/2411.15597
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2411.15597
+ER  -
+
+TY  - GEN
+ID  - HubA504
+TI  - Learning Analytics Dashboards for Advisors -- A Systematic Literature Review
+AU  - Suchith Reddy Vemula
+AU  - Marcia Moraes
+PY  - 2024
+T2  - arXiv 2402.01671
+UR  - https://arxiv.org/abs/2402.01671
+KW  - 元认知与自主学习
+DO  - 10.5121/ijci.2024.130101
+L1  - https://arxiv.org/pdf/2402.01671
+ER  -
+
+TY  - GEN
+ID  - HubA531
+TI  - Process mining for self-regulated learning assessment in e-learning
+AU  - R. Cerezo
+AU  - A. Bogarin
+AU  - M. Esteban
+AU  - C. Romero
+PY  - 2024
+T2  - arXiv 2403.12068
+UR  - https://arxiv.org/abs/2403.12068
+KW  - 元认知与自主学习
+DO  - 10.1007/s12528-019-09225-y
+L1  - https://arxiv.org/pdf/2403.12068
+ER  -
+
+TY  - GEN
+ID  - HubA555
+TI  - Self-regulated Learning Processes in Secondary Education: A Network Analysis of Trace-based Measures
+AU  - Yixin Cheng
+AU  - Rui Guan
+AU  - Tongguang Li
+AU  - Mladen Raković
+AU  - Xinyu Li
+AU  - Yizhou Fan
+AU  - Flora Jin
+AU  - Yi-Shan Tsai
+AU  - Dragan Gašević
+AU  - Zachari Swiecki
+PY  - 2024
+T2  - arXiv 2412.08921
+UR  - https://arxiv.org/abs/2412.08921
+KW  - 元认知与自主学习
+DO  - 10.1145/3706468.3706502
+L1  - https://arxiv.org/pdf/2412.08921
+ER  -
+
+TY  - JOUR
+ID  - HubC5028
+TI  - Self-regulated learning strategies in continuing education: A systematic review and meta-analysis
+AU  - Yvonne M. Hemmler
+AU  - Dirk Ifenthaler
+PY  - 2024
+JO  - Educational Research Review
+UR  - https://doi.org/10.1016/j.edurev.2024.100629
+KW  - 元认知与自主学习
+DO  - 10.1016/j.edurev.2024.100629
+ER  -
+
+TY  - JOUR
+ID  - HubC5020
+TI  - A meta-analysis addressing the relationship between self-regulated learning strategies and academic performance in online higher education
+AU  - Zui Cheng
+AU  - Zhuo Zhang
+AU  - Qian Xu
+AU  - Yukiko Maeda
+AU  - Peidi Gu
+PY  - 2023
+JO  - Journal of Computing in Higher Education
+UR  - https://doi.org/10.1007/s12528-023-09390-1
+KW  - 元认知与自主学习
+DO  - 10.1007/s12528-023-09390-1
+ER  -
+
+TY  - JOUR
+ID  - HubC5023
+TI  - Analytics of self-regulated learning scaffolding: effects on learning processes
+AU  - Tongguang Li
+AU  - Yizhou Fan
+AU  - Yuanru Tan
+AU  - Yeyu Wang
+AU  - Shaveen Singh
+AU  - Xinyu Li
+AU  - Mladen Raković
+AU  - Joep van der Graaf
+AU  - Lyn Lim
+AU  - Binrui Yang
+AU  - Inge Molenaar
+AU  - Maria Bannert
+AU  - Johanna Moore
+AU  - Zachari Swiecki
+AU  - Yi-Shan Tsai
+AU  - David Williamson Shaffer
+AU  - Dragan Gašević
+PY  - 2023
+JO  - Frontiers in Psychology
+UR  - https://doi.org/10.3389/fpsyg.2023.1206696
+KW  - 元认知与自主学习
+DO  - 10.3389/fpsyg.2023.1206696
+ER  -
+
+TY  - GEN
+ID  - HubA527
+TI  - Designing Theory-Driven Analytics-Enhanced Self-Regulated Learning Applications
+AU  - Mohamed Amine Chatti
+AU  - Volkan Yücepur
+AU  - Arham Muslim
+AU  - Mouadh Guesmi
+AU  - Shoeb Joarder
+PY  - 2023
+T2  - arXiv 2303.12388
+UR  - https://arxiv.org/abs/2303.12388
+KW  - 元认知与自主学习
+DO  - 10.1007/978-3-030-81222-5_3
+L1  - https://arxiv.org/pdf/2303.12388
+ER  -
+
+TY  - GEN
+ID  - HubA542
+TI  - Harnessing Large Language Models to Enhance Self-Regulated Learning via Formative Feedback
+AU  - Steffen Steinert
+AU  - Karina E. Avila
+AU  - Stefan Ruzika
+AU  - Jochen Kuhn
+AU  - Stefan Küchemann
+PY  - 2023
+T2  - arXiv 2311.13984
+UR  - https://arxiv.org/abs/2311.13984
+KW  - 元认知与自主学习
+DO  - 10.1186/s40561-024-00354-1
+L1  - https://arxiv.org/pdf/2311.13984
+ER  -
+
+TY  - JOUR
+ID  - HubC5216
+TI  - How Students Use Learning Analytics Dashboards in Higher Education: A Learning Performance Perspective
+AU  - Li Chen
+AU  - Xuewang Geng
+AU  - Min Lu
+AU  - Atsushi Shimada
+AU  - Masanori Yamada
+PY  - 2023
+JO  - Sage Open
+UR  - https://doi.org/10.1177/21582440231192151
+KW  - 元认知与自主学习
+DO  - 10.1177/21582440231192151
+ER  -
+
+TY  - GEN
+ID  - HubA519
+TI  - Metacognition and Motivation: The Role of Time-Awareness in Preparation for Future Learning
+AU  - Mark Abdelshiheed
+AU  - Guojing Zhou
+AU  - Mehak Maniktala
+AU  - Tiffany Barnes
+AU  - Min Chi
+PY  - 2023
+T2  - arXiv 2303.13541
+UR  - https://arxiv.org/abs/2303.13541
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2303.13541
+ER  -
+
+TY  - CONF
+ID  - HubB3025
+TI  - Reconciling Adaptivity and Task Orientation in the Student Dashboard of an Intelligent Language Tutoring System
+AU  - Leona Colling
+AU  - Tanja Heck
+AU  - Detmar Meurers
+PY  - 2023
+T2  - BEA 2023
+UR  - https://aclanthology.org/2023.bea-1.25/
+KW  - 元认知与自主学习
+L1  - https://aclanthology.org/2023.bea-1.25.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA530
+TI  - The Power of Nudging: Exploring Three Interventions for Metacognitive Skills Instruction across Intelligent Tutoring Systems
+AU  - Mark Abdelshiheed
+AU  - John Wesley Hostetter
+AU  - Preya Shabrina
+AU  - Tiffany Barnes
+AU  - Min Chi
+PY  - 2023
+T2  - arXiv 2303.11965
+UR  - https://arxiv.org/abs/2303.11965
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2303.11965
+ER  -
+
+TY  - GEN
+ID  - HubA538
+TI  - Analyzing Adaptive Scaffolds that Help Students Develop Self-Regulated Learning Behaviors
+AU  - Anabil Munshi
+AU  - Gautam Biswas
+AU  - Ryan Baker
+AU  - Jaclyn Ocumpaugh
+AU  - Stephen Hutt
+AU  - Luc Paquette
+PY  - 2022
+T2  - arXiv 2202.09698
+UR  - https://arxiv.org/abs/2202.09698
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2202.09698
+ER  -
+
+TY  - JOUR
+ID  - HubC5129
+TI  - Metacognitive judgments can potentiate new learning: The role of covert retrieval
+AU  - Veit Kubik
+AU  - Kenneth Koslowski
+AU  - Torsten Schubert
+AU  - Alp Aslan
+PY  - 2022
+JO  - Metacognition and Learning
+UR  - https://doi.org/10.1007/s11409-022-09307-w
+KW  - 元认知与自主学习
+DO  - 10.1007/s11409-022-09307-w
+ER  -
+
+TY  - JOUR
+ID  - HubC5215
+TI  - Team interactions with learning analytics dashboards
+AU  - Andrew Zamecnik
+AU  - Vitomir Kovanović
+AU  - Georg Grossmann
+AU  - Srećko Joksimović
+AU  - Gabrielle Jolliffe
+AU  - David Gibson
+AU  - Abelardo Pardo
+PY  - 2022
+JO  - Computers & Education
+UR  - https://doi.org/10.1016/j.compedu.2022.104514
+KW  - 元认知与自主学习
+DO  - 10.1016/j.compedu.2022.104514
+ER  -
+
+TY  - GEN
+ID  - HubA518
+TI  - Assessing the Impact of Metacognitive Post-Reflection Exercises on Problem-Solving Skillfulness
+AU  - Aaron Reinhard
+AU  - Alex Felleson
+AU  - Paula Turner
+AU  - Maxwell Green
+PY  - 2021
+T2  - arXiv 2110.01513
+UR  - https://arxiv.org/abs/2110.01513
+KW  - 元认知与自主学习
+DO  - 10.1103/PhysRevPhysEducRes.18.010109
+L1  - https://arxiv.org/pdf/2110.01513
+ER  -
+
+TY  - GEN
+ID  - HubA515
+TI  - TecCoBot: Technology-aided support for self-regulated learning
+AU  - Norbert Pengel
+AU  - Anne Martin
+AU  - Roy Meissner
+AU  - Tamar Arndt
+AU  - Alexander Tobias Neumann
+AU  - Peter de Lange
+AU  - Heinz-Werner Wollersheim
+PY  - 2021
+T2  - arXiv 2111.11881
+UR  - https://arxiv.org/abs/2111.11881
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/2111.11881
+ER  -
+
+TY  - JOUR
+ID  - HubC5004
+TI  - A Meta-Analysis of Scaffolding Effects in Online Learning in Higher Education
+AU  - Min Young Doo
+AU  - Curtis Bonk
+AU  - Heeok Heo
+PY  - 2020
+JO  - The International Review of Research in Open and Distributed Learning
+UR  - https://doi.org/10.19173/irrodl.v21i3.4638
+KW  - 元认知与自主学习
+DO  - 10.19173/irrodl.v21i3.4638
+ER  -
+
+TY  - JOUR
+ID  - HubC5226
+TI  - Applying learning analytics dashboards based on process‐oriented feedback to improve students' learning effectiveness
+AU  - Dongqing Wang
+AU  - Hou Han
+PY  - 2020
+JO  - Journal of Computer Assisted Learning
+UR  - https://doi.org/10.1111/jcal.12502
+KW  - 元认知与自主学习
+DO  - 10.1111/jcal.12502
+ER  -
+
+TY  - JOUR
+ID  - HubC5016
+TI  - Fostering self-regulated learning in higher education: Making self-regulation visible
+AU  - Joanne M Russell
+AU  - Chi Baik
+AU  - Anna T Ryan
+AU  - Elizabeth Molloy
+PY  - 2020
+JO  - Active Learning in Higher Education
+UR  - https://doi.org/10.1177/1469787420982378
+KW  - 元认知与自主学习
+DO  - 10.1177/1469787420982378
+ER  -
+
+TY  - CONF
+ID  - HubC5202
+TI  - Exploring students' sensemaking of learning analytics dashboards
+AU  - Lisa Lim
+AU  - Shane Dawson
+AU  - Srecko Joksimovic
+AU  - Dragan Gašević
+PY  - 2019
+T2  - Proceedings of the 9th International Conference on Learning Analytics & Knowledge
+UR  - https://doi.org/10.1145/3303772.3303804
+KW  - 元认知与自主学习
+DO  - 10.1145/3303772.3303804
+ER  -
+
+TY  - JOUR
+ID  - HubC5112
+TI  - Metacognitive judgments of prior material facilitate the learning of new material: The forward effect of metacognitive judgments in inductive learning.
+AU  - Hee Seung Lee
+AU  - Hyorim Ha
+PY  - 2019
+JO  - Journal of Educational Psychology
+UR  - https://doi.org/10.1037/edu0000339
+KW  - 元认知与自主学习
+DO  - 10.1037/edu0000339
+ER  -
+
+TY  - JOUR
+ID  - HubC5002
+TI  - Self-regulated learning partially mediates the effect of self-regulated learning interventions on achievement in higher education: A meta-analysis
+AU  - Renée S. Jansen
+AU  - Anouschka van Leeuwen
+AU  - Jeroen Janssen
+AU  - Suzanne Jak
+AU  - Liesbeth Kester
+PY  - 2019
+JO  - Educational Research Review
+UR  - https://doi.org/10.1016/j.edurev.2019.100292
+KW  - 元认知与自主学习
+DO  - 10.1016/j.edurev.2019.100292
+ER  -
+
+TY  - CONF
+ID  - HubC5222
+TI  - Open learner models and learning analytics dashboards
+AU  - Robert Bodily
+AU  - Judy Kay
+AU  - Vincent Aleven
+AU  - Ioana Jivet
+AU  - Dan Davis
+AU  - Franceska Xhakaj
+AU  - Katrien Verbert
+PY  - 2018
+T2  - Proceedings of the 8th International Conference on Learning Analytics and Knowledge
+UR  - https://doi.org/10.1145/3170358.3170409
+KW  - 元认知与自主学习
+DO  - 10.1145/3170358.3170409
+ER  -
+
+TY  - JOUR
+ID  - HubK13
+TI  - A Review of Self-regulated Learning: Six Models and Four Directions for Research
+AU  - Ernesto Panadero
+PY  - 2017
+JO  - Frontiers in Psychology
+UR  - https://doi.org/10.3389/fpsyg.2017.00422
+KW  - 元认知与自主学习
+VL  - 8
+PB  - Frontiers Media SA
+DO  - 10.3389/fpsyg.2017.00422
+ER  -
+
+TY  - GEN
+ID  - HubA512
+TI  - Investigating the Role of Socially Mediated Metacognition During Collaborative Troubleshooting of Electric Circuits
+AU  - Kevin L. Van De Bogart
+AU  - Dimitri R. Dounas-Frazer
+AU  - H. J. Lewandowski
+AU  - MacKenzie R. Stetzer
+PY  - 2017
+T2  - arXiv 1701.02267
+UR  - https://arxiv.org/abs/1701.02267
+KW  - 元认知与自主学习
+DO  - 10.1103/PhysRevPhysEducRes.13.020116
+L1  - https://arxiv.org/pdf/1701.02267
+ER  -
+
+TY  - JOUR
+ID  - HubC5018
+TI  - Scaffolding self-regulated learning through student-generated quizzes
+AU  - Jennifer A Jones
+PY  - 2017
+JO  - Active Learning in Higher Education
+UR  - https://doi.org/10.1177/1469787417735610
+KW  - 元认知与自主学习
+DO  - 10.1177/1469787417735610
+ER  -
+
+TY  - CHAP
+ID  - HubC5225
+TI  - Creating Effective Learning Analytics Dashboards: Lessons Learnt
+AU  - Sven Charleer
+AU  - Joris Klerkx
+AU  - Erik Duval
+AU  - Tinne De Laet
+AU  - Katrien Verbert
+PY  - 2016
+T2  - Lecture Notes in Computer Science
+UR  - https://doi.org/10.1007/978-3-319-45153-4_4
+KW  - 元认知与自主学习
+PB  - Springer International Publishing
+SP  - 42
+EP  - 56
+DO  - 10.1007/978-3-319-45153-4_4
+ER  -
+
+TY  - GEN
+ID  - HubA502
+TI  - The role of metacognition in troubleshooting: an example from electronics
+AU  - Kevin L. Van De Bogart
+AU  - Dimitri R. Dounas-Frazer
+AU  - H. J. Lewandowski
+AU  - MacKenzie R. Stetzer
+PY  - 2015
+T2  - arXiv 1507.03941
+UR  - https://arxiv.org/abs/1507.03941
+KW  - 元认知与自主学习
+DO  - 10.1119/perc.2015.pr.080
+L1  - https://arxiv.org/pdf/1507.03941
+ER  -
+
+TY  - GEN
+ID  - HubA506
+TI  - Brief, embedded, spontaneous metacognitive talk indicates thinking like a physicist
+AU  - Eleanor C. Sayre
+AU  - Paul W. Irving
+PY  - 2014
+T2  - arXiv 1409.7590
+UR  - https://arxiv.org/abs/1409.7590
+KW  - 元认知与自主学习
+DO  - 10.1103/PhysRevSTPER.11.020121
+L1  - https://arxiv.org/pdf/1409.7590
+ER  -
+
+TY  - JOUR
+ID  - HubC5208
+TI  - Exploring students’ interpretation of feedback delivered through learning analytics dashboards
+AU  - Linda Corrin
+AU  - Paula De Barba
+PY  - 2014
+JO  - ASCILITE Publications
+UR  - https://doi.org/10.14742/apubs.2014.1300
+KW  - 元认知与自主学习
+DO  - 10.14742/apubs.2014.1300
+ER  -
+
+TY  - CONF
+ID  - HubC5206
+TI  - Towards Portable Learning Analytics Dashboards
+AU  - Andrii Vozniuk
+AU  - Sten Govaerts
+AU  - Denis Gillet
+PY  - 2013
+T2  - 2013 IEEE 13th International Conference on Advanced Learning Technologies
+UR  - https://doi.org/10.1109/icalt.2013.126
+KW  - 元认知与自主学习
+DO  - 10.1109/icalt.2013.126
+ER  -
+
+TY  - JOUR
+ID  - HubC5024
+TI  - Self-regulated learning in higher education: identifying key component processes
+AU  - Simon Cassidy
+PY  - 2011
+JO  - Studies in Higher Education
+UR  - https://doi.org/10.1080/03075079.2010.503269
+KW  - 元认知与自主学习
+DO  - 10.1080/03075079.2010.503269
+ER  -
+
+TY  - GEN
+ID  - HubA507
+TI  - MiBoard: Metacognitive Training Through Gaming in iSTART
+AU  - Justin F. Brunelle
+AU  - Irwin B. Levinstein
+AU  - Chutima Boonthum
+PY  - 2010
+T2  - arXiv 1009.2204
+UR  - https://arxiv.org/abs/1009.2204
+KW  - 元认知与自主学习
+L1  - https://arxiv.org/pdf/1009.2204
+ER  -
+
+TY  - JOUR
+ID  - HubC5115
+TI  - Using strategy instruction and confidence judgments to improve metacognitive monitoring
+AU  - Jessica D. Huff
+AU  - John L. Nietfeld
+PY  - 2009
+JO  - Metacognition and Learning
+UR  - https://doi.org/10.1007/s11409-009-9042-8
+KW  - 元认知与自主学习
+DO  - 10.1007/s11409-009-9042-8
+ER  -
+
+TY  - JOUR
+ID  - HubK12
+TI  - Becoming a Self-Regulated Learner: An Overview
+AU  - Barry J. Zimmerman
+PY  - 2002
+JO  - Theory Into Practice
+UR  - https://doi.org/10.1207/s15430421tip4102_2
+KW  - 元认知与自主学习
+VL  - 41
+PB  - Informa UK Limited
+IS  - 2
+SP  - 64
+EP  - 70
+DO  - 10.1207/s15430421tip4102_2
+ER  -
+
+TY  - JOUR
+ID  - HubK23
+TI  - Construct validation of a strategy model of student self-regulated learning.
+AU  - Barry J. Zimmerman
+AU  - Manuel Martinez-Pons
+PY  - 1988
+JO  - Journal of Educational Psychology
+UR  - https://doi.org/10.1037/0022-0663.80.3.284
+KW  - 元认知与自主学习
+VL  - 80
+PB  - American Psychological Association (APA)
+IS  - 3
+SP  - 284
+EP  - 290
+DO  - 10.1037/0022-0663.80.3.284
+ER  -
+
+TY  - GEN
+ID  - HubF607
+TI  - AutoResearchBench: Benchmarking AI Agents on Complex Scientific Literature Discovery
+AU  - Lei Xiong
+AU  - Kun Luo
+AU  - Ziyi Xia
+AU  - Wenbo Zhang
+AU  - Jin-Ge Yao
+AU  - Zheng Liu
+AU  - Jingying Shao
+AU  - Jianlyu Chen
+AU  - Hongjin Qian
+AU  - Xi Yang
+AU  - Qian Yu
+AU  - Hao Li
+AU  - Chen Yue
+AU  - Xiaan Du
+AU  - Yuyang Wang
+AU  - Yesheng Liu
+AU  - Haiyu Xu
+AU  - Zhicheng Dou
+PY  - 2026
+T2  - arXiv 2604.25256
+UR  - https://arxiv.org/abs/2604.25256
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2604.25256
+ER  -
+
+TY  - JOUR
+ID  - HubC6117
+TI  - Boosting Media Literacy Using Lateral Reading and Online Search Interventions
+AU  - Lisa Oswald
+AU  - Anastasia Kozyreva
+AU  - Stefan M. Herzog
+AU  - Pietro Leonardo Nickl
+AU  - Ralph Hertwig
+PY  - 2026
+JO  - Psychological Science
+UR  - https://doi.org/10.1177/09567976261453813
+KW  - 科研阅读与证据核查
+DO  - 10.1177/09567976261453813
+ER  -
+
+TY  - GEN
+ID  - HubF622
+TI  - Can Large Language Models Review the Scientific Literature? A Test Against a 102-Article Benchmark
+AU  - Abdullah Al Kalbani
+AU  - David M. Schultz
+AU  - Alexandra K. Anderson-Frey
+AU  - Zhonghua Zheng
+AU  - Catherine McGuire
+PY  - 2026
+T2  - arXiv 2611.05459
+UR  - https://arxiv.org/abs/2611.05459
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2611.05459
+ER  -
+
+TY  - GEN
+ID  - HubF605
+TI  - CompLit: Scientific Literature Search Benchmarks Must Cover Implicit, Cumulative, and Unmet Needs
+AU  - Dayoon Ko
+AU  - Jihyuk Kim
+AU  - Soyeong Jeong
+AU  - Young-jun Lee
+AU  - Dahyun Lee
+AU  - Juyeon Kim
+AU  - Gunhee Kim
+AU  - Moontae Lee
+AU  - Kyungjae Lee
+PY  - 2026
+T2  - arXiv 2610.28658
+UR  - https://arxiv.org/abs/2610.28658
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2610.28658
+ER  -
+
+TY  - CONF
+ID  - HubD6079
+TI  - Demonstrating ViviDoc: Generating Interactive Documents through Human-Agent Collaboration
+AU  - Yinghao Tang
+AU  - Yupeng Xie
+AU  - Yingchaojie Feng
+AU  - Tingfeng Lan
+AU  - Wei Chen
+PY  - 2026
+T2  - ACL-DEMO 2026
+UR  - https://aclanthology.org/2026.acl-demo.79/
+KW  - 科研阅读与证据核查
+L1  - https://aclanthology.org/2026.acl-demo.79.pdf
+ER  -
+
+TY  - GEN
+ID  - HubF606
+TI  - FootprintRAG: Visual Analytics for Evidence Context Refinement in RAG-based Scientific Literature Exploration
+AU  - Xingyu Liu
+AU  - Yu Dong
+AU  - Qizhen Yu
+AU  - Shiyu Cheng
+AU  - Zhe Wang
+AU  - Guan Li
+AU  - Guihua Shan
+AU  - Dong Tian
+AU  - Christy Jie Liang
+AU  - Quang Vinh Nguyen
+PY  - 2026
+T2  - arXiv 2609.19601
+UR  - https://arxiv.org/abs/2609.19601
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2609.19601
+ER  -
+
+TY  - GEN
+ID  - HubF604
+TI  - GRAFT: Graph-Distilled Generative Retrieval for Facet-Aware Scientific Literature Exploration
+AU  - Italo Luis da Silva
+AU  - Hanqi Yan
+AU  - Yujing Wang
+AU  - Jiangnan Ye
+AU  - Lin Gui
+AU  - Yulan He
+PY  - 2026
+T2  - arXiv 2608.22381
+UR  - https://arxiv.org/abs/2608.22381
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2608.22381
+ER  -
+
+TY  - GEN
+ID  - HubF612
+TI  - H-MAPS: Hierarchical Memory-Augmented Proactive Search Assistant for Scientific Literature
+AU  - Koji Nishikawa
+AU  - Makoto P. Kato
+PY  - 2026
+T2  - arXiv 2605.10097
+UR  - https://arxiv.org/abs/2605.10097
+KW  - 科研阅读与证据核查
+DO  - 10.1145/3805712.3808378
+L1  - https://arxiv.org/pdf/2605.10097
+ER  -
+
+TY  - GEN
+ID  - HubF602
+TI  - Inspire: Benchmarking Scientific Literature Search for Open Research Problems
+AU  - Jianrong Ding
+AU  - Zhengyan Shi
+AU  - Jianyuan Zhong
+AU  - Kai Qiu
+AU  - Qi Dai
+AU  - Yifan Yang
+AU  - Chong Luo
+AU  - Qiang Xu
+PY  - 2026
+T2  - arXiv 2609.33233
+UR  - https://arxiv.org/abs/2609.33233
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2609.33233
+ER  -
+
+TY  - GEN
+ID  - HubG626
+TI  - LLMs Struggle to Measure What Distinguishes Students of Different Proficiency Levels: A Study of Item Discrimination in Reading Comprehension Assessment
+AU  - Han Chen
+AU  - Ming Li
+AU  - Chenguang Wang
+AU  - Yijun Liang
+AU  - Dawei Zhou
+AU  - Hong jiao
+AU  - Tianyi Zhou
+PY  - 2026
+T2  - arXiv 2606.18709
+UR  - https://arxiv.org/abs/2606.18709
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2606.18709
+ER  -
+
+TY  - GEN
+ID  - HubF601
+TI  - Multi-Turn Agentic Scientific Literature Search via Workflow Induction
+AU  - Jisen Li
+AU  - Bingxuan Li
+AU  - Nanyi Jiang
+AU  - Xuying Ning
+AU  - Xiyao Wang
+AU  - Yifan Shen
+AU  - Heng Wang
+AU  - Yuqing Jian
+AU  - Xiaoxia Wu
+AU  - Ben Athiwaratkun
+AU  - Pan Lu
+AU  - Jiaxuan You
+AU  - Bingxin Zhao
+PY  - 2026
+T2  - arXiv 2607.00597
+UR  - https://arxiv.org/abs/2607.00597
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2607.00597
+ER  -
+
+TY  - GEN
+ID  - HubA602
+TI  - PaperGuide: Making Small Language-Model Paper-Reading Agents More Efficient
+AU  - Zijian Wang
+AU  - Tiancheng Huang
+AU  - Hanqi Li
+AU  - Da Ma
+AU  - Lu Chen
+AU  - Kai Yu
+PY  - 2026
+T2  - arXiv 2601.12988
+UR  - https://arxiv.org/abs/2601.12988
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2601.12988
+ER  -
+
+TY  - CONF
+ID  - HubD6039
+TI  - PaperMentor: A Human-Centered Multi-Agent Writing Tutor for AI Research Papers in Overleaf
+AU  - Jiarui Liu
+AU  - Terry Jingchen Zhang
+AU  - Ryan Faulkner
+AU  - Xuanqiang Angelo Huang
+AU  - Vilém Zouhar
+AU  - Dominik Glandorf
+AU  - Isabel Dahlgren
+AU  - Rishit Dagli
+AU  - Yuen Chen
+AU  - Felix Leeb
+AU  - Van Q. Truong
+AU  - Punya Syon Pandey
+AU  - Yves Bicker
+AU  - Suvajit Majumder
+AU  - Wenyuan Jiang
+AU  - Zeju Qiu
+AU  - Sankalan Pal Chowdhury
+AU  - Mrinmaya Sachan
+AU  - Bernhard Schölkopf
+AU  - Mona T. Diab
+AU  - Zhijing Jin
+PY  - 2026
+T2  - ACL-DEMO 2026
+UR  - https://aclanthology.org/2026.acl-demo.39/
+KW  - 科研阅读与证据核查
+L1  - https://aclanthology.org/2026.acl-demo.39.pdf
+ER  -
+
+TY  - GEN
+ID  - HubF610
+TI  - Sci-Surf: Navigating Scientific Literature Discovery through Human Feedback and Intelligent Summarization
+AU  - Fang Guo
+AU  - Qi Zhu
+AU  - Rongcan Pei
+AU  - Shuqi He
+AU  - Hui Chen
+AU  - Yue Zhang
+PY  - 2026
+T2  - arXiv 2608.11973
+UR  - https://arxiv.org/abs/2608.11973
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2608.11973
+ER  -
+
+TY  - JOUR
+ID  - HubC6221
+TI  - Concept mapping teaching method and nursing education: a systematic review and meta-analysis
+AU  - Azam Faraji
+AU  - Zhina banafshi
+AU  - Rostam Jalali
+AU  - Amir Jalali
+PY  - 2025
+JO  - BMC Medical Education
+UR  - https://doi.org/10.1186/s12909-025-07392-4
+KW  - 科研阅读与证据核查
+DO  - 10.1186/s12909-025-07392-4
+ER  -
+
+TY  - JOUR
+ID  - HubC6203
+TI  - Effects of concept mapping on L2 learning: a meta-analysis of studies from 2006 to 2024
+AU  - Xiao Han
+PY  - 2025
+JO  - Asian-Pacific Journal of Second and Foreign Language Education
+UR  - https://doi.org/10.1186/s40862-025-00331-2
+KW  - 科研阅读与证据核查
+DO  - 10.1186/s40862-025-00331-2
+ER  -
+
+TY  - CONF
+ID  - HubD5024
+TI  - GenGO Ultra: an LLM-powered ACL Paper Explorer
+AU  - Sotaro Takeshita
+AU  - Tornike Tsereteli
+AU  - Simone Paolo Ponzetto
+PY  - 2025
+T2  - ACL-DEMO 2025
+UR  - https://aclanthology.org/2025.acl-demo.24/
+KW  - 科研阅读与证据核查
+L1  - https://aclanthology.org/2025.acl-demo.24.pdf
+ER  -
+
+TY  - GEN
+ID  - HubF613
+TI  - InsightGUIDE: An Opinionated AI Assistant for Guided Critical Reading of Scientific Literature
+AU  - Paris Koloveas
+AU  - Serafeim Chatzopoulos
+AU  - Thanasis Vergoulis
+AU  - Christos Tryfonopoulos
+PY  - 2025
+T2  - arXiv 2509.20493
+UR  - https://arxiv.org/abs/2509.20493
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2509.20493
+ER  -
+
+TY  - GEN
+ID  - HubF603
+TI  - Intelligent Scientific Literature Explorer using Machine Learning (ISLE)
+AU  - Sina Jani
+AU  - Arman Heidari
+AU  - Amirmohammad Anvari
+AU  - Zahra Rahimi
+PY  - 2025
+T2  - arXiv 2512.12760
+UR  - https://arxiv.org/abs/2512.12760
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2512.12760
+ER  -
+
+TY  - GEN
+ID  - HubF615
+TI  - Open-Source Agentic Hybrid RAG Framework for Scientific Literature Review
+AU  - Aditya Nagori
+AU  - Ricardo Accorsi Casonatto
+AU  - Ayush Gautam
+AU  - Abhinav Manikantha Sai Cheruvu
+AU  - Rishikesan Kamaleswaran
+PY  - 2025
+T2  - arXiv 2508.05660
+UR  - https://arxiv.org/abs/2508.05660
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2508.05660
+ER  -
+
+TY  - GEN
+ID  - HubA600
+TI  - PaperHelper: Knowledge-Based LLM QA Paper Reading Assistant
+AU  - Congrui Yin
+AU  - Evan Wei
+AU  - Zhongxing Zhang
+AU  - Zaifu Zhan
+PY  - 2025
+T2  - arXiv 2502.14271
+UR  - https://arxiv.org/abs/2502.14271
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2502.14271
+ER  -
+
+TY  - GEN
+ID  - HubG628
+TI  - Prediction of Item Difficulty for Reading Comprehension Items by Creation of Annotated Item Repository
+AU  - Radhika Kapoor
+AU  - Sang T. Truong
+AU  - Nick Haber
+AU  - Maria Araceli Ruiz-Primo
+AU  - Benjamin W. Domingue
+PY  - 2025
+T2  - arXiv 2502.20663
+UR  - https://arxiv.org/abs/2502.20663
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2502.20663
+ER  -
+
+TY  - GEN
+ID  - HubF614
+TI  - Artificial intelligence to automate the systematic review of scientific literature
+AU  - José de la Torre-López
+AU  - Aurora Ramírez
+AU  - José Raúl Romero
+PY  - 2024
+T2  - arXiv 2401.10917
+UR  - https://arxiv.org/abs/2401.10917
+KW  - 科研阅读与证据核查
+DO  - 10.1007/s00607-023-01181-x
+L1  - https://arxiv.org/pdf/2401.10917
+ER  -
+
+TY  - GEN
+ID  - HubF611
+TI  - LitLLM: A Toolkit for Scientific Literature Review
+AU  - Shubham Agarwal
+AU  - Gaurav Sahu
+AU  - Abhay Puri
+AU  - Issam H. Laradji
+AU  - Krishnamurthy DJ Dvijotham
+AU  - Jason Stanley
+AU  - Laurent Charlin
+AU  - Christopher Pal
+PY  - 2024
+T2  - arXiv 2402.01788
+UR  - https://arxiv.org/abs/2402.01788
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2402.01788
+ER  -
+
+TY  - GEN
+ID  - HubF600
+TI  - LitSearch: A Retrieval Benchmark for Scientific Literature Search
+AU  - Anirudh Ajith
+AU  - Mengzhou Xia
+AU  - Alexis Chevalier
+AU  - Tanya Goyal
+AU  - Danqi Chen
+AU  - Tianyu Gao
+PY  - 2024
+T2  - arXiv 2407.18940
+UR  - https://arxiv.org/abs/2407.18940
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2407.18940
+ER  -
+
+TY  - CONF
+ID  - HubC6201
+TI  - Collaborative Concept-Mapping: A Meta-Analysis
+AU  - Rachel Wong
+PY  - 2023
+T2  - AERA 2023
+UR  - https://doi.org/10.3102/ip.23.2011627
+KW  - 科研阅读与证据核查
+DO  - 10.3102/ip.23.2011627
+ER  -
+
+TY  - GEN
+ID  - HubG603
+TI  - Complementary Advantages of ChatGPTs and Human Readers in Reasoning: Evidence from English Text Reading Comprehension
+AU  - Tongquan Zhou
+AU  - Yao Zhang
+AU  - Siyi Cao
+AU  - Yulu Li
+AU  - Tao Wang
+PY  - 2023
+T2  - arXiv 2311.10344
+UR  - https://arxiv.org/abs/2311.10344
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2311.10344
+ER  -
+
+TY  - JOUR
+ID  - HubC6118
+TI  - Instruction Increases Canadian Students’ Preference for and Use of Lateral Reading Strategies to Fact-Check Online Information
+AU  - Jessica E. Brodsky
+AU  - Patricia J. Brooks
+AU  - Dimitri Pavlounis
+AU  - Jessica Leigh Johnston
+PY  - 2023
+JO  - AERA Open
+UR  - https://doi.org/10.1177/23328584231192106
+KW  - 科研阅读与证据核查
+DO  - 10.1177/23328584231192106
+ER  -
+
+TY  - GEN
+ID  - HubF609
+TI  - SciLit: A Platform for Joint Scientific Literature Discovery, Summarization and Citation Generation
+AU  - Nianlong Gu
+AU  - Richard H. R. Hahnloser
+PY  - 2023
+T2  - arXiv 2306.03535
+UR  - https://arxiv.org/abs/2306.03535
+KW  - 科研阅读与证据核查
+DO  - 10.18653/v1/2023.acl-demo.22
+L1  - https://arxiv.org/pdf/2306.03535
+ER  -
+
+TY  - GEN
+ID  - HubG620
+TI  - Question Generation for Reading Comprehension Assessment by Modeling How and What to Ask
+AU  - Bilal Ghanem
+AU  - Lauren Lutz Coleman
+AU  - Julia Rivard Dexter
+AU  - Spencer McIntosh von der Ohe
+AU  - Alona Fyshe
+PY  - 2022
+T2  - arXiv 2204.02908
+UR  - https://arxiv.org/abs/2204.02908
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2204.02908
+ER  -
+
+TY  - GEN
+ID  - HubF608
+TI  - Embedding-based Scientific Literature Discovery in a Text Editor Application
+AU  - Onur Gökçe
+AU  - Jonathan Prada
+AU  - Nikola I. Nikolov
+AU  - Nianlong Gu
+AU  - Richard H. R. Hahnloser
+PY  - 2020
+T2  - arXiv 2005.04961
+UR  - https://arxiv.org/abs/2005.04961
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2005.04961
+ER  -
+
+TY  - GEN
+ID  - HubF619
+TI  - NeuroBoun: An inquiry-based approach for exploring scientific literature -- a use case in neuroscience
+AU  - S. Uskudarli
+AU  - E. Gökdeniz
+AU  - R. Canbeyli
+PY  - 2020
+T2  - arXiv 2001.00186
+UR  - https://arxiv.org/abs/2001.00186
+KW  - 科研阅读与证据核查
+L1  - https://arxiv.org/pdf/2001.00186
+ER  -
+
+TY  - JOUR
+ID  - HubC6007
+TI  - Effects of critical thinking on multiple-document comprehension
+AU  - Christian Tarchi
+AU  - Lucia Mason
+PY  - 2019
+JO  - European Journal of Psychology of Education
+UR  - https://doi.org/10.1007/s10212-019-00426-8
+KW  - 科研阅读与证据核查
+DO  - 10.1007/s10212-019-00426-8
+ER  -
+
+TY  - JOUR
+ID  - HubC6127
+TI  - Exploring the collaborative synthesis of information during online reading
+AU  - Carita Kiili
+AU  - Donald J. Leu
+PY  - 2019
+JO  - Computers in Human Behavior
+UR  - https://doi.org/10.1016/j.chb.2019.01.033
+KW  - 科研阅读与证据核查
+DO  - 10.1016/j.chb.2019.01.033
+ER  -
+
+TY  - JOUR
+ID  - HubC6102
+TI  - Lateral Reading and the Nature of Expertise: Reading Less and Learning More When Evaluating Digital Information
+AU  - Sam Wineburg
+AU  - Sarah McGrew
+PY  - 2019
+JO  - Teachers College Record: The Voice of Scholarship in Education
+UR  - https://doi.org/10.1177/016146811912101102
+KW  - 科研阅读与证据核查
+DO  - 10.1177/016146811912101102
+ER  -
+
+TY  - JOUR
+ID  - HubC6024
+TI  - Validating process variables of sourcing in an assessment of multiple document comprehension
+AU  - Carolin Hahnel
+AU  - Ulf Kroehne
+AU  - Frank Goldhammer
+AU  - Cornelia Schoor
+AU  - Nina Mahlow
+AU  - Cordula Artelt
+PY  - 2019
+JO  - British Journal of Educational Psychology
+UR  - https://doi.org/10.1111/bjep.12278
+KW  - 科研阅读与证据核查
+DO  - 10.1111/bjep.12278
+ER  -
+
+TY  - CHAP
+ID  - HubC6004
+TI  - Individual Differences In Multiple Document Comprehension
+AU  - Sarit Barzilai
+AU  - Helge I. Strømsø
+PY  - 2018
+T2  - Handbook of Multiple Source Use
+UR  - https://doi.org/10.4324/9781315627496-6
+KW  - 科研阅读与证据核查
+PB  - Routledge
+SP  - 99
+EP  - 116
+DO  - 10.4324/9781315627496-6
+ER  -
+
+TY  - CHAP
+ID  - HubC6009
+TI  - The Role Of Validation In Multiple-Document Comprehension
+AU  - Tobias Richter
+AU  - Johanna Maier
+PY  - 2018
+T2  - Handbook of Multiple Source Use
+UR  - https://doi.org/10.4324/9781315627496-9
+KW  - 科研阅读与证据核查
+PB  - Routledge
+SP  - 151
+EP  - 167
+DO  - 10.4324/9781315627496-9
+ER  -
+
+TY  - JOUR
+ID  - HubC6008
+TI  - Incremental theories of intelligence predict multiple document comprehension
+AU  - Jason L.G. Braasch
+AU  - Ivar Bråten
+AU  - Helge I. Strømsø
+AU  - Øistein Anmarkrud
+PY  - 2014
+JO  - Learning and Individual Differences
+UR  - https://doi.org/10.1016/j.lindif.2013.12.012
+KW  - 科研阅读与证据核查
+DO  - 10.1016/j.lindif.2013.12.012
+ER  -
+
+TY  - JOUR
+ID  - HubC6014
+TI  - Multiple Document Comprehension: An Approach to Public Understanding of Science
+AU  - Marc Stadtler
+AU  - Rainer Bromme
+PY  - 2013
+JO  - Cognition and Instruction
+UR  - https://doi.org/10.1080/07370008.2013.771106
+KW  - 科研阅读与证据核查
+DO  - 10.1080/07370008.2013.771106
+ER  -
+
+TY  - JOUR
+ID  - HubC6023
+TI  - Promoting secondary school students’ evaluation of source features of multiple documents
+AU  - Jason L.G. Braasch
+AU  - Ivar Bråten
+AU  - Helge I. Strømsø
+AU  - Øistein Anmarkrud
+AU  - Leila E. Ferguson
+PY  - 2013
+JO  - Contemporary Educational Psychology
+UR  - https://doi.org/10.1016/j.cedpsych.2013.03.003
+KW  - 科研阅读与证据核查
+DO  - 10.1016/j.cedpsych.2013.03.003
+ER  -
+
+TY  - CHAP
+ID  - HubC6005
+TI  - Relevance Processes in Multiple Document Comprehension
+AU  - Jean-françois Rouet
+AU  - M. Anne Britt
+PY  - 2011
+T2  - Text Relevance and Learning from Text
+UR  - https://doi.org/10.1108/978-1-61735-531-820251003
+KW  - 科研阅读与证据核查
+PB  - Emerald Publishing Limited
+SP  - 19
+EP  - 52
+DO  - 10.1108/978-1-61735-531-820251003
+ER  -
+
+TY  - JOUR
+ID  - HubC6207
+TI  - Learning With Concept and Knowledge Maps: A Meta-Analysis
+AU  - John C. Nesbit
+AU  - Olusola O. Adesope
+PY  - 2006
+JO  - Review of Educational Research
+UR  - https://doi.org/10.3102/00346543076003413
+KW  - 科研阅读与证据核查
+DO  - 10.3102/00346543076003413
+ER  -
+
+TY  - GEN
+ID  - HubA754
+TI  - An Experimental Comparison of Cognitive Forcing Functions for Execution Plans in AI-Assisted Writing: Effects On Trust, Overreliance, and Perceived Critical Thinking
+AU  - Ahana Ghosh
+AU  - Advait Sarkar
+AU  - Siân Lindley
+AU  - Christian Poelitz
+PY  - 2026
+T2  - arXiv 2601.18033
+UR  - https://arxiv.org/abs/2601.18033
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2601.18033
+ER  -
+
+TY  - GEN
+ID  - HubA731
+TI  - Arguing with a Peer or an AI? Designing an LLM-driven Argumentation Agent to Foster Critical Thinking
+AU  - Chenyang Wang
+AU  - Filippo Forte
+AU  - Léane Wettstein
+AU  - Steven P. Dow
+AU  - Pierre Dillenbourg
+AU  - Thiemo Wambsganss
+PY  - 2026
+T2  - arXiv 2612.39477
+UR  - https://arxiv.org/abs/2612.39477
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2612.39477
+ER  -
+
+TY  - GEN
+ID  - HubA709
+TI  - Behavioral Indicators of Overreliance During Interaction with Conversational Language Models
+AU  - Chang Liu
+AU  - Qinyi Zhou
+AU  - Xinjie Shen
+AU  - Xingyu Bruce Liu
+AU  - Tongshuang Wu
+AU  - Xiang 'Anthony' Chen
+PY  - 2026
+T2  - arXiv 2602.11567
+UR  - https://arxiv.org/abs/2602.11567
+KW  - 独立思考与 AI 依赖
+DO  - 10.1145/3772318.3790332
+L1  - https://arxiv.org/pdf/2602.11567
+ER  -
+
+TY  - GEN
+ID  - HubA717
+TI  - Characterizing Students' LLM Usage Behaviors and Their Association with Learning in Critical Thinking Tasks
+AU  - Minju Park
+AU  - Ivan Orozco Vasquez
+AU  - Cristina Conati
+PY  - 2026
+T2  - arXiv 2605.04534
+UR  - https://arxiv.org/abs/2605.04534
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2605.04534
+ER  -
+
+TY  - JOUR
+ID  - HubC7118
+TI  - Cognitive Augmentation or Cognitive Offloading? Artificial Intelligence in Education and Lifelong Learning
+AU  - Verda Gizem Ogul
+PY  - 2026
+JO  - International Journal of Sciences and Innovation Engineering
+UR  - https://doi.org/10.70849/ijsci03102635854
+KW  - 独立思考与 AI 依赖
+DO  - 10.70849/ijsci03102635854
+ER  -
+
+TY  - JOUR
+ID  - HubC7107
+TI  - Cognitive Offloading and Memory: Benefits and Costs of Saving
+AU  - 璐芳 张
+PY  - 2026
+JO  - Advances in Social Sciences
+UR  - https://doi.org/10.12677/ass.2026.15121012
+KW  - 独立思考与 AI 依赖
+DO  - 10.12677/ass.2026.15121012
+ER  -
+
+TY  - JOUR
+ID  - HubC7114
+TI  - Cognitive offloading as a strategy to ease working memory overload
+AU  - Danielle Troxel
+AU  - Denver Saunders
+AU  - Sureena Deol
+AU  - Anh N. Tang
+AU  - Alexandra B. Morrison
+PY  - 2026
+JO  - Acta Psychologica
+UR  - https://doi.org/10.1016/j.actpsy.2026.107645
+KW  - 独立思考与 AI 依赖
+DO  - 10.1016/j.actpsy.2026.107645
+ER  -
+
+TY  - JOUR
+ID  - HubC7104
+TI  - Cognitive offloading reduces internal memory processing in children
+AU  - Eshkol Goldberg
+AU  - Hagit Magen
+PY  - 2026
+JO  - Scientific Reports
+UR  - https://doi.org/10.1038/s41598-026-44574-6
+KW  - 独立思考与 AI 依赖
+DO  - 10.1038/s41598-026-44574-6
+ER  -
+
+TY  - GEN
+ID  - HubA704
+TI  - Counterargument for Critical Thinking as Judged by AI and Humans
+AU  - Tosin Adewumi
+AU  - Marcus Liwicki
+AU  - Foteini Simistira Liwicki
+AU  - Lama Alkhaled
+AU  - Hamam Mokayed
+AU  - Esra Sümer-Arpak
+PY  - 2026
+T2  - arXiv 2605.05353
+UR  - https://arxiv.org/abs/2605.05353
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2605.05353
+ER  -
+
+TY  - GEN
+ID  - HubA720
+TI  - Critical Thinking with Generative AI: A Constraint-First Design Pilot of a Thinking-Partner Intervention
+AU  - Fatima Tuz Zahra
+AU  - Jiangen He
+AU  - David M. Bowers
+AU  - Wei Wang
+PY  - 2026
+T2  - arXiv 2609.38029
+UR  - https://arxiv.org/abs/2609.38029
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2609.38029
+ER  -
+
+TY  - GEN
+ID  - HubA748
+TI  - Experimental Evidence on the Learning Impact of Generative AI
+AU  - Zara Contractor
+AU  - Germán Reyes
+PY  - 2026
+T2  - arXiv 2607.08849
+UR  - https://arxiv.org/abs/2607.08849
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2607.08849
+ER  -
+
+TY  - GEN
+ID  - HubA729
+TI  - From Reliance to Overreliance: Taxonomizing and Detecting Relational Risks in AI Companionship
+AU  - Viet Cuong Nguyen
+AU  - Fiona Li
+AU  - Chang Wan
+AU  - Sheyril Agarwal
+AU  - Nhi Nguyen
+AU  - Angel Hsing-Chi Hwang
+AU  - Munmun De Choudhury
+PY  - 2026
+T2  - arXiv 2611.25734
+UR  - https://arxiv.org/abs/2611.25734
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2611.25734
+ER  -
+
+TY  - JOUR
+ID  - HubC7117
+TI  - Internal memory costs following cognitive offloading in younger and older adults
+AU  - Neta Shenhav
+AU  - Hagit Magen
+PY  - 2026
+JO  - Memory
+UR  - https://doi.org/10.1080/09658211.2026.2742966
+KW  - 独立思考与 AI 依赖
+DO  - 10.1080/09658211.2026.2742966
+ER  -
+
+TY  - CONF
+ID  - HubC7009
+TI  - Is Generative AI an Illegal Crutch or Tutor in Generation Z's Learning Processes?
+AU  - Gábor Sterczl
+PY  - 2026
+T2  - 2026 IEEE 13th International Joint Conference on Cybernetics and Computational Cybernetics, Cyber-Medical Systems (ICCC)
+UR  - https://doi.org/10.1109/iccc68994.2026.11511589
+KW  - 独立思考与 AI 依赖
+DO  - 10.1109/iccc68994.2026.11511589
+ER  -
+
+TY  - GEN
+ID  - HubA761
+TI  - Learning by Chatting? Investigating the Impact of Generative AI on Information Seeking and Learning
+AU  - Shravika Mittal
+AU  - Su Lin Blodgett
+AU  - Q. Vera Liao
+PY  - 2026
+T2  - arXiv 2606.11669
+UR  - https://arxiv.org/abs/2606.11669
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2606.11669
+ER  -
+
+TY  - GEN
+ID  - HubA736
+TI  - Learning to Program Alongside AI: Critical Thinking, AI Ethics, and Gendered Patterns of German Secondary School Students
+AU  - Isabella Graßl
+PY  - 2026
+T2  - arXiv 2603.24197
+UR  - https://arxiv.org/abs/2603.24197
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2603.24197
+ER  -
+
+TY  - GEN
+ID  - HubA734
+TI  - Lessons from Real-World Deployment of a Cognition-Preserving Writing Tool: Students Actively Engage with Critical Thinking and Planning Affordances
+AU  - Yinuo Yang
+AU  - Zheng Zhang
+AU  - Ningzhi Tang
+AU  - Xu Wang
+AU  - Alex Ambrose
+AU  - Nathaniel Myers
+AU  - Patrick Clauss
+AU  - Toby Jia-Jun Li
+PY  - 2026
+T2  - arXiv 2603.15777
+UR  - https://arxiv.org/abs/2603.15777
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2603.15777
+ER  -
+
+TY  - JOUR
+ID  - HubC7101
+TI  - Offloading reduces prospective memory learning.
+AU  - Craig Fellers
+AU  - Benjamin C. Storm
+PY  - 2026
+JO  - Journal of Experimental Psychology: Learning, Memory, and Cognition
+UR  - https://doi.org/10.1037/xlm0001630
+KW  - 独立思考与 AI 依赖
+DO  - 10.1037/xlm0001630
+ER  -
+
+TY  - GEN
+ID  - HubA742
+TI  - Overreliance in Writing Tasks: Exploring Similarity-Based Measures of AI Influence on Writing and Proposing a Reflective Writing Interface Intervention
+AU  - Vitor H. A. Welzel
+AU  - Nicholas Vincent
+PY  - 2026
+T2  - arXiv 2605.15322
+UR  - https://arxiv.org/abs/2605.15322
+KW  - 独立思考与 AI 依赖
+DO  - 10.1145/3805689.3812389
+L1  - https://arxiv.org/pdf/2605.15322
+ER  -
+
+TY  - GEN
+ID  - HubA700
+TI  - Overreliance on AI in Information-seeking from Video Content
+AU  - Anders Giovanni Møller
+AU  - Elisa Bassignana
+AU  - Francesco Pierri
+AU  - Luca Maria Aiello
+PY  - 2026
+T2  - arXiv 2603.19843
+UR  - https://arxiv.org/abs/2603.19843
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2603.19843
+ER  -
+
+TY  - GEN
+ID  - HubA733
+TI  - Strategies for Creating Uncertainty in the AI Era to Trigger Students Critical Thinking: Pedagogical Design, Assessment Rubric, and Exam System
+AU  - Ahmad Samer Wazan
+PY  - 2026
+T2  - arXiv 2602.00026
+UR  - https://arxiv.org/abs/2602.00026
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2602.00026
+ER  -
+
+TY  - GEN
+ID  - HubA768
+TI  - The Role of Instructional Guidance in Generative AI-Assisted Learning: Empirical Evidence from Construction Engineering Education
+AU  - Xiaoyu Hou
+AU  - Bo Xiao
+AU  - Hexu Liu
+AU  - Shane Mueller
+PY  - 2026
+T2  - arXiv 2606.05509
+UR  - https://arxiv.org/abs/2606.05509
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2606.05509
+ER  -
+
+TY  - GEN
+ID  - HubA738
+TI  - Tool Competence and Judgement -- Critical Thinking as an Educational Goal in the Age of AI
+AU  - Julian Kunkel
+PY  - 2026
+T2  - arXiv 2612.08935
+UR  - https://arxiv.org/abs/2612.08935
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2612.08935
+ER  -
+
+TY  - GEN
+ID  - HubA711
+TI  - Using AI-Generated Feedback to Improve Critical Thinking and Writing Proficiency
+AU  - Qi Zhu
+AU  - Xiaoming Zhai
+AU  - Yan Zou
+AU  - Chunlei Gao
+PY  - 2026
+T2  - arXiv 2608.05177
+UR  - https://arxiv.org/abs/2608.05177
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2608.05177
+ER  -
+
+TY  - GEN
+ID  - HubA759
+TI  - When Does GenAI Use Support Critical Thinking? A Cross-Cultural Structural Account of Transactive Memory with GenAI
+AU  - Mahir Akgun
+AU  - Sacip Toker
+PY  - 2026
+T2  - arXiv 2610.38910
+UR  - https://arxiv.org/abs/2610.38910
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2610.38910
+ER  -
+
+TY  - GEN
+ID  - HubA725
+TI  - Beyond Detection: Designing AI-Resilient Assessments with Automated Feedback Tool to Foster Critical Thinking
+AU  - Muhammad Sajjad Akbar
+PY  - 2025
+T2  - arXiv 2503.23622
+UR  - https://arxiv.org/abs/2503.23622
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2503.23622
+ER  -
+
+TY  - GEN
+ID  - HubA760
+TI  - Examining the Usage of Generative AI Models in Student Learning Activities for Software Programming
+AU  - Rufeng Chen
+AU  - Shuaishuai Jiang
+AU  - Jiyun Shen
+AU  - AJung Moon
+AU  - Lili Wei
+PY  - 2025
+T2  - arXiv 2511.13271
+UR  - https://arxiv.org/abs/2511.13271
+KW  - 独立思考与 AI 依赖
+DO  - 10.1109/AIware69974.2025.00016
+L1  - https://arxiv.org/pdf/2511.13271
+ER  -
+
+TY  - CONF
+ID  - HubC7012
+TI  - Generative AI Agents in Language Learning: A Randomized Field Experiment
+AU  - Gyeombi Cheon
+AU  - Yunmin Choi
+AU  - Dongwon Lee
+AU  - Jiye Baek
+PY  - 2025
+T2  - Proceedings of the Annual Hawaii International Conference on System Sciences
+UR  - https://doi.org/10.24251/hicss.2025.596
+KW  - 独立思考与 AI 依赖
+DO  - 10.24251/hicss.2025.596
+ER  -
+
+TY  - GEN
+ID  - HubA752
+TI  - Generative AI in Computer Science Education: Accelerating Python Learning with ChatGPT
+AU  - Ian McCulloh
+AU  - Pedro Rodriguez
+AU  - Srivaths Kumar
+AU  - Manu Gupta
+AU  - Viplove Raj Sharma
+AU  - Benjamin Johnson
+AU  - Anthony N. Johnson
+PY  - 2025
+T2  - arXiv 2505.20329
+UR  - https://arxiv.org/abs/2505.20329
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2505.20329
+ER  -
+
+TY  - JOUR
+ID  - HubC7014
+TI  - Generative AI without guardrails can harm learning: Evidence from high school mathematics
+AU  - Hamsa Bastani
+AU  - Osbert Bastani
+AU  - Alp Sungu
+AU  - Haosen Ge
+AU  - Özge Kabakcı
+AU  - Rei Mariman
+PY  - 2025
+JO  - Proceedings of the National Academy of Sciences
+UR  - https://doi.org/10.1073/pnas.2422633122
+KW  - 独立思考与 AI 依赖
+DO  - 10.1073/pnas.2422633122
+ER  -
+
+TY  - CONF
+ID  - HubC8021
+TI  - Impact of Generative Artificial Intelligence on Higher Education Students’ Learning Outcomes: A Meta-Analysis
+AU  - Yufei Xie
+AU  - Juhao Shan
+AU  - Yonggui Liu
+PY  - 2025
+T2  - 2025 International Conference on Distance Education and Learning (ICDEL)
+UR  - https://doi.org/10.1109/icdel65868.2025.11193562
+KW  - 独立思考与 AI 依赖
+DO  - 10.1109/icdel65868.2025.11193562
+ER  -
+
+TY  - GEN
+ID  - HubA705
+TI  - Know Your Mistakes: Towards Preventing Overreliance on Task-Oriented Conversational AI Through Accountability Modeling
+AU  - Suvodip Dey
+AU  - Yi-Jyun Sun
+AU  - Gokhan Tur
+AU  - Dilek Hakkani-Tur
+PY  - 2025
+T2  - arXiv 2501.10316
+UR  - https://arxiv.org/abs/2501.10316
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2501.10316
+ER  -
+
+TY  - GEN
+ID  - HubA718
+TI  - Measuring and mitigating overreliance to build human-compatible AI
+AU  - Lujain Ibrahim
+AU  - Katherine M. Collins
+AU  - Sunnie S. Y. Kim
+AU  - Anka Reuel
+AU  - Max Lamparth
+AU  - Kevin Feng
+AU  - Lama Ahmad
+AU  - Prajna Soni
+AU  - Alia El Kattan
+AU  - Merlin Stein
+AU  - Siddharth Swaroop
+AU  - Vishakh Padmakumar
+AU  - Ilia Sucholutsky
+AU  - Andrew Strait
+AU  - Diyi Yang
+AU  - Q. Vera Liao
+AU  - Umang Bhatt
+PY  - 2025
+T2  - arXiv 2509.08010
+UR  - https://arxiv.org/abs/2509.08010
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2509.08010
+ER  -
+
+TY  - CHAP
+ID  - HubC7122
+TI  - Offloading memory: A review
+AU  - Evan F. Risko
+AU  - Megan O. Kelly
+PY  - 2025
+T2  - Learning and Memory: A Comprehensive Reference
+UR  - https://doi.org/10.1016/b978-0-443-15754-7.00014-6
+KW  - 独立思考与 AI 依赖
+PB  - Elsevier
+SP  - 486
+EP  - 500
+DO  - 10.1016/b978-0-443-15754-7.00014-6
+ER  -
+
+TY  - GEN
+ID  - HubA713
+TI  - Pilot Study on Generative AI and Critical Thinking in Higher Education Classrooms
+AU  - W. F. Lamberti
+AU  - S. R. Lawrence
+AU  - D. White
+AU  - S. Kim
+AU  - S. Abdullah
+PY  - 2025
+T2  - arXiv 2509.00167
+UR  - https://arxiv.org/abs/2509.00167
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2509.00167
+ER  -
+
+TY  - CONF
+ID  - HubK17
+TI  - The Impact of Generative AI on Critical Thinking: Self-Reported Reductions in Cognitive Effort and Confidence Effects From a Survey of Knowledge Workers
+AU  - Hao-Ping (Hank) Lee
+AU  - Advait Sarkar
+AU  - Lev Tankelevitch
+AU  - Ian Drosos
+AU  - Sean Rintel
+AU  - Richard Banks
+AU  - Nicholas Wilson
+PY  - 2025
+T2  - Proceedings of the 2025 CHI Conference on Human Factors in Computing Systems
+UR  - https://doi.org/10.1145/3706598.3713778
+KW  - 独立思考与 AI 依赖
+PB  - ACM
+SP  - 1
+EP  - 22
+DO  - 10.1145/3706598.3713778
+ER  -
+
+TY  - GEN
+ID  - HubA722
+TI  - Toward LLM-Supported Automated Assessment of Critical Thinking Subskills
+AU  - Marisa C. Peczuh
+AU  - Nischal Ashok Kumar
+AU  - Ryan Baker
+AU  - Blair Lehman
+AU  - Danielle Eisenberg
+AU  - Caitlin Mills
+AU  - Payu Wittawatolarn
+AU  - Kushaan Naskar
+AU  - Keerthi Chebrolu
+AU  - Sudhip Nashi
+AU  - Cadence Young
+AU  - Brayden Liu
+AU  - Sherry Lachman
+AU  - Andrew Lan
+PY  - 2025
+T2  - arXiv 2510.12915
+UR  - https://arxiv.org/abs/2510.12915
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2510.12915
+ER  -
+
+TY  - GEN
+ID  - HubA767
+TI  - Encouraging Responsible Use of Generative AI in Education: A Reward-Based Learning Approach
+AU  - Aditi Singh
+AU  - Abul Ehtesham
+AU  - Saket Kumar
+AU  - Gaurav Kumar Gupta
+AU  - Tala Talaei Khoei
+PY  - 2024
+T2  - arXiv 2407.15022
+UR  - https://arxiv.org/abs/2407.15022
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2407.15022
+ER  -
+
+TY  - GEN
+ID  - HubA715
+TI  - Enhancing Critical Thinking in Education by means of a Socratic Chatbot
+AU  - Lucile Favero
+AU  - Juan Antonio Pérez-Ortiz
+AU  - Tanja Käser
+AU  - Nuria Oliver
+PY  - 2024
+T2  - arXiv 2409.05511
+UR  - https://arxiv.org/abs/2409.05511
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2409.05511
+ER  -
+
+TY  - JOUR
+ID  - HubC7102
+TI  - Memory Augmentation, Cognitive Offloading, and Digital Technology
+AU  - Sam J. Gilbert
+PY  - 2024
+JO  - Psychological Inquiry
+UR  - https://doi.org/10.1080/1047840x.2024.2384129
+KW  - 独立思考与 AI 依赖
+DO  - 10.1080/1047840x.2024.2384129
+ER  -
+
+TY  - GEN
+ID  - HubA714
+TI  - ProCoT: Stimulating Critical Thinking and Writing of Students through Engagement with Large Language Models (LLMs)
+AU  - Tosin Adewumi
+AU  - Lama Alkhaled
+AU  - Claudia Buck
+AU  - Sergio Hernandez
+AU  - Saga Brilioth
+AU  - Mkpe Kekung
+AU  - Yelvin Ragimov
+AU  - Elisa Barney
+PY  - 2023
+T2  - arXiv 2312.09801
+UR  - https://arxiv.org/abs/2312.09801
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2312.09801
+ER  -
+
+TY  - GEN
+ID  - HubA728
+TI  - Explanations Can Reduce Overreliance on AI Systems During Decision-Making
+AU  - Helena Vasconcelos
+AU  - Matthew Jörke
+AU  - Madeleine Grunde-McLaughlin
+AU  - Tobias Gerstenberg
+AU  - Michael Bernstein
+AU  - Ranjay Krishna
+PY  - 2022
+T2  - arXiv 2212.06823
+UR  - https://arxiv.org/abs/2212.06823
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/2212.06823
+ER  -
+
+TY  - JOUR
+ID  - HubC7106
+TI  - Consequences of cognitive offloading: Boosting performance but diminishing memory
+AU  - Sandra Grinschgl
+AU  - Frank Papenmeier
+AU  - Hauke S Meyerhoff
+PY  - 2021
+JO  - Quarterly Journal of Experimental Psychology
+UR  - https://doi.org/10.1177/17470218211008060
+KW  - 独立思考与 AI 依赖
+DO  - 10.1177/17470218211008060
+ER  -
+
+TY  - JOUR
+ID  - HubC9209
+TI  - Critical thinking in education: a systematic review
+AU  - Cleyssen Benavides
+AU  - Aurelio Ruíz
+PY  - 2021
+JO  - Revista Innova Educación
+UR  - https://doi.org/10.35622/j.rie.2022.02.004.en
+KW  - 独立思考与 AI 依赖
+DO  - 10.35622/j.rie.2022.02.004.en
+ER  -
+
+TY  - JOUR
+ID  - HubC7121
+TI  - Individual differences in cognitive offloading: a comparison of intention offloading, pattern copy, and short-term memory capacity
+AU  - Hauke S. Meyerhoff
+AU  - Sandra Grinschgl
+AU  - Frank Papenmeier
+AU  - Sam J. Gilbert
+PY  - 2021
+JO  - Cognitive Research: Principles and Implications
+UR  - https://doi.org/10.1186/s41235-021-00298-x
+KW  - 独立思考与 AI 依赖
+DO  - 10.1186/s41235-021-00298-x
+ER  -
+
+TY  - JOUR
+ID  - HubC7103
+TI  - Offloading items from memory: individual differences in cognitive offloading in a short-term memory task
+AU  - Alexandra B. Morrison
+AU  - Lauren L. Richmond
+PY  - 2020
+JO  - Cognitive Research: Principles and Implications
+UR  - https://doi.org/10.1186/s41235-019-0201-4
+KW  - 独立思考与 AI 依赖
+DO  - 10.1186/s41235-019-0201-4
+ER  -
+
+TY  - GEN
+ID  - HubA702
+TI  - Quantifying critical thinking: Development and validation of the Physics Lab Inventory of Critical thinking (PLIC)
+AU  - Cole Walsh
+AU  - Katherine N. Quinn
+AU  - C. Wieman
+AU  - N. G. Holmes
+PY  - 2019
+T2  - arXiv 1901.06961
+UR  - https://arxiv.org/abs/1901.06961
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/1901.06961
+ER  -
+
+TY  - GEN
+ID  - HubA703
+TI  - Assessment of critical thinking in physics labs
+AU  - Cole Walsh
+AU  - Katherine N. Quinn
+AU  - N. G. Holmes
+PY  - 2018
+T2  - arXiv 1808.10566
+UR  - https://arxiv.org/abs/1808.10566
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/1808.10566
+ER  -
+
+TY  - GEN
+ID  - HubA707
+TI  - Interview validation of the Physics Lab Inventory of Critical thinking (PLIC)
+AU  - Katherine N. Quinn
+AU  - Carl Wieman
+AU  - N. G. Holmes
+PY  - 2018
+T2  - arXiv 1802.02424
+UR  - https://arxiv.org/abs/1802.02424
+KW  - 独立思考与 AI 依赖
+L1  - https://arxiv.org/pdf/1802.02424
+ER  -
+
+TY  - JOUR
+ID  - HubC7109
+TI  - Cognitive Offloading
+AU  - Evan F. Risko
+AU  - Sam J. Gilbert
+PY  - 2016
+JO  - Trends in Cognitive Sciences
+UR  - https://doi.org/10.1016/j.tics.2016.07.002
+KW  - 独立思考与 AI 依赖
+DO  - 10.1016/j.tics.2016.07.002
+ER  -
+
+TY  - JOUR
+ID  - HubK16
+TI  - Google Effects on Memory: Cognitive Consequences of Having Information at Our Fingertips
+AU  - Betsy Sparrow
+AU  - Jenny Liu
+AU  - Daniel M. Wegner
+PY  - 2011
+JO  - Science
+UR  - https://doi.org/10.1126/science.1207745
+KW  - 独立思考与 AI 依赖
+VL  - 333
+PB  - American Association for the Advancement of Science (AAAS)
+IS  - 6043
+SP  - 776
+EP  - 778
+DO  - 10.1126/science.1207745
+ER  -
+
+TY  - GEN
+ID  - HubA809
+TI  - A French OSCE Dialogue Dataset and Controllable Virtual Patient System for Clinical Training
+AU  - Doria Bonzi
+AU  - Tom Bourgeade
+AU  - Fabrice Lefèvre
+AU  - Irina Illina
+PY  - 2026
+T2  - arXiv 2606.28526
+UR  - https://arxiv.org/abs/2606.28526
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2606.28526
+ER  -
+
+TY  - GEN
+ID  - HubA838
+TI  - Beyond Behavioral Similarity: DecisionCentered Evaluation of Student Simulation
+AU  - Xianghui Meng
+AU  - Yujing Zhang
+AU  - Jionghao Lin
+PY  - 2026
+T2  - arXiv 2612.17355
+UR  - https://arxiv.org/abs/2612.17355
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2612.17355
+ER  -
+
+TY  - GEN
+ID  - HubA824
+TI  - Can You Spot the Virtual Patient (VP)? Expert Evaluation, Turing Test, Linguistic Analysis, and Semantic Similarity Analysis
+AU  - Reyhaneh Hosseinpourkhoshkbari
+AU  - Wei-chen Huang
+AU  - Suvel Muttreja
+AU  - Richard M. Golden
+PY  - 2026
+T2  - arXiv 2611.09909
+UR  - https://arxiv.org/abs/2611.09909
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2611.09909
+ER  -
+
+TY  - GEN
+ID  - HubA859
+TI  - CogEvolution: A Human-like Generative Educational Agent to Simulate Student's Cognitive Evolution
+AU  - Wei Zhang
+AU  - Yihang Cheng
+AU  - Zhirong Ye
+AU  - Kezhen Huang
+PY  - 2026
+T2  - arXiv 2604.14786
+UR  - https://arxiv.org/abs/2604.14786
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2604.14786
+ER  -
+
+TY  - GEN
+ID  - HubA843
+TI  - Developing Authentic Simulated Learners for Mathematics Teacher Learning: Insights from Three Approaches with Large Language Models
+AU  - Jie Cao
+AU  - Ha Nguyen
+AU  - Selim Yavuz
+AU  - Boran Yu
+AU  - Shuguang Wang
+AU  - Pavneet Kaur Bharaj
+AU  - Dionne Cross Francis
+PY  - 2026
+T2  - arXiv 2604.04361
+UR  - https://arxiv.org/abs/2604.04361
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2604.04361
+ER  -
+
+TY  - GEN
+ID  - HubA868
+TI  - DrawSim-PD: Simulating Student Science Drawings to Support NGSS-Aligned Teacher Diagnostic Reasoning
+AU  - Arijit Chakma
+AU  - Peng He
+AU  - Honglu Liu
+AU  - Zeyuan Wang
+AU  - Tingting Li
+AU  - Tiffany D. Do
+AU  - Feng Liu
+PY  - 2026
+T2  - arXiv 2602.01578
+UR  - https://arxiv.org/abs/2602.01578
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2602.01578
+ER  -
+
+TY  - GEN
+ID  - HubA805
+TI  - Empirically Grounded Behavioral Adaptivity for LLM-Based Virtual Patients in Psychotherapy Training
+AU  - Angela Chen
+AU  - Siwei Jin
+AU  - Catherine Bao
+AU  - Canwen Wang
+AU  - Yi-Chia Wang
+AU  - Robert E. Kraut
+AU  - Tongshuang Wu
+AU  - Haiyi Zhu
+PY  - 2026
+T2  - arXiv 2606.10051
+UR  - https://arxiv.org/abs/2606.10051
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2606.10051
+ER  -
+
+TY  - GEN
+ID  - HubA828
+TI  - From GenAI Virtual Patient Dialogue Logs to Teacher-Interpretable Process Evidence: A Learning Analytics Study in Higher Education
+AU  - Xinyu Li
+AU  - Zijian Li
+AU  - Mengyu Xia
+AU  - Luzhen Tang
+AU  - Naping Chen
+AU  - Changmin Lin
+AU  - Danijela Gasevic
+AU  - Dragan Gasevic
+AU  - Yizhou Fan
+PY  - 2026
+T2  - arXiv 2608.28619
+UR  - https://arxiv.org/abs/2608.28619
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2608.28619
+ER  -
+
+TY  - GEN
+ID  - HubA858
+TI  - From Mastery Profile to Simulated Response: Stochastic Student Knowledge Graphs (SSKG) for Faithful LLM Student Simulation
+AU  - Yuan An
+AU  - Emily Wang
+AU  - Benjamin Wang
+AU  - Ruhma Hashmi
+PY  - 2026
+T2  - arXiv 2608.21668
+UR  - https://arxiv.org/abs/2608.21668
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2608.21668
+ER  -
+
+TY  - GEN
+ID  - HubA849
+TI  - HACHIMI-II: From Role-Play to Learner Behavior Modeling for Faithful Student Simulation
+AU  - Yilin Jiang
+AU  - Fei Tan
+AU  - Xuanyu Yin
+AU  - Jing Leng
+AU  - Aimin Zhou
+PY  - 2026
+T2  - arXiv 2610.19654
+UR  - https://arxiv.org/abs/2610.19654
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2610.19654
+ER  -
+
+TY  - GEN
+ID  - HubA819
+TI  - Human-Likeness is Multi-Dimensional: Evaluating LLM Generated Virtual Patients Against Simulated Patient Dialogue
+AU  - Reyhaneh Hosseinpourkhoshkbari
+AU  - Wei-Chen Huang
+AU  - Yile Wang
+AU  - Alireza Irani Helabad
+AU  - Zhiyu Chen
+AU  - Richard M. Golden
+PY  - 2026
+T2  - arXiv 2611.09908
+UR  - https://arxiv.org/abs/2611.09908
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2611.09908
+ER  -
+
+TY  - GEN
+ID  - HubA864
+TI  - INSIDE the Student's Mind: Jointly Modeling Latent Reasoning and Action in LLM Student Simulators
+AU  - Rose Niousha
+AU  - Minwoo Kang
+AU  - Narges Norouzi
+PY  - 2026
+T2  - arXiv 2608.10492
+UR  - https://arxiv.org/abs/2608.10492
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2608.10492
+ER  -
+
+TY  - GEN
+ID  - HubA840
+TI  - Inverse Student Simulation for Validating Structured Student-State Representations
+AU  - Xianghui Meng
+AU  - Jionghao Lin
+PY  - 2026
+T2  - arXiv 2612.17374
+UR  - https://arxiv.org/abs/2612.17374
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2612.17374
+ER  -
+
+TY  - GEN
+ID  - HubA801
+TI  - Learning Depression Interviewing through Virtual Patient Interaction
+AU  - En Zhang
+AU  - Min Hu
+AU  - Zongjun Zang
+AU  - Zeliang Chen
+AU  - Jian Sun
+AU  - Junhao Chen
+AU  - Zhiqian Yang
+AU  - Yuta Nakashima
+AU  - Bowen Wang
+PY  - 2026
+T2  - arXiv 2612.01102
+UR  - https://arxiv.org/abs/2612.01102
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2612.01102
+ER  -
+
+TY  - GEN
+ID  - HubA844
+TI  - RankCert: When Can Simulated Learners Safely Select an AI Tutor? Robust Decision Certification Under Structural Uncertainty
+AU  - Nizam Kadir
+PY  - 2026
+T2  - arXiv 2609.26069
+UR  - https://arxiv.org/abs/2609.26069
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2609.26069
+ER  -
+
+TY  - GEN
+ID  - HubA850
+TI  - Simulating Learners' Task-Selection Strategies and System Constraints in Mastery Learning
+AU  - Haley Noh
+AU  - Aarna Chowdhary
+AU  - Jeroen Ooge
+AU  - Vincent Aleven
+AU  - Conrad Borchers
+PY  - 2026
+T2  - arXiv 2605.21613
+UR  - https://arxiv.org/abs/2605.21613
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2605.21613
+ER  -
+
+TY  - GEN
+ID  - HubA857
+TI  - Simulating Students or Sycophantic Problem Solving? On Misconception Faithfulness of LLM Simulators
+AU  - Heejin Do
+AU  - Shashank Sonkar
+AU  - Mrinmaya Sachan
+PY  - 2026
+T2  - arXiv 2605.12748
+UR  - https://arxiv.org/abs/2605.12748
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2605.12748
+ER  -
+
+TY  - GEN
+ID  - HubA852
+TI  - Simulating Students' Java Programming Errors with Large Language Models
+AU  - Ali Keramati
+AU  - Jie Cao
+AU  - Iman Mohammadi
+AU  - Mark Warschauer
+AU  - Yang Shi
+PY  - 2026
+T2  - arXiv 2606.14113
+UR  - https://arxiv.org/abs/2606.14113
+KW  - 情境模拟与角色扮演
+DO  - 10.5281/zenodo.21040050
+L1  - https://arxiv.org/pdf/2606.14113
+ER  -
+
+TY  - GEN
+ID  - HubA808
+TI  - State-Aware Virtual Patient Simulation for Training Psychiatrists in Challenging Clinical Scenarios
+AU  - Harsh Mohta
+AU  - C Chandrahas Reddy
+AU  - Sunhith Reddy Bojja
+AU  - Manik Inder Singh Sethi
+AU  - Vinesh Gupta
+AU  - Raghuram Bharadwaj Diddigi
+PY  - 2026
+T2  - arXiv 2611.02067
+UR  - https://arxiv.org/abs/2611.02067
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2611.02067
+ER  -
+
+TY  - GEN
+ID  - HubA845
+TI  - StudentSim: Training LLM-based Student Simulators
+AU  - Ke Yang
+AU  - Chenglong Wang
+AU  - Michel Galley
+AU  - Chandan Singh
+AU  - Jeevana Priya Inala
+AU  - ChengXiang Zhai
+AU  - Jianfeng Gao
+PY  - 2026
+T2  - arXiv 2609.01591
+UR  - https://arxiv.org/abs/2609.01591
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2609.01591
+ER  -
+
+TY  - GEN
+ID  - HubA851
+TI  - Teaching Language Models How to Code Like Learners: Conversational Serialization for Student Simulation
+AU  - Charles Koutcheme
+AU  - Juho Leinonen
+AU  - Arto Hellas
+PY  - 2026
+T2  - arXiv 2604.10720
+UR  - https://arxiv.org/abs/2604.10720
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2604.10720
+ER  -
+
+TY  - JOUR
+ID  - HubC8107
+TI  - Teaching clinical communication skills through virtual patient-based learning: an umbrella review of systematic reviews
+AU  - Matthias Kalmring
+AU  - Sabine Chmelar
+AU  - Philipp Greimel
+AU  - Manuel Kaider
+AU  - Christoph Lang
+AU  - Benjamin Roszipal
+PY  - 2026
+JO  - BMC Medical Education
+UR  - https://doi.org/10.1186/s12909-026-09374-6
+KW  - 情境模拟与角色扮演
+DO  - 10.1186/s12909-026-09374-6
+ER  -
+
+TY  - GEN
+ID  - HubA830
+TI  - The Effectiveness of Virtual Patient Simulation Versus Peer Simulation in Providing Sexual Counseling During Pregnancy: A Randomized Controlled Trial
+AU  - Neslihan Yilmaz Sezer
+AU  - Menekşe Nazlı Aker
+AU  - Pinar Kullu
+AU  - Rana Tuncer
+AU  - Gael Lucero-palacios
+AU  - Roghayeh Leila Barmaki
+PY  - 2026
+T2  - arXiv 2609.06662
+UR  - https://arxiv.org/abs/2609.06662
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2609.06662
+ER  -
+
+TY  - GEN
+ID  - HubA837
+TI  - Towards Valid Student Simulation with Large Language Models
+AU  - Zhihao Yuan
+AU  - Yunze Xiao
+AU  - Ming Li
+AU  - Weihao Xuan
+AU  - Richard Tong
+AU  - Mona Diab
+AU  - Tom Mitchell
+PY  - 2026
+T2  - arXiv 2601.05473
+UR  - https://arxiv.org/abs/2601.05473
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2601.05473
+ER  -
+
+TY  - JOUR
+ID  - HubC8111
+TI  - Virtual patients in communication skills training: building on what works
+AU  - Theofilos Kanavos
+PY  - 2026
+JO  - Global Medical Education
+UR  - https://doi.org/10.1515/gme-2026-0018
+KW  - 情境模拟与角色扮演
+DO  - 10.1515/gme-2026-0018
+ER  -
+
+TY  - GEN
+ID  - HubA847
+TI  - Who Am I? History-Aware Profiles for Student Simulation in Tutoring Dialogues
+AU  - Zhangqi Duan
+AU  - Shuyan Huang
+AU  - Alexander Scarlatos
+AU  - Jaewook Lee
+AU  - Simon Woodhead
+AU  - Andrew Lan
+PY  - 2026
+T2  - arXiv 2605.30051
+UR  - https://arxiv.org/abs/2605.30051
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2605.30051
+ER  -
+
+TY  - JOUR
+ID  - HubC8012
+TI  - A Meta Analysis of Simulation Based Learning and Instructional Support in Higher Education
+AU  - Mohd Shahid Ali
+PY  - 2025
+JO  - Journal of Enterprise and Business Intelligence
+UR  - https://doi.org/10.53759/5181/jebi202505023
+KW  - 情境模拟与角色扮演
+DO  - 10.53759/5181/jebi202505023
+ER  -
+
+TY  - GEN
+ID  - HubA814
+TI  - A Voice-Enabled Virtual Patient System for Interactive Training in Standardized Clinical Assessment
+AU  - Veronica Bossio Botero
+AU  - Vijay Yadav
+AU  - Jacob Ouyang
+AU  - Anzar Abbas
+AU  - Michelle Worthington
+PY  - 2025
+T2  - arXiv 2511.00709
+UR  - https://arxiv.org/abs/2511.00709
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2511.00709
+ER  -
+
+TY  - GEN
+ID  - HubA826
+TI  - Adaptive-VP: A Framework for LLM-Based Virtual Patients that Adapts to Trainees' Dialogue to Facilitate Nurse Communication Training
+AU  - Keyeun Lee
+AU  - Seolhee Lee
+AU  - Esther Hehsun Kim
+AU  - Yena Ko
+AU  - Jinsu Eun
+AU  - Dahee Kim
+AU  - Hyewon Cho
+AU  - Haiyi Zhu
+AU  - Robert E. Kraut
+AU  - Eunyoung Suh
+AU  - Eun-mee Kim
+AU  - Hajin Lim
+PY  - 2025
+T2  - arXiv 2506.00386
+UR  - https://arxiv.org/abs/2506.00386
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2506.00386
+ER  -
+
+TY  - CONF
+ID  - HubB5008
+TI  - Can LLMs Effectively Simulate Human Learners? Teachers’ Insights from Tutoring LLM Students
+AU  - Daria Martynova
+AU  - Jakub Macina
+AU  - Nico Daheim
+AU  - Nilay Yalcin
+AU  - Xiaoyu Zhang
+AU  - Mrinmaya Sachan
+PY  - 2025
+T2  - BEA 2025
+UR  - https://aclanthology.org/2025.bea-1.8/
+KW  - 情境模拟与角色扮演
+L1  - https://aclanthology.org/2025.bea-1.8.pdf
+ER  -
+
+TY  - GEN
+ID  - HubA860
+TI  - CoderAgent: Simulating Student Behavior for Personalized Programming Learning with Large Language Models
+AU  - Yi Zhan
+AU  - Qi Liu
+AU  - Weibo Gao
+AU  - Zheng Zhang
+AU  - Tianfu Wang
+AU  - Shuanghong Shen
+AU  - Junyu Lu
+AU  - Zhenya Huang
+PY  - 2025
+T2  - arXiv 2505.20642
+UR  - https://arxiv.org/abs/2505.20642
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2505.20642
+ER  -
+
+TY  - GEN
+ID  - HubA863
+TI  - DiverseClaire: Simulating Students to Improve Introductory Programming Course Materials for All CS1 Learners
+AU  - Wendy Wong
+AU  - Yuchao Jiang
+AU  - Yuekang Li
+PY  - 2025
+T2  - arXiv 2511.14198
+UR  - https://arxiv.org/abs/2511.14198
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2511.14198
+ER  -
+
+TY  - GEN
+ID  - HubA862
+TI  - Embracing Imperfection: Simulating Students with Diverse Cognitive Levels Using LLM-based Agents
+AU  - Tao Wu
+AU  - Jingyuan Chen
+AU  - Wang Lin
+AU  - Mengze Li
+AU  - Yumeng Zhu
+AU  - Ang Li
+AU  - Kun Kuang
+AU  - Fei Wu
+PY  - 2025
+T2  - arXiv 2505.19997
+UR  - https://arxiv.org/abs/2505.19997
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2505.19997
+ER  -
+
+TY  - GEN
+ID  - HubA816
+TI  - LLM-Powered Virtual Patient Agents for Interactive Clinical Skills Training with Automated Feedback
+AU  - Henrik Voigt
+AU  - Yurina Sugamiya
+AU  - Kai Lawonn
+AU  - Sina Zarrieß
+AU  - Atsuo Takanishi
+PY  - 2025
+T2  - arXiv 2508.13943
+UR  - https://arxiv.org/abs/2508.13943
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2508.13943
+ER  -
+
+TY  - JOUR
+ID  - HubC8106
+TI  - Learning analytics for communication skills: A systematic review
+AU  - Si Na Kew
+AU  - Sabariha Che Hussin
+AU  - Tee Lain Tze
+AU  - Liew Tze Wei
+AU  - Sze Seau Lee
+PY  - 2025
+JO  - Multidisciplinary Reviews
+UR  - https://doi.org/10.31893/multirev.2026217
+KW  - 情境模拟与角色扮演
+DO  - 10.31893/multirev.2026217
+ER  -
+
+TY  - GEN
+ID  - HubA836
+TI  - SMART: Simulated Students Aligned with Item Response Theory for Question Difficulty Prediction
+AU  - Alexander Scarlatos
+AU  - Nigel Fernandez
+AU  - Christopher Ormerod
+AU  - Susan Lottridge
+AU  - Andrew Lan
+PY  - 2025
+T2  - arXiv 2507.05129
+UR  - https://arxiv.org/abs/2507.05129
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2507.05129
+ER  -
+
+TY  - GEN
+ID  - HubA853
+TI  - Simulating Student-Tutor Interactions with LLMs for Multilingual Math Feedback
+AU  - Junior Cedric Tonga
+AU  - KV Aditya Srivatsa
+AU  - Kaushal Kumar Maurya
+AU  - Fajri Koto
+AU  - Ekaterina Kochmar
+PY  - 2025
+T2  - arXiv 2506.04920
+UR  - https://arxiv.org/abs/2506.04920
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2506.04920
+ER  -
+
+TY  - GEN
+ID  - HubA846
+TI  - The Imperfect Learner: Incorporating Developmental Trajectories in Memory-based Student Simulation
+AU  - Zhengyuan Liu
+AU  - Stella Xin Yin
+AU  - Bryan Chen Zhengyu Tan
+AU  - Roy Ka-Wei Lee
+AU  - Guimei Liu
+AU  - Dion Hoe-Lian Goh
+AU  - Wenya Wang
+AU  - Nancy F. Chen
+PY  - 2025
+T2  - arXiv 2511.05903
+UR  - https://arxiv.org/abs/2511.05903
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2511.05903
+ER  -
+
+TY  - JOUR
+ID  - HubC8110
+TI  - Virtual Patients for Communication Skills Training: A Mixed Methods Evaluation
+AU  - Maidha Jadoon
+AU  - Khurram Naushad
+AU  - Fatima Aman
+AU  - Yasir Khan
+AU  - Mushyyada Durrani
+AU  - Shagufta Ali
+PY  - 2025
+JO  - Cureus
+UR  - https://doi.org/10.7759/cureus.91005
+KW  - 情境模拟与角色扮演
+DO  - 10.7759/cureus.91005
+ER  -
+
+TY  - GEN
+ID  - HubA867
+TI  - Closing the Loop: Learning to Generate Writing Feedback via Language Model Simulated Student Revisions
+AU  - Inderjeet Nair
+AU  - Jiaye Tan
+AU  - Xiaotian Su
+AU  - Anne Gere
+AU  - Xu Wang
+AU  - Lu Wang
+PY  - 2024
+T2  - arXiv 2410.08058
+UR  - https://arxiv.org/abs/2410.08058
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2410.08058
+ER  -
+
+TY  - GEN
+ID  - HubA861
+TI  - Generative Students: Using LLM-Simulated Student Profiles to Support Question Item Evaluation
+AU  - Xinyi Lu
+AU  - Xu Wang
+PY  - 2024
+T2  - arXiv 2405.11591
+UR  - https://arxiv.org/abs/2405.11591
+KW  - 情境模拟与角色扮演
+DO  - 10.1145/3657604.3662031
+L1  - https://arxiv.org/pdf/2405.11591
+ER  -
+
+TY  - GEN
+ID  - HubA835
+TI  - TeachTune: Reviewing Pedagogical Agents Against Diverse Student Profiles with Simulated Students
+AU  - Hyoungwook Jin
+AU  - Minju Yoo
+AU  - Jeongeon Park
+AU  - Yokyung Lee
+AU  - Xu Wang
+AU  - Juho Kim
+PY  - 2024
+T2  - arXiv 2410.04078
+UR  - https://arxiv.org/abs/2410.04078
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2410.04078
+ER  -
+
+TY  - JOUR
+ID  - HubC8103
+TI  - The Use of Standardized Patients to Teach Communication Skills—A Systematic Review
+AU  - Tonya Rutherford-Hemming
+AU  - Alaina Herrington
+AU  - Thye Peng Ngo
+PY  - 2024
+JO  - Simulation in Healthcare: The Journal of the Society for Simulation in Healthcare
+UR  - https://doi.org/10.1097/sih.0000000000000766
+KW  - 情境模拟与角色扮演
+DO  - 10.1097/sih.0000000000000766
+ER  -
+
+TY  - GEN
+ID  - HubA855
+TI  - Leveraging generative artificial intelligence to simulate student learning behavior
+AU  - Songlin Xu
+AU  - Xinyu Zhang
+PY  - 2023
+T2  - arXiv 2310.19206
+UR  - https://arxiv.org/abs/2310.19206
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2310.19206
+ER  -
+
+TY  - JOUR
+ID  - HubC8100
+TI  - A scoping review: virtual patients for communication skills in medical undergraduates
+AU  - Síle Kelly
+AU  - Erica Smyth
+AU  - Paul Murphy
+AU  - Teresa Pawlikowska
+PY  - 2022
+JO  - BMC Medical Education
+UR  - https://doi.org/10.1186/s12909-022-03474-9
+KW  - 情境模拟与角色扮演
+DO  - 10.1186/s12909-022-03474-9
+ER  -
+
+TY  - GEN
+ID  - HubA827
+TI  - Building an ASR Error Robust Spoken Virtual Patient System in a Highly Class-Imbalanced Scenario Without Speech Data
+AU  - Vishal Sunder
+AU  - Prashant Serai
+AU  - Eric Fosler-Lussier
+PY  - 2022
+T2  - arXiv 2204.05183
+UR  - https://arxiv.org/abs/2204.05183
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2204.05183
+ER  -
+
+TY  - JOUR
+ID  - HubC8026
+TI  - Representational scaffolding in digital simulations – learning professional practices in higher education
+AU  - Frank Fischer
+AU  - Elisabeth Bauer
+AU  - Tina Seidel
+AU  - Ralf Schmidmaier
+AU  - Anika Radkowitsch
+AU  - Birgit J. Neuhaus
+AU  - Sarah I. Hofer
+AU  - Daniel Sommerhoff
+AU  - Stefan Ufer
+AU  - Jochen Kuhn
+AU  - Stefan Küchemann
+AU  - Michael Sailer
+AU  - Jenna Koenen
+AU  - Martin Gartmeier
+AU  - Pascal Berberat
+AU  - Anne Frenzel
+AU  - Nicole Heitzmann
+AU  - Doris Holzberger
+AU  - Jürgen Pfeffer
+AU  - Doris Lewalter
+AU  - Frank Niklas
+AU  - Bernhard Schmidt-Hertha
+AU  - Mario Gollwitzer
+AU  - Andreas Vorholzer
+AU  - Olga Chernikova
+AU  - Christian Schons
+AU  - Amadeus J. Pickal
+AU  - Maria Bannert
+AU  - Tilman Michaeli
+AU  - Matthias Stadler
+AU  - Martin R. Fischer
+PY  - 2022
+JO  - Information and Learning Sciences
+UR  - https://doi.org/10.1108/ils-06-2022-0076
+KW  - 情境模拟与角色扮演
+DO  - 10.1108/ils-06-2022-0076
+ER  -
+
+TY  - CONF
+ID  - HubC8009
+TI  - Simulation-based learning in higher education: A meta-analysis on adapting instructional support
+AU  - Olga Chernikova
+AU  - Matthias Stadler
+AU  - Nicole Heitzmann
+AU  - Ivan Melev
+AU  - Doris Holzberger
+AU  - Tina Seidel
+AU  - Frank Fischer
+PY  - 2021
+T2  - Proceedings of the International Conference of the Learning Sciences
+UR  - https://doi.org/10.22318/icls2021.959
+KW  - 情境模拟与角色扮演
+DO  - 10.22318/icls2021.959
+ER  -
+
+TY  - GEN
+ID  - HubA815
+TI  - Training Medical Communication Skills with Virtual Patients: Literature Review and Directions for Future Research
+AU  - Edoardo Battegazzorre
+AU  - Andrea Bottino
+AU  - Fabrizio Lamberti
+PY  - 2021
+T2  - arXiv 2104.00316
+UR  - https://arxiv.org/abs/2104.00316
+KW  - 情境模拟与角色扮演
+L1  - https://arxiv.org/pdf/2104.00316
+ER  -
+
+TY  - JOUR
+ID  - HubC8000
+TI  - Simulation-Based Learning in Higher Education: A Meta-Analysis
+AU  - Olga Chernikova
+AU  - Nicole Heitzmann
+AU  - Matthias Stadler
+AU  - Doris Holzberger
+AU  - Tina Seidel
+AU  - Frank Fischer
+PY  - 2020
+JO  - Review of Educational Research
+UR  - https://doi.org/10.3102/0034654320933544
+KW  - 情境模拟与角色扮演
+DO  - 10.3102/0034654320933544
+ER  -
+
+TY  - JOUR
+ID  - HubC8124
+TI  - Understanding the impact of simulated patients on health care learners’ communication skills: a systematic review
+AU  - Jessica Kaplonyi
+AU  - Kelly‐Ann Bowles
+AU  - Debra Nestel
+AU  - Debra Kiegaldie
+AU  - Stephen Maloney
+AU  - Terry Haines
+AU  - Cylie Williams
+PY  - 2017
+JO  - Medical Education
+UR  - https://doi.org/10.1111/medu.13387
+KW  - 情境模拟与角色扮演
+DO  - 10.1111/medu.13387
+ER  -
+
+TY  - JOUR
+ID  - HubC9205
+TI  - A systematic review of design thinking implementations in higher engineering education
+AU  - Yuwei Deng
+AU  - Claire Lucas
+AU  - Wei Liu
+PY  - 2026
+JO  - European Journal of Engineering Education
+UR  - https://doi.org/10.1080/03043797.2026.2640060
+KW  - 项目学习与设计思维
+DO  - 10.1080/03043797.2026.2640060
+ER  -
+
+TY  - GEN
+ID  - HubA915
+TI  - Adoption-Ready Project-Based Learning for Computing Education: The FORAP Framework and a Multi-Scale Project Portfolio
+AU  - Ahmad D. Suleiman
+AU  - Jan DeWaters
+AU  - David C. Shepherd
+AU  - Turgay Korkmaz
+AU  - Faraz Hussain
+AU  - Yu Liu
+AU  - Daqing Hou
+PY  - 2026
+T2  - arXiv 2607.11129
+UR  - https://arxiv.org/abs/2607.11129
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2607.11129
+ER  -
+
+TY  - GEN
+ID  - HubA907
+TI  - Beyond Project-Based Learning: Conference-Style Writing as Authentic Assessment in Interdisciplinary Quantum Engineering Education
+AU  - Nischal Binod Gautam
+AU  - Enrique P. Blair
+PY  - 2026
+T2  - arXiv 2604.27110
+UR  - https://arxiv.org/abs/2604.27110
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2604.27110
+ER  -
+
+TY  - GEN
+ID  - HubA927
+TI  - Complete Integration of Team Project-based Learning into a Database Syllabus
+AU  - S. Iserte
+AU  - V. R. Tomas
+AU  - M. Pérez
+AU  - M. Castillo
+AU  - P. Boronat
+AU  - L. A. García
+PY  - 2026
+T2  - arXiv 2605.00736
+UR  - https://arxiv.org/abs/2605.00736
+KW  - 项目学习与设计思维
+DO  - 10.1109/TE.2022.3217309
+L1  - https://arxiv.org/pdf/2605.00736
+ER  -
+
+TY  - GEN
+ID  - HubA923
+TI  - Critsly: An Artefact-Aware AI Critique Teammate for Design Education and Project-Based Learning
+AU  - Nizam Kadir
+AU  - Juan David Salazar Rodriguez
+AU  - Sumaiyya Al
+PY  - 2026
+T2  - arXiv 2607.09673
+UR  - https://arxiv.org/abs/2607.09673
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2607.09673
+ER  -
+
+TY  - JOUR
+ID  - HubC9211
+TI  - Cultivating Design Thinking in Higher Education: A Systematic Review of Pedagogical Approaches
+AU  - Jing Nan
+PY  - 2026
+JO  - Kupas Seni
+UR  - https://doi.org/10.37134/kupasseni.vol14.1.10.2026
+KW  - 项目学习与设计思维
+DO  - 10.37134/kupasseni.vol14.1.10.2026
+ER  -
+
+TY  - GEN
+ID  - HubA911
+TI  - Exploring Students perceptions of their learning experience and self efficacy in physics online class with project based learning
+AU  - Mutmainna
+AU  - Edi Istiyono
+AU  - Haryanto
+AU  - Beta Wulan Febriana
+PY  - 2026
+T2  - arXiv 2602.13251
+UR  - https://arxiv.org/abs/2602.13251
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2602.13251
+ER  -
+
+TY  - GEN
+ID  - HubA938
+TI  - Getting It Done or Learning to Do It? How Programming Students Navigate Generative AI
+AU  - Michael Vierhauser
+AU  - Iris Groher
+AU  - Gordon Fraser
+PY  - 2026
+T2  - arXiv 2612.31456
+UR  - https://arxiv.org/abs/2612.31456
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2612.31456
+ER  -
+
+TY  - GEN
+ID  - HubA910
+TI  - LLM-Generated Design Problems for Assessing Higher-Order Thinking in Project-Based Learning
+AU  - Ahmad D. Suleiman
+AU  - Daqing Hou
+AU  - Maliha Noushin Raida
+PY  - 2026
+T2  - arXiv 2607.11032
+UR  - https://arxiv.org/abs/2607.11032
+KW  - 项目学习与设计思维
+DO  - 10.1145/3795867.3831014
+L1  - https://arxiv.org/pdf/2607.11032
+ER  -
+
+TY  - GEN
+ID  - HubA912
+TI  - Amplifiers or Equalizers? A Longitudinal Study of LLM Evolution in Software Engineering Project-Based Learning
+AU  - Hana Kataoka
+AU  - Jialong Li
+AU  - Yutaka Matsuno
+PY  - 2025
+T2  - arXiv 2511.23157
+UR  - https://arxiv.org/abs/2511.23157
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2511.23157
+ER  -
+
+TY  - GEN
+ID  - HubA914
+TI  - Co-designing Large Language Model Tools for Project-Based Learning with K12 Educators
+AU  - Prerna Ravi
+AU  - John Masla
+AU  - Gisella Kakoti
+AU  - Grace Lin
+AU  - Emma Anderson
+AU  - Matt Taylor
+AU  - Anastasia Ostrowski
+AU  - Cynthia Breazeal
+AU  - Eric Klopfer
+AU  - Hal Abelson
+PY  - 2025
+T2  - arXiv 2502.09799
+UR  - https://arxiv.org/abs/2502.09799
+KW  - 项目学习与设计思维
+DO  - 10.1145/3706598.3713971
+L1  - https://arxiv.org/pdf/2502.09799
+ER  -
+
+TY  - JOUR
+ID  - HubC9218
+TI  - Design thinking as an active teaching methodology in higher education: a systematic review
+AU  - Luis Felipe Alvarado
+PY  - 2025
+JO  - Frontiers in Education
+UR  - https://doi.org/10.3389/feduc.2025.1462938
+KW  - 项目学习与设计思维
+DO  - 10.3389/feduc.2025.1462938
+ER  -
+
+TY  - GEN
+ID  - HubA918
+TI  - Factors Impacting Faculty Adoption of Project-Based Learning in Computing Education: a Survey
+AU  - Ahmad D. Suleiman
+AU  - Yiming Tang
+AU  - Daqing Hou
+PY  - 2025
+T2  - arXiv 2507.18039
+UR  - https://arxiv.org/abs/2507.18039
+KW  - 项目学习与设计思维
+DO  - 10.1109/FIE63693.2025.11328475
+L1  - https://arxiv.org/pdf/2507.18039
+ER  -
+
+TY  - JOUR
+ID  - HubC9217
+TI  - Implementing Design Thinking in STEM Education: A Systematic Review of Trends and Challenges
+AU  - Diego Gerardo Rojas Rojas
+AU  - Yadira Navarro Rangel
+AU  - Daniel Mocencahua Mora
+PY  - 2025
+JO  - International Journal of Instruction
+UR  - https://doi.org/10.29333/iji.2025.1847a
+KW  - 项目学习与设计思维
+DO  - 10.29333/iji.2025.1847a
+ER  -
+
+TY  - JOUR
+ID  - HubC8020
+TI  - Problem-based learning and student outcomes in higher education: a second-order meta-analysis
+AU  - Cahit Erdem
+AU  - Metin Kaya
+AU  - Hilal Tunç Toptaş
+AU  - İlker Altunbaşak
+PY  - 2025
+JO  - Studies in Higher Education
+UR  - https://doi.org/10.1080/03075079.2025.2498084
+KW  - 项目学习与设计思维
+DO  - 10.1080/03075079.2025.2498084
+ER  -
+
+TY  - GEN
+ID  - HubA931
+TI  - Project-Based Learning in Introductory Quantum Computing Courses: A Case Study on Quantum Algorithms for Medical Imaging
+AU  - Nischal Binod Gautam
+AU  - Keith Evan Schubert
+AU  - Enrique P. Blair
+PY  - 2025
+T2  - arXiv 2508.21321
+UR  - https://arxiv.org/abs/2508.21321
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2508.21321
+ER  -
+
+TY  - GEN
+ID  - HubA920
+TI  - "From Unseen Needs to Classroom Solutions": Exploring AI Literacy Challenges & Opportunities with Project-based Learning Toolkit in K-12 Education
+AU  - Hanqi Li
+AU  - Ruiwei Xiao
+AU  - Hsuan Nieu
+AU  - Ying-Jui Tseng
+AU  - Guanze Liao
+PY  - 2024
+T2  - arXiv 2412.17243
+UR  - https://arxiv.org/abs/2412.17243
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2412.17243
+ER  -
+
+TY  - GEN
+ID  - HubA900
+TI  - 3D Modelling to Address Pandemic Challenges: A Project-Based Learning Methodology
+AU  - Tânia Rocha
+AU  - Ana Ribeiro
+AU  - Joana Oliveira
+AU  - Ricardo Nunes
+AU  - Diana Carvalho
+AU  - Hugo Paredes
+AU  - Paulo Martins
+PY  - 2024
+T2  - arXiv 2411.08730
+UR  - https://arxiv.org/abs/2411.08730
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2411.08730
+ER  -
+
+TY  - GEN
+ID  - HubA934
+TI  - Investigating the Use of Productive Failure as a Design Paradigm for Learning Introductory Python Programming
+AU  - Hussel Suriyaarachchi
+AU  - Paul Denny
+AU  - Suranga Nanayakkara
+PY  - 2024
+T2  - arXiv 2411.11227
+UR  - https://arxiv.org/abs/2411.11227
+KW  - 项目学习与设计思维
+DO  - 10.1145/3641554.3701911
+L1  - https://arxiv.org/pdf/2411.11227
+ER  -
+
+TY  - CHAP
+ID  - HubC9013
+TI  - Project-based learning in further and higher education
+AU  - Fey Cole
+PY  - 2024
+T2  - An Educator's Guide to Project-Based Learning
+UR  - https://doi.org/10.4324/9781003424345-12
+KW  - 项目学习与设计思维
+PB  - David Fulton Publishers
+SP  - 80
+EP  - 86
+DO  - 10.4324/9781003424345-12
+ER  -
+
+TY  - GEN
+ID  - HubA941
+TI  - Towards the Pedagogical Steering of Large Language Models for Tutoring: A Case Study with Modeling Productive Failure
+AU  - Romain Puech
+AU  - Jakub Macina
+AU  - Julia Chatain
+AU  - Mrinmaya Sachan
+AU  - Manu Kapur
+PY  - 2024
+T2  - arXiv 2410.03781
+UR  - https://arxiv.org/abs/2410.03781
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2410.03781
+ER  -
+
+TY  - JOUR
+ID  - HubC8006
+TI  - A meta-analysis on the Learning Effects of Problem-Based Learning (PBL) in Higher Education
+AU  - Ha Eun Park
+AU  - Yujin Jung
+AU  - Il-Hyun Jo
+AU  - Kyu Yon Lim
+PY  - 2023
+JO  - Korean Association For Learner-Centered Curriculum And Instruction
+UR  - https://doi.org/10.22251/jlcci.2023.23.6.557
+KW  - 项目学习与设计思维
+DO  - 10.22251/jlcci.2023.23.6.557
+ER  -
+
+TY  - GEN
+ID  - HubA909
+TI  - ChatGPT as Co-Advisor in Scientific Initiation: Action Research with Project-Based Learning in Elementary Education
+AU  - Fabiano Villan
+AU  - Renato P. dos Santos
+PY  - 2023
+T2  - arXiv 2311.14701
+UR  - https://arxiv.org/abs/2311.14701
+KW  - 项目学习与设计思维
+DO  - 10.17648/acta.scientiae.7474
+L1  - https://arxiv.org/pdf/2311.14701
+ER  -
+
+TY  - GEN
+ID  - HubA935
+TI  - Project-Based Learning for Robot Control Theory: A Robot Operating System (ROS) Based Approach
+AU  - Siavash Farzan
+PY  - 2023
+T2  - arXiv 2305.11279
+UR  - https://arxiv.org/abs/2305.11279
+KW  - 项目学习与设计思维
+DO  - 10.18260/1-2--43968
+L1  - https://arxiv.org/pdf/2305.11279
+ER  -
+
+TY  - GEN
+ID  - HubA919
+TI  - Teaching MLOps in Higher Education through Project-Based Learning
+AU  - Filippo Lanubile
+AU  - Silverio Martínez-Fernández
+AU  - Luigi Quaranta
+PY  - 2023
+T2  - arXiv 2302.01048
+UR  - https://arxiv.org/abs/2302.01048
+KW  - 项目学习与设计思维
+DO  - 10.1109/ICSE-SEET58685.2023.00015
+L1  - https://arxiv.org/pdf/2302.01048
+ER  -
+
+TY  - JOUR
+ID  - HubC9213
+TI  - Design Thinking Approaches in Education and Their Challenges: A Systematic Literature Review
+AU  - Nur Hafizah Razali
+AU  - Nik Nurasyikin Nik Ali
+AU  - Siti Khatizah Safiyuddin
+AU  - Fariza Khalid
+PY  - 2022
+JO  - Creative Education
+UR  - https://doi.org/10.4236/ce.2022.137145
+KW  - 项目学习与设计思维
+DO  - 10.4236/ce.2022.137145
+ER  -
+
+TY  - CHAP
+ID  - HubC9014
+TI  - Project-Based Learning Guidelines for IT Higher Education
+AU  - J. T. Janse van Rensburg
+PY  - 2022
+T2  - Communications in Computer and Information Science
+UR  - https://doi.org/10.1007/978-3-030-95003-3_5
+KW  - 项目学习与设计思维
+PB  - Springer International Publishing
+SP  - 67
+EP  - 81
+DO  - 10.1007/978-3-030-95003-3_5
+ER  -
+
+TY  - JOUR
+ID  - HubC9006
+TI  - Project-Based Learning in Science Education: A Meta-Analysis Study
+AU  - Nurhasnah Nurhasnah
+AU  - Festiyed Festiyed
+AU  - Asrizal Asrizal
+AU  - Desnita Desnita
+PY  - 2022
+JO  - Jurnal Pendidikan MIPA
+UR  - https://doi.org/10.23960/jpmipa/v23i1.pp198-206
+KW  - 项目学习与设计思维
+DO  - 10.23960/jpmipa/v23i1.pp198-206
+ER  -
+
+TY  - CONF
+ID  - HubC9118
+TI  - The neural basis of learning through productive failure
+AU  - Cléa Formaz
+AU  - Venera Gashaj
+AU  - Dragan Trninić
+AU  - Sven Hoffmann
+AU  - Manu Kapur
+PY  - 2022
+T2  - Proceedings of the International Conference of the Learning Sciences
+UR  - https://doi.org/10.22318/icls2022.1820
+KW  - 项目学习与设计思维
+DO  - 10.22318/icls2022.1820
+ER  -
+
+TY  - GEN
+ID  - HubA942
+TI  - Deeper Learning By Doing: Integrating Hands-On Research Projects Into a Machine Learning Course
+AU  - Sebastian Raschka
+PY  - 2021
+T2  - arXiv 2107.13671
+UR  - https://arxiv.org/abs/2107.13671
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2107.13671
+ER  -
+
+TY  - GEN
+ID  - HubA917
+TI  - Experience of Teaching Data Visualization using Project-based Learning
+AU  - Dietrich Kammer
+AU  - Elena Stoll
+AU  - Adam Urban
+PY  - 2021
+T2  - arXiv 2111.04428
+UR  - https://arxiv.org/abs/2111.04428
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2111.04428
+ER  -
+
+TY  - GEN
+ID  - HubA905
+TI  - Supporting Real Demands in Software Engineering with a Four Steps Project-Based Learning Approach
+AU  - Leonardo Humberto Silva
+AU  - Renata Xavier Castro
+AU  - Marice Costa Guimaraes
+PY  - 2021
+T2  - arXiv 2102.01631
+UR  - https://arxiv.org/abs/2102.01631
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2102.01631
+ER  -
+
+TY  - JOUR
+ID  - HubK15
+TI  - When Problem Solving Followed by Instruction Works: Evidence for Productive Failure
+AU  - Tanmay Sinha
+AU  - Manu Kapur
+PY  - 2021
+JO  - Review of Educational Research
+UR  - https://doi.org/10.3102/00346543211019105
+KW  - 项目学习与设计思维
+VL  - 91
+PB  - American Educational Research Association (AERA)
+IS  - 5
+SP  - 761
+EP  - 798
+DO  - 10.3102/00346543211019105
+ER  -
+
+TY  - GEN
+ID  - HubA933
+TI  - Design of the Inspection Process Using the GitHub Flow in Project Based Learning for Software Engineering and Its Practice
+AU  - Yutsuki Miyashita
+AU  - Yuki Yamada
+AU  - Hiroaki Hashiura
+AU  - Atsuo Hazeyama
+PY  - 2020
+T2  - arXiv 2002.02056
+UR  - https://arxiv.org/abs/2002.02056
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/2002.02056
+ER  -
+
+TY  - JOUR
+ID  - HubC9122
+TI  - When failure fails to be productive: probing the effectiveness of productive failure for learning beyond STEM domains
+AU  - Valentina Nachtigall
+AU  - Katja Serova
+AU  - Nikol Rummel
+PY  - 2020
+JO  - Instructional Science
+UR  - https://doi.org/10.1007/s11251-020-09525-2
+KW  - 项目学习与设计思维
+DO  - 10.1007/s11251-020-09525-2
+ER  -
+
+TY  - GEN
+ID  - HubA901
+TI  - The SFS Summer Research Study at UMBC: Project-Based Learning Inspires Cybersecurity Students
+AU  - Alan Sherman
+AU  - Enis Golaszewski
+AU  - Edward LaFemina
+AU  - Ethan Goldschen
+AU  - Mohammed Khan
+AU  - Lauren Mundy
+AU  - Mykah Rather
+AU  - Bryan Solis
+AU  - Wubnyonga Tete
+AU  - Edwin Valdez
+AU  - Brian Weber
+AU  - Damian Doyle
+AU  - Casey O'Brien
+AU  - Linda Oliva
+AU  - Joseph Roundy
+AU  - Jack Suess
+PY  - 2018
+T2  - arXiv 1811.04794
+UR  - https://arxiv.org/abs/1811.04794
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/1811.04794
+ER  -
+
+TY  - JOUR
+ID  - HubC9106
+TI  - Examining Productive Failure, Productive Success, Unproductive Failure, and Unproductive Success in Learning
+AU  - Manu Kapur
+PY  - 2016
+JO  - Educational Psychologist
+UR  - https://doi.org/10.1080/00461520.2016.1155457
+KW  - 项目学习与设计思维
+DO  - 10.1080/00461520.2016.1155457
+ER  -
+
+TY  - GEN
+ID  - HubA903
+TI  - Project Based Learning of Embedded Systems
+AU  - Danco Davcev
+AU  - Biljana Stojkoska
+AU  - Slobodan Kalajdziski
+AU  - Kire Trivodaliev
+PY  - 2016
+T2  - arXiv 1606.07498
+UR  - https://arxiv.org/abs/1606.07498
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/1606.07498
+ER  -
+
+TY  - GEN
+ID  - HubA944
+TI  - Peer Grading in a Course on Algorithms and Data Structures: Machine Learning Algorithms do not Improve over Simple Baselines
+AU  - Mehdi S. M. Sajjadi
+AU  - Morteza Alamgir
+AU  - Ulrike von Luxburg
+PY  - 2015
+T2  - arXiv 1506.00852
+UR  - https://arxiv.org/abs/1506.00852
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/1506.00852
+ER  -
+
+TY  - JOUR
+ID  - HubC9104
+TI  - Productive Failure in Learning Math
+AU  - Manu Kapur
+PY  - 2014
+JO  - Cognitive Science
+UR  - https://doi.org/10.1111/cogs.12107
+KW  - 项目学习与设计思维
+DO  - 10.1111/cogs.12107
+ER  -
+
+TY  - GEN
+ID  - HubA916
+TI  - Project-based Learning within a Large-Scale Interdisciplinary Research Effort
+AU  - Robert Margolies
+AU  - Maria Gorlatova
+AU  - John Sarik
+AU  - Peter Kinget
+AU  - Ioannis Kymissis
+AU  - Gil Zussman
+PY  - 2014
+T2  - arXiv 1410.6935
+UR  - https://arxiv.org/abs/1410.6935
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/1410.6935
+ER  -
+
+TY  - JOUR
+ID  - HubC9107
+TI  - Comparing Learning From Productive Failure and Vicarious Failure
+AU  - Manu Kapur
+PY  - 2013
+JO  - Journal of the Learning Sciences
+UR  - https://doi.org/10.1080/10508406.2013.819000
+KW  - 项目学习与设计思维
+DO  - 10.1080/10508406.2013.819000
+ER  -
+
+TY  - CHAP
+ID  - HubC9128
+TI  - Enacting Teach Less, Learn More in Mathematics Classrooms: The Case of Productive Failure
+AU  - Manu Kapur
+AU  - Huey Woon Lee
+PY  - 2013
+T2  - Education Innovation Series
+UR  - https://doi.org/10.1007/978-981-4451-57-4_11
+KW  - 项目学习与设计思维
+PB  - Springer Singapore
+SP  - 187
+EP  - 202
+DO  - 10.1007/978-981-4451-57-4_11
+ER  -
+
+TY  - JOUR
+ID  - HubC9127
+TI  - Productive failure in learning from generation and invention activities
+AU  - Manu Kapur
+AU  - Nikol Rummel
+PY  - 2012
+JO  - Instructional Science
+UR  - https://doi.org/10.1007/s11251-012-9235-4
+KW  - 项目学习与设计思维
+DO  - 10.1007/s11251-012-9235-4
+ER  -
+
+TY  - JOUR
+ID  - HubC9120
+TI  - Productive failure in learning the concept of variance
+AU  - Manu Kapur
+PY  - 2012
+JO  - Instructional Science
+UR  - https://doi.org/10.1007/s11251-012-9209-6
+KW  - 项目学习与设计思维
+DO  - 10.1007/s11251-012-9209-6
+ER  -
+
+TY  - CHAP
+ID  - HubC9117
+TI  - Learning through Productive Failure in Mathematical Problem Solving
+AU  - Manu KAPUR
+PY  - 2009
+T2  - Mathematical Problem Solving
+UR  - https://doi.org/10.1142/9789814277228_0003
+KW  - 项目学习与设计思维
+PB  - WORLD SCIENTIFIC
+SP  - 43
+EP  - 68
+DO  - 10.1142/9789814277228_0003
+ER  -
+
+TY  - GEN
+ID  - HubA906
+TI  - Meshat: Monitoring and Experience Sharing Tool for Project-Based Learning
+AU  - Christine Michel
+AU  - Elise Garrot-Lavoué
+PY  - 2009
+T2  - arXiv 0911.0310
+UR  - https://arxiv.org/abs/0911.0310
+KW  - 项目学习与设计思维
+L1  - https://arxiv.org/pdf/0911.0310
+ER  -
+
+TY  - JOUR
+ID  - HubC9124
+TI  - Unpacking the hidden efficacies of learning in productive failure
+AU  - David Hung
+AU  - Victor Chen
+AU  - Seo Hong Lim
+PY  - 2009
+JO  - Learning Inquiry
+UR  - https://doi.org/10.1007/s11519-008-0037-1
+KW  - 项目学习与设计思维
+DO  - 10.1007/s11519-008-0037-1
+ER  -
+
+TY  - JOUR
+ID  - HubC9110
+TI  - Productive Failure
+AU  - Manu Kapur
+PY  - 2008
+JO  - Cognition and Instruction
+UR  - https://doi.org/10.1080/07370000802212669
+KW  - 项目学习与设计思维
+DO  - 10.1080/07370000802212669
+ER  -
+
+TY  - JOUR
+ID  - HubC9017
+TI  - Theoretical Aspects of Project‐Based Learning in Higher Education
+AU  - Alistair Morgan
+PY  - 1983
+JO  - British Journal of Educational Technology
+UR  - https://doi.org/10.1111/j.1467-8535.1983.tb00450.x
+KW  - 项目学习与设计思维
+DO  - 10.1111/j.1467-8535.1983.tb00450.x
+ER  -
