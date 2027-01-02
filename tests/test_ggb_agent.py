@@ -175,8 +175,12 @@ def test_agent_stream_end_to_end_with_browser_tool_result(ggb_client):
         t.join(timeout=5)
 
 
-@pytest.mark.asyncio
-async def test_tool_result_rejects_cross_user():
+def test_tool_result_rejects_cross_user():
+    # 同步入口包 asyncio.run：CI 只装 pytest（无 pytest-asyncio 插件），避免 async 用例不被执行
+    asyncio.run(_test_tool_result_rejects_cross_user_impl())
+
+
+async def _test_tool_result_rejects_cross_user_impl():
     ggb_api._GGB_SESSIONS["s-other"] = {
         "uid": "user-a",
         "bridge": GGBToolBridge(),
@@ -238,8 +242,12 @@ async def _drain_async_gen(it, timeout=6.0):
     return await asyncio.wait_for(_consume(), timeout=timeout)
 
 
-@pytest.mark.asyncio
-async def test_same_user_new_run_preempts_stuck_run_without_409(monkeypatch):
+def test_same_user_new_run_preempts_stuck_run_without_409(monkeypatch):
+    # 同步入口包 asyncio.run：CI 只装 pytest（无 pytest-asyncio 插件），避免 async 用例不被执行
+    asyncio.run(_test_same_user_new_run_preempts_stuck_run_without_409_impl(monkeypatch))
+
+
+async def _test_same_user_new_run_preempts_stuck_run_without_409_impl(monkeypatch):
     monkeypatch.setattr(config, "DEEPSEEK_API_KEY", "sk-test-dummy", raising=False)
     monkeypatch.setattr(config, "GGB_RPM_LIMIT", 0, raising=False)
     monkeypatch.setattr(config, "GGB_DAILY_CALL_LIMIT", 0, raising=False)
@@ -286,8 +294,12 @@ async def test_same_user_new_run_preempts_stuck_run_without_409(monkeypatch):
         ggb_api._USER_ACTIVE_RUNS.clear()
 
 
-@pytest.mark.asyncio
-async def test_client_disconnect_releases_run_lock_while_tool_pending(monkeypatch):
+def test_client_disconnect_releases_run_lock_while_tool_pending(monkeypatch):
+    # 同步入口包 asyncio.run：CI 只装 pytest（无 pytest-asyncio 插件），避免 async 用例不被执行
+    asyncio.run(_test_client_disconnect_releases_run_lock_while_tool_pending_impl(monkeypatch))
+
+
+async def _test_client_disconnect_releases_run_lock_while_tool_pending_impl(monkeypatch):
     """工具仍在等浏览器回传（默认 90s 超时）时断连，流必须在 ~2s 看门狗周期内释放锁。"""
     monkeypatch.setattr(config, "DEEPSEEK_API_KEY", "sk-test-dummy", raising=False)
     monkeypatch.setattr(config, "GGB_RPM_LIMIT", 0, raising=False)
@@ -316,8 +328,12 @@ async def test_client_disconnect_releases_run_lock_while_tool_pending(monkeypatc
         ggb_api._USER_ACTIVE_RUNS.clear()
 
 
-@pytest.mark.asyncio
-async def test_reused_session_gets_fresh_cancel_event(monkeypatch):
+def test_reused_session_gets_fresh_cancel_event(monkeypatch):
+    # 同步入口包 asyncio.run：CI 只装 pytest（无 pytest-asyncio 插件），避免 async 用例不被执行
+    asyncio.run(_test_reused_session_gets_fresh_cancel_event_impl(monkeypatch))
+
+
+async def _test_reused_session_gets_fresh_cancel_event_impl(monkeypatch):
     monkeypatch.setattr(config, "DEEPSEEK_API_KEY", "sk-test-dummy", raising=False)
     monkeypatch.setattr(config, "GGB_RPM_LIMIT", 0, raising=False)
     monkeypatch.setattr(config, "GGB_DAILY_CALL_LIMIT", 0, raising=False)
