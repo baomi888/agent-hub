@@ -32,10 +32,10 @@ def _assert_isolated_db() -> None:
         raise RuntimeError("测试账号准备只允许独立临时数据库")
 
 
-def register_verified(client, username, password):
+def register_verified(client, username, password, *, email=None, referral_code=None):
     _assert_isolated_db()
     account._ensure_tables()
-    email = secrets.token_hex(12) + "@example.com"
+    email = email or secrets.token_hex(12) + "@example.com"
     store = VerificationStore(session._db_path(), hashlib.sha256(b"security-email-verification:" + _secret()).digest())
     store.migrate()
     codes = []
@@ -66,10 +66,10 @@ def register_verified(client, username, password):
             "/api/auth/register/email/verify", json={"request_id": response.json()["request_id"], "code": codes[-1]}
         )
         assert result.status_code == 200, result.text
-        return client.post(
-            "/api/auth/register/",
-            json={"username": username, "password": password, "email": email, "email_grant": result.json()["grant"]},
-        )
+        body = {"username": username, "password": password, "email": email, "email_grant": result.json()["grant"]}
+        if referral_code:
+            body["referral_code"] = referral_code
+        return client.post("/api/auth/register/", json=body)
     finally:
         if old is None:
             main.app.dependency_overrides.pop(signup_service, None)

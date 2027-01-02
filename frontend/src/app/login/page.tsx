@@ -7,8 +7,8 @@
  * 已登录用户默认进入工作台，招新入口只允许回到已校验的活动路径。
  */
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import AuthGate from "@/components/AuthGate";
 import { AuthLoading } from "@/components/boot/BootSplash";
 import InstallBanner from "@/components/InstallBanner";
@@ -16,6 +16,12 @@ import { useAuth } from "@/lib/hooks/useAuth";
 import { loginDestination, takeActivity } from "@/lib/activityLinks";
 
 export default function LoginPage() {
+  return <Suspense fallback={<AuthLoading />}><LoginForm /></Suspense>;
+}
+
+function LoginForm() {
+  const ref = useSearchParams().get("ref") ?? "";
+  const referralCode = /^[A-Za-z0-9_-]{32}$/.test(ref) ? ref : undefined;
   const auth = useAuth();
   const router = useRouter();
 
@@ -38,6 +44,8 @@ export default function LoginPage() {
   return (
     <>
       <AuthGate
+        key={referralCode ?? "login"}
+        referralCode={referralCode}
         allowSignup={auth.allowSignup}
         backHref="/"
         onLogin={auth.login}

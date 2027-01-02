@@ -151,7 +151,7 @@ class PointEntry(BaseModel):
     rule_version: int | None
     kind: Literal[
         "activity", "material", "correction", "redemption", "refund", "welcome", "checkin",
-        "kb_daily", "kb_unlock", "kb_download",
+        "kb_daily", "kb_unlock", "kb_download", "referral", "lit_join",
     ]
 
 
@@ -283,3 +283,9 @@ class GrowthTasks(BaseModel):
     kb_daily_claimed: bool
     kb_rounds: int
     kb_required: int
+
+
+class ReferralStatus(BaseModel):
+    path: str
+    pending: int
+    rewarded: int

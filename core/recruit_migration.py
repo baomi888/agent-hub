@@ -5,7 +5,8 @@ import sqlite3
 _REWARD_TABLE = """CREATE TABLE {table} (
             id TEXT PRIMARY KEY, space_id TEXT NOT NULL, user_id TEXT NOT NULL,
             kind TEXT NOT NULL CHECK(kind IN
-                ('activity','material','correction','welcome','checkin','kb_daily','kb_unlock','kb_download')),
+                ('activity','material','correction','welcome','checkin','kb_daily',
+                 'kb_unlock','kb_download','referral','lit_join')),
             business_key TEXT NOT NULL, evidence TEXT NOT NULL, actor TEXT NOT NULL,
             amount INTEGER NOT NULL CHECK(amount>=0), rule_version INTEGER NOT NULL,
             created_at INTEGER NOT NULL, UNIQUE(kind,business_key),
@@ -14,6 +15,13 @@ _REWARD_TABLE = """CREATE TABLE {table} (
 
 def migrate_recruit(db: sqlite3.Connection) -> None:
     for sql in (
+        """CREATE TABLE IF NOT EXISTS growth_referral_codes (
+            inviter TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE)""",
+        """CREATE TABLE IF NOT EXISTS growth_referrals (
+            invitee TEXT PRIMARY KEY, inviter TEXT NOT NULL,
+            email_key TEXT NOT NULL UNIQUE, registered_at INTEGER NOT NULL,
+            CHECK(invitee!=inviter))""",
+        """CREATE INDEX IF NOT EXISTS growth_referrals_by_inviter ON growth_referrals(inviter)""",
         """CREATE TABLE IF NOT EXISTS kb_point_trials (
             buyer TEXT NOT NULL, kb_id TEXT NOT NULL, library_owner TEXT NOT NULL,
             used INTEGER NOT NULL CHECK(used BETWEEN 1 AND 3),
@@ -165,7 +173,7 @@ def _migrate_rewards(db):
     schema = db.execute("SELECT sql FROM sqlite_master WHERE name='reward_events' AND type='table'").fetchone()
     if schema is None:
         db.execute(_REWARD_TABLE.format(table="reward_events"))
-    elif "'kb_download'" not in schema[0]:
+    elif "'lit_join'" not in schema[0]:
         # 保留事件 ID，既有流水、争议和申诉继续引用原事件。
         db.execute("DROP VIEW IF EXISTS point_history")
         db.execute("DROP VIEW IF EXISTS verified_attendance")

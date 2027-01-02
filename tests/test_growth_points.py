@@ -65,8 +65,11 @@ def test_upgrade_preserves_existing_event_and_reward_references():
     from core.recruit_migration import _REWARD_TABLE
 
     with sqlite3.connect(":memory:") as db:
-        legacy_awards = ",'welcome','checkin','kb_daily','kb_unlock','kb_download'"
-        db.execute(_REWARD_TABLE.replace(legacy_awards, "").format(table="reward_events"))
+        legacy_types = "('activity','material','correction')"
+        start = _REWARD_TABLE.index("('activity'")
+        end = _REWARD_TABLE.index("))", start) + 1
+        legacy_schema = _REWARD_TABLE[:start] + legacy_types + _REWARD_TABLE[end:]
+        db.execute(legacy_schema.format(table="reward_events"))
         db.execute("INSERT INTO reward_events VALUES('e','air','r','activity','k','proof','admin',10,1,1)")
         db.executescript("""
             CREATE TABLE point_entries(seq INTEGER PRIMARY KEY, event_id TEXT REFERENCES reward_events(id),

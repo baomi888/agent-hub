@@ -50,7 +50,7 @@ from core.netsafe import assert_safe_url
 from kb import dialogue_import, pipelines
 from kb.importer import import_url, import_urls_batch, search_preview
 from kb.rag_core import SUPPORTED_EXT, describe_api_error, load_document
-from service import kb_points, kb_upload, sediment
+from service import invite_points, kb_points, kb_upload, sediment
 
 # 默认要登录：知识库是用户资产，列举/下载/删除都必须先验身份
 router = APIRouter(dependencies=[Depends(get_current_user)])
@@ -289,6 +289,8 @@ async def query_kb(
     except Exception as e:
         raise HTTPException(status_code=500, detail=describe_api_error(e)) from e
     _must_own_or_public(uid, kb_id)
+    if answer and refs and refs != "（无检索结果）":
+        await asyncio.to_thread(invite_points.record_learning, uid)
     return {"answer": answer, "refs": refs}
 
 

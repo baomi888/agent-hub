@@ -27,7 +27,7 @@ from core.recruit_schema import (
     Verification,
     Version,
 )
-from service import coverage, growth_points, points, recruit, recruit_spaces, redemptions
+from service import coverage, growth_points, invite_points, points, recruit, recruit_spaces, redemptions
 
 router = APIRouter()
 Owner = Annotated[str, Depends(get_current_user)]
@@ -342,3 +342,9 @@ def growth_tasks(owner: Owner, response: Response):
 @router.post("/me/points/check-in", response_model=out.GrowthCheckin)
 def points_checkin(owner: Owner):
     return growth_points.checkin(owner)
+
+
+@router.post("/me/points/referral", response_model=out.ReferralStatus)
+def referral(owner: Owner, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return invite_points.referral_status(owner)

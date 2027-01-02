@@ -7,7 +7,7 @@ import sqlite3
 
 from core import session
 from core.quota import day_key
-from service import points
+from service import invite_points, points
 from service.recruit_spaces import require, transaction
 
 ROUNDS_REQUIRED = 5
@@ -62,14 +62,16 @@ def track_turn(owner, kb_id, message_id, question):
             day = day_key()
             if _rounds(db, owner, day) >= ROUNDS_REQUIRED:
                 return
-            db.execute(
+            tracked = db.execute(
                 """INSERT OR IGNORE INTO growth_kb_turns
                    SELECT m.id, c.owner_id, ?, ?, ? FROM messages m
                    JOIN conversations c ON c.id=m.conversation_id
                    WHERE m.id=? AND c.owner_id=? AND m.role='assistant' AND m.status=?
                      AND m.truncated=0 AND trim(m.content)<>'' AND trim(COALESCE(m.refs,''))<>''""",
                 (day, kb_id, digest, message_id, owner, session.MSG_STATUS_DONE),
-            )
+            ).rowcount
+            if tracked:
+                invite_points.learned(db, owner)
             if _rounds(db, owner, day) >= ROUNDS_REQUIRED:
                 _award(db, owner, "kb_daily", day)
     except sqlite3.Error:

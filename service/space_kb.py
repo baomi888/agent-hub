@@ -8,7 +8,7 @@ from fastapi import HTTPException
 
 from core import account, quota
 from kb import pipelines
-from service import coverage, points
+from service import coverage, invite_points, points
 from service.recruit_spaces import audit, member, require, transaction
 
 
@@ -240,6 +240,7 @@ def search(owner, space, gid, body):
             _check_allowed(db, owner, g["space_id"], g["id"], purpose=purpose)
             if answer and docs:
                 coverage.learning(db, g["space_id"], owner)
+                invite_points.learned(db, owner)
     citations = [
         {
             "chunk_id": doc.metadata["id"],

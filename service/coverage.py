@@ -97,6 +97,10 @@ def _current(db, scope, spaces, day):
     )
 
 
+def is_lit(db, space):
+    return _current(db, space, [space], today())["stage"] == "lit"
+
+
 def snapshot_all():
     day = today()
     with transaction() as db:

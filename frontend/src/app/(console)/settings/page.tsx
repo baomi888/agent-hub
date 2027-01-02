@@ -21,6 +21,7 @@ import AvatarPicker from "@/components/settings/AvatarPicker";
 import InstallAppRow from "@/components/settings/InstallAppRow";
 import PasswordDialog from "@/components/settings/PasswordDialog";
 import ReminderQuick from "@/components/settings/ReminderQuick";
+import ReferralSettings from "@/components/settings/ReferralSettings";
 import SecurityEmailSettings from "@/components/settings/SecurityEmailSettings";
 import WeChatSettings from "@/components/settings/WeChatSettings";
 import AlipaySettings from "@/components/settings/AlipaySettings";
@@ -554,7 +555,8 @@ export default function SettingsPage() {
               ★ 现在分工：提交在主页弹窗，看对话去 /my-feedback，
                 设置页只负责"让你找得到"。 */}
           <section>
-            <p className="sec-label">空间</p>
+            <p className="sec-label">邀请</p>
+            <ReferralSettings />
             <div className="card card-pad fb-entry">
               <div className="fb-entry-main">
                 <b>空间邀请</b>

@@ -106,7 +106,10 @@ def preview_invite(space, code):
 
 
 def redeem(db, owner, space, code):
+    from service import invite_points
+
     invitation = _invitation(db, space, code)
+    invite_points.before_join(db, space, owner)
     db.execute("DELETE FROM recruit_invites WHERE id=?", (invitation["id"],))
     db.execute(
         """INSERT INTO recruit_members VALUES(?,?,'member','active',NULL)
@@ -137,8 +140,11 @@ def join(owner, space, code=None):
 
 
 def approve(owner, space, user):
+    from service import invite_points
+
     with transaction(True) as db:
         member(db, owner, space, {"admin"})
+        invite_points.before_join(db, space, user)
         require(
             db.execute(
                 """UPDATE recruit_members SET status='active'

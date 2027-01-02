@@ -78,6 +78,7 @@ class RegisterCredentials(Credentials):
     #   ★ 代价（已在页面上如实告知用户）：没绑邮箱的账号丢了密码找不回来。
     email: str | None = Field(default=None, max_length=254)
     email_grant: str | None = Field(default=None, max_length=128)
+    referral_code: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{32}$")
 
     @model_validator(mode="after")
     def _email_pair(self):
@@ -313,6 +314,8 @@ def register(body: RegisterCredentials, request: Request, response: Response, se
     from api.security_email import call
 
     has_email = bool((body.email or "").strip())
+    if body.referral_code and not has_email:
+        _reject("使用邀请链接注册需要先验证邮箱", 422)
     if not has_email:
         # ★ 2026-11-30 新增：不带邮箱的轻量注册。
         #   走 account.create_user —— 和邮箱注册写同一张 users 表，
@@ -328,7 +331,10 @@ def register(body: RegisterCredentials, request: Request, response: Response, se
         return _issue_session(user, request, response)
 
     nonce = nonce_from_request(request)
-    user = call(service.register_signup, nonce, body.username, body.password, body.email, body.email_grant)
+    args = (nonce, body.username, body.password, body.email, body.email_grant)
+    if body.referral_code:
+        args += (body.referral_code,)
+    user = call(service.register_signup, *args)
     response.delete_cookie("zhisui_signup", path="/api/auth")
     return _issue_session(user, request, response)
 

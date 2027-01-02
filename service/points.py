@@ -9,7 +9,7 @@ from service.recruit_spaces import member, require, transaction
 
 RULE_VERSION = 1
 AWARDS = {"activity": 10, "material": 20, "correction": 5}
-GROWTH_AWARDS = {"welcome": 20, "checkin": 1, "kb_daily": 5}
+GROWTH_AWARDS = {"welcome": 20, "checkin": 1, "kb_daily": 5, "referral": 20, "lit_join": 10}
 
 
 def growth_enabled():
