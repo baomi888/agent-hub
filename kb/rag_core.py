@@ -36,7 +36,7 @@ from pypdf import PdfReader
 from core import config, embed_guard, metrics, prompt_store
 from core.citations import citation_warning, strip_phantom_citations
 from core.llm import get_embeddings, get_llm
-from kb import anchors, evidence, index_rebuild, math_text, policy
+from kb import anchors, evidence, index_rebuild, math_text, omml, policy
 
 # ==================== Chroma 客户端单例 ====================
 
@@ -1360,6 +1360,8 @@ IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
 _DOCX_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 # 嵌入对象（公式/图表）的 ProgID 在 office 命名空间里，用来区分公式与普通图片
 _DOCX_O = "{urn:schemas-microsoft-com:office:office}"
+# Word 原生公式（OMML）的命名空间；文字节点是 m:t，不是 w:t
+_DOCX_M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
 
 
 def _pdf_mtextra_codes(file_path: str) -> set[int]:
@@ -1456,16 +1458,38 @@ def _docx_text(file_path: str, *, headings: dict[int, int] | None = None) -> str
         return "〔图〕"
 
     def _para_text(el) -> str:
+        """段落文字（含表格单元格）：w:t + 嵌入对象标记 + OMML 公式（LaTeX）。
+
+        ★ 2027-01-02：Word 原生公式是 ``m:oMath``，文字在 ``m:t``；
+        原来只认 w:t，公式整段消失。现在交给 ``kb.omml`` 转成 ``$...$``，
+        与「MathType OLE 对象只能留〔公式〕占位」区分开：前者真读得出内容。
+        """
         parts: list[str] = []
-        for node in el.iter():
+
+        def walk(node) -> None:
             tag = node.tag
             if tag == f"{_DOCX_W}t":
                 parts.append(node.text or "")
+            elif tag in (f"{_DOCX_M}oMath", f"{_DOCX_M}oMathPara"):
+                latex = omml.omml_to_latex(node)
+                if latex:
+                    parts.append(f"${latex}$")
+                return  # 子节点已整体转完，不再逐个遍历
             elif tag in (f"{_DOCX_W}object", f"{_DOCX_W}pict", f"{_DOCX_W}drawing"):
                 label = _object_label(node)
                 # 对象可能层层嵌套（pict 里套 drawing），同一种标记只留一个
                 if not parts or parts[-1] != label:
                     parts.append(label)
+                # 继续下探：文本框里的 w:t 仍然要收（与旧实现一致）
+                for child in node:
+                    walk(child)
+                return
+            else:
+                for child in node:
+                    walk(child)
+
+        for child in el:
+            walk(child)
         text = "".join(parts).strip()
         # 标记前后不许粘着文字：〔公式〕和句号挤在一起会看成乱码
         return re.sub(r"\s*(〔(?:公式|图)〕)\s*", r" \1 ", text).strip()
@@ -1737,6 +1761,39 @@ def _image_text(file_path: str) -> str:
         return head + "\n这是一张图片资料，可以在资料库里点开原图查看或下载。"
 
 
+def _pdf_fallback_error(exc: Exception) -> ValueError:
+    return ValueError(
+        f"PDF 解析失败：{exc}。可能原因：① 文件加密或损坏；"
+        f"② 文件过大。建议转换为 TXT/Markdown 后再上传。"
+    )
+
+
+def _load_pdf_docs(file_path: str) -> list[Document]:
+    """PDF → 每页一个 Document。
+
+    2027-01-02 起优先走 `kb.pdf_parser`（PyMuPDF 块级抽取：阅读顺序 / 标题 /
+    表格）；导入或解析失败回退旧的 PyPDFLoader，绝不比原来更差。
+    页 metadata `page` 保持 **0 起**（与 PyPDFLoader 口径一致，展示层 +1）。
+    """
+    try:
+        from kb import pdf_parser
+
+        pages = pdf_parser.parse_pdf(file_path)
+    except Exception:
+        try:
+            return PyPDFLoader(file_path).load()
+        except Exception as e:  # noqa: BLE001 —— 转成用户看得懂的说明
+            raise _pdf_fallback_error(e) from e
+
+    docs: list[Document] = []
+    for page in pages:
+        metadata: dict = {"page": page["page"]}
+        if page.get("heading_lines"):
+            metadata["_heading_lines"] = page["heading_lines"]
+        docs.append(Document(page_content=page.get("text") or "", metadata=metadata))
+    return docs
+
+
 def load_document(file_path: str, source_name: str | None = None):
     """加载单个文档，返回 Document 列表。
 
@@ -1778,15 +1835,9 @@ def load_document(file_path: str, source_name: str | None = None):
             docs = TextLoader(file_path, encoding="utf-8").load()
         except UnicodeDecodeError:
             docs = TextLoader(file_path, encoding="gbk").load()
-    # .pdf：PyPDFLoader 失败时给出可读的错误提示
-    else:
-        try:
-            docs = PyPDFLoader(file_path).load()
-        except Exception as e:
-            raise ValueError(
-                f"PDF 解析失败：{e}。可能原因：① 扫描版 PDF（无文字层）需先 OCR；"
-                f"② 文件加密或损坏；③ 文件过大。建议转换为 TXT/Markdown 后再上传。"
-            ) from e
+    # .pdf：PyMuPDF 版式解析（失败回退 PyPDFLoader，再失败给可读错误）
+    elif ext == ".pdf":
+        docs = _load_pdf_docs(file_path)
     # ★ 2026-12-03 文档内嵌插图（docx / pptx / pdf）
     #
     # 为什么接在这一层（而不是散进三条分支）：
@@ -1798,8 +1849,19 @@ def load_document(file_path: str, source_name: str | None = None):
     #
     # 上限 15 张，超限时正文里会写明"共 N 张、已提取前 15 张"，
     # 让用户知道这是系统设定而不是读图失败（见 kb/doc_images.py）。
+    #
+    # ★ 2027-01-02：PDF 的插图说明按页归位（by_page），不再一律堆在文末附录；
+    #   扫描页（无文字层）仍进附录，因为它没有对应的正文页。
     _illust = ""
-    if ext in (".docx", ".pptx", ".pdf"):
+    _pdf_by_page: dict[int, str] = {}
+    if ext == ".pdf":
+        try:
+            from kb import doc_images as _di
+
+            _pdf_by_page, _illust = _di.describe_pdf_illustrations(file_path)
+        except Exception:  # noqa: BLE001 —— 抽图出任何问题都不能让上传失败
+            _pdf_by_page, _illust = {}, ""
+    elif ext in (".docx", ".pptx"):
         try:
             from kb import doc_images as _di
 
@@ -1829,6 +1891,14 @@ def load_document(file_path: str, source_name: str | None = None):
     for d in docs:
         d.metadata["source_path"] = file_path
         d.metadata["source"] = source_name or d.metadata.get("source") or file_path
+
+    # PDF 文本页的内嵌插图说明贴回该页正文：引用命中时页码来自 `page`，
+    # 不是靠"附录里写了第几页"猜的。
+    if _pdf_by_page:
+        for d in docs:
+            page_no = d.metadata.get("page")
+            if isinstance(page_no, int) and page_no in _pdf_by_page and (d.page_content or "").strip():
+                d.page_content = d.page_content + "\n\n【本页插图说明】\n" + _pdf_by_page[page_no]
 
     # Images may belong to different pages/slides. Keep transcribed descriptions
     # separate from the original text layer; preserve image labels rather than

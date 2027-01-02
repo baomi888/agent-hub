@@ -92,7 +92,7 @@ def test_scan_pdf_returns_warning(tmp_path):
     w = doc_images.pdf_scan_warning(p, "公共心理学.pdf")
     assert w is not None
     assert "扫描版" in w and "公共心理学.pdf" in w
-    assert f"{doc_images.MAX_DOC_IMAGES} 张" in w
+    assert f"最多识别前 {doc_images.MAX_SCAN_PAGES} 页" in w
     assert "内容可能不全" in w
     # 措辞不能像产品故障
     for bad in ("失败", "错误", "损坏"):

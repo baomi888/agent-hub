@@ -99,7 +99,7 @@ def test_scanned_and_mixed_pdf_do_not_invent_page_numbers(tmp_path, monkeypatch)
     for y in range(30, 560, 25):
         draw.text((40, y), "AX731 Emergency code R-19", fill="black")
     image.save(scan, "PDF")
-    monkeypatch.setattr(doc_images, "_describe_bytes", lambda _: "AX731 emergency code R-19")
+    monkeypatch.setattr(doc_images, "_describe_bytes", lambda _d, **_kw: "AX731 emergency code R-19")
     scanned = rc.load_document(str(scan), scan.name)
     assert scanned[0].metadata["image_only"] and "R-19" in scanned[0].page_content
     assert doc_images.pdf_scan_warning(str(scan))

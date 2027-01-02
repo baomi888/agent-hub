@@ -82,7 +82,7 @@ def _pdf_with_image(tmp_path, name="c.pdf"):
 def _stub_vision(monkeypatch):
     """默认把视觉调用替换成固定文本，避免测试打真接口。"""
 
-    def fake(data: bytes):
+    def fake(data: bytes, **_kw):
         return "题目：关于 self 的说法正确的是（）"
 
     monkeypatch.setattr(doc_images, "_describe_bytes", fake)

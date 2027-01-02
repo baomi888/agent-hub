@@ -67,19 +67,20 @@ def test_limited_pdf_stops_reading_after_limit(tmp_path, monkeypatch):
 
 
 def test_describe_pdf_over_limit_announces(tmp_path, monkeypatch):
+    """无文字层的 PDF 按扫描页计数：20 页只识别前 3 页，并明确告诉用户。"""
     path = _pdf_with_n_images(tmp_path, 20)
-    monkeypatch.setattr(doc_images, "_describe_bytes", lambda d: "说明")
+    monkeypatch.setattr(doc_images, "_describe_bytes", lambda d, **_kw: "说明")
     text = doc_images.describe_document_images(path, limit=3)
-    assert "共 20 张" in text
-    assert "已提取前 3 张" in text
-    assert "其余 17 张" in text
+    assert "共 20 页" in text
+    assert "已识别前 3 页" in text
+    assert "其余 17 页" in text
     for bad in ("失败", "错误", "损坏", "无法读取"):
         assert bad not in text
 
 
 def test_describe_pdf_under_limit_has_no_notice(tmp_path, monkeypatch):
     path = _pdf_with_n_images(tmp_path, 2)
-    monkeypatch.setattr(doc_images, "_describe_bytes", lambda d: "说明")
+    monkeypatch.setattr(doc_images, "_describe_bytes", lambda d, **_kw: "说明")
     text = doc_images.describe_document_images(path, limit=15)
-    assert "共 2 张" in text
+    assert "共 2 页" in text
     assert "已提取前" not in text and "暂未识别" not in text
