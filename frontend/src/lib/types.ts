@@ -187,6 +187,17 @@ export interface OfficialKbFile {
   download: boolean;
 }
 
+export interface KbPointsAccess {
+  kb_id: string;
+  mine: boolean;
+  enabled: boolean;
+  can_use: boolean;
+  can_download: boolean;
+  trial_remaining: number;
+  unlock_price: number | null;
+  download_price: number | null;
+}
+
 /** 官方课程库详情 */
 export interface OfficialKbDetail {
   kb_id: string;
@@ -209,6 +220,7 @@ export interface OfficialKbDetail {
   favorited?: boolean;
   /** 这个库是不是我自己的（自己的库不给收藏/复制按钮） */
   mine?: boolean;
+  points_access?: KbPointsAccess;
   files: OfficialKbFile[];
 }
 

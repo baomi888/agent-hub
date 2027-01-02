@@ -32,7 +32,7 @@ export interface AuthState {
   refresh: () => Promise<void>;
   login: (username: string, password: string) => Promise<void>;
   // emailProof 可选：不传 = 「先不绑邮箱」注册（2026-11-30）
-  register: (username: string, password: string, emailProof?: RegistrationEmail) => Promise<void>;
+  register: (username: string, password: string, emailProof?: RegistrationEmail, referralCode?: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 

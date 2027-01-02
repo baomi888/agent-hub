@@ -139,7 +139,9 @@ try:
         check("ensure 在触顶时抛错", True)
     check("ensure 只检查不记账（仍是 2）", quota.usage_today("u_quota", "ask") == 2)
     snap = quota.snapshot("u_quota")
-    check("snapshot 给出 used/limit", snap["ask"] == {"used": 2, "limit": 2}, str(snap))
+    ask = snap["ask"]
+    check("snapshot 给出 used/limit", (ask["used"], ask["limit"]) == (2, 2), str(snap))
+    check("普通用户用满额度，且无重置卡", ask["chat_exhausted"] and not ask["chat_reset_card_available"], str(ask))
 finally:
     core.config.DAILY_ASK_LIMIT = saved_ask
 

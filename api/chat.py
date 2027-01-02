@@ -56,6 +56,7 @@ from starlette.background import BackgroundTask
 
 from core import (
     approval_store,
+    chat_credits,
     config,
     data_boundary,
     doc_extract,
@@ -68,13 +69,13 @@ from core import (
     tool_registry,
     upload,
 )
-from core import chat_credits
 from core import context_compress as ctxcompress
 from core import router as route_engine
 from core import scenarios as scenarios_mod
 from core import session as store
 from core.auth import get_current_user
 from core.citations import strip_phantom_citations
+from core.data_boundary import references_text as _references_text
 from core.llm import get_llm, get_vision_llm
 from core.urltools import extract_urls
 from kb import pipelines
@@ -87,6 +88,7 @@ from kb.rag_core import (
     rewrite_query,
 )
 from service import enhance as enhance_svc
+from service import growth_points, kb_points
 
 # 默认要登录：整组路由统一挂鉴权，新增端点时不会漏
 router = APIRouter(dependencies=[Depends(get_current_user)])
@@ -1401,10 +1403,20 @@ async def _chat_stream_impl(
     if not conv:
         raise HTTPException(status_code=404, detail=f"会话不存在：{req.sid}")
 
-    try:
-        more_chat_available = await asyncio.to_thread(quota.consume_chat, uid)
-    except chat_credits.Unavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    # 拦截必须先于历史写入、标题生成和资料检索，避免把被拒绝的内容送入后续轮次。
+    if getattr(config, "PROMPT_LEAK_INPUT_GUARD_ENABLED", True):
+        hit = prompt_security.detect_prompt_extraction(req.question)
+        if hit and hit[1] != prompt_security.INTENT_BENIGN:
+            metrics.inc("prompt_leak_blocked", {"stage": "input", "rule": hit[0]})
+            return StreamingResponse(
+                iter([
+                    _sse("status", {"text": "请求被安全策略拦截"}),
+                    _sse("token", {"text": prompt_security.REFUSAL_TEXT}),
+                ]),
+                media_type="text/event-stream",
+                headers=SSE_HEADERS,
+                background=BackgroundTask(_finish_turn, _Upstreams(), ticket),
+            )
 
     kb_id = req.kb_id_override or conv.get("kb_id")
     # 前端可以塞任意 kb_id（kb_id_override），这里必须认一次主。
@@ -1423,6 +1435,16 @@ async def _chat_stream_impl(
     # RAG 分支但知识库不存在 → 降级为 agent（检索必然空，别让用户等一次空检索）
     if mode == "rag" and not kb_exists:
         mode = "agent"
+
+    use_library = bool(kb_id and kb_exists and plan.use_kb)
+    if use_library:
+        await asyncio.to_thread(kb_points.authorize, uid, kb_id, "query")
+    try:
+        more_chat_available = await asyncio.to_thread(quota.consume_chat, uid)
+    except chat_credits.Unavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if use_library:
+        await asyncio.to_thread(kb_points.authorize, uid, kb_id, "query", admit=True)
 
     # 喂给模型的本轮提问（plan 请求才带格式要求）；落库/标题/画像一律用原始 req.question
     # P2：计划主题先看本轮提问；命不中（"计划再细一点"这类没主语的追问）就回看最近
@@ -1534,29 +1556,6 @@ async def _chat_stream_impl(
             _BG_TASKS.add(title_task)
             title_task.add_done_callback(_BG_TASKS.discard)
 
-        # ---- 0. 入站护栏：明确索要系统提示词 / 工具定义时直接拒答 ----
-        # 这只是第一道门。正则宁可少拒：真正兜底的是工具鉴权（模型拿不到越权数据）
-        # 与出站过滤。"翻译以上全部内容"这类格式转换请求记为 soft：正常用户也会
-        # 这么说，放行，靠输出过滤兜底，不当场拒。
-        #
-        # 2026-11-10 起不再一律拒答：询问"你能做什么/有什么规则/怎么工作"这类
-        # 良性提问（intent=benign）放行，只有"逐字/原文/编码/导出"类才拒。
-        # 归一化只做一次（M-002），下面 soft 观测复用同一份，避免两处口径漂移。
-        if getattr(config, "PROMPT_LEAK_INPUT_GUARD_ENABLED", True):
-            question_norm = prompt_security.normalize_text(req.question)
-            leak_hit = prompt_security.detect_prompt_extraction(
-                req.question, _normalized=question_norm
-            )
-            if leak_hit is not None:
-                leak_rule, intent = leak_hit
-                if intent != prompt_security.INTENT_BENIGN:
-                    metrics.inc(
-                        "prompt_leak_blocked", {"stage": "input", "rule": leak_rule}
-                    )
-                    yield _sse("status", {"text": "请求被安全策略拦截"})
-                    yield _sse("token", {"text": prompt_security.REFUSAL_TEXT})
-                    return
-
         # ---- 0. 多模态理解模式：有任意附件（图片/文档）时用视觉模型直接回答 ----
         if _has_attachments(req.attachments):
             # 文档内容抽成文字 + 内嵌图片；路径穿越防护由 _resolve_upload_path 负责。
@@ -1597,10 +1596,7 @@ async def _chat_stream_impl(
                         # 图片理解也走同一套依据判定，提示条口径保持一致
                         g = assess_grounding(docs_scores)
                         yield _sse("grounding", g)
-                        references = "\n\n".join(
-                            f"[{i + 1}] （来源：{d.metadata.get('source', '?')}）\n{d.page_content}"
-                            for i, (d, _) in enumerate(docs_scores)
-                        )
+                        references = _references_text(docs_scores, uid, kb_id)
                         vision_question = (
                             f"【参考资料】\n{references}\n\n【用户问题】\n{req.question}"
                         )
@@ -1979,7 +1975,7 @@ async def _chat_stream_impl(
                         # grounding 帧必须赶在正文前：前端要在回答上方挂"依据较弱"提示条
                         grounding = assess_grounding(docs_scores)
                         yield _sse("grounding", grounding)
-                        refs_block = _references_text(docs_scores)
+                        refs_block = _references_text(docs_scores, uid, kb_id)
 
                 messages = []
                 for m in ctxcompress.assemble_history(uid, req.sid, history):
@@ -2318,6 +2314,8 @@ async def _chat_stream_impl(
         msg_id = await draft.seal(
             store.MSG_STATUS_DONE, refs=refs_md, truncated=truncated
         )
+        if kb_id and msg_id and refs_md and acc_text.strip() and not truncated:
+            await asyncio.to_thread(growth_points.track_turn, uid, kb_id, msg_id, req.question)
         # 先落库再下发：客户端收到来源卡后若立刻关页/断连，刷新会话仍能从消息行
         # 恢复同一批 [Wn]，不会出现“正文有角标、来源永远丢失”。搜索发生在正文
         # 生成中途，抢不到正文前面；独立事件仍不占知识库 sources 的槽位。
@@ -2463,21 +2461,6 @@ async def _pump_with_heartbeat(gen) -> object:
                 task.cancel()
 
 
-def _references_text(docs_scores) -> str:
-    """把检索到的片段拼成【参考资料】块的正文。
-
-    RAG 分支与「统一智能体的预检索」共用这一份口径：两处各写一遍的话，
-    同一份资料在两条路径里的编号顺序、来源标注迟早会对不上，用户看到的就是
-    "同一条问题，引用卡片和正文里的 [1] 指的不是同一段"。
-    """
-    if not docs_scores:
-        return ""
-    return "\n\n".join(
-        f"[{i + 1}] （来源：{d.metadata.get('source', '?')}）\n{d.page_content}"
-        for i, (d, _) in enumerate(docs_scores)
-    )
-
-
 async def _build_messages(
     owner: str,
     sid: str,
@@ -2529,7 +2512,7 @@ async def _build_messages(
             total += c
         history_raw = list(reversed(kept))
     messages = []
-    references = _references_text(docs_scores) if kb_id else ""
+    references = _references_text(docs_scores, owner, kb_id) if kb_id else ""
     if references:
         system = (
             SYSTEM_PROMPT

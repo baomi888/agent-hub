@@ -493,6 +493,11 @@ def _init_db() -> None:
                 pass  # 已存在
 
 
+        from core.recruit_migration import migrate_recruit
+
+        migrate_recruit(conn)
+
+
 # 模块加载时自动建表
 _init_db()
 

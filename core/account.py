@@ -340,6 +340,12 @@ def is_deleted(uid: str) -> bool:
         return False
 
 
+def _revoke_space_grants(conn, uid: str) -> None:
+    # 与停用、注销原子提交，重新启用账号也不恢复旧授权。
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='space_kb_grants'").fetchone():
+        conn.execute("UPDATE space_kb_grants SET status='revoked' WHERE contributor=? AND status!='revoked'", (uid,))
+
+
 def delete_user(uid: str, reason: str = "") -> bool:
     """删除账号，并让它的旧令牌立刻失效。
 
@@ -362,6 +368,7 @@ def delete_user(uid: str, reason: str = "") -> bool:
             "VALUES (?, ?, ?, ?)",
             (uid, row["username"], int(time.time()), (reason or "")[:200]),
         )
+        _revoke_space_grants(conn, uid)
         conn.execute("DELETE FROM users WHERE id = ?", (uid,))
         # 删账号必须同时清关联与在途授权；解绑则只删除关联，不删除 users。
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -489,6 +496,8 @@ def set_status(uid: str, status: int) -> bool:
         cur = conn.execute(
             "UPDATE users SET status = ? WHERE id = ?", (int(status), uid)
         )
+        if cur.rowcount and status != STATUS_ENABLE:
+            _revoke_space_grants(conn, uid)
         return bool(cur.rowcount)
 
 

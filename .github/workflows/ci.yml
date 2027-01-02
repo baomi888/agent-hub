@@ -121,6 +121,9 @@ jobs:
                  tests/test_jwt_header_check.py \
                  tests/test_tool_playbook.py \
                  tests/test_user_acceptance_prompt_security.py -q
+          python -m pytest tests/test_recruit.py tests/test_space_kb.py tests/test_redemptions.py \
+                 tests/test_coverage.py tests/test_scheduler.py tests/test_growth_points.py \
+                 tests/test_baseline_chat_stream.py tests/test_kb_points.py tests/test_invite_points.py -q
 
       # 数据看板对账：看板数字 vs 裸 SQL、路径归一化、采集范围、不重复计数。
       # 空库也应该全过（0 == 0），所以不需要预置数据。
@@ -204,3 +207,11 @@ jobs:
           # 2G 机器上构建要限内存；CI 机器更宽裕，但保持一致以免掩盖问题
           NODE_OPTIONS: --max-old-space-size=1536
         run: npm run build
+
+      - name: Set up Node.js for TypeScript link tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: 验证登录回跳与邀请链接
+        run: node --test tests/activityLinks.test.mjs

@@ -101,6 +101,9 @@ export default function CourseLibraryPage() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
+  const [buying, setBuying] = useState(false);
+  const entitlement = data?.points_access;
+  const nativeAllowed = !entitlement || entitlement.can_download;
   /** 正在预览的那份资料；null = 没开预览 */
   const [viewing, setViewing] = useState<OfficialKbFile | null>(null);
   /** 资料名搜索。一个库里几十份资料时，靠滚着找太慢 */
@@ -146,6 +149,23 @@ export default function CourseLibraryPage() {
     }
     return out;
   }, [data, fileQuery]);
+
+  const buy = async (kind: "unlock" | "download", price: number) => {
+    if (!data || buying) return;
+    const label = kind === "unlock" ? "解锁使用" : "解锁下载";
+    if (!window.confirm(`使用 ${price} 积分${label}？`)) return;
+    setBuying(true);
+    try {
+      await api.buyKbPoints(data.kb_id, kind);
+      showToast("success", `${label}成功`);
+      await load();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "购买失败，请稍后重试";
+      showToast("error", message === "insufficient_points" ? "可用积分不足" : message);
+    } finally {
+      setBuying(false);
+    }
+  };
 
   const openInChat = async () => {
     if (!data || opening) return;
@@ -326,10 +346,11 @@ export default function CourseLibraryPage() {
                   <button
                     type="button"
                     className="lib-share lib-course-cta"
-                    disabled={opening || data.chunks === 0}
+                    disabled={opening || data.chunks === 0 || !!(entitlement && !entitlement.can_use && !entitlement.trial_remaining)}
                     onClick={() => void openInChat()}
                   >
-                    {opening ? "打开中…" : "挂到我的对话"}
+                    {opening ? "打开中…" : entitlement && !entitlement.can_use && entitlement.trial_remaining
+                      ? `试用问答（余 ${entitlement.trial_remaining} 次）` : "挂到我的对话"}
                     {!opening && <CornIcon name="arrow" className="h-3.5 w-3.5" />}
                   </button>
                 </span>
@@ -337,7 +358,26 @@ export default function CourseLibraryPage() {
               {/* 复制成我的库：用户原话"除了用官方知识库，还可以往官方知识库加自己的资料，
                   形成自己的知识库"。实现是复制一份到自己名下 —— 往官方库写会改到所有人。
                   所以文案必须说清"复制"而不是"加入"，否则用户会以为是共享编辑。 */}
-              {!data.mine && (
+              {entitlement && (
+                <div className="lib-fork">
+                  {entitlement.unlock_price !== null && (
+                    <button className="lib-ghost" type="button" disabled={buying}
+                      onClick={() => void buy("unlock", entitlement.unlock_price!)}>
+                      {entitlement.unlock_price} 积分解锁使用
+                    </button>
+                  )}
+                  {entitlement.download_price !== null && (
+                    <button className="lib-ghost" type="button" disabled={buying || !data.files.some((f) => f.size > 0)}
+                      onClick={() => void buy("download", entitlement.download_price!)}>
+                      {entitlement.download_price} 积分解锁下载
+                    </button>
+                  )}
+                  {entitlement.can_download && data.files.some((f) => f.download) && (
+                    <a className="lib-open" href={api.kbArchiveUrl(data.kb_id)}>下载全部原件</a>
+                  )}
+                </div>
+              )}
+              {!data.mine && nativeAllowed && (
                 <div className="lib-fork">
                   <div className="lib-fork-text">
                     <b>想在这个库的基础上加自己的资料？</b>
@@ -414,7 +454,7 @@ export default function CourseLibraryPage() {
                         </span>
                         <span className="lib-file-acts">
                           {f.preview &&
-                            (narrow && hasNative(f) ? (
+                            (narrow && nativeAllowed && hasNative(f) ? (
                               // 窄屏：直链 + target=_blank，交给系统 PDF 阅读器。
                               // 用 <a> 而不是 window.open：iOS/微信会拦异步 window.open，
                               // 而原生链接点击不受弹窗拦截策略影响。
@@ -438,6 +478,8 @@ export default function CourseLibraryPage() {
                             >
                               下载
                             </a>
+                          ) : entitlement?.download_price != null && f.size > 0 ? (
+                            <span className="lib-file-na">需解锁下载</span>
                           ) : data.access === "preview" ? (
                             // 库主设了仅观看：这里必须说清是**规则**不让下，
                             // 而不是原件丢了 —— 两者的处理方法完全不一样
@@ -476,6 +518,7 @@ export default function CourseLibraryPage() {
           kbId={data.kb_id}
           file={viewing}
           narrow={narrow}
+          nativeAllowed={nativeAllowed}
           onClose={() => setViewing(null)}
         />
       )}
@@ -493,21 +536,23 @@ function FileViewer({
   kbId,
   file,
   narrow,
+  nativeAllowed,
   onClose,
 }: {
   kbId: string;
   file: OfficialKbFile;
   narrow: boolean;
+  nativeAllowed: boolean;
   onClose: () => void;
 }) {
-  const isInline = INLINE_EXT.has(file.ext);
+  const isInline = nativeAllowed && INLINE_EXT.has(file.ext);
   /**
    * 预览模式：
    *   pdf  —— 浏览器阅读器，看的是"原版"（Word 用导入时导出的 PDF，PDF 原件直接读）
    *   text —— 后端抽出来的正文，能选中复制，但公式只剩〔公式〕占位
    * 有原版 PDF 时默认走 pdf，因为那才是学生要的"和原来一样"。
    */
-  const previewFile = file.preview_file || "";
+  const previewFile = nativeAllowed ? file.preview_file || "" : "";
   const [mode, setMode] = useState<"pdf" | "text">(previewFile || isInline ? "pdf" : "text");
   const [text, setText] = useState<string | null>(null);
   const [truncated, setTruncated] = useState(false);

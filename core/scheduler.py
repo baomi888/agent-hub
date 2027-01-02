@@ -86,6 +86,10 @@ def job_defs() -> dict[str, dict]:
     默认 "30 23 * * *"（次日 23:30 北京时间）。
     """
     return {
+        "coverage.daily": {
+            "cron": "55 23 * * *",
+            "description": "保存当日活动覆盖与空间点亮快照",
+        },
         "delegate.dispatch": {
             "cron": "*/5 * * * *",
             "description": "扫描到点的每日委托并投递",

@@ -150,6 +150,7 @@ def main() -> int:
             "AGENT_HUB_DB": db,
             "ADMIN_USERNAMES": ADMIN,
             "ALLOW_SIGNUP": "1",
+            "SECURITY_EMAIL_ENABLED": "1",
             "RATE_LIMIT_SHARED": "0",
             "PYTHONUTF8": "1",
             "PYTHONDONTWRITEBYTECODE": "1",
@@ -173,7 +174,10 @@ def main() -> int:
     #   被后面的 KeyError 盖住，CI 只看到一句看不懂的 'calls' 报错。
     _seed = (
         "import sys; sys.path.insert(0, sys.argv[3]);"
-        "from core import account; account.create_user(sys.argv[1], sys.argv[2])"
+        # 注册依赖检查邮箱表是否就绪。仅迁移本次临时库，不发送邮件。
+        "import secrets; from core import account, session; from core.verification import VerificationStore;"
+        "VerificationStore(session._db_path(), secrets.token_bytes(32)).migrate();"
+        "account.create_user(sys.argv[1], sys.argv[2])"
     )
     seeded = subprocess.run(
         [sys.executable, "-c", _seed, ADMIN, PASSWORD, str(ROOT)],
@@ -313,9 +317,10 @@ def main() -> int:
         code, _ = _http(admin, "PATCH", f"{base}/api/admin/feedback/{fid}", {"status": "done"})
         rep.check("状态流转 open→done", code == 200, str(code))
         code, _ = _http(admin, "PATCH", f"{base}/api/admin/feedback/{fid}", {"status": "doing"})
-        rep.check("回退 done→doing 被 409 拦住", code == 409, str(code))
-        code, body = _http(admin, "GET", f"{base}/api/admin/feedback?status=done")
-        rep.check("按状态筛选生效", json.loads(body).get("total") == 1, "")
+        rep.check("允许纠正状态 done→doing", code == 200, str(code))
+        for status, count in (("doing", 1), ("done", 0)):
+            code, body = _http(admin, "GET", f"{base}/api/admin/feedback?status={status}")
+            rep.check(f"按状态筛选 {status}", code == 200 and json.loads(body).get("total") == count, str(code))
 
         # ---------- 服务端日志必须干净 ----------
         proc.terminate()

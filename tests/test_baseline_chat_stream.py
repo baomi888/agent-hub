@@ -174,6 +174,7 @@ def test_rag_stream_event_sequence(client):
         # 这是**契约变更**：前端 Bubble 依赖它（!m.streaming && <BlocksTrace>），
         # 所以守卫同步放宽集合，并单独断言取值，不是把契约测试改成摆设。
         "blocks",
+        "chat_exhausted",
     }
     assert isinstance(done["blocks"], list)  # 无资料块时也必须给空列表，不能是 null
     assert done["truncated"] is False  # 这个假 LLM 不带 finish_reason=length
@@ -255,3 +256,25 @@ def test_stream_missing_conversation_is_404(client, monkeypatch):
     r = client.post("/api/chat/stream", json={"sid": "不存在", "question": "问题"})
     assert r.status_code == 404
     assert r.json()["detail"] == "会话不存在：不存在"
+
+
+def test_kb_daily_progress_hook_runs_after_grounded_rag(client, monkeypatch):
+    called = []
+    monkeypatch.setattr(chat.growth_points, "track_turn", lambda *args: called.append(args))
+    question = "给出种植密度"
+    assert any(name == "done" for name, _ in _frames(_body(client, mode="rag", question=question)))
+    assert called == [(OWNER, "kb_x", 1001, question)]
+    assert any(name == "done" for name, _ in _frames(_body(client, mode="llm", question=question)))
+    assert len(called) == 1
+
+
+def test_public_rag_enforces_shared_trial_budget(client, monkeypatch):
+    monkeypatch.setenv("POINTS_KB_ENABLED", "1")
+    monkeypatch.setattr(chat.pipelines, "owner_of", lambda kid: "library-author")
+    monkeypatch.setattr(chat.pipelines, "is_public", lambda kid: True)
+    monkeypatch.setattr(chat.pipelines, "public_meta", lambda kid: {"access": "preview"})
+    for _ in range(3):
+        assert any(name == "done" for name, _ in _frames(_body(client, mode="rag")))
+    response = client.post("/api/chat/stream", json={"sid": SID, "question": "another", "mode": "rag"})
+    assert response.status_code == 402
+    assert response.json()["detail"] == "kb_unlock_required"

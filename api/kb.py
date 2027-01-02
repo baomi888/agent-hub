@@ -31,12 +31,16 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import tempfile
 import time
+from pathlib import Path
 from urllib.parse import quote
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
 from api.schemas import KBQueryResponse
 from core import account, anon, config, kb_board, kb_favs, kb_views, quota, upload
@@ -46,7 +50,7 @@ from core.netsafe import assert_safe_url
 from kb import dialogue_import, pipelines
 from kb.importer import import_url, import_urls_batch, search_preview
 from kb.rag_core import SUPPORTED_EXT, describe_api_error, load_document
-from service import kb_upload, sediment
+from service import invite_points, kb_points, kb_upload, sediment
 
 # 默认要登录：知识库是用户资产，列举/下载/删除都必须先验身份
 router = APIRouter(dependencies=[Depends(get_current_user)])
@@ -167,6 +171,8 @@ async def upload_and_build(
           2. 跑在线程里 —— 这段是纯同步阻塞代码，留在 async def 里会把
              uvicorn 的事件循环占死，期间切会话、看列表全在排队。
         """
+        from service.space_kb import retire_replaced
+
         with pipelines.kb_lock(kb_id):
             pipe = pipelines.get_or_create(uid, kb_id)
             total = 0
@@ -194,6 +200,8 @@ async def upload_and_build(
                 # 文件记录照样要写进去（tests/test_baseline_kb_api.py 盯着这一点）。
                 if pending:
                     pipelines.add_file_records(uid, kb_id, pending)
+                if mode == "rebuild" and pending:
+                    retire_replaced(uid, kb_id, include_missing=True)
             if mode == "rebuild":
                 # 整库重建：本次没上传的旧记录要一并清掉
                 pipelines.retain_file_records(uid, kb_id, {name for _, name in saved})
@@ -269,16 +277,35 @@ async def query_kb(
     """
     _must_own_or_public(uid, kb_id)
     # 一次问答 = 一次检索 + 一次 LLM，落到每日问答额度里
+    await asyncio.to_thread(kb_points.authorize, uid, kb_id, "query")
     await asyncio.to_thread(quota.consume, uid, "ask")
+    await asyncio.to_thread(kb_points.authorize, uid, kb_id, "query", admit=True)
     pipe = pipelines.get_or_create(uid, kb_id, allow_public=True)
     try:
         # 检索 + LLM 都是同步阻塞调用，丢到线程里跑，别占着事件循环
         answer, refs = await asyncio.to_thread(pipe.answer, question, top_k)
-        return {"answer": answer, "refs": refs}
     except RuntimeError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=describe_api_error(e)) from e
+    _must_own_or_public(uid, kb_id)
+    if answer and refs and refs != "（无检索结果）":
+        await asyncio.to_thread(invite_points.record_learning, uid)
+    return {"answer": answer, "refs": refs}
+
+
+@router.get("/{kb_id}/points", response_model=kb_points.Access)
+def kb_points_access(kb_id: str, response: Response, uid: str = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    return kb_points.access(uid, kb_id)
+
+
+@router.post("/{kb_id}/points/{kind}", response_model=kb_points.Purchase)
+def kb_points_buy(
+    kb_id: str, kind: kb_points.PurchaseKind, response: Response, uid: str = Depends(get_current_user)
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    return kb_points.buy(uid, kb_id, kind)
 
 
 # ==================== 列表 / 状态 / 删除 ====================
@@ -330,6 +357,8 @@ async def get_kb_status(kb_id: str, uid: str = Depends(get_current_user)) -> dic
 @router.delete("/{kb_id}/")
 async def delete_kb(kb_id: str, uid: str = Depends(get_current_user)) -> dict:
     """删除知识库。"""
+    from service.space_kb import retire_deleted
+
     _must_own(uid, kb_id)
     # 删 collection + rmtree 原始文件，都是同步 I/O
     if not await asyncio.to_thread(pipelines.delete_kb, uid, kb_id):
@@ -340,6 +369,7 @@ async def delete_kb(kb_id: str, uid: str = Depends(get_current_user)) -> dict:
                 pipelines.get_or_create(uid, kb_id).delete()
 
             await asyncio.to_thread(_force_delete)
+            await asyncio.to_thread(retire_deleted, uid, kb_id)
             # 库都没了，留言/浏览/收藏也就没有了展示对象：这里物理删，
             # 不留软删的行（收藏不清的话，「我的收藏」里会留一张点开就 404 的卡片）
             await asyncio.to_thread(kb_board.purge_kb, kb_id)
@@ -347,6 +377,7 @@ async def delete_kb(kb_id: str, uid: str = Depends(get_current_user)) -> dict:
             await asyncio.to_thread(kb_favs.purge_kb, kb_id)
             return {"ok": True}
         raise HTTPException(status_code=404, detail=f"知识库不存在：{kb_id}")
+    await asyncio.to_thread(retire_deleted, uid, kb_id)
     await asyncio.to_thread(kb_board.purge_kb, kb_id)
     await asyncio.to_thread(kb_views.purge_kb, kb_id)
     await asyncio.to_thread(kb_favs.purge_kb, kb_id)
@@ -411,8 +442,23 @@ async def set_kb_visibility(
     _must_own(uid, kb_id)
     # 简介归一化：纯空白等于没写。None 表示"这次别动简介"（收回时不传）
     desc = req.desc.strip() if req.desc is not None else None
+
+    def update_visibility():
+        if req.public:
+            from service.space_kb import retire_replaced
+            retire_replaced(uid,kb_id)
+        # 和空间提交使用同一写锁，防止同时发布为全站公开库。
+        with store._get_conn() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if req.public and db.execute(
+                """SELECT 1 FROM space_kb_grants WHERE kb_id=? AND status!='revoked'
+                   AND expires_at>? LIMIT 1""", (kb_id, time.time())
+            ).fetchone():
+                raise HTTPException(409, detail="请先撤回该库的空间资料授权")
+            return pipelines.set_public(uid, kb_id, req.public, desc, access=req.access)
+
     try:
-        meta = pipelines.set_public(uid, kb_id, req.public, desc, access=req.access)
+        meta = await asyncio.to_thread(update_visibility)
     except pipelines.NotOwned:  # _must_own 之后库被并发删掉的窄窗口
         raise HTTPException(status_code=404, detail=f"知识库不存在：{kb_id}") from None
     return {
@@ -578,6 +624,7 @@ async def fork_public_kb(
     （`pipelines.create_kb` 的语义），别人收藏的卡片也还指向同一个 kb_id。
     """
     owner, _meta = await asyncio.to_thread(_public_detail_or_404, kb_id)
+    await asyncio.to_thread(kb_points.authorize, uid, kb_id, "download")
     # 复制要重新算一遍向量，按"嵌入"计费，防止有人一键把几十个库复制成自己的
     await asyncio.to_thread(quota.guard, uid, "embed")
     if owner == uid:
@@ -667,7 +714,7 @@ def _public_detail_or_404(kb_id: str) -> tuple[str, dict]:
 
     ★ 2026-11-13 起用户分享的库也走这条路（用户要求"同学也可以自定义
       仅观看还是可以下载"）。能不能看清单不再由 official 独占；
-      "能不能下载"由库主的 `access` 决定，官方库始终可下载。
+      下载权限由原件出口按库主设置与积分权益复查。
     """
     owner = pipelines.owner_of(kb_id)
     if not owner or not pipelines.is_public(kb_id):
@@ -694,6 +741,9 @@ async def get_official_kb(kb_id: str, uid: str = Depends(get_current_user)) -> d
     owner, meta = await asyncio.to_thread(_public_detail_or_404, kb_id)
     official = bool(meta.get("official"))
     access = "download" if official else _access_of(meta)
+    entitlement = await asyncio.to_thread(kb_points.access, uid, kb_id) if kb_points.enabled() else None
+    if entitlement is not None:
+        access = "download" if entitlement["can_download"] else "preview"
 
     def _read() -> dict:
         pipe = pipelines.get_or_create(owner, kb_id, allow_public=True)
@@ -714,9 +764,13 @@ async def get_official_kb(kb_id: str, uid: str = Depends(get_current_user)) -> d
                     "ext": ext.lstrip("."),
                     # Word 的原版 PDF：有它就用浏览器阅读器看，排版与公式一字不差；
                     # 没有才退回抽正文（正文里公式是〔公式〕占位）
-                    "preview_file": rec.get("preview") or "",
+                    "preview_file": (rec.get("preview") or "") if access == "download" or not entitlement else "",
                     # 能不能在线看：PDF/图片内嵌，其余抽文字
-                    "preview": bool(rec.get("preview")) or ext in _INLINE_EXT or ext in _TEXT_EXT,
+                    "preview": (
+                        entitlement["can_use"] and ext in (*_TEXT_EXT, ".pdf")
+                        if entitlement and access == "preview"
+                        else bool(rec.get("preview")) or ext in _INLINE_EXT or ext in _TEXT_EXT
+                    ),
                     # 有原件**且**库主允许下载，才给下载按钮。
                     # 仅观看的库，这里直接 false —— 前端不用自己再判 access
                     "download": size > 0 and access == "download",
@@ -745,6 +799,8 @@ async def get_official_kb(kb_id: str, uid: str = Depends(get_current_user)) -> d
     data["favs"] = await asyncio.to_thread(kb_favs.count, kb_id)
     data["favorited"] = await asyncio.to_thread(kb_favs.has, kb_id, uid)
     data["mine"] = owner == uid
+    if entitlement is not None:
+        data["points_access"] = entitlement
     return data
 
 
@@ -755,23 +811,58 @@ async def get_official_file(
     inline: int = 0,
     uid: str = Depends(get_current_user),
 ) -> Response:
-    """取公开库里的原始文件。
-
-    inline=1 → `Content-Disposition: inline`，给 PDF/图片在页面里内嵌用；
-    默认 → `attachment`，浏览器直接下载。两条路返回的是**同一份字节**，
-    区别只在浏览器怎么处理，所以下载到的文件和预览看到的一定一致。
-
-    ★ 库主设为"仅观看"时，只有 inline 这一条路可用（默认 403）：
-      预览必须能读，下载不该给。注意这是**接口层**的限制 ——
-      浏览器终究能把内嵌的字节存下来，它挡住的是"我们主动提供下载"，
-      不是"技术上绝对取不到"。UI 上别把它说成加密。
-    """
+    """返回公开库原件。启用积分后，内嵌同样需要原件权限。"""
     owner, meta = await asyncio.to_thread(_public_detail_or_404, kb_id)
-    official = bool(meta.get("official"))
-    if not inline and not official and _access_of(meta) != "download":
+    if kb_points.enabled():
+        await asyncio.to_thread(kb_points.authorize, uid, kb_id, "download")
+    elif not inline and not meta.get("official") and _access_of(meta) != "download":
         raise HTTPException(status_code=403, detail="库主设置为仅观看，这份资料不能下载")
+    response = await asyncio.to_thread(_archive_file, owner, kb_id, name, bool(inline))
+    await asyncio.to_thread(kb_points.authorize, uid, kb_id, "download")
+    return response
+
+
+@router.get("/{kb_id}/archive")
+def download_kb_archive(kb_id: str, uid: str = Depends(get_current_user)) -> FileResponse:
+    owner = pipelines.owner_of(kb_id)
+    if owner != uid:
+        owner, meta = _public_detail_or_404(kb_id)
+        if not kb_points.enabled() and not meta.get("official") and _access_of(meta) != "download":
+            raise HTTPException(403, detail="kb_download_forbidden")
+        kb_points.authorize(uid, kb_id, "download")
+    files = dict(kb_points.archive_files(owner, kb_id))
+    if not files:
+        raise HTTPException(404, detail="kb_originals_missing")
+    with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as output:
+        path = Path(output.name)
+    try:
+        with ZipFile(path, "w", compression=ZIP_DEFLATED) as bundle:
+            for name, original in files.items():
+                bundle.write(original, name)
+        if owner != uid:
+            _public_detail_or_404(kb_id)
+            kb_points.authorize(uid, kb_id, "download")
+        else:
+            _must_own(uid, kb_id)
+        return FileResponse(
+            path, filename=f"{pipelines.name_of(kb_id) or kb_id}.zip",
+            media_type="application/zip", headers={"Cache-Control": "private, no-store"},
+            background=BackgroundTask(path.unlink, missing_ok=True),
+        )
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+
+
+@router.get("/{kb_id}/file")
+def download_own_file(kb_id: str, name: str, uid: str = Depends(get_current_user)) -> Response:
+    _must_own(uid, kb_id)
+    return _archive_file(uid, kb_id, name, False)
+
+
+def _archive_file(owner: str, kb_id: str, name: str, inline: bool) -> FileResponse:
     # 清单校验 + 取扩展名（顺带把 path 定死，后面不再接受外部输入拼路径）
-    rec = await asyncio.to_thread(_official_file_record, owner, kb_id, name)
+    rec = _official_file_record(owner, kb_id, name)
     serve = rec.get("_matched") or rec.get("name") or ""
     ext = os.path.splitext(serve)[1].lower()
     path = pipelines.source_path(kb_id, serve)
@@ -787,8 +878,7 @@ async def get_official_file(
         headers={
             # RFC 5987：中文文件名必须走 filename*，filename= 只留 ASCII 兜底
             "Content-Disposition": f"{disp}; filename*=UTF-8''{quote(base)}",
-            # 内容不会变（同名文件重导会换 kb_id 或覆盖），但仍别让中间层缓存旧稿
-            "Cache-Control": "private, max-age=300",
+            "Cache-Control": "private, no-store",
         },
     )
 
@@ -804,6 +894,7 @@ async def get_official_file_text(
     "仅观看"的库同样能用：这就是它的"看"。
     """
     owner, _meta = await asyncio.to_thread(_public_detail_or_404, kb_id)
+    await asyncio.to_thread(kb_points.authorize, uid, kb_id, "preview")
     rec = await asyncio.to_thread(_official_file_record, owner, kb_id, name)
 
     def _read() -> dict:
@@ -817,7 +908,9 @@ async def get_official_file_text(
         }
 
     try:
-        return await asyncio.to_thread(_read)
+        data = await asyncio.to_thread(_read)
+        await asyncio.to_thread(kb_points.authorize, uid, kb_id, "preview")
+        return data
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="这份资料的原始文件没有留存") from None
     except ValueError as e:
@@ -864,11 +957,14 @@ async def delete_file(
         raise HTTPException(status_code=400, detail="文件名不能为空")
 
     def _remove() -> tuple[int, int]:
+        from service.space_kb import retire_deleted
+
         # 与入库 / 重建互斥：删的那一刻若有人正在重建，会把删掉的片段又写回来
         with pipelines.kb_lock(kb_id):
             pipe = pipelines.get_or_create(uid, kb_id)
             removed = pipe.delete_by_source(name)
             pipelines.remove_file_record(uid, kb_id, name)
+            retire_deleted(uid, kb_id, name)
             try:
                 p = pipelines.source_path(kb_id, name)
                 if os.path.exists(p):
@@ -974,6 +1070,8 @@ async def rebuild_kb(kb_id: str, req: RebuildRequest, uid: str = Depends(get_cur
     now = int(time.time())
 
     def _rebuild() -> tuple[int, list[dict]]:
+        from service.space_kb import retire_replaced
+
         with pipelines.kb_lock(kb_id):
             pipe = pipelines.get_or_create(uid, kb_id)
             total = 0
@@ -993,6 +1091,7 @@ async def rebuild_kb(kb_id: str, req: RebuildRequest, uid: str = Depends(get_cur
                 first = False
                 total += n
                 done.append({"name": name, "chunks": n, "added_at": now})
+            retire_replaced(uid, kb_id, include_missing=True)
             return total, done
 
     try:

@@ -17,6 +17,7 @@ import type { RegistrationEmail } from "@/lib/types";
 
 interface Props {
   allowSignup: boolean;
+  referralCode?: string;
   /** 首屏探活中：这段先不渲染表单，免得用户填一半被告知"其实你已登录" */
   checking?: boolean;
   /**
@@ -28,11 +29,11 @@ interface Props {
   onLogin: (username: string, password: string) => Promise<void>;
   // ★ 2026-11-30：emailProof 改为可选 —— 用户可以先不绑邮箱直接用起来，
   //   之后再在设置页补绑（那里本来就有 bind_email 的 UI）。
-  onRegister: (username: string, password: string, emailProof?: RegistrationEmail) => Promise<void>;
+  onRegister: (username: string, password: string, emailProof?: RegistrationEmail, referralCode?: string) => Promise<void>;
 }
 
-export default function AuthGate({ allowSignup, checking, backHref, onLogin, onRegister }: Props) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+export default function AuthGate({ allowSignup, referralCode, checking, backHref, onLogin, onRegister }: Props) {
+  const [mode, setMode] = useState<"login" | "register">(referralCode ? "register" : "login");
   // 登录方式的二级切换：密码 或 邮箱验证码。注册页不受影响。
   const [via, setVia] = useState<"password" | "email">("password");
   const [username, setUsername] = useState("");
@@ -85,6 +86,10 @@ export default function AuthGate({ allowSignup, checking, backHref, onLogin, onR
     //   只在「用户动过邮箱那一栏、却没验证成功」时拦一下 —— 那种情况说明
     //   他以为绑上了，实际没有，放过去会让他丢掉找回能力还不自知。
     //   完全没碰邮箱的用户直接放行，这就是"先不绑"的路径。
+    if (currentMode === "register" && referralCode && !emailProof) {
+      setError("使用邀请链接注册，请先验证邮箱");
+      return;
+    }
     if (currentMode === "register" && emailTouched && !emailProof) {
       setError("邮箱还没验证完成；不绑邮箱的话，请清空邮箱那一栏");
       return;
@@ -102,7 +107,7 @@ export default function AuthGate({ allowSignup, checking, backHref, onLogin, onR
       // ★ 2026-11-30：emailProof 为空 = 用户选择「先不绑邮箱」，照样能注册。
       //   上面那段拦截已经保证了：只有"完全没填邮箱"才会走到这里，
       //   填了却没验证完成的早在格式校验那一步就被拦下了。
-      else await onRegister(u, password, emailProof ?? undefined);
+      else await onRegister(u, password, emailProof ?? undefined, referralCode);
     } catch (e) {
       setError(e instanceof Error ? e.message : "操作失败，请重试");
     } finally {
@@ -147,6 +152,9 @@ export default function AuthGate({ allowSignup, checking, backHref, onLogin, onR
           </div>
         )}
 
+        {currentMode === "register" && referralCode && (
+          <p className="auth-label">已收到好友邀请，请验证邮箱完成注册。</p>
+        )}
         {currentMode === "login" && via === "email" ? (
           <>
             <EmailCodeLoginFields />

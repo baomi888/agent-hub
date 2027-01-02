@@ -4,6 +4,7 @@ import type { Conversation, KbInfo, KbFile, FilePreview, SearchResult, Defaults,
 import type {
   PublicKbInfo,
   OfficialKbDetail,
+  KbPointsAccess,
   BoardData,
   BoardPost,
   AccessMode,
@@ -175,7 +176,7 @@ async function httpError(res: Response): Promise<ApiStatusError> {
 // 页面转入错误提示而不是永远转圈。长操作（生成/执行）可传 opts.timeoutMs 单独放宽。
 const DEFAULT_TIMEOUT_MS = 60000;
 
-async function request<T>(
+export async function request<T>(
   path: string,
   init?: RequestInit,
   opts?: { timeoutMs?: number }
@@ -387,6 +388,12 @@ export const api = {
   // 公开知识库广场：别人的公开库（后端已排除调用者自己的库）
   listPublicKbs: () => request<{ kbs: PublicKbInfo[] }>("/api/kb/public"),
   // 官方课程库详情（含文件清单）。非官方库打这条会 404 —— 用户分享的库不给清单
+  buyKbPoints: (kbId: string, kind: "unlock" | "download") =>
+    request<{ access: KbPointsAccess; event_id: string | null; cost: number }>(
+      `/api/kb/${encodeURIComponent(kbId)}/points/${kind}`,
+      { method: "POST" },
+    ),
+  kbArchiveUrl: (kbId: string) => `/api/kb/${encodeURIComponent(kbId)}/archive`,
   getOfficialKb: (kbId: string) =>
     request<OfficialKbDetail>(`/api/kb/public/${encodeURIComponent(kbId)}`),
   // 官方库资料正文预览（Word / 文本 / 表格抽成纯文字；PDF 用下面的直链）
@@ -938,14 +945,16 @@ export const api = {
       return u;
     },
   },
-  register: async (username: string, password: string, emailProof?: RegistrationEmail) => {
+  pointsReferral: () =>
+    request<{ path: string; pending: number; rewarded: number }>("/api/me/points/referral", { method: "POST" }),
+  register: async (username: string, password: string, emailProof?: RegistrationEmail, referralCode?: string) => {
     // ★ 2026-11-30：邮箱改为选填。
     //   不传 emailProof 时**根本不发 email 字段** —— 后端开了 extra="forbid"，
     //   发一个 email:undefined 会被 JSON.stringify 直接丢掉，正好等价；
     //   但显式分支更清楚，也免得以后有人把 undefined 序列化成 null 传过去。
     const u = await request<UserOut>("/api/auth/register/", {
       method: "POST",
-      body: JSON.stringify(emailProof ? { username, password, ...emailProof } : { username, password }),
+      body: JSON.stringify({ username, password, ...emailProof, referral_code: referralCode }),
     });
     notifyAuthorized();
     return u;

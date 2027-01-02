@@ -21,6 +21,7 @@ import AvatarPicker from "@/components/settings/AvatarPicker";
 import InstallAppRow from "@/components/settings/InstallAppRow";
 import PasswordDialog from "@/components/settings/PasswordDialog";
 import ReminderQuick from "@/components/settings/ReminderQuick";
+import ReferralSettings from "@/components/settings/ReferralSettings";
 import SecurityEmailSettings from "@/components/settings/SecurityEmailSettings";
 import WeChatSettings from "@/components/settings/WeChatSettings";
 import AlipaySettings from "@/components/settings/AlipaySettings";
@@ -553,6 +554,17 @@ export default function SettingsPage() {
                 用户根本不知道哪个才是"正式的"。
               ★ 现在分工：提交在主页弹窗，看对话去 /my-feedback，
                 设置页只负责"让你找得到"。 */}
+          <section>
+            <p className="sec-label">邀请</p>
+            <ReferralSettings />
+            <div className="card card-pad fb-entry">
+              <div className="fb-entry-main">
+                <b>空间邀请</b>
+                <p className="meta">管理员可生成限时、单次使用的邀请二维码。</p>
+              </div>
+              <Link href="/spaces/invite" className="btn btn-primary btn-sm">打开</Link>
+            </div>
+          </section>
           <section>
             <p className="sec-label">反馈</p>
             <div className="card card-pad">

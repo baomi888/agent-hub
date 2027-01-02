@@ -133,7 +133,7 @@ class SecurityEmailService:
             raise SecurityEmailError("验证请求不存在或已失效")
         return {"grant": self.store.verify(request_id, code, context)}
 
-    def register_signup(self, nonce, username, password, address, grant):
+    def register_signup(self, nonce, username, password, address, grant, referral_code=None):
         import uuid
 
         from core import account
@@ -164,6 +164,10 @@ class SecurityEmailService:
                 (uid, normalized_username, password_hash, now, now),
             )
             db.execute("INSERT INTO security_emails VALUES (?,?,?,1)", (uid, context.address, now))
+            if referral_code:
+                from service import invite_points
+
+                invite_points.bind_registration(db, referral_code, uid, context.address, self.store._hash, now)
 
         self.store.consume(grant, context, effect)
         return account.get_user(uid)

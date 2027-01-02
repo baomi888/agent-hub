@@ -79,7 +79,7 @@ src = open(
 check("redirect_slashes=False" in src, "已设置 redirect_slashes=False")
 check("normalize_api_slash" in src, "已挂上 normalize_api_slash 中间件")
 
-print("\n=== 2. 全量扫：任何 /api/* 都不许 3xx ===")
+print("\n=== 2. 全量扫：不允许尾斜杠重定向，微信回调应明确返回登录页 ===")
 routes = sorted(p for p in m._collect_api_paths(m.app.routes) if p.startswith("/api"))
 print(f"  已注册 /api 路由 {len(routes)} 条")
 probes = 0
@@ -91,9 +91,14 @@ with TestClient(m.app) as c:
             for meth in ("GET", "POST"):
                 probes += 1
                 r = c.request(meth, form, follow_redirects=False)
+                if meth == "GET" and form.rstrip("/") == "/api/auth/wechat/callback":
+                    # 未配置微信的离线环境，两种路径必须直接落在同一个站内失败页。
+                    expected = "/login?wechat_result=failed&reason=not_configured"
+                    check(r.status_code == 303 and r.headers.get("location") == expected, f"{form} → {expected}")
+                    continue
                 if r.status_code in REDIRECTS:
                     bad.append((meth, form, r.status_code, r.headers.get("location")))
-check(not bad, f"{probes} 次探测中 0 次重定向（实际 {len(bad)} 次）")
+check(not bad, f"{probes} 次探测中无意外重定向（实际 {len(bad)} 次）")
 for b in bad[:10]:
     print("      ", b)
 
