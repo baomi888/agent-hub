@@ -610,21 +610,6 @@ export default function Home() {
             );
             break;
           }
-          case "ggb_card": {
-            // 动态画图卡片：ggb_draw 工具成功时后端推独立帧（2027-01-02）。
-            // 卡片问题挂到这条回答上，由气泡里的 GGBFigureCard 渲染并自动开始画图。
-            const q = String(ev.data.question ?? "").trim();
-            if (!q) break;
-            const appMode = ev.data.appMode === "3d" ? "3d" : "2d";
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === asstId
-                  ? { ...m, ggbCards: [...(m.ggbCards ?? []), { question: q, appMode }] }
-                  : m
-              )
-            );
-            break;
-          }
           case "title": {
             const title = String(ev.data.title ?? "");
             if (title) {

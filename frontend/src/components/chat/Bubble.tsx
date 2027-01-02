@@ -16,7 +16,7 @@ import { HybridTraceView } from "@/components/HybridTrace";
 import WebSources from "./WebSources";
 import KbProposalCard from "./KbProposalCard";
 import ApprovalCard from "./ApprovalCard";
-import type { IssuedApproval, ToolApprovalRequest, ToolEvent, WebSource } from "@/lib/types";
+import type { IssuedApproval, ToolApprovalRequest, WebSource } from "@/lib/types";
 import { useCopy } from "@/lib/useCopy";
 import HubMark from "./HubMark";
 import SourcePreview from "./SourcePreview";
@@ -25,54 +25,12 @@ import MindMapView, { type MapNode } from "./MindMapView";
 import MapAspectAsk from "./MapAspectAsk";
 import { stripLegacyBlocks } from "./legacyBlocks";
 import PracticeCard from "./PracticeCard";
-import GGBFigureCard, { stripGgbCards } from "./GGBFigureCard";
 import QuestionNav, { parseQuestionSections } from "./QuestionNav";
 import { QuestionPager, QuestionSwap, splitQuestionMarkdown, type QuestionViewMode } from "./QuestionNav";
 import type { KbInfo, PracticeAttempt } from "@/lib/types";
 
 /** 多题回答的阅读方式偏好：用户手动切过就连排/单题一直按他的来 */
 const QMODE_KEY = "baomi.qmode";
-
-/**
- * 后端会把一次工具调用拆成两帧 SSE `tool`：调用帧带 input、结果帧带 output
- * （见 api/chat.py 的 ggb agent 分支与 orchestrator 的 tool_call 事件）。
- * 展示时把相邻同名的一对并成一条记录：否则一次作图会显示「共 2 次」，
- * 展开后也是同一工具的两张半截卡片。
- */
-function mergeToolFrames(calls: ToolEvent[]): ToolEvent[] {
-  const rows: ToolEvent[] = [];
-  for (const c of calls) {
-    const prev = rows[rows.length - 1];
-    if (
-      prev &&
-      prev.name === c.name &&
-      c.input === undefined &&
-      c.output !== undefined &&
-      prev.output === undefined
-    ) {
-      rows[rows.length - 1] = { ...prev, output: c.output };
-    } else {
-      rows.push({ ...c });
-    }
-  }
-  return rows;
-}
-
-/** 工具明细里把 ggb_draw 的 dict 入参 / 内部标记翻成人话（只影响展示） */
-function friendlyToolInput(name: string, raw: string): string {
-  if (name !== "ggb_draw") return raw;
-  const m = /['"]question['"]\s*:\s*(['"])([\s\S]*?)\1/.exec(raw);
-  if (m && m[2].trim()) return `作图要求：${m[2].trim()}`;
-  return raw.replace(/^\{|\}$/g, "").replace(/['"]/g, "");
-}
-
-function friendlyToolOutput(name: string, raw: string): string {
-  if (name !== "ggb_draw") return raw;
-  if (raw.startsWith("[GGB_TASK_CREATED]")) return "已创建画图任务，卡片开始作图";
-  if (raw.startsWith("[GGB_TASK_DENIED]")) return "当前账号没有动态画图权限";
-  if (raw.startsWith("[GGB_TASK_ERROR]")) return "作图任务创建失败";
-  return raw;
-}
 
 const Bubble = memo(function Bubble({
   m,
@@ -483,15 +441,6 @@ const Bubble = memo(function Bubble({
     mkStrip(shownContent),
   );
   const shownFinal = mapSplit.text;
-  // ★ 2027-01-02 画图卡片：正文里的隐藏标记（<!--ggbcard:...-->）不能给用户看。
-  //   剥的是显示副本（m.content 不动，赞踩/复制/存库还要原始内容）。
-  //   卡片列表两个来源：① 实时 SSE 挂上的 m.ggbCards（流式/刚答完那轮）；
-  //   ② 正文标记（刷新/退出重进后只剩这个）—— 与导图的双来源同构。
-  const ggbSplit = stripGgbCards(shownFinal);
-  const shownBody = ggbSplit.text;
-  const ggbCards = m.ggbCards && m.ggbCards.length > 0 ? m.ggbCards : ggbSplit.cards;
-  /** 是否为"实时轮"的卡片：决定要不要自动开始画图（刷新恢复的卡片等用户点） */
-  const ggbLiveCards = Boolean(m.ggbCards && m.ggbCards.length > 0);
   // 导图树有两个来源，都要认：
   //   ① done 帧的 m.mindmap —— 刚答完的这一轮有；
   //   ② 正文隐藏标记 —— **刷新 / 退出重进后只剩这个**（后端落库时嵌进去的）。
@@ -527,8 +476,9 @@ const Bubble = memo(function Bubble({
       }
     }
   }
-  const toolCalls = m.toolCalls ? mergeToolFrames(m.toolCalls) : [];
-  const toolNames = Array.from(new Set(toolCalls.map((t) => toolLabel(t.name))));
+  const toolNames = m.toolCalls
+    ? Array.from(new Set(m.toolCalls.map((t) => toolLabel(t.name))))
+    : [];
 
   /**
    * 是否可折叠。几条硬约束，每条都对应一个实测过的坑：
@@ -550,12 +500,12 @@ const Bubble = memo(function Bubble({
     !(practice && m.parts && m.parts.length > 0) &&
     !isPlanRequest(userQuestion) &&
     !isLast &&
-    shownBody.length >= 240;
+    shownFinal.length >= 240;
   const bodyCollapsed = foldable && !bodyOpen;
-  const qSections = useMemo(() => parseQuestionSections(shownBody), [shownBody]);
+  const qSections = useMemo(() => parseQuestionSections(shownFinal), [shownFinal]);
   // 单题模式按同一套标题规则切原文，只把当前那一题交给 markdown 渲染器。
   // 流式期间不切：正文还在长、光标挂在 .bubble-ai 最后一个子元素上，写完再按偏好落位。
-  const qSplit = useMemo(() => splitQuestionMarkdown(shownBody), [shownBody]);
+  const qSplit = useMemo(() => splitQuestionMarkdown(shownFinal), [shownFinal]);
   const qDual = !m.streaming && qSections.length >= 2 && qSplit.blocks.length >= 2;
   // 默认规则：多题回答一律先给单题（不把回答一次性排在一起），用户点了切换才看连排。
   // 用户手动切过（qPref）就按他的偏好，两类用户都留得住。
@@ -626,7 +576,7 @@ const Bubble = memo(function Bubble({
       <div className="zs-answer-content min-w-0 flex-1 pt-0.5">
         <div className="zs-answer-heading"><strong>知穗</strong>{m.streaming && <span>正在回答</span>}</div>
         {/* 工具调用条：进行中显形（转圈 + 已用工具），结束后收成可展开记录 */}
-        {toolCalls.length > 0 && (
+        {m.toolCalls && m.toolCalls.length > 0 && (
           m.streaming ? (
             <div className="tool-bar" role="status">
               <span className="tool-spin" aria-hidden="true" />
@@ -635,25 +585,17 @@ const Bubble = memo(function Bubble({
           ) : (
             <details className="tool-trace">
               <summary>
-                调用记录：{toolNames.join("、")} · 共 {toolCalls.length} 次
+                调用记录：{toolNames.join("、")} · 共 {m.toolCalls.length} 次
               </summary>
               <div className="mt-2 flex flex-col gap-2">
-                {toolCalls.map((t, i) => (
+                {m.toolCalls.map((t, i) => (
                   <div key={i} className="min-w-0">
                     <span className="tool-chip">
                       {TOOL_META[t.name]?.icon}
                       {toolLabel(t.name)}
                     </span>
-                    {t.input && (
-                      <div className="mt-1 truncate text-fs-xs opacity-80">
-                        入参：{friendlyToolInput(t.name, t.input)}
-                      </div>
-                    )}
-                    {t.output && (
-                      <div className="mt-0.5 line-clamp-3 text-fs-xs opacity-80">
-                        结果：{friendlyToolOutput(t.name, t.output)}
-                      </div>
-                    )}
+                    {t.input && <div className="mt-1 truncate text-fs-xs opacity-80">入参：{t.input}</div>}
+                    {t.output && <div className="mt-0.5 line-clamp-3 text-fs-xs opacity-80">结果：{t.output}</div>}
                   </div>
                 ))}
               </div>
@@ -786,7 +728,7 @@ const Bubble = memo(function Bubble({
           ) : !m.streaming && isPlanRequest(userQuestion) ? (
             (() => {
               const plan = parsePlan(m.content);
-              if (!plan) return renderMarkdown(shownBody, false, cites, knownUrls, refAnchor);
+              if (!plan) return renderMarkdown(shownFinal, false, cites, knownUrls, refAnchor);
               // 优先用后端回传的主题（能从历史推断）；没有才退回本句关键词匹配。
               // PlanCard 只用到 topic.name（抬头文案），hint 在这里给空串即可。
               const topic = m.planTopic
@@ -850,7 +792,7 @@ const Bubble = memo(function Bubble({
                     <QuestionPager sections={qSplit.blocks} activeNum={qBlock.num} onSelect={pickQuestion} />
                   </>
                 ) : (
-                  renderMarkdown(shownBody, !!m.streaming, cites, knownUrls, refAnchor)
+                  renderMarkdown(shownFinal, !!m.streaming, cites, knownUrls, refAnchor)
                 )}
                 {m.stopped && <span className="stopped-tag">已停止生成</span>}
               </div>
@@ -867,7 +809,7 @@ const Bubble = memo(function Bubble({
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d={bodyOpen ? "m18 15-6-6-6 6" : "m6 9 6 6 6-6"} />
                   </svg>
-                  {bodyOpen ? "收起" : `展开全文 · ${shownBody.length} 字`}
+                  {bodyOpen ? "收起" : `展开全文 · ${shownFinal.length} 字`}
                 </button>
               )}
               {/* 流式光标不在这里渲染：它不是一段文字，是"这一句还没写完"的记号。
@@ -896,20 +838,6 @@ const Bubble = memo(function Bubble({
         </div>
 
         {practice && m.parts?.map((part) => <PracticeCard key={part.part_id} part={part} {...practice} />)}
-
-        {/* 动态画图卡片（2027-01-02）：不进 .bubble-ai —— 它是这轮回答的产物，
-            流式期（甚至正文还没第一个字时）就可能已经出现。放在资料卡/建议卡
-            同一层次。全局同一时刻只有一张卡处于交互演示态（LRU，见 ggbCardStore），
-            最新卡自动活跃，旧卡退回静态预览，点「交互演示」用快照复活。 */}
-        {ggbCards.map((card, idx) => (
-          <GGBFigureCard
-            key={`${m.id}:ggb:${idx}`}
-            cardKey={`${m.id}:ggb:${idx}`}
-            question={card.question}
-            appMode={card.appMode}
-            autoStart={ggbLiveCards}
-          />
-        ))}
 
         {/* 建库建议卡（板块 D）：回答结束后后端发来一帧 kb_proposal。
             不进 .bubble-ai 里面 —— 它不是回答内容的一部分，是"这一轮聊完，

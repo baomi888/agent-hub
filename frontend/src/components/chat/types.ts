@@ -24,13 +24,6 @@ export interface RetrievedBlock {
   truncated?: boolean;
 }
 
-/** 一张动态画图卡片的持久化字段（正文隐藏标记 / ggb_card 帧共用的形状） */
-export interface GgbCardSpec {
-  question: string;
-  /** 画布维度：3D 立体图形传 "3d"，缺省按 2D（后端关键词兜底也会标） */
-  appMode?: "2d" | "3d";
-}
-
 export interface UiMessage {
   parts?: PracticePart[];
   id: string;
@@ -107,15 +100,6 @@ export interface UiMessage {
   };
   /** 预留：将来要把用户选的比例落库时用。目前状态在 Bubble 本地，不落库。 */
   mapAspect?: string;
-  /**
-   * 动态画图卡片（2027-01-02）：来自 SSE `ggb_card` 帧（ggb_draw 工具成功时下发）。
-   *
-   * 同一轮回答模型可能调多次 ggb_draw（画两张图），所以是数组。
-   * 刷新后 UiMessage 是从落库正文整段重建的，ggbCards 不会自动回来 ——
-   * Bubble 会从 content 的隐藏标记（core/ggb_card_marker）里剥出来补上，
-   * 所以这里允许为空：实时那一轮有值，恢复那一轮靠正文标记。
-   */
-  ggbCards?: GgbCardSpec[];
   /**
    * 本轮计划卡片的主题名（如「学习计划」），来自 SSE done 帧（仅 plan 请求有值）。
    *

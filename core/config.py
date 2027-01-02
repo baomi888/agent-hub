@@ -140,37 +140,6 @@ EMBED_CONCURRENCY = int(os.getenv("EMBED_CONCURRENCY", "4"))
 # 单次 LLM 请求的超时秒数。流式下这是「字节间隔」超时：只要还在出字就不会触发，
 # 只有整段卡死（服务端长时间不吐字节）才中断。默认 60s 够宽松，不会误杀长回答。
 LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "60"))
-# ---------- GeoGebra 动态图工作台（AiGGB）上游 LLM 代理 ----------
-# 流式下为「字节间隔」超时；非流式 thinking 推理可达数分钟，默认给 300s 比对话宽。
-GGB_UPSTREAM_TIMEOUT = float(os.getenv("GGB_UPSTREAM_TIMEOUT", "300"))
-# 每用户每日允许的上游模型调用次数上限（0 = 不限）。
-# ★ 注意计量单位：AiGGB 一次画图是 ReAct 工具循环（最多 30 轮迭代，每轮一次
-#   chat/completions 请求），所以按「单次模型调用」而不是「一道题」计。
-#   300 次大约够 10~25 道复杂题。管理员/VIP 语义此处不豁免（防脚本滥用）。
-GGB_DAILY_CALL_LIMIT = int(os.getenv("GGB_DAILY_CALL_LIMIT", "300"))
-# 每用户每分钟允许的上游模型调用次数（0 = 不限）。画图循环连续发请求，比普通聊天密。
-GGB_RPM_LIMIT = int(os.getenv("GGB_RPM_LIMIT", "40"))
-# 画板开放权限：
-#   1. VIP 生效用户（event_assets.vip_until > now）始终可用；
-#   2. 新用户注册后前 GGB_TRIAL_DAYS 天免费试用（0 = 关闭新手试用）；
-#   3. 期末周全员开放窗口：GGB_OPEN_START / GGB_OPEN_END（YYYY-MM-DD，含首尾当天），
-#      两个都配置且起 <= 止时窗口生效，窗口内所有登录用户可用；平时留空即关闭。
-GGB_TRIAL_DAYS = float(os.getenv("GGB_TRIAL_DAYS", "3"))
-GGB_OPEN_START = os.getenv("GGB_OPEN_START", "").strip()
-GGB_OPEN_END = os.getenv("GGB_OPEN_END", "").strip()
-# 后端 LangChain 画图 Agent（agent-hub 原生 create_agent 驱动画布工具）：
-# 默认 deepseek-flash（DeepSeek 现役 V4.1-Flash 正式名，原生多模态）；
-# 与主聊天 DEEPSEEK_MODEL 解耦，避免旧别名或渠道私有模型名导致 400。
-GGB_AGENT_MODEL = os.getenv("GGB_AGENT_MODEL", "deepseek-flash")
-GGB_AGENT_MAX_TOKENS = int(os.getenv("GGB_AGENT_MAX_TOKENS", "8192"))
-GGB_AGENT_TIMEOUT = float(os.getenv("GGB_AGENT_TIMEOUT", "120"))
-# 单次画布工具在浏览器端执行的最长等待（秒），超时返回失败观察让 Agent 自行决策
-GGB_TOOL_TIMEOUT = float(os.getenv("GGB_TOOL_TIMEOUT", "90"))
-# 单次任务工具调用总预算与 LangGraph 最大超步数（防无限循环烧费）
-GGB_AGENT_MAX_TOOL_CALLS = int(os.getenv("GGB_AGENT_MAX_TOOL_CALLS", "120"))
-GGB_AGENT_RECURSION_LIMIT = int(os.getenv("GGB_AGENT_RECURSION_LIMIT", "100"))
-# 单次画图任务端到端墙钟上限（秒）：防止断连/模型悬挂导致任务无限占用运行锁
-GGB_AGENT_RUN_DEADLINE = float(os.getenv("GGB_AGENT_RUN_DEADLINE", "300"))
 # 失败自动重试次数（含 429 / 5xx / 超时）。重试会重复计费，别调太大。
 LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "2"))
 # ---------- LLM 并发闸（200 人同时提问时唯一真正会拖垮体验的点）----------

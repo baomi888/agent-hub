@@ -39,7 +39,6 @@ from api.feedback import router as feedback_router
 from api.focus import router as focus_router
 from api.forum import router as forum_router
 from api.geo import router as geo_router
-from api.ggb import router as ggb_router
 from api.hybrid import router as hybrid_router
 from api.kb import router as kb_router
 from api.kb_proposals import router as kb_proposals_router
@@ -251,7 +250,6 @@ app.include_router(kb_proposals_router, prefix="/api/kb/proposals", tags=["知�
 app.include_router(kb_router, prefix="/api/kb", tags=["知识库"])
 app.include_router(sessions_router, prefix="/api/sessions", tags=["会话"])
 app.include_router(chat_router, prefix="/api/chat", tags=["问答"])
-app.include_router(ggb_router, prefix="/api/ggb", tags=["GeoGebra 画板"])
 app.include_router(practice_router, prefix="/api/practice", tags=["对话练习"])
 app.include_router(feedback_router, prefix="/api/feedback", tags=["反馈"])
 # 公网 http 下浏览器 geolocation 不可用，由服务端按来源 IP 兜底定位（api/geo.py 有说明）

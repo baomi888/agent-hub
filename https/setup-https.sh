@@ -121,9 +121,8 @@ else
   CONF="/etc/nginx/conf.d/agent-hub.conf"
 fi
 
-# 渲染：把模板里的 __DOMAIN__ / __APP_DIR__ 换成真实域名与应用根目录
-APP_DIR="${APP_DIR:-$(cd "$ROOT" && pwd)}"
-$SUDO bash -c "sed -e 's|__DOMAIN__|$DOMAIN|g' -e 's|__APP_DIR__|$APP_DIR|g' '$TEMPLATE' > '$CONF'"
+# 渲染：把模板里的 __DOMAIN__ 换成真实域名
+$SUDO bash -c "sed 's/__DOMAIN__/$DOMAIN/g' '$TEMPLATE' > '$CONF'"
 ok "配置已写入：$CONF"
 
 # 启用（sites-available 结构需要软链）

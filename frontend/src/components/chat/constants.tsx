@@ -123,17 +123,6 @@ export const TOOL_META: Record<string, { label: string; icon: ReactNode }> = {
       </svg>
     ),
   },
-  // 动态画图（GeoGebra 卡片，2027-01-02）：没有这条映射时气泡会直接显示
-  // 原始工具名 "ggb_draw"，像调试信息。标签与画板工作台同名，叫「动态画图」。
-  ggb_draw: {
-    label: "动态画图",
-    icon: (
-      <svg viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="8.5" />
-        <path d="M15.8 8.2l-2.1 5.4-5.5 2.2 2.1-5.4z" />
-      </svg>
-    ),
-  },
 };
 
 export const toolLabel = (name: string) => TOOL_META[name]?.label ?? name;
