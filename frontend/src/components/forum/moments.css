@@ -20,8 +20,7 @@
 .moment-dialog fieldset{padding:16px 24px 22px;overflow:auto;overscroll-behavior:contain;min-height:0;min-width:0}
 .moment-dialog textarea{width:100%;min-height:108px;font-size:17px;line-height:1.7;resize:vertical;outline-offset:4px;background:transparent}
 .moment-dialog label{display:flex;align-items:center;justify-content:space-between;gap:18px;border-top:1px solid var(--line);min-height:54px;font-size:15px}
-.moment-dialog select,.moment-dialog input:not([type=file]){background:transparent;max-width:60%;min-width:0;font-size:16px;text-align:right;color:var(--text-2);text-overflow:ellipsis}
-.moment-dialog option{background:var(--step-2)}
+.moment-dialog input:not([type=file]){background:transparent;max-width:60%;min-width:0;font-size:16px;text-align:right;color:var(--text-2);text-overflow:ellipsis}
 .moment-write{display:inline-block;color:var(--accent-ink);padding-block:10px;font-size:14px}
 .moment-picker>div{max-width:360px;gap:8px;margin:6px 0 18px}
 .moment-picker>div>div{touch-action:none;user-select:none;-webkit-touch-callout:none}

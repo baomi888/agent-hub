@@ -78,7 +78,7 @@
 .fw-settings-fields { display: flex; flex-wrap: wrap; align-items: start; gap: 24px; }
 .fw-settings label { flex: 1; min-width: 160px; font-size: 12px; color: var(--ink); }
 .fw-settings label > span { font-size: 11px; margin-left: 4px; color: var(--muted); }
-.fw-settings select,.fw-settings input { display: block; background: var(--bg-card, #fffcf4); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 9px 11px; width: 100%; font-size: 13px; margin-top: 9px; outline-color: var(--accent); }
+.fw-settings input { display: block; background: var(--bg-card, #fffcf4); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 9px 11px; width: 100%; font-size: 13px; margin-top: 9px; outline-color: var(--accent); }
 .fw-signature { font-size: 11px; text-align: center; color: var(--muted); margin: 23px 0 0; }
 .fw-notice { margin: 0 0 16px; padding: 12px 16px; border-radius: var(--r-card); border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 5%, var(--bg-canvas)); color: var(--muted); font-size: 12px; line-height: 1.8; }
 .fw-root .warn { color: #a64b27; }.fw-notice.warn { border-color: #c875443d; }
