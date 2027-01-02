@@ -1,0 +1,128 @@
+/* 论坛「发布板块 / 关联资料库」自绘选择器。
+   替代原生 <select>，以获得弹层的宽度、对齐、圆角与内边距控制。 */
+
+/* ---------- 触发器 ---------- */
+.fs-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  cursor: pointer;
+}
+.fs-trigger:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.fs-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fs-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fs-chevron {
+  flex: none;
+  opacity: 0.55;
+}
+
+/* 对齐：a-left 左对齐（写长文章），a-right 右对齐（发动态）。 */
+.fs-a-left .fs-value {
+  text-align: left;
+}
+.fs-a-right .fs-value {
+  text-align: right;
+}
+
+/* ---------- bare：发动态的透明、右对齐控件 ---------- */
+.fs-trigger.fs-bare {
+  background: transparent;
+  max-width: 60%;
+  font-size: 16px;
+  color: var(--text-2);
+}
+
+/* ---------- fill：写长文章的带边框整行控件 ---------- */
+.fs-trigger.fs-fill {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 9px;
+  background: var(--bg-card, #fffcf4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  padding: 9px 11px;
+  font-size: 13px;
+  text-align: left;
+  color: var(--ink);
+}
+
+/* ---------- 弹层 ---------- */
+.fs-popup {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--step-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-2);
+  max-height: min(40vh, 320px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+.fs-option {
+  display: block;
+  width: 100%;
+  padding: 9px 1em;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+  border-radius: var(--r-ctl);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fs-option:hover {
+  background: var(--fill-2);
+}
+.fs-option.fs-active {
+  background: var(--fill-2);
+}
+.fs-option[aria-selected="true"] {
+  color: var(--accent);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.fs-popup.fs-a-right .fs-option {
+  text-align: right;
+}
+.fs-popup.fs-a-left .fs-option {
+  text-align: left;
+}
+
+/* ---------- 离屏测量：量最长选项文本宽 ---------- */
+.fs-measure {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 15px;
+}
+.fs-measure span {
+  display: inline-block;
+}

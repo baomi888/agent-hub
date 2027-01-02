@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { compressImage } from "@/lib/compressImage";
 import { api, forumImgUrl } from "@/lib/api";
 import type { ForumCat, PublicKbInfo } from "@/lib/types";
+import ForumSelect from "./ForumSelect";
 import "./moments.css";
 
 export function Gallery({images,small=false}:{images:string[];small?:boolean}){
@@ -107,9 +108,9 @@ export function Moment({cats,initial,uid,close,article,done}:{cats:ForumCat[];in
  <fieldset disabled={sending}>
  <textarea aria-label="动态内容" placeholder="分享此刻，或者聊聊今天学到了什么…" value={draft.body} maxLength={2000} onChange={e=>save({...draft,body:e.target.value})}/>
  <Picker images={draft.images} change={images=>save(d=>({...d,images}))} max={9} busy={busy} setBusy={setBusy}/>
- <label>发布板块<select value={draft.cat} onChange={e=>save({...draft,cat:e.target.value})}>{allowed.map(c=><option key={c.key} value={c.key}>{c.label}</option>)}</select></label>
+ <label>发布板块<ForumSelect value={draft.cat} onChange={cat=>save({...draft,cat})} options={allowed.map(c=>({value:c.key,label:c.label}))} ariaLabel="发布板块" align="right" variant="bare"/></label>
  <label>话题<input placeholder="选填，空格分隔" value={draft.tags} onChange={e=>save({...draft,tags:e.target.value})}/></label>
- {!!libs.length&&<label>关联资料库<select value={draft.kb} onChange={e=>save({...draft,kb:e.target.value})}><option value="">不关联</option>{libs.map(k=><option key={k.kb_id} value={k.kb_id}>{k.name}</option>)}</select></label>}
+ {!!libs.length&&<label>关联资料库<ForumSelect value={draft.kb} onChange={kb=>save({...draft,kb})} options={[{value:"",label:"不关联"},...libs.map(k=>({value:k.kb_id,label:k.name}))]} ariaLabel="关联资料库" align="right" variant="bare"/></label>}
  {error&&<p role="alert">{error}</p>}
  <button className="moment-write" disabled={busy} onClick={article}>写长文章 →</button>
  </fieldset></dialog>

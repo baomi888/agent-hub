@@ -10,6 +10,7 @@ import { ARTICLE_MAX, articleText, emptyArticle, imageNodes, publishArticle, res
 import { browserDraftIdentity, createDraft, readDraft, removeDraft, saveDraft, type ForumDraft } from "@/lib/forumDraft";
 import ArticleEditor from "./ArticleEditor";
 import ArticleContent from "./ArticleContent";
+import ForumSelect from "./ForumSelect";
 
 function initialDraft(identity: string): { draft: ForumDraft; warning: string } {
   const params = new URLSearchParams(window.location.search);
@@ -156,9 +157,9 @@ function Writer({ identity, name }: { identity: string; name: string }) {
         <footer className="fw-paper-footer"><span className={count > ARTICLE_MAX ? "warn" : ""}>{count.toLocaleString()} / {ARTICLE_MAX.toLocaleString()} 字</span><span>{imageNodes(draft.article).length} / 9 张图片{pending ? ` · ${pending} 张待处理` : ""}</span></footer>
       </section>
       <section className="fw-settings" aria-label="发布设置"><div><h2>发布设置</h2></div><div className="fw-settings-fields">
-        <label htmlFor="fw-category">发布板块 <span>必选</span><select id="fw-category" value={draft.cat} disabled={sending} onChange={e => change({ cat: e.target.value })}><option value="">选择板块</option>{cats.map(cat => <option key={cat.key} value={cat.key}>{cat.label}</option>)}</select></label>
+        <label htmlFor="fw-category">发布板块 <span>必选</span><ForumSelect id="fw-category" value={draft.cat} disabled={sending} onChange={cat => change({ cat })} options={[{ value: "", label: "选择板块" }, ...cats.map(cat => ({ value: cat.key, label: cat.label }))]} ariaLabel="发布板块" align="left" variant="fill" /></label>
         <label htmlFor="fw-tags">标签 <span>选填</span><input id="fw-tags" value={draft.tags || ""} maxLength={120} disabled={sending} onChange={e => change({ tags: e.target.value })} /></label>
-        {kbs.length > 0 && <label htmlFor="fw-kb">关联资料库 <span>选填</span><select id="fw-kb" value={draft.kb} disabled={sending} onChange={e => change({ kb: e.target.value })}><option value="">不关联</option>{kbs.map(kb => <option key={kb.kb_id} value={kb.kb_id}>{kb.name}</option>)}</select></label>}
+        {kbs.length > 0 && <label htmlFor="fw-kb">关联资料库 <span>选填</span><ForumSelect id="fw-kb" value={draft.kb} disabled={sending} onChange={kb => change({ kb })} options={[{ value: "", label: "不关联" }, ...kbs.map(kb => ({ value: kb.kb_id, label: kb.name }))]} ariaLabel="关联资料库" align="left" variant="fill" /></label>}
         {catsError && <p className="warn" role="status">{catsError} <button type="button" onClick={() => void loadSettings()}>重试</button></p>}
       </div></section>
       <p className="fw-signature">作者：{name}</p>
