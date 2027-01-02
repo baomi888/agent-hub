@@ -27,7 +27,7 @@ from core.recruit_schema import (
     Verification,
     Version,
 )
-from service import coverage, points, recruit, recruit_spaces, redemptions
+from service import coverage, growth_points, points, recruit, recruit_spaces, redemptions
 
 router = APIRouter()
 Owner = Annotated[str, Depends(get_current_user)]
@@ -331,3 +331,14 @@ def space_disputes(
 ):
     response.headers["Cache-Control"] = "private, no-store"
     return points.disputes(owner, offset, limit, space=space_id)
+
+
+@router.get("/me/points/tasks", response_model=out.GrowthTasks)
+def growth_tasks(owner: Owner, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return growth_points.tasks(owner)
+
+
+@router.post("/me/points/check-in", response_model=out.GrowthCheckin)
+def points_checkin(owner: Owner):
+    return growth_points.checkin(owner)

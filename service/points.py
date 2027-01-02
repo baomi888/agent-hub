@@ -9,6 +9,15 @@ from service.recruit_spaces import member, require, transaction
 
 RULE_VERSION = 1
 AWARDS = {"activity": 10, "material": 20, "correction": 5}
+GROWTH_AWARDS = {"welcome": 20, "checkin": 1, "kb_daily": 5}
+
+
+def growth_enabled():
+    return os.getenv("POINTS_GROWTH_ENABLED") == "1"
+
+
+def _reward_enabled(kind, space):
+    return growth_enabled() if kind in GROWTH_AWARDS else enabled(space)
 
 
 def enabled(space):
@@ -21,7 +30,7 @@ def _settle(db, event, actor):
     entries = db.execute("SELECT delta FROM point_entries WHERE event_id=?", (event["id"],)).fetchall()
     if entries:
         return "reversed" if len(entries) == 2 else "credited"
-    if not enabled(event["space_id"]) or os.getenv("POINTS_PAUSED") == "1":
+    if not _reward_enabled(event["kind"], event["space_id"]) or os.getenv("POINTS_PAUSED") == "1":
         return "pending"
     db.execute(
         "INSERT INTO point_entries(event_id,delta,actor,created_at) VALUES(?,?,?,?)",
@@ -44,7 +53,7 @@ def record(db, actor, space, user, kind, key, evidence):
         ).fetchone()
         require(not used, "evidence_used", 409)
         eid = uuid4().hex
-        amount = AWARDS[kind] if enabled(space) else 0
+        amount = (AWARDS | GROWTH_AWARDS)[kind] if _reward_enabled(kind, space) else 0
         db.execute(
             """INSERT INTO reward_events
             (id,space_id,user_id,kind,business_key,evidence,actor,amount,rule_version,created_at)

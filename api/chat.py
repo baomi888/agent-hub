@@ -88,6 +88,7 @@ from kb.rag_core import (
     rewrite_query,
 )
 from service import enhance as enhance_svc
+from service import growth_points
 
 # 默认要登录：整组路由统一挂鉴权，新增端点时不会漏
 router = APIRouter(dependencies=[Depends(get_current_user)])
@@ -2308,6 +2309,8 @@ async def _chat_stream_impl(
         msg_id = await draft.seal(
             store.MSG_STATUS_DONE, refs=refs_md, truncated=truncated
         )
+        if kb_id and msg_id and refs_md and acc_text.strip() and not truncated:
+            await asyncio.to_thread(growth_points.track_turn, uid, kb_id, msg_id, req.question)
         # 先落库再下发：客户端收到来源卡后若立刻关页/断连，刷新会话仍能从消息行
         # 恢复同一批 [Wn]，不会出现“正文有角标、来源永远丢失”。搜索发生在正文
         # 生成中途，抢不到正文前面；独立事件仍不占知识库 sources 的槽位。

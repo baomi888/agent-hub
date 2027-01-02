@@ -2,9 +2,21 @@
 
 import sqlite3
 
+_REWARD_TABLE = """CREATE TABLE {table} (
+            id TEXT PRIMARY KEY, space_id TEXT NOT NULL, user_id TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK(kind IN ('activity','material','correction','welcome','checkin','kb_daily')),
+            business_key TEXT NOT NULL, evidence TEXT NOT NULL, actor TEXT NOT NULL,
+            amount INTEGER NOT NULL CHECK(amount>=0), rule_version INTEGER NOT NULL,
+            created_at INTEGER NOT NULL, UNIQUE(kind,business_key),
+            UNIQUE(space_id,kind,evidence), CHECK(actor!=user_id))"""
+
 
 def migrate_recruit(db: sqlite3.Connection) -> None:
     for sql in (
+        """CREATE TABLE IF NOT EXISTS growth_kb_turns (
+            message_id INTEGER PRIMARY KEY, user_id TEXT NOT NULL, day TEXT NOT NULL,
+            kb_id TEXT NOT NULL, question_hash TEXT NOT NULL,
+            UNIQUE(user_id,day,kb_id,question_hash))""",
         """CREATE TABLE IF NOT EXISTS recruit_spaces (
             id TEXT PRIMARY KEY, name TEXT NOT NULL, joinable INTEGER NOT NULL DEFAULT 0)""",
         """CREATE TABLE IF NOT EXISTS recruit_members (
@@ -54,15 +66,6 @@ def migrate_recruit(db: sqlite3.Connection) -> None:
         """CREATE TABLE IF NOT EXISTS recruit_requests (
             activity_id TEXT NOT NULL, user_id TEXT NOT NULL, request_key TEXT NOT NULL,
             application_id TEXT NOT NULL, PRIMARY KEY(activity_id,user_id,request_key))""",
-        """CREATE TABLE IF NOT EXISTS reward_events (
-            id TEXT PRIMARY KEY, space_id TEXT NOT NULL, user_id TEXT NOT NULL,
-            kind TEXT NOT NULL CHECK(kind IN ('activity','material','correction')),
-            business_key TEXT NOT NULL, evidence TEXT NOT NULL, actor TEXT NOT NULL,
-            amount INTEGER NOT NULL CHECK(amount>=0), rule_version INTEGER NOT NULL,
-            created_at INTEGER NOT NULL, UNIQUE(kind,business_key),
-            UNIQUE(space_id,kind,evidence), CHECK(actor!=user_id))""",
-        """CREATE INDEX IF NOT EXISTS reward_attendance ON reward_events(kind,created_at)""",
-        """CREATE INDEX IF NOT EXISTS reward_owner ON reward_events(user_id)""",
         """CREATE TABLE IF NOT EXISTS badge_products (
             sku TEXT PRIMARY KEY, title TEXT NOT NULL UNIQUE, price INTEGER NOT NULL CHECK(price>0),
             stock INTEGER NOT NULL CHECK(stock>=0), enabled INTEGER NOT NULL DEFAULT 1)""",
@@ -108,6 +111,7 @@ def _migrate_entries(db):
     """第五轮流水只有奖励来源。保留原序号，兑换流水改为关联订单。"""
     db.execute("SAVEPOINT migrate_entries")
     try:
+        _migrate_rewards(db)
         columns = {r[1] for r in db.execute("PRAGMA table_info(point_entries)")}
         legacy = columns and "order_id" not in columns
         if legacy:
@@ -150,3 +154,19 @@ def _migrate_entries(db):
         raise
     finally:
         db.execute("RELEASE migrate_entries")
+
+
+def _migrate_rewards(db):
+    schema = db.execute("SELECT sql FROM sqlite_master WHERE name='reward_events' AND type='table'").fetchone()
+    if schema is None:
+        db.execute(_REWARD_TABLE.format(table="reward_events"))
+    elif "'kb_daily'" not in schema[0]:
+        # 保留事件 ID，既有流水、争议和申诉继续引用原事件。
+        db.execute("DROP VIEW IF EXISTS point_history")
+        db.execute("DROP VIEW IF EXISTS verified_attendance")
+        db.execute(_REWARD_TABLE.format(table="new_reward_events"))
+        db.execute("INSERT INTO new_reward_events SELECT * FROM reward_events")
+        db.execute("DROP TABLE reward_events")
+        db.execute("ALTER TABLE new_reward_events RENAME TO reward_events")
+    db.execute("CREATE INDEX IF NOT EXISTS reward_attendance ON reward_events(kind,created_at)")
+    db.execute("CREATE INDEX IF NOT EXISTS reward_owner ON reward_events(user_id)")

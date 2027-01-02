@@ -149,7 +149,7 @@ class PointEntry(BaseModel):
     delta: int
     created_at: int
     rule_version: int | None
-    kind: Literal["activity", "material", "correction", "redemption", "refund"]
+    kind: Literal["activity", "material", "correction", "redemption", "refund", "welcome", "checkin", "kb_daily"]
 
 
 class Points(BaseModel):
@@ -266,3 +266,17 @@ class PointDispute(BaseModel):
 class DisputePage(BaseModel):
     items: list[PointDispute]
     next_offset: int | None
+
+
+class GrowthCheckin(RewardResult):
+    day: date
+
+
+class GrowthTasks(BaseModel):
+    day: date
+    enabled: bool
+    welcome_claimed: bool
+    checked_in: bool
+    kb_daily_claimed: bool
+    kb_rounds: int
+    kb_required: int

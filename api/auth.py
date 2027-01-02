@@ -48,6 +48,7 @@ from core.auth import (
 )
 from core.security_email import SecurityEmailService
 from service import avatar as avatar_store
+from service import growth_points
 
 router = APIRouter()
 
@@ -262,6 +263,7 @@ def _issue_session(user: dict, request: Request, response: Response) -> UserOut:
         username=user["username"],
         auth_version=version,
     )
+    growth_points.welcome(user["id"])
     set_session_cookie(response, token, request)
     return _user_out(user, token=token if config.AUTH_RETURN_TOKEN else None)
 
