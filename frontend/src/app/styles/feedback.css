@@ -241,3 +241,32 @@
     padding: 9px 14px 12px;
   }
 }
+.fb-attachments > input[hidden] {
+  display: none;
+}
+
+.fb-file,
+.fb-photos {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fb-file > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fb-photos {
+  flex-wrap: wrap;
+  margin-block: 8px;
+}
+
+.fb-photos img {
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  object-fit: cover;
+}

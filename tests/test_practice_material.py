@@ -77,6 +77,17 @@ def test_kb_material_rejects_weak_grounding(monkeypatch):
     assert practice_material.kb_material("u1", "kb1", "Kettle") == ""
 
 
+@pytest.mark.parametrize("hits", [
+    [("考题.pdf", "甲乙大学2026年入学考试", 0.05)],
+    [("考题.pdf", "甲乙大学2027年入学考试", None)],
+    [("考题答案.pdf", "参考答案：1.A 2.B", 0.05), ("考题.pdf", "甲乙大学2027年入学考试", 1.9)],
+])
+def test_only_eligible_question_material_can_pass_grounding(monkeypatch, hits):
+    pipe = _FakePipe([(_FakeDoc(name, 0, body), score) for name, body, score in hits])
+    monkeypatch.setattr("kb.pipelines.get_or_create", lambda *a, **k: pipe)
+    assert practice_material.kb_material("u1", "kb1", "甲乙大学2027年入学考试") == ""
+
+
 def test_kb_material_empty_kb_or_exception(monkeypatch):
     _patch_pipe(monkeypatch, _FakePipe([], empty=True))
     assert practice_material.kb_material("u1", "kb1", "Kettle") == ""

@@ -1250,6 +1250,7 @@ export interface MyFeedbackMessage {
 /** 会话列表的一行（一条反馈）。来自 thread 的 items[]。 */
 export interface MyFeedbackItem {
   fid: number;
+  photo_count?: number;
   /** 提问时间 */
   at: number;
   /** 这条会话最后一次动静（有回复就是最后回复时间）；后端不给时前端回退 at */
@@ -1357,6 +1358,7 @@ export interface FeedbackMessage {
  */
 export interface FeedbackTicket {
   fid: number;
+  photo_count?: number;
   at: number;
   text: string;
   category: string;
@@ -1518,6 +1520,8 @@ export interface FeedbackDict {
     max_content: number;
     max_contact: number;
     max_page: number;
+    max_photos?: number;
+    max_photo_bytes?: number;
     /** 回复长度（管理员 → 用户）。后端下发的，前端不硬编码 */
     min_reply: number;
     max_reply: number;

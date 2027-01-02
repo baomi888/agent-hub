@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/hooks/useAuth";
+import FeedbackPhotos from "@/components/feedback/FeedbackPhotos";
 import type { MyFeedbackItem, MyFeedbackMessage } from "@/lib/types";
 import { SkeletonLines } from "@/components/Skeleton";
 
@@ -319,6 +320,7 @@ export default function MyFeedbackPage() {
                   <time className="meta mfx-thread-time">{ago(active.at)}提的</time>
                 </div>
                 <div className="mfx-msgs" ref={msgsRef}>
+                  <FeedbackPhotos fid={active.fid} count={active.photo_count} />
                   <StackThread msgs={twoPaneMsgs} />
                 </div>
                 <Composer
@@ -349,6 +351,7 @@ export default function MyFeedbackPage() {
               </div>
 
               <p className="mfx-ask">{it.text}</p>
+              <FeedbackPhotos fid={it.fid} count={it.photo_count} />
 
               <div className="mfx-thread-body">
                 <StackThread msgs={messages.filter((m) => m.fid === it.fid)} />

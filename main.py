@@ -627,3 +627,6 @@ if __name__ == "__main__":
     # 现在虽然已经加了登录鉴权，仍然保持回环——少一层暴露面就少一层风险，
     # 而且 8000 端口直连绕过了 Next 的 Cookie 域设置，容易踩登录态丢失的坑。
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
+
+from api.practicum import router as practicum_router
+app.include_router(practicum_router, prefix="/api/practicum", tags=["实训案例"])

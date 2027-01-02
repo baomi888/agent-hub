@@ -738,16 +738,20 @@ def public_reader(kb_id, pipe):
         allowed = visible_names(kb_id)
         if allowed == set():
             return []
-        hits = pipe.retrieve_with_score(question, top_k if allowed is None else max(32, top_k), owner)
+        # Rank inside the visibility boundary, then verify it again after I/O.
+        hits = pipe.retrieve_with_score(question, top_k, owner, allowed_sources=allowed)
         allowed = visible_names(kb_id)
         return [(d, score) for d, score in hits
                 if allowed is None or d.metadata.get("source") in allowed][:top_k]
 
-    def chunks(source):
+    def chunks(source, *, include_identity=False):
         allowed = visible_names(kb_id)
         if allowed is not None and source not in allowed:
             return []
-        return pipe.get_source_chunks(source)
+        options = {"include_identity": True} if include_identity else {}
+        items = pipe.get_source_chunks(source, **options)
+        allowed = visible_names(kb_id)
+        return items if allowed is None or source in allowed else []
 
     reader.retrieve_with_score = retrieve
     reader.list_sources = lambda: shared_files(kb_id, pipe.list_sources())
@@ -941,6 +945,12 @@ def fork_public(owner: str, src_kb_id: str, name: str | None = None) -> dict:
     解析失败的文件登记 0 段但原件照样复制 —— 和导入脚本同一个策略：
     用户能下载到原件，比"整批失败"有用。
     """
+    from pathlib import Path
+    practice_catalog = Path(__file__).resolve().parents[1] / "data" / "practice" / "catalog.json"
+    if practice_catalog.exists():
+        teaching = json.loads(practice_catalog.read_text(encoding="utf8"))
+        if any(c.get("kb_id") == src_kb_id for c in teaching.get("courses", [])):
+            raise NotOwned(src_kb_id)
     src_owner = owner_of(src_kb_id)
     if not src_owner:
         raise NotOwned(src_kb_id)

@@ -147,7 +147,7 @@ jobs:
                  tests/test_practice_generator.py tests/test_practice_contracts.py \
                  tests/test_practice_evidence.py tests/test_practice_cross_doc.py \
                  tests/test_practice_grading_gate.py tests/test_practice_material.py tests/test_teach.py \
-                 tests/test_chat_practice.py tests/test_practice_workshop.py -q
+                 tests/test_chat_practice.py tests/test_practice_workshop.py tests/test_practice_intent.py -q
           python -m unittest practice_workshop.acceptance -q
           python tools/verify_practice_model.py --schema-only
 
@@ -189,7 +189,7 @@ jobs:
         run: |
           set -e
           for t in test_agent_guard test_grounding test_scenarios \
-                   test_retrieve_select test_slash_no_redirect test_usage_stats; do
+                   test_retrieve_select test_slash_no_redirect test_usage_stats test_tier2_singleflight; do
             if [ -f "tests/$t.py" ]; then
               echo "::group::python tests/$t.py"
               python "tests/$t.py"

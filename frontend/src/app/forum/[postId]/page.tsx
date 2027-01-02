@@ -16,7 +16,7 @@
  *
  */
 import NavIcon from "@/components/NavIcon";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import ArticleContent from "@/components/forum/ArticleContent";
 import { useParams, useRouter } from "next/navigation";
@@ -27,6 +27,7 @@ import { SkeletonLines } from "@/components/Skeleton";
 import UserAvatar from "@/components/settings/UserAvatar";
 import { Picker, Gallery } from "@/components/forum/Moments";
 import { api } from "@/lib/api";
+import { forumPostEnteredFromList, markForumPostEntry } from "@/lib/forumNavigation";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { fmtWhen } from "@/lib/time";
 import type { BoardPost, ForumDetail } from "@/lib/types";
@@ -49,6 +50,16 @@ export default function ForumTopicPage() {
   const params = useParams<{ postId: string }>();
   const postId = Number(params?.postId ?? 0);
   const auth = useAuth();
+
+  useLayoutEffect(() => {
+    markForumPostEntry(postId);
+  }, [postId]);
+
+  const returnToList = (event: { preventDefault: () => void }) => {
+    if (!forumPostEnteredFromList()) return;
+    event.preventDefault();
+    router.back();
+  };
 
   // ---- 互动（点赞 / 收藏 / 关注）----
   /** 本条帖的即时互动态。初始来自 data.topic（带计数），点按钮后原地覆盖 */
@@ -430,7 +441,7 @@ export default function ForumTopicPage() {
         <div className="tb-top-in">
           {/* 详情页的方块指向论坛列表，右侧已经有「返回列表」这四个字，
               不需要像列表页那样再补一段文字；补个悬停说明即可。 */}
-          <Link href="/forum" className="tb-logo" title="返回论坛列表" aria-label="返回论坛">
+          <Link href="/forum" className="tb-logo" onNavigate={returnToList} title="返回论坛列表" aria-label="返回论坛">
             <span className="tb-logo-mark">
               <NavIcon name="forum" size={28} />
             </span>
@@ -441,7 +452,7 @@ export default function ForumTopicPage() {
                 底部导航里那一项也叫这个名字（内测反馈②） */}
             <Link href="/">对话</Link>
             <i>/</i>
-            <Link href="/forum">论坛</Link>
+            <Link href="/forum" onNavigate={returnToList}>论坛</Link>
             {topic && (
               <>
                 <i>/</i>
@@ -450,7 +461,7 @@ export default function ForumTopicPage() {
             )}
           </div>
           <div className="tb-top-acts">
-            <Link href="/forum" className="tb-new">
+            <Link href="/forum" onNavigate={returnToList} className="tb-new">
               <CornIcon name="back" className="h-4 w-4" />
               返回列表
             </Link>

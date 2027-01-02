@@ -60,6 +60,8 @@ MIN_CONTENT = 5
 MAX_CONTENT = 2000
 MAX_CONTACT = 120
 MAX_PAGE = 120
+MAX_PHOTOS = 3
+MAX_PHOTO_BYTES = 2 * 1024 * 1024
 # 回复长度上限 1000：回复是"告诉提意见的人我们做了什么"，不是写文档。
 # 下限只要 1 个字而不是 5 ——「已修复，感谢」这种短回复是正常且应当鼓励的，
 # 拿反馈正文的下限去卡回复，会逼着人凑字数。
@@ -108,6 +110,8 @@ def dict_payload() -> dict:
             "max_content": MAX_CONTENT,
             "max_contact": MAX_CONTACT,
             "max_page": MAX_PAGE,
+            "max_photos": MAX_PHOTOS,
+            "max_photo_bytes": MAX_PHOTO_BYTES,
             "min_reply": MIN_REPLY,
             "max_reply": MAX_REPLY,
         },
@@ -123,6 +127,7 @@ _READY: set[str] = set()
 # 一旦哪边漏了一个，新旧库的列就对不上，而这种差异平时完全看不出来。
 # 写法照 `service/daily.py` 给 delegations 补 last_error 那一套（幂等）。
 _EXTRA_COLUMNS: dict[str, str] = {
+    "photo_count": "INTEGER NOT NULL DEFAULT 0",
     # 【2026-11-17 起废弃】原来这里存"唯一一条、可反复改写"的回复。
     #
     # 加进第二个管理员之后这个模型就塌了：两个人共用同一格，后写的覆盖先写的，
@@ -234,6 +239,15 @@ def ensure() -> None:
         """)
         _migrate_columns(conn)
         conn.executescript(_REPLIES_DDL)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS user_feedback_photos (
+                fid INTEGER NOT NULL,
+                position INTEGER NOT NULL,
+                media_type TEXT NOT NULL,
+                data BLOB NOT NULL,
+                PRIMARY KEY (fid, position)
+            )
+        """)
         _migrate_legacy_replies(conn)
     _READY.add(path)
 
@@ -258,6 +272,7 @@ def add(
     content: str,
     contact: str = "",
     page: str = "",
+    photos: list[tuple[str, bytes]] | None = None,
 ) -> int:
     """写入一条反馈，返回 id。校验在 API 层做（这里只管存）。"""
     ensure()
@@ -267,8 +282,8 @@ def add(
     with store._get_conn() as conn:  # noqa: SLF001
         cur = conn.execute(
             "INSERT INTO user_feedback "
-            "(uid, username, category, content, contact, page, status, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)",
+            "(uid, username, category, content, contact, page, status, created_at, updated_at, photo_count) "
+            "VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)",
             (
                 uid,
                 (username or "")[:64],
@@ -278,9 +293,31 @@ def add(
                 (page or "")[:MAX_PAGE],
                 now,
                 now,
+                len(photos or []),
             ),
         )
-        return int(cur.lastrowid or 0)
+        fid = int(cur.lastrowid or 0)
+        if photos:
+            conn.executemany(
+                "INSERT INTO user_feedback_photos (fid, position, media_type, data) VALUES (?, ?, ?, ?)",
+                [(fid, position, media_type, data)
+                 for position, (media_type, data) in enumerate(photos, start=1)],
+            )
+        return fid
+
+
+def get_photo(fid: int, position: int, uid: str, is_admin: bool) -> tuple[str, bytes] | None:
+    ensure()
+    from core import session as store
+
+    with store._get_conn() as conn:
+        row = conn.execute(
+            "SELECT p.media_type, p.data FROM user_feedback_photos p "
+            "JOIN user_feedback f ON f.id = p.fid "
+            "WHERE p.fid = ? AND p.position = ? AND (f.uid = ? OR ?)",
+            (fid, position, uid, is_admin),
+        ).fetchone()
+    return (row["media_type"], row["data"]) if row else None
 
 
 def set_status(fid: int, status: str) -> tuple[bool, str]:
@@ -891,6 +928,7 @@ def thread(uid: str, limit: int = 200) -> dict:
             "status_label": it["status_label"],
             "page": it.get("page") or "",
             "contact": it.get("contact") or "",
+            "photo_count": it["photo_count"],
         }
         messages.append({"kind": "user", **base})
         chain: list[dict] = []

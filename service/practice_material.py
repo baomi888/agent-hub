@@ -33,6 +33,13 @@ log = logging.getLogger(__name__)
 _PURE_FOLLOWUP = re.compile(
     r"^\s*(再|换|下一|继续|来)([出一来]{0,2}[组批套章节道点些几]?)?(同类|题|练习|测验)?[吧呗呢。！!？?，,]*\s*$"
 )
+_EXPLICIT_KB = re.compile(r"(?:根据|按照|基于|从|参考|使用|用)[^。！？\n]{0,24}(?:资料库|知识库|题库)")
+
+
+def requires_kb_material(question: str, intent=None) -> bool:
+    if intent is not None and intent.source != "auto":
+        return intent.source == "kb"
+    return bool(_EXPLICIT_KB.search(question or ""))
 
 # 指库出题的请求套话："帮我根据挂的资料库出5道原题"。"资料库/原题/几道"这些词
 # 本身不是内容词，整句拿去检索只会命中噪声。剥干净后剩下的才是主题词；整句都是
@@ -153,12 +160,21 @@ def kb_material(uid: str, kb_id: str, query: str, top_k: int = 12) -> str:
         pipe = pipelines.get_or_create(uid, kb_id, allow_public=True)
         if pipe.peek() == 0:
             return ""
-        docs_scores = pipe.retrieve_with_score(query.strip(), top_k, uid)
+        hits = pipe.retrieve_with_score(query.strip(), top_k, uid)
+        # Standalone answer keys supplement questions; their score cannot
+        # authorize unrelated primary material.
+        docs_scores = []
+        for doc, score in hits:
+            source = str(doc.metadata.get("source") or "")
+            if answer_sheet_title(source) and not choice_records(
+                MaterialBlock(_document_key(doc), source, doc.page_content)
+            ):
+                continue
+            docs_scores.append((doc, score))
         if not docs_scores:
             return ""
-        assessment = assess_grounding(docs_scores)
-        sims = [_to_similarity(score) for _, score in docs_scores]
-        if any(sim is not None for sim in sims) and assessment.get("weak"):
+        assessment = assess_grounding(docs_scores, query.strip())
+        if assessment.get("weak"):
             log.info("kb_material 弱相关放弃 kb=%s q=%r strength=%s", kb_id, query[:40], assessment.get("strength"))
             return ""
         lines: list[str] = []
@@ -166,10 +182,6 @@ def kb_material(uid: str, kb_id: str, query: str, top_k: int = 12) -> str:
         for i, (doc, score) in enumerate(docs_scores):
             key = _document_key(doc)
             src = str(doc.metadata.get("source") or "?")
-            if answer_sheet_title(src) and not choice_records(MaterialBlock(key, src, doc.page_content)):
-                # Standalone keys may appear among the initial vector hits;
-                # do not publish them as primary question material.
-                continue
             group = document_ids.setdefault(key, len(document_ids) + 1) if key else i + 1
             provenance = f" [文档D{group}]" if key else " [来源未知]"
             page = doc.metadata.get("page")
@@ -298,7 +310,7 @@ def build_practice_material(
         query = intent.query or intent.scope or ""
     if not query:
         # 纯追练短语（"再来一组"）没有主题词，检索只会命中垃圾 —— 退回历史快照。
-        if is_pure_followup(question):
+        if source != "kb" and is_pure_followup(question):
             return "", ""
         query = _contextual_query(question, history)
     # 剥套话（"根据挂的资料库出5道原题"→"）；剥完整句皆套话时主题词回退成

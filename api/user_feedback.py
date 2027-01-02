@@ -2,6 +2,8 @@
 
 路由清单：
   POST /api/user-feedback/              提交一条反馈
+  POST /api/user-feedback/with-photos   提交带照片的反馈
+  GET  /api/user-feedback/{fid}/photos/{position}  查看反馈照片
   GET  /api/user-feedback/mine          我提交过的（含处理状态、回复链）
   POST /api/user-feedback/{fid}/reply   在**我这一条**下面补一句话
   GET  /api/user-feedback/dict          分类/状态字典（前端按钮从这里取，不硬编码）
@@ -25,11 +27,14 @@
 from __future__ import annotations
 
 import asyncio
+from io import BytesIO
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
+from PIL import Image
 from pydantic import BaseModel, Field
 
-from core import quota, user_feedback
+from core import quota, upload, user_feedback
 from core.auth import get_current_user
 
 # 默认要登录：反馈要记"谁提的"，匿名反馈无法回访、也无法防刷
@@ -52,7 +57,15 @@ async def submit(
     """提交反馈。返回新 id，前端据此提示"已收到"。"""
     # 限流放最前面：否则脚本可以靠刷校验错误（400）来无限试探
     await asyncio.to_thread(quota.hit, uid, _RATE_PER_MIN)
+    return await _submit(req, request, uid)
 
+
+async def _submit(
+    req: SubmitRequest,
+    request: Request,
+    uid: str,
+    files: list[UploadFile] | None = None,
+) -> dict:
     cat = (req.category or "").strip()
     if cat not in dict(user_feedback.CATEGORIES):
         raise HTTPException(status_code=400, detail=f"分类不合法：{cat}")
@@ -73,10 +86,61 @@ async def submit(
     # username 从 token 的 claim 取（auth 依赖已写进 request.state），不额外查库：
     # 本系统没有改名功能，token 里的名字与库里的名字不会分叉
     username = str(getattr(request.state, "username", "") or "")
+    photos = []
+    for file in files or []:
+        upload.check_declared_size(file, user_feedback.MAX_PHOTO_BYTES)
+        data = await file.read(user_feedback.MAX_PHOTO_BYTES + 1)
+        if len(data) > user_feedback.MAX_PHOTO_BYTES:
+            raise HTTPException(status_code=400, detail="处理后的照片每张最多 2 MB")
+        photos.append((await asyncio.to_thread(_photo_media_type, data), data))
+
     fid = await asyncio.to_thread(
-        user_feedback.add, uid, username, cat, content, req.contact or "", req.page or ""
+        user_feedback.add, uid, username, cat, content, req.contact or "", req.page or "", photos
     )
     return {"ok": True, "id": fid}
+
+
+def _photo_media_type(data: bytes) -> str:
+    formats = {"JPEG": "image/jpeg", "WEBP": "image/webp"}
+    try:
+        with Image.open(BytesIO(data), formats=list(formats)) as image:
+            if max(image.size) > 2048 or getattr(image, "is_animated", False):
+                raise ValueError("Unsupported photo dimensions or animation")
+            image.verify()
+            return formats[image.format]
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise HTTPException(status_code=400, detail="照片无法读取，请重新选择") from exc
+
+
+@router.post("/with-photos")
+async def submit_with_photos(
+    request: Request,
+    category: Annotated[str, Form()],
+    content: Annotated[str, Form()],
+    photos: Annotated[list[UploadFile], File()],
+    contact: Annotated[str, Form()] = "",
+    page: Annotated[str, Form()] = "",
+    uid: str = Depends(get_current_user),
+) -> dict:
+    await asyncio.to_thread(quota.hit, uid, _RATE_PER_MIN)
+    if len(photos) > user_feedback.MAX_PHOTOS:
+        raise HTTPException(status_code=400, detail=f"最多上传 {user_feedback.MAX_PHOTOS} 张照片")
+    req = SubmitRequest(category=category, content=content, contact=contact, page=page)
+    return await _submit(req, request, uid, photos)
+
+
+@router.get("/{fid}/photos/{position}")
+async def photo(fid: int, position: int, uid: str = Depends(get_current_user)) -> Response:
+    item = await asyncio.to_thread(
+        lambda: user_feedback.get_photo(fid, position, uid, quota._is_admin(uid))
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail="Not Found")
+    media_type, data = item
+    return Response(
+        data, media_type=media_type,
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get("/mine")
