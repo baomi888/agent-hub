@@ -11,6 +11,7 @@
   3. 全通关：词汇、真题、分数、总结、委托都到位后 12/12
   4. 首次达成时间：INSERT OR IGNORE 不覆盖已记录的时间戳
   5. owner 强制隔离
+  6. 培养方案内容：四个分支 8 / 10 / 6 / 8 门课，12 关各自挂在本分支的一门课上
 """
 
 from __future__ import annotations
@@ -215,3 +216,50 @@ def test_owner_isolation(monkeypatch):
     assert ov_b["current"]["id"] == "L01"
     # u2 不能因为 u1 的数据而点亮任何一关
     assert all(x["status"] != "done" for x in _levels(ov_b).values())
+
+
+def test_curriculum_branches(monkeypatch):
+    """地图内容：MIT 6-3 的 32 门课按 8 / 10 / 6 / 8 分成四个分支。
+
+    课程是内容、关卡是数据 —— 这里守住两条：每门课都能点开（课程页 + 四步），
+    以及每道关卡都挂在本分支的某门课上（地图上不会出现跨分支的关卡连线）。
+    """
+    _prep_db(monkeypatch, "curriculum")
+    ov = path_svc.overview("u1")
+
+    assert ov["course_total"] == 32
+    assert ov["chart"] == "https://catalog.mit.edu/degree-charts/computer-science-engineering-course-6-3/"
+    assert [(ch["id"], ch["name"], len(ch["courses"])) for ch in ov["chapters"]] == [
+        ("ch1", "GIR 先修", 8),
+        ("ch2", "6-3 核心", 10),
+        ("ch3", "系统主干", 6),
+        ("ch4", "高级选修收口", 8),
+    ]
+
+    courses: dict[str, dict] = {}
+    for ch in ov["chapters"]:
+        for c in ch["courses"]:
+            assert c["code"] not in courses, f"课程号重复：{c['code']}"
+            courses[c["code"]] = c
+    assert len(courses) == 32
+
+    for code, c in courses.items():
+        assert c["title"]
+        assert c["units"] in (6, 12, 15)
+        assert c["note"]
+        assert c["catalog"] == "https://catalog.mit.edu/search/?P=" + code.split("[")[0]
+        assert len(c["steps"]) == 4 and all(c["steps"])
+
+    # 12 关全部挂在课程上，且一门课最多一条关卡
+    gated = [c["gate"] for c in courses.values() if c["gate"]]
+    assert sorted(gated) == [f"L{i:02d}" for i in range(1, 13)]
+
+    levels = _levels(ov)
+    for ch in ov["chapters"]:
+        branch_codes = {c["code"] for c in ch["courses"]}
+        for lv in ch["levels"]:
+            assert lv["course"] in branch_codes
+            assert courses[lv["course"]]["gate"] == lv["id"]
+    # 关卡本身仍然是 12 条，且三态判定没被课程内容影响
+    assert len(levels) == 12
+    assert levels["L01"]["status"] == "current"
