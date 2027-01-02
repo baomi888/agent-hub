@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import MascotLogo from "@/components/chat/MascotLogo";
 
 type Mode = "boot" | "auth";
@@ -100,29 +100,32 @@ function BootScene({ mode }: { mode: Mode }) {
   );
 }
 
-/**
- * 全站冷启动层。首帧由服务端一起渲染，所以不会先闪一下页面内容；
- * 约 1.7s 后淡出。原生壳里由 CSS `.in-app` 直接隐藏，避免和原生启动层
- * 各演一遍。
- */
+/** CSS 从首帧开始播，hydration 后只负责回收已退场的节点。 */
 export default function BootSplash() {
-  const [leaving, setLeaving] = useState(false);
+  const splash = useRef<HTMLDivElement>(null);
   const [gone, setGone] = useState(false);
 
   useEffect(() => {
-    const fade = window.setTimeout(() => setLeaving(true), 1700);
-    const remove = window.setTimeout(() => setGone(true), 2080);
-    return () => {
-      window.clearTimeout(fade);
-      window.clearTimeout(remove);
-    };
+    // 慢网下，动画可能在 React 接管之前就已结束。
+    const frame = window.requestAnimationFrame(() => {
+      if (splash.current && getComputedStyle(splash.current).visibility === "hidden") {
+        setGone(true);
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   if (gone) return null;
 
   return (
     <div
-      className={`zs-boot-splash${leaving ? " is-leaving" : ""}`}
+      ref={splash}
+      className="zs-boot-splash"
+      onAnimationEnd={(event) => {
+        if (event.currentTarget === event.target && event.animationName === "zs-boot-exit") {
+          setGone(true);
+        }
+      }}
       role="presentation"
       aria-hidden="true"
     >

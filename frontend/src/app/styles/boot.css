@@ -61,26 +61,21 @@
 }
 
 .zs-boot-splash {
-  transition: opacity 0.18s ease 0.14s, visibility 0.18s ease 0.14s;
-  /* 兜底放行：这层是 fixed + z-index 9999 的不透明纸面，正常由 JS 在 2.08s
-     摘掉。脚本没跑起来（hydration 报错、被拦）时它会把整站永久挡住 —— 所以
-     再挂一条纯 CSS 的保险，5s 后自己让开。动画只在延迟结束后生效，不碰正常的
-     淡出过渡。 */
-  animation: zs-boot-fail-open 1ms linear 5s forwards;
+  /* 从首次绘制计时，保留原来的停留、淡出和全屏位置。 */
+  animation: zs-boot-exit 0.32s ease 1.7s forwards;
 }
 
-@keyframes zs-boot-fail-open {
-  to {
+@keyframes zs-boot-exit {
+  0%, 43.75% {
+    opacity: 1;
+    pointer-events: none;
+  }
+
+  100% {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
   }
-}
-
-.zs-boot-splash.is-leaving {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
 }
 
 /* 原生 WebView 壳自己已经有启动动画，不重复演。 */
@@ -103,9 +98,15 @@
   will-change: opacity, transform;
 }
 
-.zs-boot-splash.is-leaving .zs-boot-scene {
-  opacity: 0;
-  transform: translateY(calc(-1vh - 5px)) scale(0.99);
+.zs-boot-splash .zs-boot-scene {
+  animation: zs-boot-scene-exit 0.18s ease 1.7s forwards;
+}
+
+@keyframes zs-boot-scene-exit {
+  to {
+    opacity: 0;
+    transform: translateY(calc(-1vh - 5px)) scale(0.99);
+  }
 }
 
 /* 纸面上的 logo 底座：圆角比例与 icon-512 一致（--r-icon 随尺寸缩放）。
@@ -523,11 +524,10 @@
     transform: scaleX(1) !important;
   }
   .zs-boot-splash {
-    transition: none;
-    /* 上面那条兜底动画不能一起关掉：它和"动画克制"无关，是页面坏掉时的逃生口 */
+    /* 保留自动退场，遵循减少动态效果设置，直接隐去。 */
     animation-duration: 1ms;
   }
-  .zs-boot-splash.is-leaving .zs-boot-scene {
-    transition: none;
+  .zs-boot-splash .zs-boot-scene {
+    animation: none;
   }
 }
