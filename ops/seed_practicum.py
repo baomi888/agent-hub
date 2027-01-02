@@ -8,7 +8,6 @@ from pathlib import Path
 
 from kb import pipelines
 
-
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "data" / "practice" / "catalog.json"
 OWNER = "practicum_content"
