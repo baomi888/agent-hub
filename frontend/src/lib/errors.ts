@@ -17,7 +17,16 @@
  * 都没有则用 fallback（通常是 `HTTP <status>`）。
  */
 export function detailToMessage(detail: unknown, fallback: string): string {
-  if (typeof detail === "string") return detail.trim() || fallback;
+  if (typeof detail === "string") {
+    const kbErrors: Record<string, string> = {
+      kb_unlock_required: "请到知识库详情页用积分解锁使用",
+      kb_download_required: "请先解锁该知识库的下载权限",
+      kb_download_forbidden: "库主未开放原件下载",
+      kb_originals_missing: "此知识库没有可下载的原件",
+      kb_points_unavailable: "知识库积分购买暂未开放",
+    };
+    return kbErrors[detail] || detail.trim() || fallback;
+  }
   if (Array.isArray(detail)) {
     const parts = detail
       .map((item) => {

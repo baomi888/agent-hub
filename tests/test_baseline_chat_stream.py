@@ -266,3 +266,15 @@ def test_kb_daily_progress_hook_runs_after_grounded_rag(client, monkeypatch):
     assert called == [(OWNER, "kb_x", 1001, question)]
     assert any(name == "done" for name, _ in _frames(_body(client, mode="llm", question=question)))
     assert len(called) == 1
+
+
+def test_public_rag_enforces_shared_trial_budget(client, monkeypatch):
+    monkeypatch.setenv("POINTS_KB_ENABLED", "1")
+    monkeypatch.setattr(chat.pipelines, "owner_of", lambda kid: "library-author")
+    monkeypatch.setattr(chat.pipelines, "is_public", lambda kid: True)
+    monkeypatch.setattr(chat.pipelines, "public_meta", lambda kid: {"access": "preview"})
+    for _ in range(3):
+        assert any(name == "done" for name, _ in _frames(_body(client, mode="rag")))
+    response = client.post("/api/chat/stream", json={"sid": SID, "question": "another", "mode": "rag"})
+    assert response.status_code == 402
+    assert response.json()["detail"] == "kb_unlock_required"

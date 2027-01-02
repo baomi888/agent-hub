@@ -4,6 +4,7 @@ import type { Conversation, KbInfo, KbFile, FilePreview, SearchResult, Defaults,
 import type {
   PublicKbInfo,
   OfficialKbDetail,
+  KbPointsAccess,
   BoardData,
   BoardPost,
   AccessMode,
@@ -387,6 +388,12 @@ export const api = {
   // 公开知识库广场：别人的公开库（后端已排除调用者自己的库）
   listPublicKbs: () => request<{ kbs: PublicKbInfo[] }>("/api/kb/public"),
   // 官方课程库详情（含文件清单）。非官方库打这条会 404 —— 用户分享的库不给清单
+  buyKbPoints: (kbId: string, kind: "unlock" | "download") =>
+    request<{ access: KbPointsAccess; event_id: string | null; cost: number }>(
+      `/api/kb/${encodeURIComponent(kbId)}/points/${kind}`,
+      { method: "POST" },
+    ),
+  kbArchiveUrl: (kbId: string) => `/api/kb/${encodeURIComponent(kbId)}/archive`,
   getOfficialKb: (kbId: string) =>
     request<OfficialKbDetail>(`/api/kb/public/${encodeURIComponent(kbId)}`),
   // 官方库资料正文预览（Word / 文本 / 表格抽成纯文字；PDF 用下面的直链）

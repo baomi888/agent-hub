@@ -149,7 +149,10 @@ class PointEntry(BaseModel):
     delta: int
     created_at: int
     rule_version: int | None
-    kind: Literal["activity", "material", "correction", "redemption", "refund", "welcome", "checkin", "kb_daily"]
+    kind: Literal[
+        "activity", "material", "correction", "redemption", "refund", "welcome", "checkin",
+        "kb_daily", "kb_unlock", "kb_download",
+    ]
 
 
 class Points(BaseModel):

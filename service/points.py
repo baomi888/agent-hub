@@ -118,7 +118,8 @@ def process(owner, eid, reason=None):
 def _balance(db, owner):
     return db.execute(
         """SELECT COALESCE(SUM(p.delta),0) AS balance,
-                  COALESCE(SUM(CASE WHEN p.event_id IS NOT NULL THEN p.delta ELSE 0 END),0) AS contribution
+                  COALESCE(SUM(CASE WHEN p.event_id IS NOT NULL AND p.kind NOT IN ('kb_unlock','kb_download')
+                                    THEN p.delta ELSE 0 END),0) AS contribution
            FROM point_history p WHERE user_id=?""",
         (owner,),
     ).fetchone()

@@ -88,7 +88,7 @@ from kb.rag_core import (
     rewrite_query,
 )
 from service import enhance as enhance_svc
-from service import growth_points
+from service import growth_points, kb_points
 
 # 默认要登录：整组路由统一挂鉴权，新增端点时不会漏
 router = APIRouter(dependencies=[Depends(get_current_user)])
@@ -1418,11 +1418,6 @@ async def _chat_stream_impl(
                 background=BackgroundTask(_finish_turn, _Upstreams(), ticket),
             )
 
-    try:
-        more_chat_available = await asyncio.to_thread(quota.consume_chat, uid)
-    except chat_credits.Unavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-
     kb_id = req.kb_id_override or conv.get("kb_id")
     # 前端可以塞任意 kb_id（kb_id_override），这里必须认一次主。
     # 不是自己的库按"没绑"处理：题照答，但不带别人的资料。
@@ -1440,6 +1435,16 @@ async def _chat_stream_impl(
     # RAG 分支但知识库不存在 → 降级为 agent（检索必然空，别让用户等一次空检索）
     if mode == "rag" and not kb_exists:
         mode = "agent"
+
+    use_library = bool(kb_id and kb_exists and plan.use_kb)
+    if use_library:
+        await asyncio.to_thread(kb_points.authorize, uid, kb_id, "query")
+    try:
+        more_chat_available = await asyncio.to_thread(quota.consume_chat, uid)
+    except chat_credits.Unavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if use_library:
+        await asyncio.to_thread(kb_points.authorize, uid, kb_id, "query", admit=True)
 
     # 喂给模型的本轮提问（plan 请求才带格式要求）；落库/标题/画像一律用原始 req.question
     # P2：计划主题先看本轮提问；命不中（"计划再细一点"这类没主语的追问）就回看最近
