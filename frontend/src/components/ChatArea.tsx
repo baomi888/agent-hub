@@ -451,7 +451,6 @@ export default function ChatArea({
   /** 程序自己设的 scrollTop 目标：onScroll 靠它区分"用户在滚"和"我们在滚" */
   const progTopRef = useRef<number | null>(null);
   /** 平滑滚动的截止时刻：期间不把滚动事件算成用户意图 */
-  const smoothUntilRef = useRef(0);
   /** 锚定后的开头保护截止时刻：这段时间内不跟随，让"开头"在视口里停一会儿 */
   const anchorUntilRef = useRef(0);
   /** 锚定落地的 scrollTop：跟随阶段不能比它更靠上，否则回答还没长满一屏开头就被顶走 */
@@ -989,17 +988,6 @@ export default function ChatArea({
     const applied = appliedTopRef.current;
     if (applied != null && Math.abs(el.scrollTop - applied) <= 2) return;
 
-    // 平滑滚动途中（点「回到最新」）：朝目标靠近的过程不该算成"用户接管"，
-    // 否则按钮会在中途闪一下又冒出来
-    if (smoothUntilRef.current && performance.now() < smoothUntilRef.current) {
-      const goal = progTopRef.current ?? 0;
-      if (Math.abs(el.scrollTop - goal) <= 2) {
-        smoothUntilRef.current = 0;
-        progTopRef.current = null;
-      }
-      return;
-    }
-
     // ★ 11-21：这里**不再**用位置去猜"用户在滚"。
     //   流式时 tail / 气泡 / 字体每帧都在改 scrollHeight，浏览器夹一次 scrollTop
     //   就会和 appliedTopRef 差几十像素；在位置层面无从分辨"用户上滚"和"被夹了一下"。
@@ -1040,11 +1028,9 @@ export default function ChatArea({
     if (!el) return;
     stickRef.current = true;
     setAtBottom(true);
-    const target = Math.max(0, el.scrollHeight - el.clientHeight);
-    progTopRef.current = target;
-    smoothUntilRef.current = performance.now() + 700;
-    el.scrollTo({ top: target, behavior: "smooth" });
-  }, []);
+    // 长对话直接定位，避免滚动动画与流式跟随同时写入滚动位置。
+    settleScroll(el, el.scrollHeight);
+  }, [settleScroll]);
 
   // ---- 对话目录（跳回前面某一问）----
   // 只把「用户提问」当锚点：回答归到它上面那一问，和 DeepSeek 的目录一致。
