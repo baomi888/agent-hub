@@ -19,48 +19,45 @@ function load(path, globals, appended = "") {
   return exports;
 }
 
-test("startup releases pointer events after hydration and keeps its full animation", () => {
-  const state = [false, false, false];
-  let hook = 0;
+test("full-screen startup keeps its original playback and exits without waiting on hydration", () => {
+  let gone = false;
   let effect;
   let frame;
-  const timers = new Map();
-  const cleared = [];
   let cancelled;
+  let visibility = "visible";
+  const current = {};
   const runtime = { jsx: (type, props) => ({ type, props }) };
   const boot = load("../src/components/boot/BootSplash.tsx", {
     require: name => name === "react" ? {
-      useState: () => {
-        const i = hook++;
-        return [state[i], value => { state[i] = value; }];
-      },
+      useRef: () => ({ current }),
+      useState: () => [gone, value => { gone = value; }],
       useEffect: fn => { effect = fn; },
     } : name === "react/jsx-runtime" ? runtime : {},
+    getComputedStyle: () => ({ visibility }),
     window: {
       requestAnimationFrame: fn => { frame = fn; return 1; },
       cancelAnimationFrame: id => { cancelled = id; },
-      setTimeout: (fn, delay) => { timers.set(delay, fn); return delay; },
-      clearTimeout: id => { cleared.push(id); },
     },
   }).default;
-  const render = () => { hook = 0; return boot(); };
-  const scene = render().props.children.type;
-  assert.equal(render().props.className, "zs-boot-splash");
+  const splash = boot();
+  assert.equal(splash.props.className, "zs-boot-splash");
   const cleanup = effect();
   frame();
-  const playing = render();
-  assert.equal(playing.props.className, "zs-boot-splash is-ready");
-  assert.equal(playing.props.children.type, scene);
-  const css = read("../src/app/styles/boot.css");
-  assert.match(css, /\.zs-boot-splash\.is-ready\s*\{[^}]*pointer-events:\s*none[^}]*scale\(/);
-  assert.match(css, /\.zs-boot-splash\s*\{[^}]*transition:[^}]*opacity/);
-  timers.get(1700)();
-  assert.equal(render().props.className, "zs-boot-splash is-ready is-leaving");
-  timers.get(2080)();
-  assert.equal(render(), null);
+  splash.props.onAnimationEnd({ target: {}, currentTarget: current, animationName: "zs-boot-exit" });
+  assert.equal(gone, false);
+  splash.props.onAnimationEnd({ target: current, currentTarget: current, animationName: "zs-boot-exit" });
+  assert.equal(boot(), null);
+  gone = false;
+  visibility = "hidden";
+  frame();
+  assert.equal(boot(), null);
   cleanup();
   assert.equal(cancelled, 1);
-  assert.deepEqual(cleared, [1700, 2080]);
+
+  const css = read("../src/app/styles/boot.css");
+  assert.match(css, /animation: zs-boot-exit 0\.32s ease 1\.7s forwards/);
+  assert.match(css, /@keyframes zs-boot-exit\s*\{\s*0%, 43\.75%\s*\{[^}]*pointer-events:\s*none/);
+  assert.doesNotMatch(css, /\.zs-boot-splash\.is-ready|scale\(0\.24\)/);
 });
 
 test("only the regular body font is registered in the root layout", () => {
