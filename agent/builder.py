@@ -28,6 +28,17 @@ from kb.rag_core import CAPABILITY_NOTE
 # 不 import LangChain 的前提下读到它，用于构建泄露指纹库。
 SYSTEM_PROMPT = AGENT_SYSTEM_PROMPT
 
+# 动态画图工具的一句话指引（2027-01-02）。只放 builder 的 system 里：
+# 纯对话分支没有工具，放过去模型会输出"想画图"却调不了工具。
+# 详细的使用边界在 TOOL_PLAYBOOK["ggb_draw"]（触发时机/反例）与工具
+# docstring 里，这里只保留最低限度的触发提示，控制前缀长度。
+GGB_TOOL_NOTE = (
+    "\n\n【动态画板】用户想看需要滑块、动画或交互探索的图形时"
+    "（几何构造、函数图像、物理运动模拟、立体图形等），"
+    "调用 ggb_draw 工具创建画图任务——把需求连同全部数值条件一并传入，"
+    "创建成功后向用户简短确认即可，画图由前端卡片自动完成。"
+)
+
 
 def _coarse_coord(v):
     """把经纬度收成 1 位小数（≈11km，城市级精度）。
@@ -262,7 +273,7 @@ def build_agent(
         llm = get_llm(temperature=0.1, max_tokens=config.AGENT_LLM_MAX_TOKENS or None)
         # ★ 能力说明**无条件追加**，不进 prompt_store 的版本管理：
         #   "产品有资料库"是事实，不该被提示词 A/B 实验掉（见 CAPABILITY_NOTE 的说明）
-        system_prompt = base_prompt + CAPABILITY_NOTE
+        system_prompt = base_prompt + CAPABILITY_NOTE + GGB_TOOL_NOTE
         if kb_bound:
             system_prompt += (
                 "\n\n【当前会话已绑定知识库】\n"
