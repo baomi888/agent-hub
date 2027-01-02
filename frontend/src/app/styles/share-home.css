@@ -223,7 +223,7 @@ button.zs-share-loading { cursor: pointer; }
 }
 .zs-share-head h2 {
   margin: 8px 0 0;
-  font-family: var(--font-serif);
+  font-family: "Noto Serif SC", "Songti SC", serif;
   font-weight: 700;
   font-size: 28px;
   line-height: 1.3;

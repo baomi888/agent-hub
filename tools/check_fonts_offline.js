@@ -1,4 +1,4 @@
-// Verify that the initial page uses only the self-hosted body font.
+// Verify that the page uses local brand font subsets instead of full font files.
 const puppeteer = require("puppeteer-core");
 
 async function main() {
@@ -18,8 +18,10 @@ async function main() {
       const faces = await document.fonts.load('400 16px "Noto Sans SC"', "知穗");
       return faces.some(face => face.status === "loaded");
     });
-    const pass = loaded && requests.size === 1 &&
-      requests.has(new URL("/fonts/NotoSansSC-400.woff2", url).href);
+    const pass = loaded && requests.size > 0 && [...requests].every(value => {
+      const font = new URL(value);
+      return font.origin === new URL(url).origin && font.pathname.startsWith("/fonts/ui/");
+    });
     console.log(JSON.stringify({ pass, loaded, requests: [...requests] }, null, 2));
     process.exitCode = pass ? 0 : 1;
   } finally {

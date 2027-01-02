@@ -60,12 +60,21 @@ test("full-screen startup keeps its original playback and exits without waiting 
   assert.doesNotMatch(css, /\.zs-boot-splash\.is-ready|scale\(0\.24\)/);
 });
 
-test("only the regular body font is registered in the root layout", () => {
+test("original brand faces use local unicode subsets while startup stays independent", () => {
   const layout = read("../src/app/layout.tsx");
   assert.match(layout, /href="\/fonts\/ui\.css"/);
   assert.doesNotMatch(layout, /fonts\.css|\.woff2/);
   const css = read("../public/fonts/ui.css");
-  assert.deepEqual(css.match(/\w+-\d+\.woff2/g), ["NotoSansSC-400.woff2"]);
+  for (const family of ["LXGW WenKai Screen", "Noto Sans SC", "Noto Serif SC"]) {
+    assert.ok(css.includes(`font-family: "${family}"`));
+  }
+  const blocks = css.match(/@font-face\s*\{[^}]+\}/g);
+  assert.ok(blocks.length > 9);
+  for (const block of blocks) {
+    assert.match(block, /unicode-range:\s*U\+/);
+    assert.match(block, /url\("\/fonts\/ui\//);
+  }
+  assert.doesNotMatch(css, /https?:/);
   assert.match(css, /font-display:\s*swap/);
 });
 

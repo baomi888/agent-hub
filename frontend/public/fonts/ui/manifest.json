@@ -1,0 +1,275 @@
+{
+  "LXGWWenKaiScreen-400.woff2": [
+    {
+      "file": "LXGWWenKaiScreen-400-0.8973277a190c.woff2",
+      "glyphs": 1124,
+      "bytes": 251720
+    },
+    {
+      "file": "LXGWWenKaiScreen-400-1.186bd1a2a5bd.woff2",
+      "glyphs": 768,
+      "bytes": 213168
+    },
+    {
+      "file": "LXGWWenKaiScreen-400-2.c2884c0fb57e.woff2",
+      "glyphs": 250,
+      "bytes": 77824
+    }
+  ],
+  "NotoSansSC-300.woff2": [
+    {
+      "file": "NotoSansSC-300-0.24d65c7706b5.woff2",
+      "glyphs": 1646,
+      "bytes": 261352
+    },
+    {
+      "file": "NotoSansSC-300-1.febb5b2c7973.woff2",
+      "glyphs": 768,
+      "bytes": 111200
+    },
+    {
+      "file": "NotoSansSC-300-2.dc2a86dc2fe1.woff2",
+      "glyphs": 768,
+      "bytes": 126988
+    },
+    {
+      "file": "NotoSansSC-300-3.b8b5fde7add5.woff2",
+      "glyphs": 768,
+      "bytes": 135440
+    },
+    {
+      "file": "NotoSansSC-300-4.7d0fa331bb9c.woff2",
+      "glyphs": 768,
+      "bytes": 146096
+    },
+    {
+      "file": "NotoSansSC-300-5.f783d53060a6.woff2",
+      "glyphs": 768,
+      "bytes": 142120
+    },
+    {
+      "file": "NotoSansSC-300-6.74fb8b283666.woff2",
+      "glyphs": 768,
+      "bytes": 137940
+    },
+    {
+      "file": "NotoSansSC-300-7.55ad7a800b3e.woff2",
+      "glyphs": 768,
+      "bytes": 143868
+    },
+    {
+      "file": "NotoSansSC-300-8.c21daa73b6e5.woff2",
+      "glyphs": 564,
+      "bytes": 128204
+    }
+  ],
+  "NotoSansSC-400.woff2": [
+    {
+      "file": "NotoSansSC-400-0.6f01efeca8c4.woff2",
+      "glyphs": 1646,
+      "bytes": 265208
+    },
+    {
+      "file": "NotoSansSC-400-1.2dd0ba7d5de4.woff2",
+      "glyphs": 768,
+      "bytes": 113768
+    },
+    {
+      "file": "NotoSansSC-400-2.fd37b7f06485.woff2",
+      "glyphs": 768,
+      "bytes": 129964
+    },
+    {
+      "file": "NotoSansSC-400-3.9621135e0aaa.woff2",
+      "glyphs": 768,
+      "bytes": 138692
+    },
+    {
+      "file": "NotoSansSC-400-4.16d6cc88536b.woff2",
+      "glyphs": 768,
+      "bytes": 149032
+    },
+    {
+      "file": "NotoSansSC-400-5.493a71aaeab0.woff2",
+      "glyphs": 768,
+      "bytes": 145872
+    },
+    {
+      "file": "NotoSansSC-400-6.af724eb68012.woff2",
+      "glyphs": 768,
+      "bytes": 140948
+    },
+    {
+      "file": "NotoSansSC-400-7.7355d696c199.woff2",
+      "glyphs": 768,
+      "bytes": 147500
+    },
+    {
+      "file": "NotoSansSC-400-8.e77ba47b73b3.woff2",
+      "glyphs": 564,
+      "bytes": 130872
+    }
+  ],
+  "NotoSansSC-500.woff2": [
+    {
+      "file": "NotoSansSC-500-0.2576d7b35c27.woff2",
+      "glyphs": 1646,
+      "bytes": 267008
+    },
+    {
+      "file": "NotoSansSC-500-1.3a972770d60a.woff2",
+      "glyphs": 768,
+      "bytes": 114692
+    },
+    {
+      "file": "NotoSansSC-500-2.4e656fae6007.woff2",
+      "glyphs": 768,
+      "bytes": 131140
+    },
+    {
+      "file": "NotoSansSC-500-3.7367a60abaec.woff2",
+      "glyphs": 768,
+      "bytes": 140120
+    },
+    {
+      "file": "NotoSansSC-500-4.35346d3db2c6.woff2",
+      "glyphs": 768,
+      "bytes": 150036
+    },
+    {
+      "file": "NotoSansSC-500-5.e6fbe714ade6.woff2",
+      "glyphs": 768,
+      "bytes": 147420
+    },
+    {
+      "file": "NotoSansSC-500-6.a5e560e8f1b6.woff2",
+      "glyphs": 768,
+      "bytes": 142156
+    },
+    {
+      "file": "NotoSansSC-500-7.985cb96c239a.woff2",
+      "glyphs": 768,
+      "bytes": 149028
+    },
+    {
+      "file": "NotoSansSC-500-8.ffd0c0776df2.woff2",
+      "glyphs": 564,
+      "bytes": 132228
+    }
+  ],
+  "NotoSansSC-700.woff2": [
+    {
+      "file": "NotoSansSC-700-0.0244e95906eb.woff2",
+      "glyphs": 1646,
+      "bytes": 271756
+    },
+    {
+      "file": "NotoSansSC-700-1.46f7b4cafa56.woff2",
+      "glyphs": 768,
+      "bytes": 116000
+    },
+    {
+      "file": "NotoSansSC-700-2.995932f5fd99.woff2",
+      "glyphs": 768,
+      "bytes": 132692
+    },
+    {
+      "file": "NotoSansSC-700-3.f2338143e66b.woff2",
+      "glyphs": 768,
+      "bytes": 141332
+    },
+    {
+      "file": "NotoSansSC-700-4.6facb90a33d8.woff2",
+      "glyphs": 768,
+      "bytes": 151584
+    },
+    {
+      "file": "NotoSansSC-700-5.86188dbb44ed.woff2",
+      "glyphs": 768,
+      "bytes": 148160
+    },
+    {
+      "file": "NotoSansSC-700-6.6b1b8e98b4fb.woff2",
+      "glyphs": 768,
+      "bytes": 143540
+    },
+    {
+      "file": "NotoSansSC-700-7.e54b7ba33326.woff2",
+      "glyphs": 768,
+      "bytes": 150064
+    },
+    {
+      "file": "NotoSansSC-700-8.1b9fd998985f.woff2",
+      "glyphs": 564,
+      "bytes": 133524
+    }
+  ],
+  "NotoSerifSC-400.woff2": [
+    {
+      "file": "NotoSerifSC-400-0.105598b966be.woff2",
+      "glyphs": 1140,
+      "bytes": 246232
+    },
+    {
+      "file": "NotoSerifSC-400-1.e71c34d4e50b.woff2",
+      "glyphs": 768,
+      "bytes": 170780
+    },
+    {
+      "file": "NotoSerifSC-400-2.62b40614a6ea.woff2",
+      "glyphs": 250,
+      "bytes": 66044
+    }
+  ],
+  "NotoSerifSC-600.woff2": [
+    {
+      "file": "NotoSerifSC-600-0.de06176f6326.woff2",
+      "glyphs": 1140,
+      "bytes": 250520
+    },
+    {
+      "file": "NotoSerifSC-600-1.99be47f05d5e.woff2",
+      "glyphs": 768,
+      "bytes": 175812
+    },
+    {
+      "file": "NotoSerifSC-600-2.865aff28f112.woff2",
+      "glyphs": 250,
+      "bytes": 67276
+    }
+  ],
+  "NotoSerifSC-700.woff2": [
+    {
+      "file": "NotoSerifSC-700-0.d42f3b441361.woff2",
+      "glyphs": 1140,
+      "bytes": 252424
+    },
+    {
+      "file": "NotoSerifSC-700-1.c71e2330cee4.woff2",
+      "glyphs": 768,
+      "bytes": 175968
+    },
+    {
+      "file": "NotoSerifSC-700-2.b29b24167778.woff2",
+      "glyphs": 250,
+      "bytes": 67900
+    }
+  ],
+  "NotoSerifSC-900.woff2": [
+    {
+      "file": "NotoSerifSC-900-0.8810c317f940.woff2",
+      "glyphs": 1140,
+      "bytes": 248348
+    },
+    {
+      "file": "NotoSerifSC-900-1.53767143001c.woff2",
+      "glyphs": 768,
+      "bytes": 173648
+    },
+    {
+      "file": "NotoSerifSC-900-2.74320aed465d.woff2",
+      "glyphs": 250,
+      "bytes": 67412
+    }
+  ]
+}

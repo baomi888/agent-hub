@@ -44,7 +44,7 @@
   font-size: var(--fs-sm);
 }
 
-/* 眉题用衬线（--font-serif 使用系统衬线字体） */
+/* 眉题用衬线（--font-serif 首选 LXGW WenKai Screen，已本地化，不再依赖外链） */
 .hybrid-trace-head > span,
 .hybrid-trace-title {
   font-family: var(--font-serif);

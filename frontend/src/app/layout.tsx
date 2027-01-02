@@ -133,7 +133,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             Next 16 的 appleWebApp.capable 现在只输出新标准 mobile-web-app-capable，
             老 iOS 读不到（线上实测 head 里确实没有这一条），所以手工补一份。 */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        {/* 首屏只注册正文常规字重。海报在生成时加载自己的字体。 */}
+        {/* 保留原品牌字体，通过 Unicode 子集按页面实际用字加载。海报字体仍按需加载。 */}
         {/* eslint-disable-next-line @next/next/no-css-tags -- 使用 public 下的本地字体子集 */}
         <link rel="stylesheet" href="/fonts/ui.css" />
         {/* iOS 主屏启动画面。必须是 9 个独立 link —— 这个 rel 不支持 srcset，
